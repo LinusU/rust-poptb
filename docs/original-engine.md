@@ -206,7 +206,7 @@ which people may be given each and what its parameters mean. Seen so far:
 | --- | --- |
 | 3 | Walk to a position |
 | 6 | Build the shape in the first parameter (braves only) |
-| 18 (`0x12`) | Shaman only. One exists per tribe from the start, held by nobody, with the position of the tribe's reincarnation site; unknown |
+| 18 (`0x12`) | Shaman only: make the tribe's reincarnation site at a position. Each shaman starts a level with one, for where she stands; see "The reincarnation site" |
 
 The flags of a kind (four bytes at 6 of its row) say among other things
 where a person rests when the order is done: with `0x20` in the cell of
@@ -445,9 +445,13 @@ command packets, in the order blue, red, yellow, green. Found by recording
 | --- | --- | --- |
 | `0x000` | 4 × 9 | A 3 × 3 matrix in 2.14 fixed point, probably the player's view |
 | `0x8a1` | 2 × 2 | A position set by packet `0x12` |
-| `0x911` | 2 × 2 | The shaman's position |
+| `0x911` | 2 × 2 | The reincarnation site: where the shaman stands, to begin with |
+| `0x915` | 2 | The height the site stands at: the ground's to begin with |
+| `0x93d` | 4 | Flags: 1 a levelling is going on, 2 the shaman has made the site |
 | `0x959` | 4 | Mana: about 16.5 a turn with six braves and a shaman |
 | `0x96d + 4 × spell` | 4 | Charge of each spell the tribe has: 1.5 a turn each in the same recording |
+| `0xa0b` | 2 | How high the land lay round the site when the shaman began on it, plus 10 |
+| `0xa0d` | 2 × 8 | The slots of the stones round the site |
 | `0xa71` | 4 | People: 7 |
 | `0xac1` | 4 | Braves: 6 |
 | `0xafd` | 4 | Shamans: 1 |
@@ -934,6 +938,73 @@ first person of her tribe in state 19 at stage 5, 7 or 8. That one is
 put in stage 9, just begun, facing her.
 
 Not ported: the order queue and the routes, and stage 10.
+
+## The reincarnation site
+
+A shaman's opening order (kind 18; `0x433a10`) makes her tribe's site
+where she stands. Its stages, by the same byte and flag as a state's:
+
+* **0.** Just begun: she is no longer held, draws a speed, and is sent to
+  the order's place. Once within 120 of it on both axes, stage 1. (If
+  bit `0x10000` of the tribe's flags is set the order is done here
+  instead; what sets it is not known.)
+* **1.** Just begun: speed 0 and 12 on the countdown. At its end,
+  stage 2.
+* **2.** Just begun: 10 on the countdown, and she is held still (flag
+  `0x4000`). The lie of the land is taken: the mean height of the cells
+  of a square of ten by ten that starts three cells before hers on both
+  axes, each cell counted by the corner it is numbered by, plus 10; it
+  is kept in the tribe's record. If she is near enough to the place, a
+  levelling (see "Effects") is made there at that height, rounded as a
+  levelling's is, and its slot kept as the thing she is at work on. It
+  also gets bit 0 of `0x76`, which has it turn wild men to the tribe.
+  Then every turn, while she is near enough: her height is set to the
+  ground's, and the countdown runs; at its end she goes to stage 3 as
+  soon as the thing in that slot is gone. Not near enough, she is back
+  in stage 0.
+* **3.** Just begun: the site in the tribe's record becomes the order's
+  place and its height the rounded lie of the land; the cells round the
+  old site lose the tribe's mark and those round the new get it
+  (`0x44ff80`); 8 on the countdown. Then, on every other turn of hers,
+  she calls up a stone: for countdown `n` the cell is the site's plus,
+  for 8 down to 1, (-2, 2), (-3, 0), (-2, -2), (0, -3), (2, -2), (3, 0),
+  (2, 2), (0, 3). She is turned to face its middle at once, a shot (see
+  "Shots") is made there that sets off from where she stands and is to
+  raise stone `n - 1` in that cell, and the countdown goes down. On the
+  first such turn with the countdown at 0 the order is done: she is no
+  longer held and the tribe's flag 2 is set.
+
+Done, she rests in the cell of the place, which she is in; see state 17
+under "Followers". On map 84 that is on turn 51 or 52.
+
+**Raising a stone** (effect model 7, made by the shot as it lands, with
+the stone's number and place). The tribe's record has the slots of its
+eight stones. If the one with that number is standing it is removed, in
+a burst (see "Effects") made where it stood. Then a new stone is made at
+the place, its slot kept, and another burst made where it is, at the
+height it then has, though no effect starts below the ground.
+
+**A stone** is scenery model 12 (set up at `0x4a7d80`, turn at
+`0x4a7eb0`), in state 6. It is put in the middle of its cell, at the
+angle of the direction from the site to it, and the cell is closed to
+walkers. It starts in stage 1, rising, and takes a turn of it as it is
+set up:
+
+* **1, rising.** Just begun: 16 on its countdown (`0x86`); its height is
+  256 below the ground; 256 at `0x6c`, which is how much of it is still
+  buried; and dust (effect model 51) is made at its foot. Every turn 32
+  comes off what is buried, it rises by 16, and the countdown goes down;
+  at 0 it is in stage 0, flagged as jolted.
+* **0, standing.** Nothing, unless it is jolted (flag 4, see "Jolts"):
+  then it is put at the ground's height.
+* **2, sinking**, 8 a turn for 32 turns with dust of twice the life, and
+  then it is removed. Not ported: what puts a stone in this stage has
+  not been seen.
+
+`pop-sim` does all of this but mark and close cells, which it has no
+way to yet. On the opening of map 84, where two tribes do it, every turn
+of both shamans, their 16 stones and what is known of the tribes comes
+out the same.
 
 ## Loading a level
 
