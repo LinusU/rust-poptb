@@ -255,7 +255,8 @@ Checked by `pop-oracle check` on every level that starts:
   the level file puts them, with the file's type, model and owner. The
   file's positions are already cell centres.
 * Buildings are moved on load, as described below.
-* A vault of knowledge gets a discovery marker (`General` model 10).
+* A discovery (`General` model 2) whose third extra byte is 1 gets a
+  mark (`General` model 10) on the same spot, owned by nobody.
 * Level 10's `Effect` 89 ("Atlantis set") sinks its island before turn 0
   and the 40 things standing on it are gone.
 * Boats placed in the file (levels 5 and 22) are not where the file says.
@@ -290,8 +291,9 @@ loaded; the game makes its own.
 
 An add-on stands at the corner of its hut's cell, less the footprint's
 origin cell, plus the two bytes at `0x11 + 3 × place` and
-`0x13 + 3 × place` of the footprint record times 32; not in our loader
-yet.
+`0x13 + 3 × place` of the footprint record times 32. Its three kinds are
+shown by model records 51 to 53. It faces as its hut does and belongs to
+the hut's tribe.
 
 Tables in the executable that this goes by: buildings at `0x5a7228`
 (76 bytes a model: first model record at 0, capacity at `0x20`, whether it
