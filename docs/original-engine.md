@@ -265,8 +265,8 @@ age byte. Each turn, after the things have had theirs, that byte is
 counted down, and at 0 the slot goes back to its pool (`0x401b40`) as the
 next to be given out. So a slot is free again at the end of the second
 turn after the one its thing went on. `Things::remove` and
-`Things::end_turn` do this; nothing uses them yet, and it has not been
-checked against a recording.
+`Things::end_turn` do this. The opening of map 84 makes and removes
+several thousand effects, and ours get the original's slots throughout.
 
 | Offset | Size | What |
 | --- | --- | --- |
