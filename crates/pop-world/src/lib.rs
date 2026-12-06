@@ -17,7 +17,7 @@ pub mod things;
 use pop_assets::level::{Level, ThingKind};
 
 pub use building::BuildingShapes;
-pub use land::Land;
+pub use land::{Land, Shore};
 pub use random::Random;
 pub use thing::{
     Aim, BuildingKind, Effect, Errand, Motion, PersonKind, SceneryKind, Thing, ThingClass, ThingId,

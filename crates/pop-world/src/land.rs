@@ -182,6 +182,45 @@ impl Land {
         }
     }
 
+    /// How the water lies in a shore cell: which way it is from the land
+    /// and where in the cell one goes to stand in it. `None` for cells
+    /// that are all land or all sea.
+    pub fn shore(&self, cx: i32, cz: i32) -> Option<Shore> {
+        // Angles in eighths of a turn, places in eighths of a cell.
+        let (towards_water, spots) = match self.corners_near_land(cx, cz) {
+            [false, false, false, false] | [true, true, true, true] => return None,
+            // Land along one side.
+            [false, true, true, false] => (4, Some([(2, 1), (6, 1)])),
+            [false, false, true, true] => (6, Some([(6, 1), (6, 30)])),
+            [true, false, false, true] => (0, Some([(2, 30), (6, 30)])),
+            [true, true, false, false] => (2, Some([(1, 3), (1, 30)])),
+            // Land at one corner.
+            [false, false, true, false] => (5, Some([(6, 1), (6, 1)])),
+            [false, false, false, true] => (7, Some([(6, 30), (6, 30)])),
+            [true, false, false, false] => (1, Some([(1, 30), (1, 30)])),
+            [false, true, false, false] => (3, Some([(1, 1), (1, 1)])),
+            // Land at three corners.
+            [true, true, false, true] => (1, Some([(1, 4), (5, 30)])),
+            [true, true, true, false] => (3, Some([(3, 1), (1, 29)])),
+            [false, true, true, true] => (5, Some([(2, 1), (6, 29)])),
+            [true, false, true, true] => (7, Some([(6, 28), (3, 30)])),
+            // Land at two opposite corners.
+            [true, false, true, false] => (1, None),
+            [false, true, false, true] => (3, None),
+        };
+        Some(Shore {
+            towards_water: towards_water * (crate::FULL_TURN / 8),
+            spots: spots.map(|spots| {
+                spots.map(|(x, z): (u16, u16)| {
+                    WorldPos::new(
+                        ((cx as u16) << 9).wrapping_add(x << 6),
+                        ((cz as u16) << 9).wrapping_add(z << 6),
+                    )
+                })
+            }),
+        })
+    }
+
     /// Whether there is ground to stand on at a position. Inland there is.
     /// On the shore the ground is a strip a quarter of a cell wide along
     /// each side that has land at both ends, or just the corner if only one
@@ -254,6 +293,17 @@ impl Land {
     pub fn max_height(&self) -> u16 {
         self.heights.iter().copied().max().unwrap_or(0)
     }
+}
+
+/// How the water lies in a shore cell. See [`Land::shore`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Shore {
+    /// The direction from the land out over the water.
+    pub towards_water: i32,
+    /// The two places where one stands in the water here. Some lie
+    /// cells away along z, in the original too: it looks as if a small
+    /// step back was meant and read as a large step forward.
+    pub spots: Option<[WorldPos; 2]>,
 }
 
 /// Where a grid point or cell is in the row-major grids; coordinates wrap.
