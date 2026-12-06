@@ -165,7 +165,7 @@ impl World {
     /// everything random later depends on how many. The same draws are made
     /// here, in the same order; most of their values are not used yet.
     pub fn from_level(level: &Level, shapes: &BuildingShapes, rules: Rules) -> Self {
-        let land = Land::from_heights(level.heights.clone());
+        let mut land = Land::from_heights(level.heights.clone());
         let mut random = Random::new(LEVEL_SEED);
         let mut things = Things::new();
         let mut shamans = Vec::new();
@@ -315,6 +315,15 @@ impl World {
         }
         for (index, id) in loaded {
             things.set_dormant(id, dormant.contains(&index));
+        }
+        // Nobody walks through the cell of a stone head or a portal.
+        // (The original lets some portals be walked through; which is
+        // not known.)
+        for thing in things.iter().filter(|thing| !thing.dormant) {
+            if let ThingClass::Scenery(SceneryKind::StoneHead | SceneryKind::Portal) = thing.class {
+                let (cx, cz) = thing.pos.cell();
+                land.set_blocked(cx as i32, cz as i32, true);
+            }
         }
         // Each shaman is given an order once everything is made, to go
         // to where she stands and make ready her tribe's reincarnation
