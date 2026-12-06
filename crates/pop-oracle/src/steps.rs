@@ -117,7 +117,6 @@ impl Recorded {
             selected: false,
             effect: None,
             person: None,
-            errand: pop_world::Errand::None,
             motion: Some(Motion {
                 heading: self.u16_at(0x5d) as i32,
                 speed: self.i16_at(0x5f),

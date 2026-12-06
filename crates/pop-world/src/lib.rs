@@ -20,12 +20,12 @@ use pop_assets::level::{Level, ThingKind};
 
 pub use building::BuildingShapes;
 pub use land::{Land, Shore};
-pub use person::{Gait, Person, State};
+pub use person::{Gait, Order, Person, State};
 pub use random::Random;
 pub use rules::Rules;
 pub use thing::{
-    Aim, BuildingKind, Effect, Errand, Motion, PersonKind, SceneryKind, Thing, ThingClass, ThingId,
-    Tribe, VehicleKind,
+    Aim, BuildingKind, Effect, Motion, PersonKind, SceneryKind, Thing, ThingClass, ThingId, Tribe,
+    VehicleKind,
 };
 pub use things::{Pools, Things};
 
@@ -157,6 +157,7 @@ impl World {
             let mut add_on = None;
             let mut facing = 0;
             let mut speed = 0;
+            let mut idle = 0;
             let (mut until_tree, mut until_water) = (0, 0);
             match (raw.kind, raw.model) {
                 (ThingKind::Person, model) => {
@@ -173,7 +174,8 @@ impl World {
                         }
                         _ => {}
                     }
-                    random.next(); // a byte the loader gives every person
+                    // A follower has stood about for some time already.
+                    idle = (random.next() & 0xff) as u16;
                     if model == 1 {
                         // The loader starts a wild man's state anew.
                         speed = rules.roll_speed(PersonKind::Wild, &mut random);
@@ -226,6 +228,8 @@ impl World {
                     // A wild man starts out standing, a follower waiting
                     // for orders.
                     let wild = kind == PersonKind::Wild;
+                    let middle =
+                        WorldPos::new(thing.pos.x & 0xfe00 | 0x100, thing.pos.z & 0xfe00 | 0x100);
                     let state = if wild {
                         State::ROAMING
                     } else {
@@ -236,10 +240,9 @@ impl World {
                         came_from: if wild { state } else { State::NONE },
                         stage: wild as u8,
                         entered: true,
-                        goal: WorldPos::new(
-                            thing.pos.x & 0xfe00 | 0x100,
-                            thing.pos.z & 0xfe00 | 0x100,
-                        ),
+                        goal: middle,
+                        rest: middle,
+                        idle: if wild { 0 } else { idle },
                         until_tree,
                         until_water,
                         ..Person::default()
@@ -304,6 +307,8 @@ impl World {
             };
             if let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) {
                 person.came_from = person.state;
+                person.order = Some(Order::MakeSite(thing.pos));
+                person.idle = 0;
                 motion.speed = speed;
                 motion.aim = Aim::Point(thing.pos);
                 motion.slows_to_stop = true;

@@ -1,0 +1,571 @@
+//! What a tribe's people do.
+//!
+//! A follower does what it is told ([`State::UNDER_ORDERS`]). With its
+//! orders done it goes to the cell it is to rest in ([`State::TO_REST`])
+//! and stands there at ease ([`State::AT_EASE`]): each one in a cell on a
+//! spot of its own, looking about now and then.
+//!
+//! This is the original's, draw for draw, for followers alone in their
+//! cells walking over open ground; see "Followers" in
+//! `docs/original-engine.md` for what is left out.
+
+use pop_world::{
+    Order, PersonKind, SceneryKind, State, Thing, ThingClass, ThingId, World, WorldPos,
+};
+
+use crate::motion::{self, cosine, sine};
+use crate::people::{cell_middle, face, go_to};
+use crate::rings;
+
+/// How close on both axes counts as having walked to a place. (The
+/// original's depends on the kind of person; this is a brave's.)
+const ARRIVED: i32 = 440;
+/// How close on both axes to its spot counts as being on it.
+const ON_THE_SPOT: i32 = 0x30;
+/// Going to a spot nearer than this, it keeps facing as it did.
+const A_FEW_STEPS: i32 = 0xd8;
+/// How far it looks for a cell to rest in, and for a spot.
+const REST_SIGHT: usize = 31;
+const SPOT_SIGHT: usize = 16;
+/// The spots of a cell.
+const SPOTS: u8 = 6;
+/// A cell is no place to stand about in if its corners differ by more.
+const TOO_UNEVEN: i32 = 384;
+/// Turns it stands on reaching its spot before it is at ease.
+const SETTLING: i16 = 10;
+/// Jolted this far from where it was going, it gives up being at ease.
+const KNOCKED_AWAY: i32 = 0x238;
+/// How far from its shaman, on both axes, it goes on watching her.
+const WATCHING: i32 = 0x937;
+/// Turns it watches her before looking whether she is still near.
+const A_LOOK: i16 = 0x20;
+
+/// The stages of being at ease.
+mod stage {
+    pub const CHOOSING: u8 = 0;
+    pub const SETTING_OUT: u8 = 1;
+    pub const WALKING: u8 = 2;
+    pub const ARRIVING: u8 = 3;
+    pub const SETTLING: u8 = 4;
+    pub const STANDING: u8 = 5;
+    pub const TURNING: u8 = 6;
+    pub const LOOKING: u8 = 7;
+    pub const WATCHING: u8 = 9;
+    pub const FIDGETING: u8 = 10;
+}
+
+fn near(a: WorldPos, b: WorldPos, reach: i32) -> bool {
+    // Without regard for the map going round, as the original has it.
+    let apart = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs();
+    apart(a.x, b.x) < reach && apart(a.z, b.z) < reach
+}
+
+fn same_cell(a: WorldPos, b: WorldPos) -> bool {
+    (a.x ^ b.x) & 0xfe00 == 0 && (a.z ^ b.z) & 0xfe00 == 0
+}
+
+fn middle_of(cell: (u8, u8)) -> WorldPos {
+    WorldPos::new((cell.0 as u16) << 9 | 0x100, (cell.1 as u16) << 9 | 0x100)
+}
+
+/// Where a spot is: in the middle of the cell for no spot or for one
+/// alone in the cell, else on a circle round it that is wider the more
+/// share the cell, the first spot straight along z.
+fn spot_at(cell: (u8, u8), slot: u8, sharers: u8) -> WorldPos {
+    const RADIUS: [i32; 9] = [0, 0, 80, 100, 120, 130, 140, 150, 160];
+    let middle = middle_of(cell);
+    if slot == 0 {
+        return middle;
+    }
+    let sharers = if sharers == 0 { SPOTS } else { sharers.min(8) } as i32;
+    let angle = (slot as i32 - 1) * 2048 / sharers;
+    let radius = RADIUS[sharers as usize];
+    middle.offset((sine(angle) * radius) >> 16, (cosine(angle) * radius) >> 16)
+}
+
+fn own_spot(thing: &Thing) -> Option<WorldPos> {
+    let person = thing.person?;
+    Some(spot_at(
+        person.spot_cell,
+        person.spot_slot,
+        person.spot_sharers,
+    ))
+}
+
+/// Whether a cell is one to stand about in: all land, with no scenery
+/// or building on it. (The original also keeps off cells with a boat or
+/// with someone at a certain task.)
+fn cell_to_stand_in(world: &World, cell: (u8, u8)) -> bool {
+    world.land.is_all_land(cell.0 as i32, cell.1 as i32)
+        && !world
+            .things
+            .in_cell(cell.0 as usize, cell.1 as usize)
+            .filter_map(|id| world.things.get(id))
+            .any(|thing| {
+                matches!(
+                    thing.class,
+                    ThingClass::Building(_)
+                        | ThingClass::Scenery(SceneryKind::Tree(_) | SceneryKind::StoneHead)
+                )
+            })
+}
+
+/// Whether a spot of a cell can be stood on.
+fn spot_to_stand_on(world: &World, spot: WorldPos) -> bool {
+    world
+        .land
+        .spread((spot.x >> 9) as i32, (spot.z >> 9) as i32)
+        <= TOO_UNEVEN
+        && world.land.is_ground(spot)
+}
+
+/// The others who have a spot in a cell, the last to come first.
+fn sharers<'a>(world: &'a World, cell: (u8, u8), but: ThingId) -> impl Iterator<Item = &'a Thing> {
+    world
+        .things
+        .in_cell(cell.0 as usize, cell.1 as usize)
+        .filter(move |&id| id != but)
+        .filter_map(|id| world.things.get(id))
+        .filter(move |other| {
+            other
+                .person
+                .is_some_and(|person| person.has_spot && person.spot_cell == cell)
+        })
+}
+
+/// Whether its spot is still good and nobody else has it.
+fn spot_holds(world: &World, thing: &Thing) -> bool {
+    let (Some(person), Some(spot)) = (thing.person, own_spot(thing)) else {
+        return false;
+    };
+    cell_to_stand_in(world, person.spot_cell)
+        && spot_to_stand_on(world, spot)
+        && !sharers(world, person.spot_cell, thing.id).any(|other| {
+            other
+                .person
+                .is_some_and(|other| other.spot_slot == person.spot_slot)
+        })
+}
+
+/// Finds it a spot: the nearest cell to stand about in round where it
+/// rests, the cell in front of it first, and the first of that cell's
+/// spots that nobody has.
+fn choose_spot(world: &World, thing: &mut Thing) -> bool {
+    let (Some(person), Some(motion)) = (thing.person, thing.motion) else {
+        return false;
+    };
+    let (cx, cz) = person.rest.cell();
+    for (dx, dz) in rings::cells_from(motion.heading, 0, SPOT_SIGHT) {
+        let cell = (
+            (cx as i32 + dx).rem_euclid(128) as u8,
+            (cz as i32 + dz).rem_euclid(128) as u8,
+        );
+        if !cell_to_stand_in(world, cell) {
+            continue;
+        }
+        for slot in 1..=SPOTS {
+            if !spot_to_stand_on(world, spot_at(cell, slot, 0)) {
+                continue;
+            }
+            let mut there = 1;
+            let mut taken = false;
+            for other in sharers(world, cell, thing.id) {
+                there += 1;
+                if other.person.is_some_and(|other| other.spot_slot == slot) {
+                    taken = true;
+                    break;
+                }
+            }
+            if !taken {
+                let person = thing.person.as_mut().expect("checked above");
+                person.spot_cell = cell;
+                person.spot_slot = slot;
+                person.spot_sharers = (there == 1) as u8;
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Has everyone with a spot in a cell agree on how many they are. If
+/// someone had it wrong, the spots are counted through without gaps and
+/// all are told to find their places again.
+fn count_sharers(world: &mut World, me: &mut Thing, cell: (u8, u8)) {
+    let there: Vec<ThingId> = world
+        .things
+        .in_cell(cell.0 as usize, cell.1 as usize)
+        .filter(|&id| {
+            let thing = if id == me.id {
+                Some(&*me)
+            } else {
+                world.things.get(id)
+            };
+            thing.and_then(|thing| thing.person).is_some_and(|person| {
+                person.has_spot && person.spot_slot != 0 && person.spot_cell == cell
+            })
+        })
+        .collect();
+    let count = there.len() as u8;
+    let mut renumbered = [0u8; 16];
+    let mut wrong = false;
+    for &id in &there {
+        let person = if id == me.id {
+            me.person
+        } else {
+            world.things.get(id).and_then(|thing| thing.person)
+        };
+        let Some(person) = person else { continue };
+        renumbered[person.spot_slot as usize] = person.spot_slot;
+        wrong |= person.spot_sharers != count;
+    }
+    if !wrong {
+        return;
+    }
+    let count = count.min(SPOTS);
+    for slot in 1..=SPOTS as usize {
+        if renumbered[slot] == 0 {
+            for later in slot + 1..=SPOTS as usize {
+                renumbered[later] = renumbered[later].wrapping_sub(1);
+            }
+        }
+    }
+    for (place, &id) in there.iter().enumerate() {
+        let person = if id == me.id {
+            me.person.as_mut()
+        } else {
+            world
+                .things
+                .get_mut(id)
+                .and_then(|thing| thing.person.as_mut())
+        };
+        let Some(person) = person else { continue };
+        person.respot = true;
+        if place as u8 >= count {
+            person.spot_slot = 0;
+            person.spot_sharers = 0;
+        } else {
+            person.spot_slot = renumbered[person.spot_slot as usize] & 0xf;
+            person.spot_sharers = count;
+        }
+    }
+}
+
+/// Going into a state that takes it away, a person gives up its spot,
+/// and those it shared the cell with close up. (They do not when it only
+/// goes back under orders with none to follow.)
+pub(crate) fn leave_spot(world: &mut World, thing: &mut Thing, state: State) {
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    if !person.has_spot || !matches!(state, State::UNDER_ORDERS | State::STROLLING) {
+        return;
+    }
+    person.has_spot = false;
+    let cell = person.spot_cell;
+    if state != State::UNDER_ORDERS || person.order.is_some() {
+        count_sharers(world, thing, cell);
+    }
+}
+
+/// What going into a state sets up, for the states of followers.
+pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State> {
+    let ThingClass::Person(kind) = thing.class else {
+        return None;
+    };
+    match state {
+        State::UNDER_ORDERS => {
+            let order = thing.person?.order?;
+            let speed = world.rules.roll_speed(kind, &mut world.random);
+            let motion = thing.motion.as_mut()?;
+            motion.speed = speed;
+            motion.slows_to_stop = true;
+            motion.going_round = false;
+            motion.detour = 0;
+            motion.blocked = 0;
+            if let Order::Walk(to) = order {
+                // Across open ground the way there is the middle of the
+                // cell the walk ends in, then the place itself. (There
+                // is no route search yet for when something lies
+                // between.)
+                go_to(thing, to);
+                let motion = thing.motion.as_mut()?;
+                motion.aim = pop_world::Aim::Point(cell_middle(to));
+                motion.then = Some(to);
+                motion.walked = 0;
+            }
+            None
+        }
+        State::TO_REST => {
+            // The nearest cell to where it means to rest that can be
+            // stood about in.
+            let (cx, cz) = thing.person?.rest.cell();
+            let free = rings::cells(0, REST_SIGHT)
+                .map(|(dx, dz)| {
+                    WorldPos::cell_center(
+                        (cx as i32 + dx).rem_euclid(128) as usize,
+                        (cz as i32 + dz).rem_euclid(128) as usize,
+                    )
+                })
+                .find(|&middle| free_to_rest(world, middle));
+            if let Some(free) = free {
+                thing.person.as_mut()?.rest = free;
+            }
+            let rest = thing.person?.rest;
+            go_to(thing, rest);
+            // Already in that cell, it is at ease at once.
+            same_cell(thing.pos, rest).then_some(State::AT_EASE)
+        }
+        State::AT_EASE => {
+            thing.person.as_mut()?.has_spot = true;
+            None
+        }
+        _ => None,
+    }
+}
+
+/// Whether a place is free to rest at: on land, not too steep there or
+/// just beyond, with no building.
+fn free_to_rest(world: &World, at: WorldPos) -> bool {
+    let (cx, cz) = at.cell();
+    world.land.is_all_land(cx as i32, cz as i32)
+        && [(0, 0), (256, 0), (0, 256), (256, 256)]
+            .iter()
+            .all(|&(dx, dz)| !world.land.is_too_steep(at.offset(dx, dz)))
+        && !world
+            .things
+            .in_cell(cx, cz)
+            .filter_map(|id| world.things.get(id))
+            .any(|thing| matches!(thing.class, ThingClass::Building(_)))
+}
+
+/// What a follower does in a turn, after the walking step. Gives the
+/// state it is to go into next, if any.
+pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
+    match thing.person?.state {
+        State::UNDER_ORDERS => under_orders(thing),
+        State::TO_REST => {
+            let (person, motion) = (thing.person?, thing.motion?);
+            // Jolted, or held up on the way, it looks whether it can
+            // still rest where it meant to, and if not starts over.
+            if (motion.jolted() || (thing.age & 0xf == 0 && motion.going_round))
+                && !free_to_rest(world, person.rest)
+            {
+                thing.person.as_mut()?.new_order = true;
+            }
+            same_cell(thing.pos, person.goal).then_some(State::AT_EASE)
+        }
+        State::AT_EASE => at_ease(world, thing),
+        _ => None,
+    }
+}
+
+/// A turn of doing what it was told.
+fn under_orders(thing: &mut Thing) -> Option<State> {
+    let person = thing.person.as_mut()?;
+    match person.order {
+        // With nothing to do it goes to rest.
+        None => Some(State::TO_REST),
+        // Whether it is there yet is only looked at every fourth turn.
+        Some(Order::Walk(to)) => {
+            let (dx, dz) = thing.pos.delta_to(to);
+            if thing.age & 3 != 0 || dx.abs() >= ARRIVED || dz.abs() >= ARRIVED {
+                return None;
+            }
+            person.order = None;
+            person.rest = cell_middle(thing.pos);
+            person.spot_slot = 0;
+            person.spot_sharers = 0;
+            Some(State::TO_REST)
+        }
+        // Not known yet.
+        Some(Order::MakeSite(_)) => None,
+    }
+}
+
+/// A turn of standing at ease.
+fn at_ease(world: &mut World, thing: &mut Thing) -> Option<State> {
+    let ThingClass::Person(kind) = thing.class else {
+        return None;
+    };
+    let age = thing.age;
+    let person = thing.person.as_mut()?;
+    person.idle = person.idle.wrapping_add(1);
+    let motion = thing.motion?;
+    // Jolted, it does nothing this turn, and if that took it far from
+    // where it was going it is no longer at ease.
+    if motion.jolted() {
+        return (!near(thing.pos, person.goal, KNOCKED_AWAY)).then_some(person.came_from);
+    }
+
+    if person.stage == stage::CHOOSING {
+        if person.spot_slot != 0 && spot_holds(world, thing) {
+            thing.person.as_mut()?.stage = stage::SETTING_OUT;
+        } else if choose_spot(world, thing) {
+            let there = near(own_spot(thing)?, thing.pos, ON_THE_SPOT);
+            thing.person.as_mut()?.stage = if there {
+                stage::ARRIVING
+            } else {
+                stage::SETTING_OUT
+            };
+        } else {
+            // Nowhere to stand: it waits a while where it is.
+            return Some(State::WAITING);
+        }
+    }
+    let mut busy = false;
+    if thing.person?.stage == stage::SETTING_OUT {
+        let spot = own_spot(thing)?;
+        thing.person.as_mut()?.stage = stage::WALKING;
+        let speed = world.rules.roll_speed(kind, &mut world.random);
+        let pos = thing.pos;
+        let motion = thing.motion.as_mut()?;
+        motion.turns_at_once = true;
+        motion.slows_to_stop = true;
+        motion.speed = speed;
+        motion.facing_held = near(spot, pos, A_FEW_STEPS);
+        go_to(thing, spot);
+    }
+    if thing.person?.stage == stage::WALKING {
+        busy = true;
+        let next = if !spot_holds(world, thing) {
+            stage::CHOOSING
+        } else if near(own_spot(thing)?, thing.pos, ON_THE_SPOT) {
+            stage::ARRIVING
+        } else {
+            stage::WALKING
+        };
+        thing.person.as_mut()?.stage = next;
+        if next != stage::WALKING {
+            let motion = thing.motion.as_mut()?;
+            if let pop_world::Aim::Facing(_) = motion.aim {
+                motion.aim = pop_world::Aim::Facing(motion.heading);
+            }
+            thing.angle = shown(motion.heading, motion.faces_backwards);
+            motion.facing_held = false;
+            motion.turns_at_once = false;
+            motion.slows_to_stop = false;
+        }
+    }
+    match thing.person?.stage {
+        stage::ARRIVING | stage::SETTLING => {
+            if thing.person?.stage == stage::ARRIVING {
+                // Put exactly on its spot, and if it knows it shares the
+                // cell, turned to the middle of it.
+                let spot = own_spot(thing)?;
+                let person = thing.person.as_mut()?;
+                person.stage = stage::SETTLING;
+                person.countdown = SETTLING;
+                let (cell, in_a_ring) = (person.spot_cell, person.spot_sharers >= 2);
+                thing.pos = spot;
+                thing.height = world.land.height_at(spot);
+                thing.motion.as_mut()?.speed = 0;
+                if in_a_ring {
+                    go_to(thing, middle_of(cell));
+                    let motion = thing.motion?;
+                    thing.angle = shown(motion.heading, motion.faces_backwards);
+                }
+            }
+            busy = true;
+            let person = thing.person.as_mut()?;
+            person.countdown -= 1;
+            if person.countdown == 0 {
+                person.entered = true;
+                person.stage = stage::STANDING;
+                let cell = person.spot_cell;
+                count_sharers(world, thing, cell);
+            }
+        }
+        stage::STANDING => {
+            busy = true;
+            let person = thing.person.as_mut()?;
+            person.entered = false;
+            // Now and then it looks to one side, and less often fidgets.
+            if age & 0x1f == 0 {
+                if world.random.next() & 0x1f >= 0x13 {
+                    person.stage = stage::TURNING;
+                    person.entered = true;
+                }
+                if world.random.next() & 0x3f >= 0x3d {
+                    person.stage = stage::FIDGETING;
+                    person.entered = true;
+                }
+            }
+        }
+        stage::TURNING | stage::LOOKING => {
+            busy = true;
+            let (person, motion) = (thing.person.as_mut()?, thing.motion.as_mut()?);
+            if person.stage == stage::TURNING {
+                person.stage = stage::LOOKING;
+                let turns = (world.random.next() % 0x1c) as i16 + 4;
+                person.countdown = turns;
+                let side = if turns & 1 == 0 { -0x300 } else { 0x300 };
+                face(motion, (motion.heading + side) & 0x7ff);
+                motion.turns_at_once = true;
+            }
+            person.countdown -= 1;
+            if person.countdown == 0 {
+                person.stage = stage::STANDING;
+                person.entered = true;
+                let cell = person.spot_cell;
+                motion.turns_at_once = false;
+                go_to(thing, middle_of(cell));
+            }
+        }
+        stage::WATCHING => {
+            busy = true;
+            let tribe = thing.tribe;
+            let shaman = world
+                .things
+                .iter()
+                .find(|other| {
+                    other.tribe == tribe
+                        && other.class == ThingClass::Person(PersonKind::Shaman)
+                        && !other.dormant
+                })
+                .map(|shaman| shaman.pos);
+            let pos = thing.pos;
+            let (person, motion) = (thing.person.as_mut()?, thing.motion.as_mut()?);
+            if person.entered {
+                person.entered = false;
+                person.countdown = A_LOOK;
+            }
+            if age & 3 == 0
+                && let Some(shaman) = shaman
+            {
+                let (dx, dz) = pos.delta_to(shaman);
+                face(motion, motion::bearing(dx, dz));
+            }
+            person.countdown -= 1;
+            if person.countdown == 0 {
+                let still_near = shaman.is_some_and(|shaman| {
+                    let apart = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs();
+                    apart(shaman.x, pos.x) <= WATCHING && apart(shaman.z, pos.z) <= WATCHING
+                });
+                if still_near {
+                    person.countdown = A_LOOK;
+                } else {
+                    person.stage = stage::STANDING;
+                    person.entered = true;
+                }
+            }
+        }
+        // Fidgeting lasts as long as its animation; not known yet.
+        _ => {}
+    }
+    let person = thing.person.as_mut()?;
+    if busy && age & 3 == 0 && person.respot {
+        person.stage = stage::SETTING_OUT;
+        person.respot = false;
+    }
+    None
+}
+
+/// The angle a person is shown at for a heading.
+fn shown(heading: i32, backwards: bool) -> i32 {
+    if backwards {
+        (heading + 0x400) & 0x7ff
+    } else {
+        heading
+    }
+}

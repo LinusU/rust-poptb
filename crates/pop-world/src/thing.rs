@@ -284,19 +284,6 @@ pub enum Effect {
     Trail { life: i16, bearing: i32 },
 }
 
-/// What a person has been told to do, and how far it has got.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Errand {
-    #[default]
-    None,
-    /// Told to walk somewhere. It sets out on its next turn.
-    Told(WorldPos),
-    /// On its way there.
-    Walking(WorldPos),
-    /// Arrived, and going to the place in the cell where it will stand.
-    Settling(WorldPos),
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Thing {
     pub id: ThingId,
@@ -321,7 +308,6 @@ pub struct Thing {
     pub person: Option<Person>,
     /// Picked by its tribe's player to take the next order.
     pub selected: bool,
-    pub errand: Errand,
     /// What it is in the middle of, for effects.
     pub effect: Option<Effect>,
 }
@@ -349,7 +335,6 @@ impl Thing {
             motion: None,
             person: None,
             selected: false,
-            errand: Errand::None,
             effect: None,
         })
     }

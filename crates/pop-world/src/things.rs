@@ -5,7 +5,7 @@
 //! slot, and two games only stay in step if a new thing gets the same slot
 //! in both.
 
-use crate::thing::{Errand, SceneryKind, Thing, ThingClass, ThingId, Tribe};
+use crate::thing::{SceneryKind, Thing, ThingClass, ThingId, Tribe};
 use crate::{MAP_SIZE, WorldPos};
 
 /// Slots of the table. Slot 0 is never used, and the last 160 are for
@@ -180,7 +180,6 @@ impl Things {
             motion: None,
             person: None,
             selected: false,
-            errand: Errand::None,
             effect: None,
         });
         self.slots[slot as usize].as_mut()

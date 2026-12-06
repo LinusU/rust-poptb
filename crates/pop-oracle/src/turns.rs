@@ -23,8 +23,8 @@ use pop_assets::level::Level;
 use pop_assets::{Constants, GameDir};
 use pop_world::thing::effect;
 use pop_world::{
-    Aim, BuildingShapes, Effect, Land, Motion, Person, Pools, Rules, State, Thing, ThingClass,
-    ThingId, Things, Tribe, TribeState, World, WorldPos,
+    Aim, BuildingShapes, Effect, Land, Motion, Order, Person, Pools, Rules, State, Thing,
+    ThingClass, ThingId, Things, Tribe, TribeState, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -34,6 +34,8 @@ use crate::{AnyResult, layout};
 /// The flags of a person at `0x0c`.
 mod flag {
     pub const SHAKEN: u32 = 4;
+    /// A new order is waiting.
+    pub const NEW_ORDER: u32 = 0x10;
     pub const FACING_HELD: u32 = 0x20;
     pub const THROWN: u32 = 0x2000;
     /// The aim is a direction, not a place.
@@ -80,8 +82,47 @@ impl Raw<'_> {
         self.0[0x2c]
     }
 
-    /// The thing as our simulation holds it.
-    pub(crate) fn thing(&self, slot: u32) -> Option<Thing> {
+    /// The thing as our simulation holds it, its orders looked up in
+    /// the table of orders as it was with it.
+    pub(crate) fn thing_under(
+        &self,
+        slot: u32,
+        order: impl Fn(usize) -> Option<Vec<u8>>,
+    ) -> Option<Thing> {
+        let mut thing = self.thing(slot)?;
+        let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) else {
+            return Some(thing);
+        };
+        // The order it is at in its queue, unless one overrides them.
+        let at = match self.u16_at(0x9b) {
+            0 => self.u16_at(0x8b + 2 * self.0[0xa6] as usize),
+            overriding => overriding,
+        };
+        let Some(record) = Some(at as usize).filter(|&at| at != 0).and_then(order) else {
+            return Some(thing);
+        };
+        let place = WorldPos::new(
+            u16::from_le_bytes([record[6], record[7]]),
+            u16::from_le_bytes([record[8], record[9]]),
+        );
+        person.order = match record[0] {
+            3 => Some(Order::Walk(place)),
+            18 => Some(Order::MakeSite(place)),
+            _ => None,
+        };
+        // The recording has no routes. Over open ground the one point
+        // after the one steered by is the place itself.
+        if let (Some(Order::Walk(to)), Aim::Point(aim)) = (person.order, motion.aim)
+            && aim != to
+            && person.state == State::UNDER_ORDERS
+        {
+            motion.then = Some(to);
+        }
+        Some(thing)
+    }
+
+    /// The thing as our simulation holds it, but for its orders.
+    fn thing(&self, slot: u32) -> Option<Thing> {
         let (kind, model) = (self.0[0x2a], self.0[0x2b]);
         let class = ThingClass::from_numbers(kind, model)?;
         let flags = self.u32_at(0x0c);
@@ -122,6 +163,15 @@ impl Raw<'_> {
             countdown: self.i16_at(0x70),
             target: self.id_at(0x72),
             goal: WorldPos::new(self.u16_at(0x4f), self.u16_at(0x51)),
+            order: None,
+            new_order: has(flag::NEW_ORDER),
+            rest: WorldPos::new(self.u16_at(0x68), self.u16_at(0x6a)),
+            spot_cell: (self.0[0x80] >> 1, self.0[0x81] >> 1),
+            spot_slot: self.0[0x82] & 0xf,
+            spot_sharers: self.0[0x82] >> 4,
+            has_spot: self.0[0x76] & 1 != 0,
+            respot: self.0[0x76] & 2 != 0,
+            idle: self.u16_at(0x87),
             until_tree: self.0[0x7b],
             until_water: self.0[0x7c],
         });
@@ -156,7 +206,6 @@ impl Raw<'_> {
             person,
             // Picked by its player to take orders.
             selected: person.is_some() && self.0[0x7a] & 0x80 != 0,
-            errand: pop_world::Errand::None,
             effect,
         })
     }
@@ -165,6 +214,8 @@ impl Raw<'_> {
 /// One row of a recording.
 struct Row {
     things: BTreeMap<u32, Vec<u8>>,
+    /// The orders in use, by their place in the original's table.
+    orders: BTreeMap<usize, Vec<u8>>,
     turns_taken: Vec<(u32, u32)>,
     /// The random seed before the turn.
     seed: u32,
@@ -186,6 +237,11 @@ impl Row {
         for thing in row["things"].as_array().into_iter().flatten() {
             let slot = thing["slot"].as_u64().ok_or("thing without a slot")? as u32;
             things.insert(slot, decode_hex(thing["raw"].as_str().unwrap_or(""))?);
+        }
+        let mut orders = BTreeMap::new();
+        for order in row["orders"].as_array().into_iter().flatten() {
+            let slot = order["slot"].as_u64().ok_or("order without a slot")? as usize;
+            orders.insert(slot, decode_hex(order["raw"].as_str().unwrap_or(""))?);
         }
         let turns_taken = row["turns_taken"]
             .as_array()
@@ -239,6 +295,7 @@ impl Row {
         };
         Ok(Self {
             things,
+            orders,
             turns_taken,
             seed: row["seed"].as_u64().unwrap_or(0) as u32,
             tribes,
@@ -248,7 +305,7 @@ impl Row {
     }
 
     fn thing(&self, slot: u32) -> Option<Thing> {
-        Raw(self.things.get(&slot)?).thing(slot)
+        Raw(self.things.get(&slot)?).thing_under(slot, |order| self.orders.get(&order).cloned())
     }
 
     /// Our table of things as the original's was at this row.

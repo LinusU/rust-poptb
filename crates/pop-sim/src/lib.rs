@@ -13,12 +13,13 @@
 //!   through commands.
 
 pub mod effects;
+pub mod followers;
 pub mod motion;
 pub mod people;
 pub mod rings;
 pub mod wild;
 
-use pop_world::{Errand, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::{Order, ThingClass, ThingId, Tribe, World, WorldPos};
 
 /// Simulation rate. The original game logic ran at 12 turns per second.
 pub const TICKS_PER_SECOND: u32 = 12;
@@ -147,8 +148,12 @@ pub fn apply(world: &mut World, command: &Command) {
             followers(world, tribe).for_each(|follower| follower.selected = false);
         }
         Command::Walk { tribe, to } => {
-            for follower in followers(world, tribe).filter(|follower| follower.selected) {
-                follower.errand = Errand::Told(to);
+            let told: Vec<ThingId> = followers(world, tribe)
+                .filter(|follower| follower.selected)
+                .map(|follower| follower.id)
+                .collect();
+            for id in told {
+                people::give_order(world, id, Order::Walk(to));
             }
         }
         Command::AdjustLand {

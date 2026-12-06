@@ -613,12 +613,18 @@ fn check_level(
         }
     }
     // Whether people start out doing what the original has them doing.
+    let orders = session.orders()?;
     let mut people = 0;
     let mut same_start = 0;
     for thing in ours.things().filter(|thing| thing.person.is_some()) {
         let slot = thing.id.0 as usize;
         let raw = &table[slot * layout::THING_SIZE..(slot + 1) * layout::THING_SIZE];
-        let Some(theirs) = turns::Raw(raw).thing(thing.id.0) else {
+        let order = |at: usize| {
+            orders
+                .get(at * layout::ORDER_SIZE..(at + 1) * layout::ORDER_SIZE)
+                .map(<[u8]>::to_vec)
+        };
+        let Some(theirs) = turns::Raw(raw).thing_under(thing.id.0, order) else {
             continue;
         };
         people += 1;

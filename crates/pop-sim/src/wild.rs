@@ -13,7 +13,6 @@
 use pop_world::person::{TREE_WAIT, WATER_WAIT, wait};
 use pop_world::{PersonKind, SceneryKind, State, Thing, ThingClass, ThingId, VehicleKind, World};
 
-use crate::motion;
 use crate::people::{default_state, enter, face, go_to};
 use crate::rings;
 
@@ -73,31 +72,6 @@ pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
             person.stage = person.stage.wrapping_sub(1);
             if person.stage == 0 {
                 person.stage = (world.random.next() % 12) as u8 + 8;
-            }
-            None
-        }
-        State::STARING => {
-            // What he was staring at may be gone.
-            let Some(target) = thing.person?.target.and_then(|at| world.things.get(at)) else {
-                return Some(home);
-            };
-            let (dx, dz) = thing.pos.delta_to(target.pos);
-            face(thing.motion.as_mut()?, motion::bearing(dx, dz));
-            let person = thing.person.as_mut()?;
-            person.countdown -= 1;
-            (person.countdown <= 0 || thing.motion?.jolted()).then_some(home)
-        }
-        State::WAITING => {
-            let person = thing.person.as_mut()?;
-            person.countdown -= 1;
-            (person.countdown <= 0 || thing.motion?.jolted()).then_some(home)
-        }
-        State::STROLLING => {
-            let person = thing.person.as_mut()?;
-            person.countdown -= 1;
-            if person.countdown < 0 {
-                person.countdown = (world.random.next() & 0x3f) as i16 + 0x20;
-                face(thing.motion.as_mut()?, (world.random.next() & 0x7ff) as i32);
             }
             None
         }

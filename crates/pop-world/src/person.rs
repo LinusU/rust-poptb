@@ -32,6 +32,8 @@ impl State {
     pub const AT_TREE: State = State(15);
     /// A wild man standing in the shallows.
     pub const AT_WATER: State = State(16);
+    /// A follower whose orders are done, going to the cell it rests in.
+    pub const TO_REST: State = State(17);
     /// A follower with nothing to do, on its own spot in its cell.
     pub const AT_EASE: State = State(19);
     /// Turned to something that caught its eye.
@@ -61,11 +63,43 @@ pub struct Person {
     /// Where it is going in the end. The walking step steers by
     /// [`crate::Motion::aim`], which is this or a place on the way.
     pub goal: WorldPos,
+    /// What it has been told to do.
+    pub order: Option<Order>,
+    /// The order is new: on its next turn the person drops what it is
+    /// doing for it.
+    pub new_order: bool,
+    /// The middle of the cell it goes to rest in when it has no orders.
+    pub rest: WorldPos,
+    /// The cell its own spot to stand on is in.
+    pub spot_cell: (u8, u8),
+    /// Which of the six spots of the cell is its own; 0 for none yet.
+    pub spot_slot: u8,
+    /// How many share the cell with it, itself counted, as far as it
+    /// knows. The spots lie further out the more they are. 0 when it
+    /// found others there on choosing its spot.
+    pub spot_sharers: u8,
+    /// It counts among those who have a spot in a cell.
+    pub has_spot: bool,
+    /// The sharers of its cell have changed and it is to find its place
+    /// among them again.
+    pub respot: bool,
+    /// Turns it has stood at ease.
+    pub idle: u16,
     /// For a wild man: how long until he next looks for a tree, counted
     /// down every fourth turn he is roaming.
     pub until_tree: u8,
     /// The same for going to the water.
     pub until_water: u8,
+}
+
+/// Something a person can be told to do.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Order {
+    /// Walk to a place.
+    Walk(WorldPos),
+    /// What a shaman starts a level with: go to where her tribe's
+    /// reincarnation site is to be and make it.
+    MakeSite(WorldPos),
 }
 
 /// A wild man next goes to a tree after this long or up to as long again,

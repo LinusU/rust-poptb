@@ -2,29 +2,16 @@
 //!
 //! Every turn a person is first moved by the walking step
 //! ([`crate::motion`]) and then does what the state it is in says, which
-//! may be to go into another state. Wild men are run as the original runs
-//! them ([`crate::wild`]). What followers do is still a first, plain
-//! version of the original's states and queues of orders: enough for
-//! someone told to walk somewhere to go there and stop. See "People" in
+//! may be to go into another state: [`crate::wild`] for wild men,
+//! [`crate::followers`] for a tribe's people. See "People" in
 //! `docs/original-engine.md`.
 
 use pop_world::{
-    Aim, Errand, Motion, PersonKind, State, Thing, ThingClass, ThingId, World, WorldPos,
+    Aim, Motion, Order, PersonKind, State, Thing, ThingClass, ThingId, World, WorldPos,
 };
 
 use crate::motion;
-use crate::wild;
-
-/// How close on both axes counts as having walked to a place. The
-/// original's depends on how big the person is; this is a brave's.
-const ARRIVED: i32 = 440;
-/// How close on both axes to the place to stand counts as being on it.
-const ON_THE_SPOT: i32 = 0x30;
-
-fn within(from: WorldPos, to: WorldPos, reach: i32) -> bool {
-    let (dx, dz) = from.delta_to(to);
-    dx.abs() < reach && dz.abs() < reach
-}
+use crate::{followers, wild};
 
 /// The middle of the cell a place is in.
 pub(crate) fn cell_middle(of: WorldPos) -> WorldPos {
@@ -49,21 +36,91 @@ pub fn update(world: &mut World, id: ThingId) {
     let ThingClass::Person(kind) = thing.class else {
         return;
     };
-    if kind == PersonKind::Wild {
-        motion::advance(&mut thing, &world.land);
-        // Whoever looks through the cells this turn finds it where it is.
-        world.things.move_to(id, thing.pos);
-        if let Some(state) = wild::turn(world, &mut thing) {
-            enter(world, &mut thing, state);
+    // A new order has it drop what it was doing.
+    if thing.person.is_some_and(|person| person.new_order) {
+        if let Some(motion) = thing.motion.as_mut() {
+            settle(motion);
         }
-    } else {
-        follow(world, &mut thing, kind);
+        enter(world, &mut thing, default_state(kind));
+        if let Some(person) = thing.person.as_mut() {
+            person.new_order = false;
+        }
+    }
+    motion::advance(&mut thing, &world.land);
+    // Whoever looks through the cells this turn finds it where it is.
+    world.things.move_to(id, thing.pos);
+    let next = match thing.person.map(|person| person.state) {
+        Some(State::WAITING | State::STROLLING | State::STARING) => anyones(world, &mut thing),
+        _ if kind == PersonKind::Wild => wild::turn(world, &mut thing),
+        _ => followers::turn(world, &mut thing),
+    };
+    if let Some(state) = next {
+        enter(world, &mut thing, state);
     }
     if let Some(motion) = thing.motion.as_mut() {
         motion.shaken = false;
         motion.thrown = false;
     }
     world.things.put_back(thing);
+}
+
+/// Gives a person an order from its player. It drops what it was doing
+/// for it there and then, not on its next turn.
+pub fn give_order(world: &mut World, id: ThingId, order: Order) {
+    let Some(mut thing) = world.things.get(id).cloned() else {
+        return;
+    };
+    let ThingClass::Person(kind) = thing.class else {
+        return;
+    };
+    let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) else {
+        return;
+    };
+    person.order = Some(order);
+    settle(motion);
+    enter(world, &mut thing, default_state(kind));
+    if let Some(person) = thing.person.as_mut() {
+        person.came_from = State::NONE;
+    }
+    world.things.put_back(thing);
+}
+
+/// A turn in one of the states that any kind of person can be in. Gives
+/// the state it is to go into next, if this one has run its course.
+fn anyones(world: &mut World, thing: &mut Thing) -> Option<State> {
+    let ThingClass::Person(kind) = thing.class else {
+        return None;
+    };
+    let home = default_state(kind);
+    let jolted = thing.motion?.jolted();
+    match thing.person?.state {
+        State::WAITING => {
+            let person = thing.person.as_mut()?;
+            person.countdown -= 1;
+            (person.countdown <= 0 || jolted).then_some(home)
+        }
+        State::STROLLING => {
+            let person = thing.person.as_mut()?;
+            person.countdown -= 1;
+            if person.countdown < 0 {
+                person.countdown = (world.random.next() & 0x3f) as i16 + 0x20;
+                face(thing.motion.as_mut()?, (world.random.next() & 0x7ff) as i32);
+            }
+            None
+        }
+        State::STARING => {
+            // What it was staring at may be gone.
+            let Some(target) = thing.person?.target.and_then(|at| world.things.get(at)) else {
+                return Some(home);
+            };
+            let (dx, dz) = thing.pos.delta_to(target.pos);
+            face(thing.motion.as_mut()?, motion::bearing(dx, dz));
+            let person = thing.person.as_mut()?;
+            person.countdown -= 1;
+            (person.countdown <= 0 || jolted).then_some(home)
+        }
+        _ => None,
+    }
 }
 
 /// Puts a person into a state. Whatever it was doing about its facing and
@@ -90,6 +147,7 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     person.entered = true;
     person.stage = 0;
     person.countdown = 0;
+    person.idle = 0;
     match state {
         State::WAITING => {
             motion.speed = 0;
@@ -137,6 +195,11 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     }
     thing.person = Some(person);
     thing.motion = Some(motion);
+    followers::leave_spot(world, thing, state);
+    // A state may send it straight on to another.
+    if let Some(next) = followers::begin(world, thing, state) {
+        enter(world, thing, next);
+    }
 }
 
 /// Has a person turn to a direction, where it stands or as it walks.
@@ -159,69 +222,11 @@ pub(crate) fn go_to(thing: &mut Thing, to: WorldPos) {
 }
 
 /// Forgets what a person knew of going round things.
-fn settle(motion: &mut Motion) {
+pub(crate) fn settle(motion: &mut Motion) {
     motion.going_round = false;
     motion.re_aim = true;
     motion.detour = 0;
     motion.blocked = 0;
-}
-
-/// A follower's turn, for now: walk to where it was told and stop.
-fn follow(world: &mut World, thing: &mut Thing, kind: PersonKind) {
-    let (land, rules, random) = (&world.land, &world.rules, &mut world.random);
-    let Some(mut motion) = thing.motion else {
-        return;
-    };
-
-    // A new order is taken up before the step, so the first step of the
-    // walk is made on the turn it is given.
-    if let Errand::Told(to) = thing.errand {
-        motion.speed = rules.roll_speed(kind, random);
-        // Across open ground the way there is the middle of the cell the
-        // walk ends in, then the place itself. (There is no route search
-        // yet for when something lies between.)
-        motion.aim = Aim::Point(cell_middle(to));
-        motion.then = Some(to);
-        motion.re_aim = true;
-        motion.slows_to_stop = true;
-        motion.turns_at_once = false;
-        motion.facing_held = false;
-        motion.going_round = false;
-        motion.detour = 0;
-        motion.blocked = 0;
-        thing.errand = Errand::Walking(to);
-    }
-    thing.motion = Some(motion);
-
-    motion::advance(thing, land);
-
-    let Some(mut motion) = thing.motion else {
-        return;
-    };
-    match thing.errand {
-        // Whether it is there yet is only looked at every fourth turn.
-        Errand::Walking(to) if thing.age & 3 == 0 && within(thing.pos, to, ARRIVED) => {
-            // The original has each person in a cell stand on a spot of
-            // its own. Until that is known, it is the middle of the cell.
-            let spot = cell_middle(thing.pos);
-            motion.speed = rules.roll_speed(kind, random);
-            motion.aim = Aim::Point(spot);
-            motion.then = None;
-            motion.re_aim = true;
-            motion.slows_to_stop = true;
-            motion.turns_at_once = true;
-            thing.errand = Errand::Settling(spot);
-        }
-        Errand::Settling(spot) if within(thing.pos, spot, ON_THE_SPOT) => {
-            thing.pos = spot;
-            thing.height = land.height_at(spot);
-            motion.speed = 0;
-            motion.turns_at_once = false;
-            thing.errand = Errand::None;
-        }
-        _ => {}
-    }
-    thing.motion = Some(motion);
 }
 
 /// Whether a kind of person takes orders from its tribe's player.
