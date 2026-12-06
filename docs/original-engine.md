@@ -235,6 +235,25 @@ Checked by `pop-oracle check` on every level that starts:
   and the 40 things standing on it are gone.
 * Boats placed in the file (levels 5 and 22) are not where the file says.
 
+### The seed
+
+Loading a level sets the random seed to `0x9d78afe`, then makes the things
+of the file in file order, and making a thing draws numbers. Level 4 draws
+346 before turn 0. The draws found so far:
+
+| Thing | Draws |
+| --- | --- |
+| Hut | One, for which of its three looks it gets. |
+| Building whose model has an add-on | One; 10 or more in its low four bits makes the add-on (`General` model 9). |
+| Person | One for the facing it starts to turn to, and one for its life if the model's life varies: between three and four quarters of the model's. |
+| Wild man | Two more, for two timers. |
+| Angel of death | One more, for its facing. |
+| Person, by the loader | One more, kept in a byte at `0x87`. |
+| Person entering its first state | Up to two (`0x4d2740`), not read yet. |
+
+Our loader has to make the same draws in the same order before the seed of
+turn 0, and with it everything random afterwards, can match.
+
 ### Where a building stands
 
 The model record of the object bank has more than the mesh
