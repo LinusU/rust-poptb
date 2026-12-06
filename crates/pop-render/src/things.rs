@@ -29,6 +29,9 @@ fn model_index(thing: &Thing) -> Option<usize> {
     let tribe = thing.tribe.map(|t| t.index()).unwrap_or(0);
     Some(match thing.class {
         ThingClass::Building(kind) => kind.model(tribe, thing.look),
+        ThingClass::Marker(6, pop_world::building::ADD_ON) => {
+            pop_world::building::add_on_model(thing.look)
+        }
         ThingClass::Scenery(kind) => match kind {
             SceneryKind::Tree(species) => 13 + species as usize,
             SceneryKind::StoneHead => 45,
