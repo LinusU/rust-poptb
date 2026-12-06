@@ -1,0 +1,9 @@
+[package]
+name = "pop-assets"
+description = "Readers for the original Populous: The Beginning data files"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+thiserror.workspace = true
