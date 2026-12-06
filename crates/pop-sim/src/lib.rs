@@ -155,10 +155,17 @@ pub fn apply(world: &mut World, command: &Command) {
             followers(world, tribe).for_each(|follower| follower.selected = false);
         }
         Command::Walk { tribe, to } => {
-            let told: Vec<ThingId> = followers(world, tribe)
-                .filter(|follower| follower.selected)
-                .map(|follower| follower.id)
-                .collect();
+            // They are told one after another, the oldest first.
+            let mut told = world.things.turn_order();
+            told.reverse();
+            told.retain(|&id| {
+                world.things.get(id).is_some_and(|thing| {
+                    thing.selected
+                        && thing.tribe == Some(tribe)
+                        && !thing.dormant
+                        && matches!(thing.class, ThingClass::Person(kind) if people::takes_orders(kind))
+                })
+            });
             for id in told {
                 people::give_order(world, id, Order::Walk(to));
             }
