@@ -14,5 +14,6 @@ cargo run -p pop-oracle -- record --level 84 --turns 420 \
 | --- | --- | --- |
 | `walk.jsonl` | 160 | One brave is selected and sent to another cell. |
 | `round-stone.jsonl` | 220 | One brave is sent through the cell of a stone of the reincarnation site, far enough to form a group of itself on the way. |
+| `walk-together.jsonl` | 300 | The six braves are selected, one a turn, and sent sixteen cells off; they walk there as a group. |
 | `build-hut.jsonl` | 420 | Everyone is selected and a small hut is placed; the shape appears on turn 74 and the hut stands on turn 409. |
 | `spawn-blast.jsonl` | 130 | A warrior is made out of nothing, the spells are charged and the shaman casts Blast. |

@@ -716,9 +716,10 @@ our whole simulation from the level file with the scenario's packets and
 prints, turn by turn, how many things are where the recording has them
 and whether the seed is the same. It is the measure of how far the
 simulation as a whole has come; things drift apart once something
-happens that is not ported. Over `scenarios/walk.jsonl` nothing does:
-all 161 turns end with every thing where the recording has it and the
-same seed.
+happens that is not ported. Over `scenarios/walk.jsonl`,
+`scenarios/round-stone.jsonl` and `scenarios/walk-together.jsonl`
+nothing does: every turn of each ends with every thing where the
+recording has it and the same seed.
 
 ## People
 
