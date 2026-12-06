@@ -34,7 +34,8 @@ A scenario is a level plus orders. `--dat` and `--hdr` run any pair of level
 files; `Level::to_dat` and `LevelHeader::to_hdr` in `pop-assets` write them
 (the original runs a rewritten level 2 exactly like the shipped one).
 `--commands` gives orders by writing command packets, described below, so
-nothing depends on the mouse or the camera.
+nothing depends on the mouse or the camera. `crates/pop-oracle/scenarios/`
+has a few that are known to work.
 
 Things to know when writing a scenario:
 
@@ -229,7 +230,8 @@ Checked by `pop-oracle check` on every level that starts:
 * People, scenery, creatures, triggers and discoveries start exactly where
   the level file puts them, with the file's type, model and owner. The
   file's positions are already cell centres.
-* Buildings are moved on load, as described below.
+* Buildings are moved on load, as described below. Their add-ons
+  (`General` model 9) are moved too; how is not known.
 * A vault of knowledge gets a discovery marker (`General` model 10).
 * Level 10's `Effect` 89 ("Atlantis set") sinks its island before turn 0
   and the 40 things standing on it are gone.
@@ -284,9 +286,9 @@ plus 256 × (-ox, -oz), (-ox, h - oz), (w - ox, h - oz), (w - ox, -oz)  for q = 
 where w = 2 × f.width - 6, h = 2 × f.depth - 6, ox = f.origin.x - 2, oz = f.origin.z - 2
 ```
 
-This gives the position of 562 of the 571 buildings in the recorded
-levels to the unit. The other nine are the vaults of knowledge, which
-stand (2, 15) from it, turned with the vault; not looked into.
+`pop-oracle check` finds every building of every level where this says,
+to the unit. A vault of knowledge is placed by model record 152 although
+record 154 shows it.
 
 The model record a building uses, in the layout of the 158-model banks:
 
