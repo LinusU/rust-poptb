@@ -284,6 +284,7 @@ checked against a recording.
 | `0x6c` | 2 × 2 | People: probably life and its maximum |
 | `0x7a` | 2 × 2 | Buildings: the position from the level file |
 | `0x7a` | 1 | People: bit 7 is set while selected; the low bits are control groups |
+| `0x89` | 2 | People: the slot of the thing it is at work on |
 | `0x8b` | 2 × 8 | People: the queue of orders |
 
 The rest differs by type and is not understood yet.
@@ -623,10 +624,13 @@ stage (`0x2d`). Flag `0x40000000` at `0x0c` says the stage has just begun
 and has yet to set itself up, which it does on the person's next turn in
 it. The `i16` at `0x70` counts down whatever the stage is timing, and
 `0x72` holds the slot of the thing the state is about. `0x7d` is the
-state before this one.
+state before this one. `0x89` holds the slot of a thing the person is at
+work on.
 
 A table at `0x5a6f79` has five bytes of flags for each state. `0x200`:
 going into the state does not draw a new speed (states 10, 22 and 40).
+`0x10`: going into it keeps the thing at work on (states 11, 12, 14 and
+25); every other state forgets it.
 The people table at `0x5a7064` (50 bytes a model) has the state a model
 is in by default at 0 (8 for a wild man, 10 for the followers, 28 for the
 angel of death) and the state it rests in when its orders are done at 1
@@ -639,7 +643,8 @@ name a state to go into. Going into a state (`0x4d2740`):
   once and showing the back are cleared.
 * Unless the state keeps the speed, a new one is drawn.
 * The stage is 0 and just begun, the countdown 0, and the count of
-  turns stood at ease (`0x87`) 0.
+  turns stood at ease (`0x87`) 0. The thing at work on is forgotten,
+  but for the few states that keep it.
 * A person that has a spot in a cell (see "Followers") gives it up if
   the state is 4 or 10, and those it shared the cell with close up,
   except when it goes into state 10 with no order in its queue.
