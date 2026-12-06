@@ -249,7 +249,10 @@ that returns the next state. Positions are only ever written through
 
 ## Loading a level
 
-Checked by `pop-oracle check` on every level that starts:
+Checked by `pop-oracle check` on every level that starts. Of those 38
+levels, 35 come out of our loader with the original's things in the
+original's places and with its seed; levels 5 and 22 differ by a boat
+each and level 10 by its sunken island:
 
 * People, scenery, creatures, triggers and discoveries start exactly where
   the level file puts them, with the file's type, model and owner. The
