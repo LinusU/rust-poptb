@@ -11,9 +11,10 @@ use std::path::PathBuf;
 use bevy::prelude::*;
 use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use bevy::window::{PresentMode, WindowResolution};
+use pop_assets::Constants;
 use pop_assets::level::Level;
 use pop_render::{GameFiles, GameWorld, PopRenderPlugin};
-use pop_world::{BuildingShapes, World};
+use pop_world::{BuildingShapes, Rules, World};
 
 use crate::cli::Args;
 
@@ -61,7 +62,15 @@ fn main() {
         }
         None => game::Script::default(),
     };
-    let mut world = World::from_level(&level, &shapes);
+    // Without the balance file the game's built-in numbers are played by.
+    let rules = match Constants::load(&game) {
+        Ok(constants) => Rules::from_constants(&constants),
+        Err(e) => {
+            eprintln!("Could not load the balance file: {e}");
+            Rules::default()
+        }
+    };
+    let mut world = World::from_level(&level, &shapes, rules);
     for _ in 0..args.turns {
         script.play_turn(&mut world, &mut Vec::new());
     }
@@ -162,7 +171,8 @@ fn switch_level(
     match Level::load(&files.0, next) {
         Ok(level) => {
             list.current = next;
-            world.0 = World::from_level(&level, &shapes.0);
+            let rules = world.0.rules.clone();
+            world.0 = World::from_level(&level, &shapes.0, rules);
         }
         Err(e) => error!("cannot load level {next}: {e}"),
     }

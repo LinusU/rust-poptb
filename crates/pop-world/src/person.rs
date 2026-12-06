@@ -84,8 +84,6 @@ pub fn wait(random: &mut Random, least: u32) -> u8 {
 pub struct Gait {
     /// The most it turns in a turn.
     pub turn: i32,
-    /// The speed it sets out with is this plus up to a quarter more.
-    pub pace: i32,
     /// The longest step along either axis.
     pub longest_step: i32,
     /// The fastest it rises or falls.
@@ -94,26 +92,15 @@ pub struct Gait {
 
 impl Gait {
     pub fn of(kind: PersonKind) -> Self {
-        let (turn, pace, fastest_fall) = match kind {
-            PersonKind::Wild => (256, 40, 2048),
-            PersonKind::Brave => (256, 64, 512),
-            PersonKind::Warrior => (256, 48, 512),
-            PersonKind::Preacher => (256, 48, 512),
-            PersonKind::Spy => (256, 64, 512),
-            PersonKind::Firewarrior => (256, 32, 512),
-            PersonKind::Shaman => (256, 56, 512),
-            PersonKind::AngelOfDeath => (2048, 140, 256),
+        let (turn, fastest_fall) = match kind {
+            PersonKind::Wild => (256, 2048),
+            PersonKind::AngelOfDeath => (2048, 256),
+            _ => (256, 512),
         };
         Self {
             turn,
-            pace,
             longest_step: 192,
             fastest_fall,
         }
-    }
-
-    /// The speed for a new stretch of walking. One draw.
-    pub fn roll_speed(&self, random: &mut Random) -> i32 {
-        self.pace + (random.next() % (self.pace as u32 >> 2).max(1)) as i32
     }
 }

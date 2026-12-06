@@ -11,9 +11,7 @@
 //! himself in the sea, drowning, and what his visit does to the tree.
 
 use pop_world::person::{TREE_WAIT, WATER_WAIT, wait};
-use pop_world::{
-    Gait, PersonKind, SceneryKind, State, Thing, ThingClass, ThingId, VehicleKind, World,
-};
+use pop_world::{PersonKind, SceneryKind, State, Thing, ThingClass, ThingId, VehicleKind, World};
 
 use crate::motion;
 use crate::people::{default_state, enter, face, go_to};
@@ -137,7 +135,7 @@ fn roam(world: &mut World, thing: &mut Thing) -> Option<()> {
             if person.entered {
                 person.entered = false;
                 person.countdown = (world.random.next() & 0x1f) as i16 + 0x20;
-                motion.speed = Gait::of(PersonKind::Wild).roll_speed(&mut world.random);
+                motion.speed = world.rules.roll_speed(PersonKind::Wild, &mut world.random);
                 face(motion, (world.random.next() & 0x7ff) as i32);
             }
             person.countdown -= 1;
@@ -172,7 +170,7 @@ fn roam(world: &mut World, thing: &mut Thing) -> Option<()> {
             if person.entered {
                 person.entered = false;
                 person.countdown = 0x20;
-                motion.speed = Gait::of(PersonKind::Wild).roll_speed(&mut world.random);
+                motion.speed = world.rules.roll_speed(PersonKind::Wild, &mut world.random);
                 person.until_tree = wait(&mut world.random, TREE_WAIT);
                 person.until_water = wait(&mut world.random, WATER_WAIT);
             }

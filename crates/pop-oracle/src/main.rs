@@ -38,9 +38,9 @@ use std::collections::HashMap;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use pop_assets::GameDir;
 use pop_assets::level::{Level, ThingKind};
-use pop_world::{BuildingShapes, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_assets::{Constants, GameDir};
+use pop_world::{BuildingShapes, Rules, ThingClass, ThingId, Tribe, World, WorldPos};
 use serde_json::{Value, json};
 
 use drydock::{Drydock, Stop, encode_hex};
@@ -551,7 +551,11 @@ fn check_level(
         }
     }
     let seed = session.seed()?;
-    let ours = World::from_level(&level, shapes);
+    let ours = World::from_level(
+        &level,
+        shapes,
+        Rules::from_constants(&Constants::load(game)?),
+    );
     let mut made = 0;
     let mut made_astray = 0;
     for thing in ours.things() {

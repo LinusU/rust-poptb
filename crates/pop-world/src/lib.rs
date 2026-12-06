@@ -12,6 +12,7 @@ pub mod building;
 pub mod land;
 pub mod person;
 pub mod random;
+pub mod rules;
 pub mod thing;
 pub mod things;
 
@@ -21,6 +22,7 @@ pub use building::BuildingShapes;
 pub use land::{Land, Shore};
 pub use person::{Gait, Person, State};
 pub use random::Random;
+pub use rules::Rules;
 pub use thing::{
     Aim, BuildingKind, Effect, Errand, Motion, PersonKind, SceneryKind, Thing, ThingClass, ThingId,
     Tribe, VehicleKind,
@@ -117,6 +119,8 @@ pub struct World {
     pub info: LevelInfo,
     pub land: Land,
     pub things: Things,
+    /// The numbers the game is balanced by.
+    pub rules: Rules,
     /// What is known of each tribe as a whole.
     pub tribes: [TribeState; 4],
     /// Simulation ticks elapsed.
@@ -141,7 +145,7 @@ impl World {
     /// The original draws random numbers while it makes the things, and
     /// everything random later depends on how many. The same draws are made
     /// here, in the same order; most of their values are not used yet.
-    pub fn from_level(level: &Level, shapes: &BuildingShapes) -> Self {
+    pub fn from_level(level: &Level, shapes: &BuildingShapes, rules: Rules) -> Self {
         let land = Land::from_heights(level.heights.clone());
         let mut random = Random::new(LEVEL_SEED);
         let mut things = Things::new();
@@ -172,7 +176,7 @@ impl World {
                     random.next(); // a byte the loader gives every person
                     if model == 1 {
                         // The loader starts a wild man's state anew.
-                        speed = Gait::of(PersonKind::Wild).roll_speed(&mut random);
+                        speed = rules.roll_speed(PersonKind::Wild, &mut random);
                     }
                 }
                 (ThingKind::Building, 1..=3) => {
@@ -294,7 +298,7 @@ impl World {
         // to where she stands and make ready her tribe's reincarnation
         // site, and draws the speed to go about it at.
         for shaman in shamans {
-            let speed = Gait::of(PersonKind::Shaman).roll_speed(&mut random);
+            let speed = rules.roll_speed(PersonKind::Shaman, &mut random);
             let Some(thing) = things.get_mut(shaman) else {
                 continue;
             };
@@ -326,6 +330,7 @@ impl World {
             },
             land,
             things,
+            rules,
             tribes: [TribeState::default(); 4],
             tick: 0,
             random,

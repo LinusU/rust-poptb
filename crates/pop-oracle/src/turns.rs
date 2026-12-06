@@ -16,12 +16,12 @@ use std::collections::{BTreeMap, HashMap};
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 
-use pop_assets::GameDir;
 use pop_assets::level::Level;
+use pop_assets::{Constants, GameDir};
 use pop_world::thing::effect;
 use pop_world::{
-    Aim, BuildingShapes, Effect, Land, Motion, Person, Pools, State, Thing, ThingClass, ThingId,
-    Things, Tribe, TribeState, World, WorldPos,
+    Aim, BuildingShapes, Effect, Land, Motion, Person, Pools, Rules, State, Thing, ThingClass,
+    ThingId, Things, Tribe, TribeState, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -328,7 +328,11 @@ pub fn turns(game: &GameDir, recording: &Path, show: usize, only: Option<u32>) -
             .ok_or("recording without a level")?,
     )?;
     let level = Level::load(game, number)?;
-    let mut world = World::from_level(&level, &BuildingShapes::load(game)?);
+    let mut world = World::from_level(
+        &level,
+        &BuildingShapes::load(game)?,
+        Rules::from_constants(&Constants::load(game)?),
+    );
     let mut land = world.land.clone();
 
     // By the thing's type, model and state before its turn.

@@ -9,7 +9,7 @@
 //! `docs/original-engine.md`.
 
 use pop_world::{
-    Aim, Errand, Gait, Motion, PersonKind, State, Thing, ThingClass, ThingId, World, WorldPos,
+    Aim, Errand, Motion, PersonKind, State, Thing, ThingClass, ThingId, World, WorldPos,
 };
 
 use crate::motion;
@@ -67,7 +67,7 @@ pub fn update(world: &mut World, id: ThingId) {
 /// that keep the old), and the state sets up what it needs. The state's
 /// first stage is left to set itself up on the person's next turn in it.
 pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
-    let (land, random) = (&world.land, &mut world.random);
+    let (land, rules, random) = (&world.land, &world.rules, &mut world.random);
     let ThingClass::Person(kind) = thing.class else {
         return;
     };
@@ -81,7 +81,7 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     motion.turns_at_once = false;
     motion.faces_backwards = false;
     if !state.keeps_speed() {
-        motion.speed = Gait::of(kind).roll_speed(random);
+        motion.speed = rules.roll_speed(kind, random);
     }
     person.entered = true;
     person.stage = 0;
@@ -164,7 +164,7 @@ fn settle(motion: &mut Motion) {
 
 /// A follower's turn, for now: walk to where it was told and stop.
 fn follow(world: &mut World, thing: &mut Thing, kind: PersonKind) {
-    let (land, random) = (&world.land, &mut world.random);
+    let (land, rules, random) = (&world.land, &world.rules, &mut world.random);
     let Some(mut motion) = thing.motion else {
         return;
     };
@@ -172,7 +172,7 @@ fn follow(world: &mut World, thing: &mut Thing, kind: PersonKind) {
     // A new order is taken up before the step, so the first step of the
     // walk is made on the turn it is given.
     if let Errand::Told(to) = thing.errand {
-        motion.speed = Gait::of(kind).roll_speed(random);
+        motion.speed = rules.roll_speed(kind, random);
         // Across open ground the way there is the middle of the cell the
         // walk ends in, then the place itself. (There is no route search
         // yet for when something lies between.)
@@ -200,7 +200,7 @@ fn follow(world: &mut World, thing: &mut Thing, kind: PersonKind) {
             // The original has each person in a cell stand on a spot of
             // its own. Until that is known, it is the middle of the cell.
             let spot = cell_middle(thing.pos);
-            motion.speed = Gait::of(kind).roll_speed(random);
+            motion.speed = rules.roll_speed(kind, random);
             motion.aim = Aim::Point(spot);
             motion.then = None;
             motion.re_aim = true;

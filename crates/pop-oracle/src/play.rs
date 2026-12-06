@@ -7,10 +7,10 @@
 use std::io::{BufRead, BufReader};
 use std::path::Path;
 
-use pop_assets::GameDir;
 use pop_assets::level::Level;
+use pop_assets::{Constants, GameDir};
 use pop_sim::Command;
-use pop_world::{BuildingShapes, ThingId, Tribe, World};
+use pop_world::{BuildingShapes, Rules, ThingId, Tribe, World};
 use serde_json::Value;
 
 use crate::AnyResult;
@@ -42,7 +42,11 @@ pub fn play(
             .ok_or("recording without a level")?,
     )?;
     let level = Level::load(game, number)?;
-    let mut world = World::from_level(&level, &BuildingShapes::load(game)?);
+    let mut world = World::from_level(
+        &level,
+        &BuildingShapes::load(game)?,
+        Rules::from_constants(&Constants::load(game)?),
+    );
 
     for line in lines {
         let row: Value = serde_json::from_str(&line?)?;
