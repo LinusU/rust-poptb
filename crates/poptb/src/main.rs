@@ -95,6 +95,12 @@ fn main() {
     .insert_resource(GameFiles(game))
     .insert_resource(GameWorld(world))
     .insert_resource(script)
+    .insert_resource(orders::ScriptedClicks(
+        args.clicks
+            .iter()
+            .map(|&(frame, x, y)| (frame, Vec2::new(x, y)))
+            .collect(),
+    ))
     .insert_resource(Shapes(shapes))
     .insert_resource(LevelList {
         levels,

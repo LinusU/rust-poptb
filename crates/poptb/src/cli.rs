@@ -22,6 +22,8 @@ Options:
   --turns N            play this many turns before showing anything
   --screenshot FILE    save a screenshot after --frames frames, then quit
   --frames N           frames to render before the screenshot (default 90)
+  --click FRAME:X,Y    click the left button at a pixel on a frame, as if
+                       with the mouse; may be given more than once
 
 Controls: WASD/arrows move, Q/E or right-drag rotate, wheel zooms,
 R/F tilt, PageUp/PageDown switch level. Click one of the blue tribe's
@@ -42,6 +44,7 @@ pub struct Args {
     pub turns: u32,
     pub screenshot: Option<PathBuf>,
     pub frames: u32,
+    pub clicks: Vec<(u32, f32, f32)>,
 }
 
 impl Args {
@@ -59,6 +62,7 @@ impl Args {
             turns: 0,
             screenshot: None,
             frames: 90,
+            clicks: Vec::new(),
         };
         let mut it = std::env::args().skip(1);
         while let Some(arg) = it.next() {
@@ -84,6 +88,12 @@ impl Args {
                 "--turns" => args.turns = num(&value("--turns")?)?,
                 "--screenshot" => args.screenshot = Some(value("--screenshot")?.into()),
                 "--frames" => args.frames = num(&value("--frames")?)?,
+                "--click" => {
+                    let v = value("--click")?;
+                    let (frame, at) = v.split_once(':').ok_or("--click wants FRAME:X,Y")?;
+                    let (x, y) = at.split_once(',').ok_or("--click wants FRAME:X,Y")?;
+                    args.clicks.push((num(frame)?, num(x)?, num(y)?));
+                }
                 other if other.starts_with('-') => return Err(format!("unknown option {other}")),
                 other => args.game = other.into(),
             }

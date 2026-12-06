@@ -24,11 +24,15 @@ const HEIGHT: f32 = 0.22;
 /// A right click that moved further than this was turning the camera.
 const STILL: f32 = 4.0;
 
+/// Clicks to make on set frames, for trying things out unattended.
+#[derive(Resource, Default)]
+pub struct ScriptedClicks(pub Vec<(u32, Vec2)>);
+
 pub struct OrdersPlugin;
 
 impl Plugin for OrdersPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(
+        app.init_resource::<ScriptedClicks>().add_systems(
             Update,
             (point_and_click, mark_selected).run_if(resource_exists::<RenderLand>),
         );
@@ -79,9 +83,12 @@ fn point_and_click(
     world: Res<GameWorld>,
     focus: Res<ViewFocus>,
     land: Res<RenderLand>,
+    scripted: Res<ScriptedClicks>,
     mut orders: ResMut<Orders>,
     mut turned: Local<f32>,
+    mut frame: Local<u32>,
 ) {
+    *frame += 1;
     if buttons.just_pressed(MouseButton::Right) {
         *turned = 0.0;
     }
@@ -91,10 +98,13 @@ fn point_and_click(
     if buttons.just_released(MouseButton::Right) && *turned < STILL {
         orders.0.push(Command::Deselect { tribe: PLAYER });
     }
-    if !buttons.just_pressed(MouseButton::Left) {
-        return;
-    }
-    let Some(pointer) = window.cursor_position() else {
+    let scripted = scripted.0.iter().find(|(at, _)| *at == *frame);
+    let pointer = match scripted {
+        Some(&(_, pointer)) => Some(pointer),
+        None if buttons.just_pressed(MouseButton::Left) => window.cursor_position(),
+        None => None,
+    };
+    let Some(pointer) = pointer else {
         return;
     };
     let (camera, camera_transform) = *camera;
