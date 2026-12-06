@@ -6,6 +6,7 @@
 //! at their own copy (see [`install`]).
 
 pub mod anim;
+pub mod constants;
 pub mod footprint;
 pub mod game_dir;
 pub mod install;
@@ -17,6 +18,7 @@ pub mod palette;
 mod reader;
 pub mod sprite;
 
+pub use constants::Constants;
 pub use game_dir::GameDir;
 
 #[derive(Debug, thiserror::Error)]
