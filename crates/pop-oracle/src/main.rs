@@ -421,8 +421,9 @@ fn check_level(
             }
             continue;
         }
-        // The add-ons of buildings are moved on load; how is not known.
-        if thing.kind == ThingKind::General && thing.model == BUILDING_ADD_ON {
+        // The game does not load the add-ons of a level file; it makes its
+        // own, which are compared below.
+        if thing.kind == ThingKind::General && thing.model == pop_world::building::ADD_ON {
             moved += 1;
             continue;
         }
@@ -437,13 +438,32 @@ fn check_level(
             unmatched.push(thing);
         }
     }
-    let left: usize = original.values().map(Vec::len).sum();
     let seed = session.seed()?;
     let ours = World::from_level(&level, shapes);
+    let mut made = 0;
+    let mut made_astray = 0;
+    for thing in ours.things() {
+        // The things our loader makes that are not in the file.
+        let ThingClass::Marker(6, model) = thing.class else {
+            continue;
+        };
+        if model != pop_world::building::ADD_ON && model != pop_world::DISCOVERY_MARKER {
+            continue;
+        }
+        let owner = thing.tribe.map_or(-1, |tribe| tribe.index() as i8);
+        match original
+            .get_mut(&(6, model, owner, thing.pos.x, thing.pos.z))
+            .and_then(Vec::pop)
+        {
+            Some(_) => made += 1,
+            None => made_astray += 1,
+        }
+    }
+    let left: usize = original.values().map(Vec::len).sum();
     println!(
         "level {number:3} {:24} ours {:4}  original {original_count:4}  seed {seed:08x} {}  \
-         same place {:4}  buildings {placed:3}  moved on load {moved:3}  not in original {:2}  \
-         only in original {:3}",
+         same place {:4}  buildings {placed:3}  made by the loader {made:2} (astray {made_astray})  \
+         not in original {:2}  only in original {:3}",
         level.header.name,
         level.things.len(),
         if ours.random.seed == seed {
@@ -453,7 +473,7 @@ fn check_level(
         },
         level.things.len() - moved - placed - unmatched.len(),
         unmatched.len(),
-        left.saturating_sub(moved),
+        left,
     );
     for thing in unmatched {
         println!(
@@ -463,6 +483,3 @@ fn check_level(
     }
     Ok(())
 }
-
-/// The `General` model that decorates a building (fences and the like).
-const BUILDING_ADD_ON: u8 = 9;
