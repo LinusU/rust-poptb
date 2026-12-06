@@ -185,6 +185,13 @@ impl World {
             thing.angle = read.angle;
             loaded.push((raw.index, thing.id));
             let ThingClass::Building(kind) = thing.class else {
+                if let ThingClass::Person(_) = thing.class {
+                    thing.motion = Some(Motion::standing(
+                        land.height_at(thing.pos),
+                        thing.angle,
+                        thing.pos,
+                    ));
+                }
                 // A discovery that is there from the start is marked.
                 if (raw.kind, raw.model) == (ThingKind::General, DISCOVERY) && raw.extra[2] == 1 {
                     things.make(ThingClass::Marker(6, DISCOVERY_MARKER), None, read.pos);
