@@ -16,7 +16,7 @@ use pop_world::{
 
 use crate::motion::{self, cosine, sine};
 use crate::people::{cell_middle, face, go_to};
-use crate::rings;
+use crate::{rings, site};
 
 /// Within this of where it means to rest, on both axes, one who stands
 /// alone stays where it is.
@@ -418,7 +418,7 @@ fn free_to_rest(world: &World, at: WorldPos) -> bool {
 /// state it is to go into next, if any.
 pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
     match thing.person?.state {
-        State::UNDER_ORDERS => under_orders(thing),
+        State::UNDER_ORDERS => under_orders(world, thing),
         State::TO_REST => {
             let (person, motion) = (thing.person?, thing.motion?);
             // Jolted, or held up on the way, it looks whether it can
@@ -436,29 +436,36 @@ pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
 }
 
 /// A turn of doing what it was told.
-fn under_orders(thing: &mut Thing) -> Option<State> {
+fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {
         return None;
     };
-    let person = thing.person.as_mut()?;
-    match person.order {
+    // With the order done it rests in the cell it was sent to, or for a
+    // walk the one it has got to.
+    let rest = match thing.person?.order {
         // With nothing to do it goes to rest.
-        None => Some(State::TO_REST),
+        None => return Some(State::TO_REST),
         // Whether it is there yet is only looked at every fourth turn.
         Some(Order::Walk(to)) => {
             let (dx, dz) = thing.pos.delta_to(to);
             if thing.age & 3 != 0 || dx.abs() >= reach(kind) || dz.abs() >= reach(kind) {
                 return None;
             }
-            person.order = None;
-            person.rest = cell_middle(thing.pos);
-            person.spot_slot = 0;
-            person.spot_sharers = 0;
-            Some(State::TO_REST)
+            thing.pos
         }
-        // Not known yet.
-        Some(Order::MakeSite(_)) => None,
-    }
+        Some(Order::MakeSite(at)) => {
+            if !site::make(world, thing, at) {
+                return None;
+            }
+            at
+        }
+    };
+    let person = thing.person.as_mut()?;
+    person.order = None;
+    person.rest = cell_middle(rest);
+    person.spot_slot = 0;
+    person.spot_sharers = 0;
+    Some(State::TO_REST)
 }
 
 /// A turn of standing at ease.

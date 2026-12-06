@@ -129,9 +129,10 @@ pub fn level_height(wanted: i32) -> i16 {
     nearest.clamp(0x40, 0x400) as i16
 }
 
-/// Starts levelling the land round a place for a tribe. A tribe has one
-/// levelling at a time: a second ends as it starts, though it has taken a
-/// slot by then.
+/// Starts levelling the land round a place for a tribe, and gives the
+/// thing that does it. A tribe has one levelling at a time: a second ends
+/// as it starts, though it has taken a slot by then, and it is still
+/// that slot which is given.
 pub fn start_levelling(
     world: &mut World,
     tribe: Tribe,
@@ -143,7 +144,7 @@ pub fn start_levelling(
     let state = &mut world.tribes[tribe.index()];
     if state.levelling {
         world.things.remove(id);
-        return None;
+        return Some(id);
     }
     state.levelling = true;
     let height = level_height(height.max(world.land.height_at(at)) as i32);

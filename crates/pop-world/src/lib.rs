@@ -115,6 +115,11 @@ pub struct TribeState {
     /// The height its reincarnation site stands at: the ground's to begin
     /// with, then what the land there is levelled to.
     pub site_height: i16,
+    /// Its shaman has made the site.
+    pub site_made: bool,
+    /// How high the land lies round where the site is being made: what
+    /// the shaman made of it before levelling.
+    pub lie_of_land: i16,
     /// The stones standing round the site.
     pub stones: [Option<ThingId>; SITE_STONES],
 }

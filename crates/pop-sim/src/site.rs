@@ -1,10 +1,47 @@
-//! The stones that stand round a tribe's reincarnation site. See "The
-//! reincarnation site" in `docs/original-engine.md`.
+//! Making a tribe's reincarnation site.
+//!
+//! A shaman starts a level with one order: to make the site where she
+//! stands. She waits a little, has the land round her levelled, and then
+//! calls up the stones that stand round the site, one every other turn.
+//! Each call is a shot to where the stone is to stand, and the stone
+//! comes out of the ground where it lands. See "The reincarnation site"
+//! in `docs/original-engine.md`.
 
 use pop_world::thing::effect;
-use pop_world::{SceneryKind, Stone, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::{
+    Aim, Brings, FULL_TURN, Land, MAP_SIZE, SITE_STONES, SceneryKind, Stone, Thing, ThingClass,
+    ThingId, Tribe, World, WorldPos, person,
+};
 
-use crate::{effects, motion};
+use crate::effects::{self, level_height};
+use crate::people::go_to;
+use crate::{motion, shots};
+
+/// How near the place, on both axes, she has to be to begin.
+const AT_THE_PLACE: i32 = 0x78;
+/// Turns she stands there before she starts on the land.
+const GATHERING: i16 = 12;
+/// The least turns she gives the levelling.
+const LEVELLING: i16 = 10;
+/// She takes the lie of the land from a square of this many cells a side,
+/// which starts this many cells before hers.
+const SURVEYED: i32 = 10;
+const SURVEYED_FROM: i32 = -3;
+/// How much higher than the land lies the site is to be.
+const RAISED: i32 = 10;
+
+/// Where the stones stand, in cells from the site's. They are raised
+/// from the last to the first.
+const STONE_CELLS: [(i32, i32); SITE_STONES] = [
+    (0, 3),
+    (2, 2),
+    (3, 0),
+    (2, -2),
+    (0, -3),
+    (-2, -2),
+    (-3, 0),
+    (-2, 2),
+];
 
 /// Turns a stone takes to come out of the ground, how deep it starts and
 /// how much it rises a turn.
@@ -13,6 +50,173 @@ const STONE_DEPTH: i16 = 0x100;
 const STONE_RISE: i16 = 0x10;
 /// How much less of it counts as buried each turn.
 const UNBURIED: i16 = 0x20;
+
+/// The stages of the order.
+mod stage {
+    pub const GOING: u8 = 0;
+    pub const GATHERING: u8 = 1;
+    pub const LEVELLING: u8 = 2;
+    pub const RAISING: u8 = 3;
+}
+
+/// How far apart two places are along an axis, the short way round the
+/// map.
+fn apart(a: u16, b: u16) -> i32 {
+    let apart = (a as i16 as i32 - b as i16 as i32).abs();
+    if apart >= 0x8000 {
+        0xffff - apart
+    } else {
+        apart
+    }
+}
+
+fn within(a: WorldPos, b: WorldPos, reach: i32) -> bool {
+    apart(a.x, b.x) < reach && apart(a.z, b.z) < reach
+}
+
+/// How high the land lies round a place: the mean height of the cells of
+/// a square about it, each cell counted by the corner it is numbered by.
+fn lie_of_land(land: &Land, place: WorldPos) -> i32 {
+    let (cx, cz) = place.cell();
+    let (cx, cz) = (cx as i32 + SURVEYED_FROM, cz as i32 + SURVEYED_FROM);
+    let heights: i32 = (0..SURVEYED)
+        .flat_map(|dz| (0..SURVEYED).map(move |dx| (dx, dz)))
+        .map(|(dx, dz)| land.height(cx + dx, cz + dz) as i32)
+        .sum();
+    heights / (SURVEYED * SURVEYED)
+}
+
+/// A turn of a shaman's order to make her tribe's reincarnation site at a
+/// place. Says whether that is done.
+pub(crate) fn make(world: &mut World, thing: &mut Thing, place: WorldPos) -> bool {
+    let (ThingClass::Person(kind), Some(tribe)) = (thing.class, thing.tribe) else {
+        return true;
+    };
+    let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) else {
+        return true;
+    };
+    let reach = person::reach(kind);
+    match person.stage {
+        stage::GOING => {
+            if person.entered {
+                person.entered = false;
+                motion.held = false;
+                motion.speed = world.rules.roll_speed(kind, &mut world.random);
+                go_to(thing, place);
+            }
+            if within(thing.pos, place, AT_THE_PLACE)
+                && let Some(person) = thing.person.as_mut()
+            {
+                person.stage = stage::GATHERING;
+                person.entered = true;
+            }
+            false
+        }
+        stage::GATHERING => {
+            if person.entered {
+                person.entered = false;
+                motion.velocity = [0; 3];
+                motion.speed = 0;
+                person.countdown = GATHERING;
+            }
+            if person.countdown != 0 {
+                person.countdown -= 1;
+            }
+            // (The original waits on here while she is in water.)
+            if person.countdown == 0 {
+                person.stage = stage::LEVELLING;
+                person.entered = true;
+            }
+            false
+        }
+        stage::LEVELLING => {
+            let there = within(thing.pos, place, reach);
+            if person.entered {
+                person.entered = false;
+                person.countdown = LEVELLING;
+                motion.held = true;
+                let height = lie_of_land(&world.land, place) + RAISED;
+                world.tribes[tribe.index()].lie_of_land = height as i16;
+                if there {
+                    let levelling =
+                        effects::start_levelling(world, tribe, place, level_height(height));
+                    if let (Some(levelling), Some(person)) = (levelling, thing.person.as_mut()) {
+                        person.work = Some(levelling);
+                    }
+                }
+            }
+            let ground = world.land.height_at(thing.pos);
+            let Some(person) = thing.person.as_mut() else {
+                return true;
+            };
+            if !there {
+                person.stage = stage::GOING;
+                person.entered = true;
+                return false;
+            }
+            thing.height = ground;
+            if person.countdown != 0 {
+                person.countdown -= 1;
+            }
+            // She goes on once the levelling is over.
+            let levelling = person
+                .work
+                .and_then(|levelling| world.things.get(levelling));
+            if person.countdown <= 0 && levelling.is_none() {
+                person.stage = stage::RAISING;
+                person.entered = true;
+            }
+            false
+        }
+        stage::RAISING => {
+            let state = &mut world.tribes[tribe.index()];
+            if person.entered {
+                person.entered = false;
+                // (The original marks the cells of the site as the
+                // tribe's here; there is no such mark yet.)
+                state.site = place;
+                state.site_height = level_height(state.lie_of_land as i32);
+                person.countdown = SITE_STONES as i16;
+            }
+            if thing.age & 1 != 0 {
+                return false;
+            }
+            if person.countdown == 0 {
+                motion.held = false;
+                state.site_made = true;
+                return true;
+            }
+            // She turns at once to where the next stone is to stand and
+            // calls it up.
+            let index = (person.countdown - 1) as usize;
+            person.countdown -= 1;
+            let (cx, cz) = state.site.cell();
+            let (dx, dz) = STONE_CELLS[index];
+            let to = WorldPos::cell_center(
+                (cx as i32 + dx).rem_euclid(MAP_SIZE as i32) as usize,
+                (cz as i32 + dz).rem_euclid(MAP_SIZE as i32) as usize,
+            );
+            let (dx, dz) = thing.pos.delta_to(to);
+            let angle = motion::bearing(dx, dz);
+            if let Aim::Facing(_) = motion.aim {
+                motion.aim = Aim::Facing(angle);
+            }
+            motion.heading = angle;
+            thing.angle = if motion.faces_backwards {
+                (angle + FULL_TURN / 2) & (FULL_TURN - 1)
+            } else {
+                angle
+            };
+            let stone = Brings::Stone {
+                index: index as u8,
+                at: to,
+            };
+            shots::call(world, tribe, thing.pos, thing.height, to, stone);
+            false
+        }
+        _ => false,
+    }
+}
 
 /// Raises one of the stones of a tribe's site at a place: what the shot
 /// a shaman calls it up with does where it lands.
