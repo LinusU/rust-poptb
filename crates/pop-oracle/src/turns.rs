@@ -459,6 +459,7 @@ pub fn turns(
     let mut tally: BTreeMap<(u8, u8, u8), Tally> = BTreeMap::new();
     let mut shown = 0;
     let mut lands = (0, 0);
+    let mut tribes = (0, 0);
     let mut before: Option<Row> = None;
     for (turn, line) in lines.enumerate() {
         let row = Row::read(&line?)?;
@@ -559,6 +560,22 @@ pub fn turns(
                 }
             }
         }
+        // So is what is known of the tribes, all of which is changed
+        // only by things that are ported.
+        {
+            let theirs = now.tribes();
+            tribes.0 += 1;
+            tribes.1 += (world.tribes != theirs) as usize;
+            if world.tribes != theirs && shown < show {
+                shown += 1;
+                println!("turn {turn}: the tribes differ afterwards:");
+                for (ours, theirs) in world.tribes.iter().zip(&theirs) {
+                    if ours != theirs {
+                        println!("    ours {ours:?}\n    original {theirs:?}");
+                    }
+                }
+            }
+        }
         // With everything that changes the land ported, ours is the
         // original's at the end of the turn.
         if all_ported || now.land.is_some() {
@@ -593,6 +610,10 @@ pub fn turns(
     println!(
         "the land after a turn: compared on {} turns, different on {}",
         lands.0, lands.1
+    );
+    println!(
+        "the tribes after a turn: compared on {} turns, different on {}",
+        tribes.0, tribes.1
     );
     Ok(())
 }
