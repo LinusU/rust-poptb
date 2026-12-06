@@ -23,7 +23,7 @@ pub use thing::{
     Aim, BuildingKind, Errand, Motion, PersonKind, SceneryKind, Thing, ThingClass, ThingId, Tribe,
     VehicleKind,
 };
-pub use things::Things;
+pub use things::{Pools, Things};
 
 /// Cells along one side of the world.
 pub const MAP_SIZE: usize = 128;

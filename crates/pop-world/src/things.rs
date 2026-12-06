@@ -51,6 +51,21 @@ pub struct Things {
     leaving: Vec<(u16, u8)>,
 }
 
+/// The table's book-keeping, for putting a table together as it was at
+/// some moment of a game (see [`Things::restored`]).
+#[derive(Debug, Clone, Default)]
+pub struct Pools {
+    /// Free slots of each pool, the next to be given out first. Slots
+    /// left out are taken to follow, from the highest down.
+    pub free_high: Vec<u16>,
+    pub free_low: Vec<u16>,
+    /// Slots whose things are gone and the turns each has left to wait,
+    /// the latest to go first.
+    pub leaving: Vec<(u16, u8)>,
+    pub made: [u8; TYPES],
+    pub trees: u8,
+}
+
 impl Default for Things {
     fn default() -> Self {
         Self::new()
@@ -69,6 +84,48 @@ impl Things {
             cells: vec![Vec::new(); MAP_SIZE * MAP_SIZE],
             leaving: Vec::new(),
         }
+    }
+
+    /// A table as it was at some moment: the things with the slots they
+    /// had, in the order they take their turns (the newest first), the
+    /// things of each cell that has any (the last to come first), and the
+    /// book-keeping.
+    pub fn restored(
+        things: Vec<Thing>,
+        turn_order: &[ThingId],
+        cells: &[Vec<ThingId>],
+        pools: Pools,
+    ) -> Self {
+        let mut table = Self::new();
+        for thing in things {
+            let slot = thing.id.0 as usize;
+            table.slots[slot] = Some(thing);
+        }
+        table.in_use = turn_order.iter().rev().map(|id| id.0 as u16).collect();
+        for cell in cells {
+            let Some(first) = cell.first().and_then(|&id| table.get(id)) else {
+                continue;
+            };
+            let at = cell_of(first.pos);
+            table.cells[at] = cell.iter().rev().map(|id| id.0 as u16).collect();
+        }
+        let taken = |table: &Self, slot: u16| {
+            table.slots[slot as usize].is_some()
+                || pools.leaving.iter().any(|&(leaving, _)| leaving == slot)
+        };
+        let pool = |table: &Self, slots: std::ops::Range<u16>, next: &[u16]| -> Vec<u16> {
+            let mut free: Vec<u16> = slots
+                .filter(|&slot| !taken(table, slot) && !next.contains(&slot))
+                .collect();
+            free.extend(next.iter().rev());
+            free
+        };
+        table.free_low = pool(&table, 1..LOW_POOL, &pools.free_low);
+        table.free_high = pool(&table, LOW_POOL..HIGH_POOL_END, &pools.free_high);
+        table.leaving = pools.leaving.iter().rev().copied().collect();
+        table.made = pools.made;
+        table.trees = pools.trees;
+        table
     }
 
     /// Makes a thing, in the slot the original would give it. `None` if

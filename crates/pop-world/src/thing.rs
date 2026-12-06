@@ -1,6 +1,6 @@
 //! Things: every object placed in the world.
 
-use pop_assets::level::{Thing as RawThing, ThingKind};
+use pop_assets::level::Thing as RawThing;
 
 use crate::WorldPos;
 
@@ -100,6 +100,59 @@ pub enum ThingClass {
 }
 
 impl ThingClass {
+    /// What the original's type and model numbers stand for. `None` for
+    /// types that carry no meaning we understand at all. (Which model a
+    /// decoration shows is not in these numbers.)
+    pub fn from_numbers(kind: u8, model: u8) -> Option<Self> {
+        Some(match kind {
+            1 => Self::Person(match model {
+                1 => PersonKind::Wild,
+                2 => PersonKind::Brave,
+                3 => PersonKind::Warrior,
+                4 => PersonKind::Preacher,
+                5 => PersonKind::Spy,
+                6 => PersonKind::Firewarrior,
+                7 => PersonKind::Shaman,
+                8 => PersonKind::AngelOfDeath,
+                _ => return None,
+            }),
+            2 => Self::Building(match model {
+                1 => BuildingKind::SmallHut,
+                2 => BuildingKind::MediumHut,
+                3 => BuildingKind::LargeHut,
+                4 => BuildingKind::GuardTower,
+                5 => BuildingKind::Temple,
+                6 => BuildingKind::SpyTrainer,
+                7 => BuildingKind::WarriorTrainer,
+                8 => BuildingKind::FirewarriorTrainer,
+                13 | 14 => BuildingKind::BoatHut,
+                15 | 16 => BuildingKind::BalloonHut,
+                18 => BuildingKind::VaultOfKnowledge,
+                19 => BuildingKind::Prison,
+                _ => return None,
+            }),
+            3 => Self::Creature(model),
+            4 => Self::Vehicle(match model {
+                1 | 2 => VehicleKind::Boat,
+                _ => VehicleKind::Balloon,
+            }),
+            5 => Self::Scenery(match model {
+                m @ 1..=6 => SceneryKind::Tree(m - 1),
+                m @ 7..=8 => SceneryKind::Plant(m - 7),
+                9 => SceneryKind::StoneHead,
+                10 => SceneryKind::Fire,
+                11 => SceneryKind::WoodPile,
+                12 => SceneryKind::ReincarnationPillar,
+                13 => SceneryKind::Rock,
+                14 => SceneryKind::Portal,
+                18 | 19 => SceneryKind::Decoration(0),
+                m => SceneryKind::Other(m),
+            }),
+            6 | 7 | 8 | 11 => Self::Marker(kind, model),
+            _ => return None,
+        })
+    }
+
     /// The original's number for the type of thing this is.
     pub fn type_number(self) -> u8 {
         match self {
@@ -199,7 +252,7 @@ pub enum Errand {
     Settling(WorldPos),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Thing {
     pub id: ThingId,
     pub class: ThingClass,
@@ -228,55 +281,11 @@ impl Thing {
     /// Converts a thing as stored in a level file. Returns `None` for kinds
     /// that carry no meaning we understand at all.
     pub fn from_level(raw: &RawThing, id: ThingId) -> Option<Self> {
-        let class = match raw.kind {
-            ThingKind::Person => ThingClass::Person(match raw.model {
-                1 => PersonKind::Wild,
-                2 => PersonKind::Brave,
-                3 => PersonKind::Warrior,
-                4 => PersonKind::Preacher,
-                5 => PersonKind::Spy,
-                6 => PersonKind::Firewarrior,
-                7 => PersonKind::Shaman,
-                8 => PersonKind::AngelOfDeath,
-                _ => return None,
-            }),
-            ThingKind::Building => ThingClass::Building(match raw.model {
-                1 => BuildingKind::SmallHut,
-                2 => BuildingKind::MediumHut,
-                3 => BuildingKind::LargeHut,
-                4 => BuildingKind::GuardTower,
-                5 => BuildingKind::Temple,
-                6 => BuildingKind::SpyTrainer,
-                7 => BuildingKind::WarriorTrainer,
-                8 => BuildingKind::FirewarriorTrainer,
-                13 | 14 => BuildingKind::BoatHut,
-                15 | 16 => BuildingKind::BalloonHut,
-                18 => BuildingKind::VaultOfKnowledge,
-                19 => BuildingKind::Prison,
-                _ => return None,
-            }),
-            ThingKind::Scenery => ThingClass::Scenery(match raw.model {
-                m @ 1..=6 => SceneryKind::Tree(m - 1),
-                m @ 7..=8 => SceneryKind::Plant(m - 7),
-                9 => SceneryKind::StoneHead,
-                10 => SceneryKind::Fire,
-                11 => SceneryKind::WoodPile,
-                12 => SceneryKind::ReincarnationPillar,
-                13 => SceneryKind::Rock,
-                14 => SceneryKind::Portal,
-                18 | 19 => SceneryKind::Decoration(raw.decoration_model().unwrap_or(0)),
-                m => SceneryKind::Other(m),
-            }),
-            ThingKind::Vehicle => ThingClass::Vehicle(match raw.model {
-                1 | 2 => VehicleKind::Boat,
-                _ => VehicleKind::Balloon,
-            }),
-            ThingKind::Creature => ThingClass::Creature(raw.model),
-            ThingKind::General => ThingClass::Marker(6, raw.model),
-            ThingKind::Effect => ThingClass::Marker(7, raw.model),
-            ThingKind::Shot => ThingClass::Marker(8, raw.model),
-            ThingKind::Spell => ThingClass::Marker(11, raw.model),
-            ThingKind::Shape | ThingKind::Internal | ThingKind::Unknown(_) => return None,
+        let class = match ThingClass::from_numbers(u8::from(raw.kind), raw.model)? {
+            ThingClass::Scenery(SceneryKind::Decoration(_)) => {
+                ThingClass::Scenery(SceneryKind::Decoration(raw.decoration_model().unwrap_or(0)))
+            }
+            class => class,
         };
         Some(Self {
             id,
