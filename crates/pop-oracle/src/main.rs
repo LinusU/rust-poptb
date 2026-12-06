@@ -32,6 +32,7 @@ mod layout;
 mod play;
 mod steps;
 mod tables;
+mod turns;
 
 use std::collections::HashMap;
 use std::io::Write;
@@ -156,6 +157,13 @@ fn main() -> AnyResult<()> {
                 .ok_or("steps needs --recording")?;
             steps::steps(&game, recording, options.show)
         }
+        "turns" => {
+            let recording = options
+                .recording
+                .as_deref()
+                .ok_or("turns needs --recording")?;
+            turns::turns(&game, recording, options.show, options.slot)
+        }
         "tables" => tables::tables(&options.game),
         "play" => {
             let recording = options
@@ -174,6 +182,7 @@ fn main() -> AnyResult<()> {
             );
             eprintln!("       pop-oracle check [--level N]");
             eprintln!("       pop-oracle steps --recording FILE [--show N]");
+            eprintln!("       pop-oracle turns --recording FILE [--show N] [--slot N]");
             eprintln!("       pop-oracle tables");
             eprintln!("       pop-oracle play --recording FILE [--commands FILE] [--slot N]");
             std::process::exit(2);

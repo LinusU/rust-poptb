@@ -1,0 +1,444 @@
+//! Checks what each thing does in a turn against a recording.
+//!
+//! A recording holds every thing before each turn, and for each turn the
+//! things that took theirs, in order, with the random seed each began
+//! from. So one thing's turn can be played on its own: put our world
+//! together as the original's was, give the thing its turn with that
+//! seed, and compare the thing with the next row and the seed with the
+//! one the next thing began from. Every thing on every turn is a case,
+//! and a case does not depend on our getting anything else right.
+//!
+//! The things are compared when the whole turn has been played, since a
+//! thing may be moved by another that comes after it. So a mistake of
+//! ours can show on other things of the same turn, but no further.
+
+use std::collections::{BTreeMap, HashMap};
+use std::io::{BufRead, BufReader};
+use std::path::Path;
+
+use pop_assets::GameDir;
+use pop_assets::level::Level;
+use pop_world::thing::effect;
+use pop_world::{
+    Aim, BuildingShapes, Effect, Land, Motion, Pools, Thing, ThingClass, ThingId, Things, Tribe,
+    TribeState, World, WorldPos,
+};
+use serde_json::Value;
+
+use crate::drydock::decode_hex;
+use crate::{AnyResult, layout};
+
+/// The flags of a person at `0x0c`.
+mod flag {
+    pub const FACING_HELD: u32 = 0x20;
+    /// The aim is a direction, not a place.
+    pub const AIM_IS_FACING: u32 = 0x80;
+    pub const SLOWS_TO_STOP: u32 = 0x200;
+    pub const GOING_ROUND: u32 = 0x800;
+    pub const RE_AIM: u32 = 0x1000;
+    pub const FACES_BACKWARDS: u32 = 0x8000;
+    pub const TURNS_AT_ONCE: u32 = 0x20_0000;
+}
+
+/// A thing's record as recorded.
+struct Raw<'a>(&'a [u8]);
+
+impl Raw<'_> {
+    fn u16_at(&self, offset: usize) -> u16 {
+        u16::from_le_bytes([self.0[offset], self.0[offset + 1]])
+    }
+
+    fn i16_at(&self, offset: usize) -> i16 {
+        self.u16_at(offset) as i16
+    }
+
+    fn u32_at(&self, offset: usize) -> u32 {
+        u32::from_le_bytes(self.0[offset..offset + 4].try_into().unwrap())
+    }
+
+    /// The thing a slot number in the record stands for.
+    fn id_at(&self, offset: usize) -> Option<ThingId> {
+        Some(self.u16_at(offset))
+            .filter(|&slot| slot != 0)
+            .map(|slot| ThingId(slot as u32))
+    }
+
+    /// The slot of the thing a pointer in the record points to.
+    fn pointer_at(&self, offset: usize) -> Option<ThingId> {
+        let pointer = self.u32_at(offset);
+        (pointer != 0).then(|| ThingId((pointer - layout::THINGS) / layout::THING_SIZE as u32))
+    }
+
+    fn state(&self) -> u8 {
+        self.0[0x2c]
+    }
+
+    /// The thing as our simulation holds it.
+    fn thing(&self, slot: u32) -> Option<Thing> {
+        let (kind, model) = (self.0[0x2a], self.0[0x2b]);
+        let class = ThingClass::from_numbers(kind, model)?;
+        let flags = self.u32_at(0x0c);
+        let has = |flag: u32| flags & flag != 0;
+        let pos = WorldPos::new(self.u16_at(0x3d), self.u16_at(0x3f));
+        let motion = matches!(class, ThingClass::Person(_)).then(|| Motion {
+            heading: self.u16_at(0x5d) as i32,
+            speed: self.i16_at(0x5f) as i32,
+            velocity: [
+                self.i16_at(0x49) as i32,
+                self.i16_at(0x4b) as i32,
+                self.i16_at(0x4d) as i32,
+            ],
+            aim: if has(flag::AIM_IS_FACING) {
+                Aim::Facing(self.u16_at(0x57) as i32)
+            } else {
+                Aim::Point(WorldPos::new(self.u16_at(0x57), self.u16_at(0x59)))
+            },
+            then: None,
+            re_aim: has(flag::RE_AIM),
+            slows_to_stop: has(flag::SLOWS_TO_STOP),
+            turns_at_once: has(flag::TURNS_AT_ONCE),
+            facing_held: has(flag::FACING_HELD),
+            faces_backwards: has(flag::FACES_BACKWARDS),
+            walked: self.0[0x65],
+            going_round: has(flag::GOING_ROUND),
+            detour: self.i16_at(0x61) as i32,
+            blocked: self.0[0x66],
+            lost_footing: false,
+        });
+        let effect = match (kind, model) {
+            (7, effect::LEVELLING) => Some(Effect::Levelling {
+                turns: self.0[0x2d],
+                reach: self.i16_at(0x72),
+                orbit: self.i16_at(0x74),
+                sparks: self.id_at(0x6e),
+            }),
+            (7, effect::SPARK) => Some(Effect::Spark {
+                bearing: self.u16_at(0x57) as i32,
+                next: self.id_at(0x6e),
+            }),
+            (7, effect::TRAIL) => Some(Effect::Trail {
+                life: self.i16_at(0x6c),
+                bearing: self.u16_at(0x57) as i32,
+            }),
+            _ => None,
+        };
+        Some(Thing {
+            id: ThingId(slot),
+            class,
+            tribe: Tribe::from_owner(self.0[0x2f] as i8),
+            pos,
+            height: self.i16_at(0x41),
+            angle: self.u16_at(0x26) as i32,
+            look: 0,
+            dormant: self.state() == 0,
+            age: self.0[0x2e],
+            motion,
+            selected: false,
+            errand: pop_world::Errand::None,
+            effect,
+        })
+    }
+}
+
+/// One row of a recording.
+struct Row {
+    things: BTreeMap<u32, Vec<u8>>,
+    turns_taken: Vec<(u32, u32)>,
+    tribes: Vec<Vec<u8>>,
+    pools: Pools,
+    land: Option<Land>,
+}
+
+impl Row {
+    fn read(line: &str) -> AnyResult<Self> {
+        let row: Value = serde_json::from_str(line)?;
+        let numbers = |value: &Value| -> Vec<u64> {
+            value
+                .as_array()
+                .map(|list| list.iter().filter_map(Value::as_u64).collect())
+                .unwrap_or_default()
+        };
+        let mut things = BTreeMap::new();
+        for thing in row["things"].as_array().into_iter().flatten() {
+            let slot = thing["slot"].as_u64().ok_or("thing without a slot")? as u32;
+            things.insert(slot, decode_hex(thing["raw"].as_str().unwrap_or(""))?);
+        }
+        let turns_taken = row["turns_taken"]
+            .as_array()
+            .ok_or("the recording is from before turns were recorded; record it again")?
+            .iter()
+            .map(|entry| {
+                let entry = numbers(entry);
+                (entry[0] as u32, entry[1] as u32)
+            })
+            .collect();
+        let tribes = row["tribes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|tribe| decode_hex(tribe.as_str().unwrap_or("")))
+            .collect::<Result<_, _>>()?;
+        let slots = |value: &Value| numbers(value).into_iter().map(|slot| slot as u16).collect();
+        let pools = &row["pools"];
+        let mut made = [0; 12];
+        for (count, value) in made.iter_mut().zip(numbers(&pools["made"])) {
+            *count = value as u8;
+        }
+        let pools = Pools {
+            free_high: slots(&pools["free_high"]),
+            free_low: slots(&pools["free_low"]),
+            leaving: pools["leaving"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|entry| {
+                    let entry = numbers(entry);
+                    (entry[0] as u16, entry[1] as u8)
+                })
+                .collect(),
+            made,
+            trees: pools["trees"].as_u64().unwrap_or(0) as u8,
+        };
+        let land = match (
+            row["land"]["heights"].as_str(),
+            row["land"]["folds"].as_str(),
+        ) {
+            (Some(heights), Some(folds)) => {
+                let heights = decode_hex(heights)?
+                    .chunks_exact(2)
+                    .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+                    .collect();
+                let folds = decode_hex(folds)?.iter().map(|&fold| fold != 0).collect();
+                Some(Land::from_parts(heights, folds))
+            }
+            _ => None,
+        };
+        Ok(Self {
+            things,
+            turns_taken,
+            tribes,
+            pools,
+            land,
+        })
+    }
+
+    fn thing(&self, slot: u32) -> Option<Thing> {
+        Raw(self.things.get(&slot)?).thing(slot)
+    }
+
+    /// Our table of things as the original's was at this row.
+    fn table(&self) -> Things {
+        let things: Vec<Thing> = self
+            .things
+            .keys()
+            .filter_map(|&slot| self.thing(slot))
+            .collect();
+        let known: HashMap<ThingId, &Thing> =
+            things.iter().map(|thing| (thing.id, thing)).collect();
+        // The original's list of things in use, from the thing nothing
+        // points to on through the pointer each has to the next.
+        let next_in_use: HashMap<ThingId, Option<ThingId>> = self
+            .things
+            .iter()
+            .filter(|&(&slot, _)| slot < 1840)
+            .map(|(&slot, raw)| (ThingId(slot), Raw(raw).pointer_at(4)))
+            .collect();
+        let mut turn_order = Vec::new();
+        let mut at = next_in_use
+            .keys()
+            .copied()
+            .find(|id| !next_in_use.values().any(|next| *next == Some(*id)));
+        while let Some(id) = at {
+            if known.contains_key(&id) {
+                turn_order.push(id);
+            }
+            at = next_in_use.get(&id).copied().flatten();
+        }
+        // And of the things in each cell, from the one with none before
+        // it.
+        let mut cells = Vec::new();
+        for (&slot, raw) in &self.things {
+            let raw = Raw(raw);
+            if raw.u16_at(0x22) != 0 || raw.state() == 0 || !known.contains_key(&ThingId(slot)) {
+                continue;
+            }
+            let mut cell = vec![ThingId(slot)];
+            let mut next = raw.id_at(0x20);
+            while let Some(id) = next {
+                cell.push(id);
+                next = self.things.get(&id.0).and_then(|raw| Raw(raw).id_at(0x20));
+            }
+            cell.retain(|id| known.contains_key(id));
+            cells.push(cell);
+        }
+        Things::restored(things, &turn_order, &cells, self.pools.clone())
+    }
+
+    fn tribes(&self) -> [TribeState; 4] {
+        let mut tribes = [TribeState::default(); 4];
+        for (state, raw) in tribes.iter_mut().zip(&self.tribes) {
+            let raw = Raw(raw);
+            state.levelling = raw.u32_at(0x93d) & 1 != 0;
+            state.site_height = raw.i16_at(0x915);
+        }
+        tribes
+    }
+}
+
+/// The lines of two things' descriptions that are not the same.
+fn differences(ours: &Thing, theirs: &Thing) -> Vec<String> {
+    let (ours, theirs) = (format!("{ours:#?}"), format!("{theirs:#?}"));
+    ours.lines()
+        .zip(theirs.lines())
+        .filter(|(ours, theirs)| ours != theirs)
+        .map(|(ours, theirs)| format!("ours {} | original {}", ours.trim(), theirs.trim()))
+        .collect()
+}
+
+/// In place of a state, for the things made during a turn.
+const MADE: u8 = 255;
+
+#[derive(Default)]
+struct Tally {
+    same: usize,
+    differ: usize,
+    seed_differs: usize,
+}
+
+pub fn turns(game: &GameDir, recording: &Path, show: usize, only: Option<u32>) -> AnyResult<()> {
+    let mut lines = BufReader::new(std::fs::File::open(recording)?).lines();
+    let header: Value = serde_json::from_str(&lines.next().ok_or("empty recording")??)?;
+    let number = u16::try_from(
+        header["level"]
+            .as_u64()
+            .ok_or("recording without a level")?,
+    )?;
+    let level = Level::load(game, number)?;
+    let mut world = World::from_level(&level, &BuildingShapes::load(game)?);
+    let mut land = world.land.clone();
+
+    // By the thing's type, model and state before its turn.
+    let mut tally: BTreeMap<(u8, u8, u8), Tally> = BTreeMap::new();
+    let mut shown = 0;
+    let mut lands = (0, 0);
+    let mut before: Option<Row> = None;
+    for (turn, line) in lines.enumerate() {
+        let row = Row::read(&line?)?;
+        let Some(was) = before.replace(row) else {
+            continue;
+        };
+        let turn = turn - 1;
+        let now = before.as_ref().expect("just put there");
+        if let Some(recorded) = &was.land {
+            land = recorded.clone();
+        }
+        world.land = land.clone();
+        world.things = was.table();
+        world.tribes = was.tribes();
+        world.tick = turn as u64;
+
+        let mut all_ported = true;
+        let made_before: Vec<ThingId> = world.things().map(|thing| thing.id).collect();
+        let mut took_turn = Vec::new();
+        for (index, &(slot, seed)) in was.turns_taken.iter().enumerate() {
+            let id = ThingId(slot);
+            let Some(raw) = was.things.get(&slot) else {
+                // Only for show.
+                continue;
+            };
+            let key = (raw[0x2a], raw[0x2b], raw[0x2c]);
+            let Some(thing) = world.things.get(id) else {
+                all_ported = false;
+                continue;
+            };
+            let ported = thing.motion.is_some() || thing.effect.is_some();
+            all_ported &= ported;
+            if !ported {
+                continue;
+            }
+            world.random.seed = seed;
+            pop_sim::take_turn(&mut world, id);
+            let seed_after = was.turns_taken.get(index + 1).map(|&(_, seed)| seed);
+            let seed_same = seed_after.is_none_or(|seed| seed == world.random.seed);
+            tally.entry(key).or_default().seed_differs += !seed_same as usize;
+            took_turn.push((id, key));
+        }
+        // A thing is compared once the turn is over, since those after it
+        // may have moved it. So are the things ours made.
+        let made = world
+            .things()
+            .map(|thing| thing.id)
+            .filter(|id| !made_before.contains(id))
+            .map(|id| {
+                let thing = world.things.get(id).expect("just listed");
+                let model = match thing.class {
+                    ThingClass::Marker(_, model) => model,
+                    _ => 0,
+                };
+                (id, (thing.class.type_number(), model, MADE))
+            });
+        let compared: Vec<_> = took_turn.iter().copied().chain(made).collect();
+        for (id, key) in compared {
+            let theirs = now.thing(id.0);
+            let ours = world.things.get(id).cloned();
+            let entry = tally.entry(key).or_default();
+            if ours == theirs {
+                entry.same += 1;
+                continue;
+            }
+            entry.differ += 1;
+            if shown < show && only.is_none_or(|only| only == id.0) {
+                shown += 1;
+                println!(
+                    "turn {turn} slot {} (type {} model {} state {}):",
+                    id.0, key.0, key.1, key.2
+                );
+                match (&ours, &theirs) {
+                    (Some(ours), Some(theirs)) => {
+                        for line in differences(ours, theirs) {
+                            println!("    {line}");
+                        }
+                    }
+                    (None, Some(_)) => println!("    gone in ours only"),
+                    (Some(_), None) => println!("    gone in the original only"),
+                    (None, None) => {}
+                }
+            }
+        }
+        // With everything that changes the land ported, ours is the
+        // original's at the end of the turn.
+        if all_ported || now.land.is_some() {
+            let theirs = now.land.as_ref().unwrap_or(&land);
+            let apart = (0..128 * 128)
+                .filter(|&at| {
+                    let (x, z) = (at % 128, at / 128);
+                    world.land.height(x, z) != theirs.height(x, z)
+                })
+                .count();
+            lands.0 += 1;
+            lands.1 += (apart != 0) as usize;
+            if apart != 0 && shown < show {
+                shown += 1;
+                println!("turn {turn}: the land differs at {apart} points afterwards");
+            }
+        }
+    }
+
+    println!("each thing's turn, by its type, model and the state it was in:");
+    for ((kind, model, state), tally) in &tally {
+        let state = if *state == MADE {
+            "made in the turn".to_string()
+        } else {
+            format!("state {state:2}")
+        };
+        println!(
+            "  type {kind:2} model {model:3} {state:16}  same {:6}  differ {:6}  seed differs after {:6}",
+            tally.same, tally.differ, tally.seed_differs
+        );
+    }
+    println!(
+        "the land after a turn: compared on {} turns, different on {}",
+        lands.0, lands.1
+    );
+    Ok(())
+}
