@@ -1,0 +1,4 @@
+target/
+gamedata/
+.DS_Store
+assets/textures/terrain/source/

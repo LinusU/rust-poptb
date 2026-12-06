@@ -1,0 +1,34 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+default-members = ["crates/poptb"]
+
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+license = "MIT"
+
+[workspace.dependencies]
+pop-assets = { path = "crates/pop-assets" }
+pop-world = { path = "crates/pop-world" }
+pop-sim = { path = "crates/pop-sim" }
+pop-render = { path = "crates/pop-render" }
+bevy = "0.20"
+thiserror = "2"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+
+# Dependencies (Bevy above all) are always optimised: debug builds of the
+# renderer are unusably slow otherwise.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+debug = "line-tables-only"
+
+# Builds dense fields and mip chains on the CPU at start-up.
+[profile.dev.package.pop-render]
+opt-level = 3
