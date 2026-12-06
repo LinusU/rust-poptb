@@ -1,0 +1,9 @@
+[package]
+name = "pop-sim"
+description = "Deterministic fixed-tick simulation of the world"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+pop-world.workspace = true
