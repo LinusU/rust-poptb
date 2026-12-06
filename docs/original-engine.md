@@ -28,7 +28,10 @@ deterministic: the same level gives the same seed and the same turns.
 
 `record` writes JSON lines: a header, then for each turn the turn number,
 the random seed, the tribes' records, the orders in use and every thing in
-use (decoded common fields plus the whole record as hex).
+use (decoded common fields plus the whole record as hex). `turns_taken`
+lists what the turn that starts from the row then did: each thing that
+took its turn, in order, with the seed as it was when that began. With it
+one thing's turn can be played on its own and compared.
 
 A scenario is a level plus orders. `--dat` and `--hdr` run any pair of level
 files; `Level::to_dat` and `LevelHeader::to_hdr` in `pop-assets` write them

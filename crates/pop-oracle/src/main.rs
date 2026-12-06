@@ -185,6 +185,9 @@ fn main() -> AnyResult<()> {
 struct Session {
     drydock: Drydock,
     turn: u32,
+    /// The things that took their turn in the turn last run, in order:
+    /// the slot, and the seed as it was when the thing's turn began.
+    turns_taken: Vec<(u32, u32)>,
 }
 
 impl Session {
@@ -243,13 +246,19 @@ impl Session {
         if turn != 0 {
             return Err(format!("expected to stop before turn 0, got turn {turn}").into());
         }
-        Ok(Self { drydock, turn })
+        drydock.call("breakpoint.add", json!({"addr": layout::THING_TURN}))?;
+        Ok(Self {
+            drydock,
+            turn,
+            turns_taken: Vec::new(),
+        })
     }
 
     /// Runs until the next turn is about to start, giving `commands` to
     /// the turn that runs meanwhile.
     fn next_turn(&mut self, commands: &[&Command]) -> AnyResult<()> {
         let mut pending = !commands.is_empty();
+        self.turns_taken.clear();
         if pending {
             self.drydock
                 .call("breakpoint.add", json!({"addr": layout::AFTER_EXCHANGE}))?;
@@ -272,6 +281,13 @@ impl Session {
                         self.drydock
                             .call("breakpoint.remove", json!({"addr": layout::AFTER_EXCHANGE}))?;
                     }
+                    continue;
+                }
+                Stop::Breakpoint(layout::THING_TURN) => {
+                    let thing = self.drydock.register("esi")?;
+                    let slot = (thing - layout::THINGS) / layout::THING_SIZE as u32;
+                    let seed = self.seed()?;
+                    self.turns_taken.push((slot, seed));
                     continue;
                 }
                 Stop::Breakpoint(_) => {}
@@ -398,9 +414,16 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
             row["land"] = json!({"heights": encode_hex(&land.0), "folds": encode_hex(&land.1)});
             land_before = Some(land);
         }
-        writeln!(out, "{row}")?;
         let now: Vec<&Command> = commands.iter().filter(|c| c.turn == session.turn).collect();
         session.next_turn(&now)?;
+        // What the turn that starts from this row then did.
+        let taken: Vec<[u32; 2]> = session
+            .turns_taken
+            .iter()
+            .map(|&(slot, seed)| [slot, seed])
+            .collect();
+        row["turns_taken"] = json!(taken);
+        writeln!(out, "{row}")?;
     }
     Ok(())
 }

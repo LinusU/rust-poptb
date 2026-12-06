@@ -14,6 +14,9 @@ pub const TURN_LOOP: u32 = 0x4a5946;
 /// Just after that call: `al` says whether the turn will run, and the
 /// packets it will act on are in [`PACKETS`].
 pub const AFTER_EXCHANGE: u32 = 0x4a594b;
+/// In the function that gives one thing its turn, where `esi` has just
+/// been set to the thing.
+pub const THING_TURN: u32 = 0x4ed707;
 /// This turn's command packet of each player, [`PACKET_SIZE`] bytes apiece:
 /// turn (`u32`), two `u32` arguments, the command type, two more bytes.
 pub const PACKETS: u32 = 0x89d18c;
