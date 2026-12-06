@@ -24,8 +24,8 @@ pub use person::{Gait, Order, Person, State};
 pub use random::Random;
 pub use rules::Rules;
 pub use thing::{
-    Aim, BuildingKind, Effect, Motion, PersonKind, SceneryKind, Thing, ThingClass, ThingId, Tribe,
-    VehicleKind,
+    Aim, BuildingKind, Effect, Motion, PersonKind, SceneryKind, Stone, Thing, ThingClass, ThingId,
+    Tribe, VehicleKind,
 };
 pub use things::{Pools, Things};
 
@@ -109,9 +109,18 @@ pub struct LevelInfo {
 pub struct TribeState {
     /// The land is being levelled for its reincarnation site.
     pub levelling: bool,
-    /// The height its reincarnation site stands at, once that is settled.
+    /// Where its reincarnation site is: to begin with, where its shaman
+    /// starts.
+    pub site: WorldPos,
+    /// The height its reincarnation site stands at: the ground's to begin
+    /// with, then what the land there is levelled to.
     pub site_height: i16,
+    /// The stones standing round the site.
+    pub stones: [Option<ThingId>; SITE_STONES],
 }
+
+/// How many stones stand round a reincarnation site.
+pub const SITE_STONES: usize = 8;
 
 /// The whole mutable state of a game in progress.
 #[derive(Debug, Clone)]
@@ -300,11 +309,16 @@ impl World {
         // Each shaman is given an order once everything is made, to go
         // to where she stands and make ready her tribe's reincarnation
         // site, and draws the speed to go about it at.
+        let mut tribes = [TribeState::default(); 4];
         for shaman in shamans {
             let speed = rules.roll_speed(PersonKind::Shaman, &mut random);
             let Some(thing) = things.get_mut(shaman) else {
                 continue;
             };
+            if let Some(tribe) = thing.tribe {
+                tribes[tribe.index()].site = thing.pos;
+                tribes[tribe.index()].site_height = thing.height;
+            }
             if let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) {
                 person.came_from = person.state;
                 person.order = Some(Order::MakeSite(thing.pos));
@@ -336,7 +350,7 @@ impl World {
             land,
             things,
             rules,
-            tribes: [TribeState::default(); 4],
+            tribes,
             tick: 0,
             random,
         }

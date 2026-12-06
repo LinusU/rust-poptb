@@ -116,6 +116,7 @@ impl Recorded {
             age: self.raw[0x2e],
             selected: false,
             effect: None,
+            stone: None,
             person: None,
             motion: Some(Motion {
                 heading: self.u16_at(0x5d) as i32,

@@ -415,12 +415,14 @@ fn shake(world: &mut World, x: i32, z: i32) {
         );
         let there: Vec<ThingId> = world.things.in_cell(cx, cz).collect();
         for id in there {
-            if let Some(motion) = world
-                .things
-                .get_mut(id)
-                .and_then(|thing| thing.motion.as_mut())
-            {
+            let Some(thing) = world.things.get_mut(id) else {
+                continue;
+            };
+            if let Some(motion) = thing.motion.as_mut() {
                 motion.shaken = true;
+            }
+            if let Some(stone) = thing.stone.as_mut() {
+                stone.shaken = true;
             }
         }
     }

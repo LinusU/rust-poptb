@@ -181,6 +181,7 @@ impl Things {
             person: None,
             selected: false,
             effect: None,
+            stone: None,
         });
         self.slots[slot as usize].as_mut()
     }

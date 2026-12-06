@@ -23,8 +23,8 @@ use pop_assets::level::Level;
 use pop_assets::{Constants, GameDir};
 use pop_world::thing::effect;
 use pop_world::{
-    Aim, BuildingShapes, Effect, Land, Motion, Order, Person, Pools, Rules, State, Thing,
-    ThingClass, ThingId, Things, Tribe, TribeState, World, WorldPos,
+    Aim, BuildingShapes, Effect, Land, Motion, Order, Person, Pools, Rules, SceneryKind, State,
+    Stone, Thing, ThingClass, ThingId, Things, Tribe, TribeState, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -205,6 +205,16 @@ impl Raw<'_> {
             }),
             _ => None,
         };
+        // One that is sinking is not known to the simulation.
+        let stone = (class == ThingClass::Scenery(SceneryKind::ReincarnationPillar)
+            && self.0[0x2d] < 2)
+            .then(|| Stone {
+                rising: self.0[0x2d] == 1,
+                entered: has(flag::ENTERED),
+                countdown: self.i16_at(0x86),
+                buried: self.i16_at(0x6c),
+                shaken: has(flag::SHAKEN),
+            });
         Some(Thing {
             id: ThingId(slot),
             class,
@@ -220,6 +230,7 @@ impl Raw<'_> {
             // Picked by its player to take orders.
             selected: person.is_some() && self.0[0x7a] & 0x80 != 0,
             effect,
+            stone,
         })
     }
 }
@@ -374,7 +385,11 @@ impl Row {
         for (state, raw) in tribes.iter_mut().zip(&self.tribes) {
             let raw = Raw(raw);
             state.levelling = raw.u32_at(0x93d) & 1 != 0;
+            state.site = WorldPos::new(raw.u16_at(0x911), raw.u16_at(0x913));
             state.site_height = raw.i16_at(0x915);
+            for (index, stone) in state.stones.iter_mut().enumerate() {
+                *stone = raw.id_at(0xa0d + 2 * index);
+            }
         }
         tribes
     }
@@ -469,7 +484,7 @@ pub fn turns(
                 all_ported = false;
                 continue;
             };
-            let ported = thing.motion.is_some() || thing.effect.is_some();
+            let ported = thing.motion.is_some() || thing.effect.is_some() || thing.stone.is_some();
             all_ported &= ported;
             if !ported {
                 continue;

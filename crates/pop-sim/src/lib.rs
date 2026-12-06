@@ -17,9 +17,10 @@ pub mod followers;
 pub mod motion;
 pub mod people;
 pub mod rings;
+pub mod site;
 pub mod wild;
 
-use pop_world::{Order, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::{Order, SceneryKind, ThingClass, ThingId, Tribe, World, WorldPos};
 
 /// Simulation rate. The original game logic ran at 12 turns per second.
 pub const TICKS_PER_SECOND: u32 = 12;
@@ -116,10 +117,11 @@ pub fn take_turn(world: &mut World, id: ThingId) {
         return;
     }
     thing.age = thing.age.wrapping_add(1);
-    if thing.effect.is_some() {
-        effects::update(world, id);
-    } else {
-        people::update(world, id);
+    match thing.class {
+        ThingClass::Person(_) => people::update(world, id),
+        ThingClass::Marker(7, _) => effects::update(world, id),
+        ThingClass::Scenery(SceneryKind::ReincarnationPillar) => site::stone_turn(world, id),
+        _ => {}
     }
 }
 

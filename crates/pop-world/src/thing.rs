@@ -258,6 +258,7 @@ impl Motion {
 pub mod effect {
     pub const DEBRIS: u8 = 3;
     pub const PUFF: u8 = 4;
+    pub const RAISING: u8 = 7;
     pub const LEVELLING: u8 = 8;
     pub const BURST: u8 = 9;
     pub const DUST: u8 = 51;
@@ -307,6 +308,21 @@ pub enum Effect {
     Passing { life: i16 },
 }
 
+/// What one of the standing stones of a reincarnation site is doing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stone {
+    /// It is still coming out of the ground.
+    pub rising: bool,
+    /// Rising has just begun and has yet to set itself up.
+    pub entered: bool,
+    /// Turns left of rising.
+    pub countdown: i16,
+    /// How much of it is still in the ground, for showing it.
+    pub buried: i16,
+    /// The ground under it has just changed.
+    pub shaken: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Thing {
     pub id: ThingId,
@@ -333,6 +349,8 @@ pub struct Thing {
     pub selected: bool,
     /// What it is in the middle of, for effects.
     pub effect: Option<Effect>,
+    /// How far out of the ground it is, for the stones of a site.
+    pub stone: Option<Stone>,
 }
 
 impl Thing {
@@ -359,6 +377,7 @@ impl Thing {
             person: None,
             selected: false,
             effect: None,
+            stone: None,
         })
     }
 }
