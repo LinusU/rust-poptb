@@ -12,9 +12,14 @@ pub struct GamePlugin;
 impl Plugin for GamePlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(Time::<Fixed>::from_hz(pop_sim::TICKS_PER_SECOND as f64))
+            .init_resource::<Orders>()
             .add_systems(FixedUpdate, run_turn);
     }
 }
+
+/// Orders given since the last turn, to be carried out on the next.
+#[derive(Resource, Default)]
+pub struct Orders(pub Vec<Command>);
 
 /// Orders to give on set turns, as from `--commands`.
 #[derive(Resource, Default)]
@@ -50,19 +55,21 @@ impl Script {
 }
 
 impl Script {
-    /// Plays one turn of a world, giving the orders that are for it.
-    pub fn play_turn(&self, world: &mut pop_world::World) {
+    /// Plays one turn of a world, giving the orders that are for it and
+    /// then any others.
+    pub fn play_turn(&self, world: &mut pop_world::World, others: &mut Vec<Command>) {
         let turn = world.tick;
-        let commands: Vec<Command> = self
+        let mut commands: Vec<Command> = self
             .0
             .iter()
             .filter(|(at, _)| *at == turn)
             .map(|(_, command)| command.clone())
             .collect();
+        commands.append(others);
         pop_sim::step(world, &commands);
     }
 }
 
-fn run_turn(mut world: ResMut<GameWorld>, script: Res<Script>) {
-    script.play_turn(&mut world.0);
+fn run_turn(mut world: ResMut<GameWorld>, script: Res<Script>, mut orders: ResMut<Orders>) {
+    script.play_turn(&mut world.0, &mut orders.0);
 }

@@ -62,7 +62,7 @@ fn main() {
     };
     let mut world = World::from_level(&level, &shapes);
     for _ in 0..args.turns {
-        script.play_turn(&mut world);
+        script.play_turn(&mut world, &mut Vec::new());
     }
 
     let mut app = App::new();
