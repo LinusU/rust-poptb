@@ -43,8 +43,8 @@ was checked.
 | Crate | Role | Depends on |
 | --- | --- | --- |
 | `pop-assets` | Reads the original files. No engine types. | – |
-| `pop-world` | World state: land heights, things, integer torus coordinates. | assets |
-| `pop-sim` | Deterministic fixed-tick step driven by commands, which mirror the original's packets. Groups of walkers take their turns, then every thing in the original's order: people by their state, effects, shots, the stones of a site. | world |
+| `pop-world` | World state: land heights and where one can walk, things, the routes walkers have found, integer torus coordinates. | assets |
+| `pop-sim` | Deterministic fixed-tick step driven by commands, which mirror the original's packets. Groups of walkers take their turns, then every thing in the original's order: people by their state (finding their way by routes), effects, shots, the stones of a site. | world |
 | `pop-render` | Bevy plugin that *observes* a `World` and draws it. | assets, world |
 | `poptb` | The app: CLI, camera, lighting, level switching, the turn loop (`game.rs`, 12 turns a second), orders with the mouse (`orders.rs`). | all |
 | `pop-dump`, `pop-texbake` | Developer tools. | assets |
@@ -183,10 +183,17 @@ Order of work, each step checked against the oracle:
    (levels 5 and 22); "Atlantis set" (level 10); stones of a site that
    are in a level file (the original raises them as it loads).
 4. Things table and movement. Done, each exact against the recordings
-   of `scenarios/walk.jsonl`, `round-stone.jsonl` and
-   `walk-together.jsonl` on map 84:
+   of the five scenarios in `crates/pop-oracle/scenarios` on map 84:
    * the land as the original sets it up (how each cell is folded, exact
-     ground height, the shore, what is too steep);
+     ground height, the shore, and which quarters of cells can be
+     walked on, `Land::footing`, at the two slopes the original keeps a
+     map of);
+   * finding the way (`pop-sim::routes`, the table in
+     `pop-world::Routes`): someone under orders asks for a route, shares
+     one that others walk the same way or has one searched for, walks
+     from place to place of it, and asks again when it ends short or
+     something has been in the way. The table is kept slot for slot as
+     the original's;
    * things kept as the original keeps them (`pop-world::Things`): the
      same slots and ages, turns taken newest first, the slot of a thing
      that is gone held back three turns, each cell's things in the order
@@ -217,15 +224,16 @@ Order of work, each step checked against the oracle:
    the pools new things get their slots from. `turns` puts our world
    together as the original's was before each thing's turn, runs our
    `take_turn` for that one thing with that seed, and at the end of the
-   turn compares every thing, the land and the tribes with the next
-   line; `--commands` gives it the scenario's packets too. The tally it
+   turn compares every thing, the land, the routes and the tribes with
+   the next line; `--commands` gives it the scenario's packets too. The tally it
    prints, by type, model and state, is the list of what is left to
    port. Porting something means: write it in `pop-sim`, teach
    `Raw::thing` in `crates/pop-oracle/src/turns.rs` to read the fields
    it uses out of a recorded thing, and run the tally until "differ" and
-   "seed differs after" are zero for it. On all three recordings they
+   "seed differs after" are zero for it. On all five recordings they
    are zero for everything that takes a turn (the same three commands
-   with the other scenarios' names and 220 and 300 turns):
+   with the other scenarios' names, and the turns that
+   `scenarios/README.md` gives for each):
 
    ```bash
    export DRYDOCK=~/coding/drydock86/target/release/drydock
@@ -235,18 +243,26 @@ Order of work, each step checked against the oracle:
    ```
 
    `play` runs our whole simulation from the level file beside the
-   recording, and it too ends every turn of all three with all 112
-   things in the same place and the same seed. Those scenarios are
-   exhausted; the next things to port need new ones (walking into
-   water, round buildings and up slopes, a new order to people already
-   walking in a group), which is where to start. A scenario can give
-   one packet a turn for each player. (`pop-oracle steps` is the older
-   check of the walking step alone and can go.)
+   recording, and it too ends every turn of all five with every thing
+   in the same place, the same seed and the same routes. Those
+   scenarios are exhausted; the next things to port need new ones
+   (walking into water, round buildings, to somewhere there is no way
+   to), which is where to start. A scenario can give one packet a turn
+   for each player. (`pop-oracle steps` is the older check of the
+   walking step alone and can go. `build-hut.jsonl` is not one of the
+   five: its recording is from before routes were recorded and has to
+   be made again.)
 
-   Left, roughly in this order: the route search (`0x420840`; across
-   open ground a route is just the middle of the last cell, then the
-   place itself; a stone of a site does not stop a walker, a building
-   will); the queue of eight orders; being thrown, drowning; an idle
+   Left of finding the way, none of it met on map 84 yet (see "What is
+   not ported" under "Routes" in `docs/original-engine.md`): a
+   building's cells stopping the search, and a search from inside one;
+   what someone does for whom no way is found (state `0x4d9650`); ways
+   over water; the portal that can be walked through. Where the
+   original wipes a stretch of its gentle map by mistake we do the
+   same, but when that stretch heals is a guess.
+
+   Left besides, roughly in this order: the queue of eight orders;
+   being thrown, drowning; an idle
    follower finding work (only its giving up is ported); reading the
    lengths of the fidgets from the animation file
    (`Rules::fidget` has them for the stock files); trees' and other
