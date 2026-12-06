@@ -43,6 +43,14 @@ pub const ORDERS: u32 = 0x938830;
 pub const ORDER_SIZE: usize = 10;
 pub const ORDER_SLOTS: usize = 800;
 
+/// The land: a record of [`CELL_SIZE`] bytes for each of the 128 x 128
+/// cells, row by row along x. The height of the cell's corner is an `i16`
+/// at 4, and the lowest bit of the flags at 0 says which way the cell is
+/// folded into two triangles.
+pub const CELLS: u32 = 0x8a03e4;
+pub const CELL_SIZE: usize = 16;
+pub const CELL_COUNT: usize = 128 * 128;
+
 /// One record of the things table, with the fields understood so far.
 pub struct Thing<'a> {
     pub slot: usize,

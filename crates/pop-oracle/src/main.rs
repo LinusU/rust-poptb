@@ -265,6 +265,18 @@ impl Session {
             .read(layout::ORDERS, layout::ORDER_SIZE * layout::ORDER_SLOTS)
     }
 
+    /// The height of every grid point (`u16` each) and how every cell is
+    /// folded (a byte each).
+    fn land(&mut self) -> AnyResult<(Vec<u8>, Vec<u8>)> {
+        let cells = self
+            .drydock
+            .read(layout::CELLS, layout::CELL_SIZE * layout::CELL_COUNT)?;
+        let cells = cells.chunks_exact(layout::CELL_SIZE);
+        let heights = cells.clone().flat_map(|cell| [cell[4], cell[5]]).collect();
+        let folds = cells.map(|cell| cell[0] & 1).collect();
+        Ok((heights, folds))
+    }
+
     fn things(&mut self) -> AnyResult<Vec<u8>> {
         self.drydock
             .read(layout::THINGS, layout::THING_SIZE * layout::THING_SLOTS)
@@ -317,6 +329,7 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
         "{}",
         json!({"exe": layout::EXE, "exe_sha256": layout::EXE_SHA256, "level": level, "thing_size": layout::THING_SIZE})
     )?;
+    let mut land_before = None;
     for _ in 0..=options.turns {
         let table = session.things()?;
         let things: Vec<Value> = Thing::in_table(&table)
@@ -341,14 +354,17 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
             .filter(|(_, raw)| raw.iter().any(|&byte| byte != 0))
             .map(|(slot, raw)| json!({"slot": slot, "raw": encode_hex(raw)}))
             .collect();
-        writeln!(
-            out,
-            "{}",
-            json!({
-                "turn": session.turn, "seed": session.seed()?, "tribes": tribes, "orders": orders,
-                "things": things,
-            })
-        )?;
+        let mut row = json!({
+            "turn": session.turn, "seed": session.seed()?, "tribes": tribes, "orders": orders,
+            "things": things,
+        });
+        // The land is big and seldom changes, so it is only written when it has.
+        let land = session.land()?;
+        if land_before.as_ref() != Some(&land) {
+            row["land"] = json!({"heights": encode_hex(&land.0), "folds": encode_hex(&land.1)});
+            land_before = Some(land);
+        }
+        writeln!(out, "{row}")?;
         let now: Vec<&Command> = commands.iter().filter(|c| c.turn == session.turn).collect();
         session.next_turn(&now)?;
     }
