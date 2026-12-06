@@ -5,13 +5,13 @@
 //! has to be exact, down to how each division rounds: where everyone
 //! stands decides everything else that happens in a game.
 //!
-//! Not here yet: being pushed or thrown, falling, swimming, and going
-//! round what is in the way. See "Walking" in `docs/original-engine.md`.
+//! Not here yet: being pushed or thrown, falling, swimming, and buildings
+//! being in the way. See "Walking" in `docs/original-engine.md`.
 
 use std::f64::consts::{PI, TAU};
 use std::sync::LazyLock;
 
-use pop_world::{Aim, Land, PersonKind, Random, Thing, ThingClass, WorldPos};
+use pop_world::{Aim, Land, Motion, PersonKind, Random, Thing, ThingClass, WorldPos};
 
 const FULL_TURN: i32 = pop_world::FULL_TURN;
 const HALF_TURN: i32 = FULL_TURN / 2;
@@ -31,6 +31,16 @@ const BRAKING_RANGE: i32 = 0x438;
 const NEAR_ENOUGH: i32 = 0xe0;
 /// [`Motion::walked`] stops counting here.
 const MOST_WALKED: u8 = 100;
+/// [`Motion::blocked`] stops counting here.
+const MOST_BLOCKED: u8 = 48;
+/// Having walked this long unhindered, being blocked counts as the first
+/// time again.
+const LONG_WALK: u8 = 0x41;
+/// The ways round something are tried this far apart, to either side of
+/// the heading by turns.
+const SIDESTEP: i32 = 0xaa;
+/// How many ways round are tried, at walking pace and again at twice that.
+const SIDESTEPS: i32 = 11;
 
 /// Sine of every angle as 16.16 fixed point, rounded towards zero.
 static SINES: LazyLock<Vec<i32>> = LazyLock::new(|| {
@@ -158,6 +168,51 @@ impl Gait {
     }
 }
 
+/// Whether a person cannot step to a place: it is too steep there, or sea,
+/// or shore that the wild keep off.
+pub fn in_the_way(kind: PersonKind, land: &Land, at: WorldPos) -> bool {
+    let (cx, cz) = ((at.x >> 9) as i32, (at.z >> 9) as i32);
+    let shy_of_shore =
+        kind == PersonKind::Wild && land.is_shore(cx, cz) && !land.is_shallows(cx, cz);
+    shy_of_shore || land.is_too_steep(at) || !land.is_ground(at)
+}
+
+/// Looks for a way round what is in the way: a step at the same speed to
+/// one side or the other of the heading, ever wider, then the same at twice
+/// the speed. The first that can be taken is, and the heading it has is
+/// kept for a number of turns that grows with how often this has happened.
+fn step_aside(
+    kind: PersonKind,
+    from: WorldPos,
+    motion: &mut Motion,
+    land: &Land,
+) -> Option<WorldPos> {
+    motion.going_round = true;
+    if motion.walked >= LONG_WALK {
+        motion.blocked = 0;
+    } else if motion.blocked < MOST_BLOCKED {
+        motion.blocked += 1;
+    }
+    for pace in 1..=2 {
+        let mut side = if motion.blocked & 1 == 0 { -1 } else { 1 };
+        for attempt in 0..SIDESTEPS {
+            let width = attempt / 2 + 1;
+            let heading = (motion.heading + SIDESTEP * width * side) & (FULL_TURN - 1);
+            let (along_x, along_z) = stride(land, from, motion.speed * pace, heading);
+            let to = from.offset(along_x, along_z);
+            if !in_the_way(kind, land, to) {
+                if motion.detour <= 0 {
+                    motion.detour = ((motion.blocked as i32 + 1) * width) >> 1;
+                }
+                motion.heading = heading;
+                return Some(to);
+            }
+            side = -side;
+        }
+    }
+    None
+}
+
 /// Moves a person through one turn: turns it towards its aim, steps it
 /// forward over the land, and changes its aim once it is near enough.
 /// [`Thing::age`] is to have been counted up for the turn already.
@@ -174,7 +229,7 @@ pub fn advance(thing: &mut Thing, land: &Land) {
         motion.re_aim = true;
     }
     let mut still_turning = false;
-    if motion.re_aim {
+    if motion.re_aim && !motion.going_round {
         let wanted = match motion.aim {
             Aim::Facing(angle) => angle,
             Aim::Point(point) if point != thing.pos => {
@@ -211,8 +266,16 @@ pub fn advance(thing: &mut Thing, land: &Land) {
         }
     }
     if speed != 0 {
-        if motion.walked < MOST_WALKED {
-            motion.walked += 1;
+        if !motion.going_round {
+            motion.walked = (motion.walked + 1).min(MOST_WALKED);
+        } else {
+            motion.detour -= 1;
+            if motion.detour < 1 {
+                motion.detour = 0;
+                motion.walked = 0;
+                motion.going_round = false;
+                motion.re_aim = true;
+            }
         }
         let (along_x, along_z) = stride(land, thing.pos, speed, motion.heading);
         motion.velocity = [
@@ -220,7 +283,16 @@ pub fn advance(thing: &mut Thing, land: &Land) {
             motion.velocity[1].clamp(0, gait.fastest_fall),
             along_z.clamp(-gait.longest_step, gait.longest_step),
         ];
-        thing.pos = thing.pos.offset(motion.velocity[0], motion.velocity[2]);
+        let to = thing.pos.offset(motion.velocity[0], motion.velocity[2]);
+        if !in_the_way(kind, land, to) {
+            thing.pos = to;
+        } else if still_turning {
+            // Stays where it is until it has turned.
+        } else if let Some(to) = step_aside(kind, thing.pos, &mut motion, land) {
+            thing.pos = to;
+        } else if land.is_too_steep(thing.pos) {
+            motion.lost_footing = true;
+        }
     }
     motion.height = land.height_at(thing.pos);
 

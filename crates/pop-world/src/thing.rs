@@ -136,8 +136,19 @@ pub struct Motion {
     pub facing_held: bool,
     /// Show the back: [`Thing::angle`] is the opposite of the heading.
     pub faces_backwards: bool,
-    /// Turns walked since setting out, up to 100.
+    /// Turns walked since setting out or since last going round
+    /// something, up to 100.
     pub walked: u8,
+    /// Something was in the way and it is walking round it: the heading
+    /// is kept as it was set then, for `detour` more turns.
+    pub going_round: bool,
+    pub detour: i32,
+    /// How many times lately something has been in the way, up to 48. The
+    /// way round is tried to the other side every other time.
+    pub blocked: u8,
+    /// It could not go on or round, and where it stands is no place to
+    /// stand either. (What becomes of it then is not in the simulation yet.)
+    pub lost_footing: bool,
 }
 
 impl Motion {
@@ -156,6 +167,10 @@ impl Motion {
             facing_held: false,
             faces_backwards: false,
             walked: 0,
+            going_round: false,
+            detour: 0,
+            blocked: 0,
+            lost_footing: false,
         }
     }
 }
