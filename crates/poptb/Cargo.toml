@@ -11,3 +11,4 @@ pop-world.workspace = true
 pop-sim.workspace = true
 pop-render.workspace = true
 bevy.workspace = true
+serde_json.workspace = true

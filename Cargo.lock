@@ -4535,6 +4535,7 @@ dependencies = [
  "pop-render",
  "pop-sim",
  "pop-world",
+ "serde_json",
 ]
 
 [[package]]

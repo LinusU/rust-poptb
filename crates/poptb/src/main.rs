@@ -2,6 +2,7 @@
 
 mod camera;
 mod cli;
+mod game;
 mod hud;
 
 use std::path::PathBuf;
@@ -51,6 +52,19 @@ fn main() {
         }
     };
 
+    let script = match args.commands.as_deref().map(game::Script::load) {
+        Some(Ok(script)) => script,
+        Some(Err(message)) => {
+            eprintln!("{message}");
+            std::process::exit(1);
+        }
+        None => game::Script::default(),
+    };
+    let mut world = World::from_level(&level, &shapes);
+    for _ in 0..args.turns {
+        script.play_turn(&mut world);
+    }
+
     let mut app = App::new();
     app.add_plugins(
         DefaultPlugins
@@ -74,9 +88,11 @@ fn main() {
     })
     .add_plugins(camera::CameraPlugin)
     .add_plugins(hud::HudPlugin)
+    .add_plugins(game::GamePlugin)
     .insert_resource(hud::HudVisible(args.screenshot.is_none()))
     .insert_resource(GameFiles(game))
-    .insert_resource(GameWorld(World::from_level(&level, &shapes)))
+    .insert_resource(GameWorld(world))
+    .insert_resource(script)
     .insert_resource(Shapes(shapes))
     .insert_resource(LevelList {
         levels,

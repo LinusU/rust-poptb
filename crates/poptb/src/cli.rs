@@ -16,6 +16,10 @@ Options:
   --focus X,Z          look at this cell instead of the level's start
   --yaw DEG --pitch DEG --distance CELLS
                        initial camera
+  --commands FILE      orders to give as the game runs: one of the original's
+                       command packets per line, as JSON with the fields
+                       turn, player, type, a and b
+  --turns N            play this many turns before showing anything
   --screenshot FILE    save a screenshot after --frames frames, then quit
   --frames N           frames to render before the screenshot (default 90)
 
@@ -32,6 +36,8 @@ pub struct Args {
     pub yaw: Option<f32>,
     pub pitch: Option<f32>,
     pub distance: Option<f32>,
+    pub commands: Option<PathBuf>,
+    pub turns: u32,
     pub screenshot: Option<PathBuf>,
     pub frames: u32,
 }
@@ -47,6 +53,8 @@ impl Args {
             yaw: None,
             pitch: None,
             distance: None,
+            commands: None,
+            turns: 0,
             screenshot: None,
             frames: 90,
         };
@@ -70,6 +78,8 @@ impl Args {
                 "--yaw" => args.yaw = Some(num(&value("--yaw")?)?),
                 "--pitch" => args.pitch = Some(num(&value("--pitch")?)?),
                 "--distance" => args.distance = Some(num(&value("--distance")?)?),
+                "--commands" => args.commands = Some(value("--commands")?.into()),
+                "--turns" => args.turns = num(&value("--turns")?)?,
                 "--screenshot" => args.screenshot = Some(value("--screenshot")?.into()),
                 "--frames" => args.frames = num(&value("--frames")?)?,
                 other if other.starts_with('-') => return Err(format!("unknown option {other}")),
