@@ -222,7 +222,7 @@ pub fn advance(thing: &mut Thing, land: &Land) {
         ];
         thing.pos = thing.pos.offset(motion.velocity[0], motion.velocity[2]);
     }
-    motion.height = land.height_at(thing.pos) as i16;
+    motion.height = land.height_at(thing.pos);
 
     if let (Aim::Point(point), Some(next)) = (motion.aim, motion.then) {
         let (dx, dz) = thing.pos.delta_to(point);

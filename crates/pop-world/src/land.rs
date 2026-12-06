@@ -112,8 +112,9 @@ impl Land {
 
     /// Ground height under a position, as the original works it out: on the
     /// triangle of the cell that the position is over, in steps of two
-    /// units, rounding each slope down.
-    pub fn height_at(&self, pos: WorldPos) -> u16 {
+    /// units, rounding each slope down. That rounding can put a spot on
+    /// nearly flat ground a step below sea level.
+    pub fn height_at(&self, pos: WorldPos) -> i16 {
         let (cx, cz) = ((pos.x >> 9) as i32, (pos.z >> 9) as i32);
         let (fx, fz) = (((pos.x & 0x1fe) >> 1) as i32, ((pos.z & 0x1fe) >> 1) as i32);
         let h00 = self.height(cx, cz) as i32;
@@ -132,7 +133,7 @@ impl Land {
         } else {
             h00 + along(h11 - h10, fz) + along(h10 - h00, fx)
         };
-        height as u16
+        height as i16
     }
 
     /// Whether all four corners of a cell are at sea level.
