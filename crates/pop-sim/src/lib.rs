@@ -14,6 +14,7 @@
 
 pub mod effects;
 pub mod followers;
+pub mod groups;
 pub mod motion;
 pub mod people;
 pub mod rings;
@@ -101,10 +102,12 @@ pub fn step(world: &mut World, commands: &[Command]) {
     for command in commands {
         apply(world, command);
     }
+    groups::turns(world);
     // What is made during a turn waits for the next to take its own.
     for id in world.things.turn_order() {
         take_turn(world, id);
     }
+    groups::muster(world);
     world.things.end_turn();
     world.tick += 1;
 }

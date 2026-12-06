@@ -21,10 +21,11 @@ use std::path::Path;
 
 use pop_assets::level::Level;
 use pop_assets::{Constants, GameDir};
-use pop_world::thing::effect;
+use pop_world::thing::{effect, unseen};
 use pop_world::{
-    Aim, Brings, BuildingShapes, Effect, Land, Motion, Order, Person, Pools, Rules, SceneryKind,
-    Shot, State, Stone, Thing, ThingClass, ThingId, Things, Tribe, TribeState, World, WorldPos,
+    Aim, Brings, BuildingShapes, Effect, GROUP_SIZE, Group, Land, Motion, Order, Person, Pools,
+    Rules, SceneryKind, Shot, State, Stone, Thing, ThingClass, ThingId, Things, Tribe, TribeState,
+    World, WorldPos,
 };
 use serde_json::Value;
 
@@ -168,6 +169,9 @@ impl Raw<'_> {
             has_spot: self.0[0x76] & 1 != 0,
             respot: self.0[0x76] & 2 != 0,
             idle: self.u16_at(0x87),
+            groups: self.0[0x76] & 8 != 0,
+            in_group: self.0[0x76] & 0x20 != 0,
+            until_group: self.0[0xab],
             until_tree: self.0[0x7b],
             until_water: self.0[0x7c],
         });
@@ -223,6 +227,31 @@ impl Raw<'_> {
                 buried: self.i16_at(0x6c),
                 shaken: has(flag::SHAKEN),
             });
+        let group = match (class, ThingClass::from_numbers(1, self.0[0x2d])) {
+            (ThingClass::Marker(10, unseen::GROUP), Some(ThingClass::Person(of))) => {
+                let mut members = [None; GROUP_SIZE];
+                let mut places = [(0, 0); GROUP_SIZE];
+                for index in 0..GROUP_SIZE {
+                    members[index] = self.id_at(0x6a + 2 * index);
+                    places[index] = (
+                        self.0[0x82 + 2 * index] as i8,
+                        self.0[0x83 + 2 * index] as i8,
+                    );
+                }
+                Some(Group {
+                    of,
+                    aim: place(0x57),
+                    heading: self.u16_at(0x5d) as i32,
+                    speed: self.i16_at(0x5f) as i32,
+                    members,
+                    places,
+                    arrowhead: self.0[0x3b] == 1,
+                    arrowhead_turns: self.0[0x66],
+                    until_reshaping: self.i16_at(0x61),
+                })
+            }
+            _ => None,
+        };
         Some(Thing {
             id: ThingId(slot),
             class,
@@ -240,6 +269,7 @@ impl Raw<'_> {
             effect,
             shot,
             stone,
+            group,
         })
     }
 }
@@ -374,7 +404,13 @@ impl Row {
         let mut cells = Vec::new();
         for (&slot, raw) in &self.things {
             let raw = Raw(raw);
-            if raw.u16_at(0x22) != 0 || raw.state() == 0 || !known.contains_key(&ThingId(slot)) {
+            // (Some things lie in no cell.)
+            if raw.u16_at(0x22) != 0
+                || raw.state() == 0
+                || !known
+                    .get(&ThingId(slot))
+                    .is_some_and(|thing| thing.class.lies_in_a_cell())
+            {
                 continue;
             }
             let mut cell = vec![ThingId(slot)];
@@ -453,6 +489,7 @@ pub fn turns(
     let mut shown = 0;
     let mut lands = (0, 0);
     let mut tribes = (0, 0);
+    let mut seeds = (0, 0);
     let mut before: Option<Row> = None;
     for (turn, line) in lines.enumerate() {
         let row = Row::read(&line?)?;
@@ -468,6 +505,7 @@ pub fn turns(
         world.things = was.table();
         world.tribes = was.tribes();
         world.tick = turn as u64;
+        pop_sim::groups::muster(&mut world);
 
         // What the players asked for in the turn comes before it.
         world.random.seed = was.seed;
@@ -484,7 +522,19 @@ pub fn turns(
 
         let mut all_ported = true;
         let made_before: Vec<ThingId> = world.things().map(|thing| thing.id).collect();
-        let mut took_turn = Vec::new();
+        // The groups come before the things, and the seed the first
+        // thing began from tells whether ours drew as the original's did.
+        let groups: Vec<(ThingId, (u8, u8, u8))> = world
+            .things()
+            .filter(|thing| thing.group.is_some())
+            .map(|thing| (thing.id, (10, unseen::GROUP, 1)))
+            .collect();
+        pop_sim::groups::turns(&mut world);
+        if let Some(&(_, seed)) = was.turns_taken.first() {
+            seeds.0 += 1;
+            seeds.1 += (seed != world.random.seed) as usize;
+        }
+        let mut took_turn = groups;
         for (index, &(slot, seed)) in was.turns_taken.iter().enumerate() {
             let id = ThingId(slot);
             let Some(raw) = was.things.get(&slot) else {
@@ -497,6 +547,7 @@ pub fn turns(
                 continue;
             };
             let ported = thing.motion.is_some()
+                || thing.group.is_some()
                 || thing.effect.is_some()
                 || thing.shot.is_some()
                 || thing.stone.is_some();
@@ -509,7 +560,9 @@ pub fn turns(
             let seed_after = was.turns_taken.get(index + 1).map(|&(_, seed)| seed);
             let seed_same = seed_after.is_none_or(|seed| seed == world.random.seed);
             tally.entry(key).or_default().seed_differs += !seed_same as usize;
-            took_turn.push((id, key));
+            if !took_turn.iter().any(|&(taken, _)| taken == id) {
+                took_turn.push((id, key));
+            }
         }
         // A thing is compared once the turn is over, since those after it
         // may have moved it. So are the things ours made.
@@ -603,6 +656,10 @@ pub fn turns(
     println!(
         "the land after a turn: compared on {} turns, different on {}",
         lands.0, lands.1
+    );
+    println!(
+        "the seed before the things' turns: compared on {} turns, different on {}",
+        seeds.0, seeds.1
     );
     println!(
         "the tribes after a turn: compared on {} turns, different on {}",

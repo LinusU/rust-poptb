@@ -118,6 +118,7 @@ impl Recorded {
             effect: None,
             shot: None,
             stone: None,
+            group: None,
             person: None,
             motion: Some(Motion {
                 heading: self.u16_at(0x5d) as i32,

@@ -93,6 +93,12 @@ pub struct Person {
     pub respot: bool,
     /// Turns it has stood at ease.
     pub idle: u16,
+    /// What it is told to do is something to walk in a group for.
+    pub groups: bool,
+    /// It walks in a group.
+    pub in_group: bool,
+    /// Turns until it next looks for others to walk with.
+    pub until_group: u8,
     /// For a wild man: how long until he next looks for a tree, counted
     /// down every fourth turn he is roaming.
     pub until_tree: u8,
@@ -108,6 +114,13 @@ pub enum Order {
     /// What a shaman starts a level with: go to where her tribe's
     /// reincarnation site is to be and make it.
     MakeSite(WorldPos),
+}
+
+impl Order {
+    /// Whether those told to do it walk there in groups.
+    pub fn walks_in_groups(self) -> bool {
+        matches!(self, Self::Walk(_))
+    }
 }
 
 /// A wild man next goes to a tree after this long or up to as long again,

@@ -16,7 +16,7 @@ use pop_world::{
 
 use crate::motion::{self, cosine, sine};
 use crate::people::{cell_middle, face, go_to};
-use crate::{rings, site};
+use crate::{groups, rings, site};
 
 /// Within this of where it means to rest, on both axes, one who stands
 /// alone stays where it is.
@@ -342,6 +342,9 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             motion.going_round = false;
             motion.detour = 0;
             motion.blocked = 0;
+            let person = thing.person.as_mut()?;
+            person.groups = order.walks_in_groups();
+            person.until_group = groups::SETTLING;
             if let Order::Walk(to) = order {
                 // Across open ground the way there is the middle of the
                 // cell the walk ends in, then the place itself. (There
@@ -442,25 +445,29 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {
         return None;
     };
-    // With the order done it rests in the cell it was sent to.
-    let rest = match thing.person?.order {
-        // With nothing to do it goes to rest.
-        None => return Some(State::TO_REST),
-        // Whether it is there yet is only looked at every fourth turn.
-        Some(Order::Walk(to)) => {
-            let (dx, dz) = thing.pos.delta_to(to);
-            if thing.age & 3 != 0 || dx.abs() >= reach(kind) || dz.abs() >= reach(kind) {
-                return None;
-            }
-            to
-        }
-        Some(Order::MakeSite(at)) => {
-            if !site::make(world, thing, at) {
-                return None;
-            }
-            at
-        }
+    // With nothing to do it goes to rest.
+    let Some(order) = thing.person?.order else {
+        return Some(State::TO_REST);
     };
+    let (place, done) = match order {
+        // Whether it is there yet is only looked at every fourth turn.
+        Order::Walk(to) => {
+            let (dx, dz) = thing.pos.delta_to(to);
+            let there = thing.age & 3 == 0 && dx.abs() < reach(kind) && dz.abs() < reach(kind);
+            (to, there)
+        }
+        Order::MakeSite(at) => (at, site::make(world, thing, at)),
+    };
+    if thing.person?.groups {
+        groups::seek(world, thing);
+    }
+    if !done {
+        return None;
+    }
+    // With the order done it is in no group any more, and it rests in
+    // the cell it was sent to.
+    groups::leave(thing, &world.rules, &mut world.random);
+    let rest = place;
     let person = thing.person.as_mut()?;
     person.order = None;
     person.rest = cell_middle(rest);

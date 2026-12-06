@@ -24,8 +24,8 @@ pub use person::{Gait, Order, Person, State};
 pub use random::Random;
 pub use rules::Rules;
 pub use thing::{
-    Aim, Brings, BuildingKind, Effect, Motion, PersonKind, SceneryKind, Shot, Stone, Thing,
-    ThingClass, ThingId, Tribe, VehicleKind,
+    Aim, Brings, BuildingKind, Effect, GROUP_SIZE, Group, Motion, PersonKind, SceneryKind, Shot,
+    Stone, Thing, ThingClass, ThingId, Tribe, VehicleKind,
 };
 pub use things::{Pools, Things};
 
@@ -137,6 +137,11 @@ pub struct World {
     pub rules: Rules,
     /// What is known of each tribe as a whole.
     pub tribes: [TribeState; 4],
+    /// Each tribe's groups of people walking together, in the order they
+    /// take their turns and are looked through by those who would join
+    /// one: the oldest first, but those made this turn before them, the
+    /// newest first.
+    pub groups: [Vec<ThingId>; 4],
     /// Simulation ticks elapsed.
     pub tick: u64,
     /// The simulation's random numbers.
@@ -328,6 +333,7 @@ impl World {
                 person.came_from = person.state;
                 person.order = Some(Order::MakeSite(thing.pos));
                 person.idle = 0;
+                person.until_group = 8;
                 motion.speed = speed;
                 motion.aim = Aim::Point(thing.pos);
                 motion.waypoint = thing.pos;
@@ -357,6 +363,7 @@ impl World {
             things,
             rules,
             tribes,
+            groups: Default::default(),
             tick: 0,
             random,
         }

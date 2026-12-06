@@ -146,6 +146,8 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     };
     person.came_from = person.state;
     person.state = state;
+    // Whatever group it walked in will find that it has gone.
+    person.in_group = false;
     motion.facing_held = false;
     motion.slows_to_stop = false;
     motion.turns_at_once = false;

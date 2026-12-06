@@ -149,9 +149,15 @@ impl ThingClass {
                 18 | 19 => SceneryKind::Decoration(0),
                 m => SceneryKind::Other(m),
             }),
-            6 | 7 | 8 | 11 => Self::Marker(kind, model),
+            6 | 7 | 8 | 10 | 11 => Self::Marker(kind, model),
             _ => return None,
         })
+    }
+
+    /// Whether a thing of this class is among the things of the cell it
+    /// is in. What nobody sees or meets is not.
+    pub fn lies_in_a_cell(self) -> bool {
+        self != Self::Marker(10, unseen::GROUP)
     }
 
     /// The original's number for the type of thing this is.
@@ -346,6 +352,53 @@ pub enum Brings {
     Stone { index: u8, at: WorldPos },
 }
 
+/// The models of the things nobody sees that the simulation knows how to
+/// run.
+pub mod unseen {
+    /// People walking together.
+    pub const GROUP: u8 = 1;
+}
+
+/// How many can walk in one group.
+pub const GROUP_SIZE: usize = 12;
+
+/// People of one kind walking the same way together. It is a thing of
+/// its own, which goes ahead in a straight line while those in it keep
+/// to their places about it. It lies in no cell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Group {
+    /// The kind of person it is made up of.
+    pub of: PersonKind,
+    /// Where it was going when it set out, and the way that was. It keeps
+    /// to that heading.
+    pub aim: WorldPos,
+    pub heading: i32,
+    pub speed: i32,
+    /// Who is in it, by place in the formation. The first leads.
+    pub members: [Option<ThingId>; GROUP_SIZE],
+    /// Where each place is from where the group is, in steps of 16.
+    pub places: [(i8, i8); GROUP_SIZE],
+    /// It is drawn up as an arrowhead and not in rows of three, and for
+    /// how many more turns.
+    pub arrowhead: bool,
+    pub arrowhead_turns: u8,
+    /// Turns until it may next draw up as an arrowhead; 0 when it no
+    /// longer thinks of it.
+    pub until_reshaping: i16,
+}
+
+impl Group {
+    /// How many are in it.
+    pub fn count(&self) -> usize {
+        self.members.iter().flatten().count()
+    }
+
+    /// The first place nobody has.
+    pub fn free_place(&self) -> Option<usize> {
+        self.members.iter().position(Option::is_none)
+    }
+}
+
 /// What one of the standing stones of a reincarnation site is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Stone {
@@ -391,6 +444,8 @@ pub struct Thing {
     pub shot: Option<Shot>,
     /// How far out of the ground it is, for the stones of a site.
     pub stone: Option<Stone>,
+    /// Who walks in it, for groups.
+    pub group: Option<Group>,
 }
 
 impl Thing {
@@ -419,6 +474,7 @@ impl Thing {
             effect: None,
             shot: None,
             stone: None,
+            group: None,
         })
     }
 }

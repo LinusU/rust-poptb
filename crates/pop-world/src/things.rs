@@ -172,9 +172,14 @@ impl Things {
             self.free_high.pop()?
         };
         let age = self.made[kind as usize];
-        self.made[kind as usize] = age.wrapping_add(1);
+        // (Things of type 10 are not counted.)
+        if kind != 10 {
+            self.made[kind as usize] = age.wrapping_add(1);
+        }
         self.in_use.push(slot);
-        self.cells[cell_of(pos)].push(slot);
+        if class.lies_in_a_cell() {
+            self.cells[cell_of(pos)].push(slot);
+        }
         self.slots[slot as usize] = Some(Thing {
             id: ThingId(slot as u32),
             class,
@@ -191,6 +196,7 @@ impl Things {
             effect: None,
             shot: None,
             stone: None,
+            group: None,
         });
         self.slots[slot as usize].as_mut()
     }
@@ -256,7 +262,7 @@ impl Things {
         };
         let (from, to) = (cell_of(thing.pos), cell_of(pos));
         thing.pos = pos;
-        if from != to {
+        if from != to && thing.class.lies_in_a_cell() {
             let slot = id.0 as u16;
             let was_there = self.cells[from].iter().position(|&there| there == slot);
             if let Some(place) = was_there {
