@@ -277,9 +277,10 @@ of the file in file order, and making a thing draws numbers. Level 4 draws
 | Person, by the loader | One, kept in a byte at `0x87`. A wild man is then put in its state once more, which draws again. |
 | `Effect` 18 or 26 | One. |
 
-When everything is made, each person that a trigger (`General` model 6)
-is linked to is put away until the trigger goes off, which draws once (it
-enters state 0). The links are ten thing numbers at offset 6 of the
+When everything is made, whatever a trigger (`General` model 6) is linked
+to is put away until the trigger goes off: it enters state 0 and leaves
+its map cell's list. This goes for people, effects, discoveries, stone
+heads and other triggers alike. A person draws once when that happens. The links are ten thing numbers at offset 6 of the
 trigger's extra bytes, one more than the index in the file. Last, each
 shaman is given an order (kind 18, to its reincarnation site), which draws
 once.
