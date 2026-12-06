@@ -37,7 +37,7 @@ was checked.
 | `pop-render` | Bevy plugin that *observes* a `World` and draws it. | assets, world |
 | `poptb` | The viewer: CLI, camera, lighting, level switching. | all |
 | `pop-dump`, `pop-texbake` | Developer tools. | assets |
-| `pop-oracle` | Runs the original in Drydock and records its state turn by turn. | assets |
+| `pop-oracle` | Runs the original in Drydock and records its state turn by turn. | assets, world |
 
 Decisions that the rest leans on:
 
@@ -132,22 +132,50 @@ Decisions:
   of it (`~/coding/theseus`, another session's work) will allow hooks
   inside the game; Drydock already covers observation and injection.
 
+* **The original's tables are read from the user's executable, not copied.**
+  Proposed, not built yet: the tables of building, person, spell and order
+  models sit in the executable's data (addresses in
+  `docs/original-engine.md`). `pop-assets` can read them from
+  `D3DPopTB.exe` at start-up, checked by its SHA-256, like any other game
+  file.
+
 Tools on this machine: `llvm-objdump` (Homebrew LLVM) disassembles the
-executable; Kuna, the decompiler, was not installed when this was written.
+executable. Kuna (`~/.local/bin/kuna`, from github.com/Noelo-Lab/kuna)
+decompiles one function at a time:
+`kuna decompile gamedata/D3DPopTB.exe 0x4d23d0 --addr`. It wants the
+function's first address and takes anything else as one too, so find the
+start first (the instruction after the padding before it). Its whole-file
+export only finds a sixth of the code. Keep its output out of the
+repository.
+
+How a piece of the original gets found: record a scenario
+(`crates/pop-oracle/scenarios/`), see which bytes change, put a watchpoint
+on them in Drydock to get the code that writes them, decompile that,
+write down what it does in `docs/original-engine.md`, write our own code
+for it, and compare with a recording.
 
 Order of work, each step checked against the oracle:
 
-1. Done: oracle, level writer, command injection. Level loading agrees
-   with the original for everything but building placement.
-2. Map the 67 command-packet handlers (`0x43e8e0`) to named commands.
-   Find the per-tribe record's layout (mana, population, spell charges)
-   and add it to the recordings.
-3. Level load in `pop-world`: building footprint offsets, the vault's
-   discovery marker, "Atlantis set", the opening reincarnation sequence.
-4. Things table and movement: states, walking, pathfinding.
-5. Wood, building, huts, population and mana.
+1. Done: oracle, level writer, command injection.
+2. Done: the command packets are mapped (the ones a game needs are
+   checked in the original, the rest read from the handler), the tribes'
+   records and the orders table are in the recordings.
+3. Level load in `pop-world`. Done: buildings stand where the original
+   puts them, on every level (`pop-oracle check`). Next: make the same
+   random draws as the original while making the things, so that the seed
+   at turn 0 (printed by `check`) matches; the draws known so far are
+   listed in the engine notes, person creation (`0x4d23d0`, `0x4d5920`)
+   and a person's first state (`0x4d2740`) are the bulk. Then the
+   buildings' add-ons, the vault's discovery marker, "Atlantis set" and
+   the opening reincarnation sequence.
+4. Things table and movement: the original's slots, states, orders,
+   walking, pathfinding. `scenarios/walk.jsonl` is the first target: one
+   brave, one order, 30 turns of walking.
+5. Wood, building, huts, population and mana
+   (`scenarios/build-hut.jsonl`).
 6. Combat, training, conversion.
-7. Spells one at a time, with terrain deformation.
+7. Spells one at a time, with terrain deformation
+   (`scenarios/spawn-blast.jsonl`).
 8. Vehicles, towers, stone heads, vaults, triggers.
 9. The computer players' script interpreter (`cpscr`/`cpatr`),
    `constant.dat`.
