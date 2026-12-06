@@ -17,11 +17,22 @@ cargo run -- "/path/to/setup_populous_the_beginning_….exe" --level 4
 
 After the first run `cargo run -- --level 4` is enough. Controls: WASD/arrows
 pan, Q/E or right-drag rotate, R/F tilt, wheel zooms, PageUp/PageDown change
-level. For unattended checks:
+level. Click one of the blue tribe's people to pick it (shift-click for
+more), click the ground to send them there, right-click to let them go.
+For unattended checks:
 
 ```bash
 cargo run -- --level 4 --focus 22,2 --distance 6 --pitch 35 --yaw 200 --screenshot shot.png --frames 60
+cargo run -- --level 84 --commands crates/pop-oracle/scenarios/walk.jsonl --turns 240 --screenshot shot.png
+cargo run -- --level 84 --click 20:1075,738 --click 40:900,450 --frames 400 --screenshot shot.png
 ```
+
+`--commands` gives a scenario's packets to our simulation, `--turns` plays
+that many turns before the first frame (frames are not turns), `--click`
+clicks a pixel on a frame.
+
+Build with `cargo build --workspace`: `pop-oracle` is not a default member,
+so a plain `cargo build` leaves `target/debug/pop-oracle` stale.
 
 `cargo run -p pop-dump -- gamedata <out-dir> [styles|textures|sprites|levels|models|anims]`
 writes PNG/text dumps of the original data, which is how every format below
@@ -33,11 +44,11 @@ was checked.
 | --- | --- | --- |
 | `pop-assets` | Reads the original files. No engine types. | – |
 | `pop-world` | World state: land heights, things, integer torus coordinates. | assets |
-| `pop-sim` | Deterministic fixed-tick step driven by commands. Only a land-edit command so far. | world |
+| `pop-sim` | Deterministic fixed-tick step driven by commands, which mirror the original's packets. People walk; nothing else moves yet. | world |
 | `pop-render` | Bevy plugin that *observes* a `World` and draws it. | assets, world |
-| `poptb` | The viewer: CLI, camera, lighting, level switching. | all |
+| `poptb` | The app: CLI, camera, lighting, level switching, the turn loop (`game.rs`, 12 turns a second), orders with the mouse (`orders.rs`). | all |
 | `pop-dump`, `pop-texbake` | Developer tools. | assets |
-| `pop-oracle` | Runs the original in Drydock and records its state turn by turn. | assets, world |
+| `pop-oracle` | Runs the original in Drydock and records its state turn by turn; compares our loader, walking step and whole simulation with recordings. | assets, world, sim |
 
 Decisions that the rest leans on:
 
@@ -102,7 +113,6 @@ through the same code but nobody has judged them by eye.
   header's bank number picks the file; whether the original did exactly
   that is unverified.
 * Facing of models (sign of the angle, possible mirroring) is unverified.
-* People have no facing in level files; they are scattered pseudo-randomly.
 * Only standing animations are mapped (`sprites.rs` constants: groups 8,
   80 and 648 + 8 × tribe; a group is eight view directions). The contact
   sheets from `pop-dump … anims` show the rest.
@@ -175,15 +185,21 @@ Order of work, each step checked against the oracle:
    stepping over slopes, slowing to a stop, stopping at what is in the
    way and stepping round it. `pop-oracle steps` replays every person's
    every turn of a recording through it; all plain walking in
-   `scenarios/walk.jsonl` comes out the same. Left, roughly in this
-   order: nothing calls the step yet, so the things need their states
-   (10 walking under orders, 17 and 19 going to rest, 8 a wild man
-   wandering), orders and the per-thing turn counter; buildings' cells
-   being in the way; the route search (`0x420840`; across open ground a
-   route is just the middle of the last cell, then the place itself);
-   walking as a group (see the end of "Walking" in the engine notes);
-   being thrown and falling; the levelling of the ground round each
-   reincarnation site on turns 17 to 30.
+   `scenarios/walk.jsonl` comes out the same. Things get the original's
+   slot numbers and ages (`pop-world::Things`). `pop-sim` reads the
+   packets that pick people and send them walking, and
+   `pop-sim::people` walks them there, which the app plays live.
+   `pop-oracle play` runs a scenario in our simulation next to a
+   recording; it is the measure to drive to "all the same". Left,
+   roughly in this order: the order things take their turns in; the
+   states proper (10 walking under orders, 17 and 19 going to rest on a
+   person's own spot in its cell, 8 a wild man wandering) with the queue
+   of orders, in place of the stand-in `Errand`; the levelling of the
+   ground round each reincarnation site on turns 17 to 30; buildings'
+   cells being in the way; the route search (`0x420840`; across open
+   ground a route is just the middle of the last cell, then the place
+   itself); walking as a group (see the end of "Walking" in the engine
+   notes); being thrown and falling; freeing a thing's slot.
 5. Wood, building, huts, population and mana
    (`scenarios/build-hut.jsonl`).
 6. Combat, training, conversion.
@@ -194,9 +210,10 @@ Order of work, each step checked against the oracle:
    `constant.dat`.
 10. Win conditions, level progression, saves.
 
-In parallel in the Bevy front end, with no reverse engineering needed:
-selection and orders, the spell panel, minimap, walking and working
-animations, sounds.
+In parallel in the Bevy front end, with no reverse engineering needed.
+Done: picking people and sending them places with the mouse. Left:
+dragging a box to pick many, walking and working animations (people
+slide for now), the spell and building panels, minimap, sounds.
 
 ## Viewer: next
 
@@ -207,5 +224,5 @@ animations, sounds.
 3. Terrain state texture (scorched/lava rows of `cliff0`) for spells.
 4. Remaining things: plants, fires, wood piles, discoveries, triggers
    (as editor markers), creatures; walking/working animations.
-5. Sounds (`Sound/`), selection and orders, the simulation proper.
+5. Sounds (`Sound/`).
 6. Grass is thin close up; a denser near ring or textured cards would help.
