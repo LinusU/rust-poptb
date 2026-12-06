@@ -327,6 +327,36 @@ impl Session {
         Ok((heights, folds))
     }
 
+    /// The slots that will be given out next, and those waiting to be
+    /// free: what decides the slot of a new thing.
+    fn pools(&mut self, table: &[u8]) -> AnyResult<Value> {
+        // The most slots a turn could want from one pool.
+        const MOST: usize = 400;
+        let mut chain = |head: u32| -> AnyResult<Vec<usize>> {
+            let mut slots = Vec::new();
+            let mut at = self.drydock.read_u32(head)?;
+            while at != 0 && slots.len() < MOST {
+                let slot = ((at - layout::THINGS) / layout::THING_SIZE as u32) as usize;
+                slots.push(slot);
+                let next = slot * layout::THING_SIZE + 4;
+                at = u32::from_le_bytes(table[next..next + 4].try_into()?);
+            }
+            Ok(slots)
+        };
+        let high = chain(layout::FREE_HIGH)?;
+        let low = chain(layout::FREE_LOW)?;
+        let leaving: Vec<[usize; 2]> = chain(layout::LEAVING)?
+            .into_iter()
+            .map(|slot| [slot, table[slot * layout::THING_SIZE + 0x2e] as usize])
+            .collect();
+        let made = self.drydock.read(layout::MADE, layout::MADE_TYPES)?;
+        let trees = self.drydock.read(layout::TREES_MADE, 1)?[0];
+        Ok(json!({
+            "free_high": high, "free_low": low, "leaving": leaving,
+            "made": made, "trees": trees,
+        }))
+    }
+
     fn things(&mut self) -> AnyResult<Vec<u8>> {
         self.drydock
             .read(layout::THINGS, layout::THING_SIZE * layout::THING_SLOTS)
@@ -406,7 +436,7 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
             .collect();
         let mut row = json!({
             "turn": session.turn, "seed": session.seed()?, "tribes": tribes, "orders": orders,
-            "things": things,
+            "things": things, "pools": session.pools(&table)?,
         });
         // The land is big and seldom changes, so it is only written when it has.
         let land = session.land()?;

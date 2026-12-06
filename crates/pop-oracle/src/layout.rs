@@ -27,6 +27,18 @@ pub const GAME_TURN: u32 = 0x89d184;
 /// `seed = (seed * 9377 + 9439).rotate_right(13)`.
 pub const RNG_SEED: u32 = 0x89d178;
 
+/// Heads of the lists of free slots (the high pool, then the low) and of
+/// the slots whose things have gone but which are not free yet. A list
+/// goes on through the pointer at 4 of each record.
+pub const FREE_HIGH: u32 = 0x89031c;
+pub const FREE_LOW: u32 = 0x890320;
+pub const LEAVING: u32 = 0x890328;
+/// How many things of each type have been made (a byte a type), and the
+/// count that sends every other tree to the low pool.
+pub const MADE: u32 = 0x96eac1;
+pub const MADE_TYPES: usize = 12;
+pub const TREES_MADE: u32 = 0x96ead5;
+
 /// The table of things: [`THING_SLOTS`] records of [`THING_SIZE`] bytes.
 /// Slot 0 is never used.
 pub const THINGS: u32 = 0x8e0428;
