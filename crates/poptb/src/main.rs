@@ -11,7 +11,7 @@ use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use bevy::window::{PresentMode, WindowResolution};
 use pop_assets::level::Level;
 use pop_render::{GameFiles, GameWorld, PopRenderPlugin};
-use pop_world::World;
+use pop_world::{BuildingShapes, World};
 
 use crate::cli::Args;
 
@@ -43,6 +43,13 @@ fn main() {
             std::process::exit(1);
         }
     };
+    let shapes = match BuildingShapes::load(&game) {
+        Ok(shapes) => shapes,
+        Err(e) => {
+            eprintln!("Could not load the buildings' shapes: {e}");
+            std::process::exit(1);
+        }
+    };
 
     let mut app = App::new();
     app.add_plugins(
@@ -69,7 +76,8 @@ fn main() {
     .add_plugins(hud::HudPlugin)
     .insert_resource(hud::HudVisible(args.screenshot.is_none()))
     .insert_resource(GameFiles(game))
-    .insert_resource(GameWorld(World::from_level(&level)))
+    .insert_resource(GameWorld(World::from_level(&level, &shapes)))
+    .insert_resource(Shapes(shapes))
     .insert_resource(LevelList {
         levels,
         current: number,
@@ -100,6 +108,9 @@ fn assets_dir() -> PathBuf {
 }
 
 #[derive(Resource)]
+struct Shapes(BuildingShapes);
+
+#[derive(Resource)]
 struct LevelList {
     levels: Vec<u16>,
     current: u16,
@@ -109,6 +120,7 @@ struct LevelList {
 fn switch_level(
     keys: Res<ButtonInput<KeyCode>>,
     files: Res<GameFiles>,
+    shapes: Res<Shapes>,
     mut list: ResMut<LevelList>,
     mut world: ResMut<GameWorld>,
 ) {
@@ -126,7 +138,7 @@ fn switch_level(
     match Level::load(&files.0, next) {
         Ok(level) => {
             list.current = next;
-            world.0 = World::from_level(&level);
+            world.0 = World::from_level(&level, &shapes.0);
         }
         Err(e) => error!("cannot load level {next}: {e}"),
     }

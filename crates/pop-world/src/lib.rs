@@ -8,12 +8,14 @@
 //! Units: the world is a torus [`WORLD_UNITS`] across in both directions,
 //! divided into [`MAP_SIZE`] x [`MAP_SIZE`] cells of [`CELL_UNITS`] each.
 
+pub mod building;
 pub mod land;
 pub mod random;
 pub mod thing;
 
 use pop_assets::level::Level;
 
+pub use building::BuildingShapes;
 pub use land::Land;
 pub use random::Random;
 pub use thing::{
@@ -103,20 +105,38 @@ pub struct World {
     things: Vec<Option<Thing>>,
     /// Simulation ticks elapsed.
     pub tick: u64,
-    /// The simulation's random numbers. The original starts each level
-    /// from a seed we cannot derive yet, so this starts at zero.
+    /// The simulation's random numbers.
     pub random: Random,
 }
 
+/// The seed the original starts every level from.
+const LEVEL_SEED: u32 = 0x09d7_8afe;
+
 impl World {
     /// Builds the starting state of a level.
-    pub fn from_level(level: &Level) -> Self {
+    ///
+    /// The original draws random numbers for most things it makes. Only the
+    /// draw for a hut's look is made here so far, so the looks, and the seed
+    /// the game starts with, do not match the original's yet.
+    pub fn from_level(level: &Level, shapes: &BuildingShapes) -> Self {
         let land = Land::from_heights(level.heights.clone());
+        let mut random = Random::new(LEVEL_SEED);
         let mut things: Vec<Option<Thing>> = Vec::new();
         for raw in &level.things {
-            if let Some(thing) = Thing::from_level(raw, ThingId(things.len() as u32)) {
-                things.push(Some(thing));
+            let Some(mut thing) = Thing::from_level(raw, ThingId(things.len() as u32)) else {
+                continue;
+            };
+            if let ThingClass::Building(kind) = thing.class {
+                if kind.is_hut() {
+                    thing.look = (random.next() % building::HUT_LOOKS) as u8;
+                }
+                let tribe = thing.tribe.map_or(0, Tribe::index);
+                if let Some(pos) = shapes.position(kind, tribe, thing.look, thing.pos, thing.angle)
+                {
+                    thing.pos = pos;
+                }
             }
+            things.push(Some(thing));
         }
         let mut tribe_starts = [WorldPos::default(); 4];
         for (start, raw) in tribe_starts.iter_mut().zip(&level.tribes) {
@@ -140,7 +160,7 @@ impl World {
             land,
             things,
             tick: 0,
-            random: Random::new(0),
+            random,
         }
     }
 

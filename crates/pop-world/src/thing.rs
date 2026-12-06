@@ -107,6 +107,8 @@ pub struct Thing {
     pub pos: WorldPos,
     /// Facing in game angle units ([`crate::FULL_TURN`] to a full turn).
     pub angle: i32,
+    /// Which of its looks a hut has; 0 for everything else.
+    pub look: u8,
 }
 
 impl Thing {
@@ -169,6 +171,7 @@ impl Thing {
             tribe: Tribe::from_owner(raw.owner),
             pos: WorldPos::new(raw.pos_x, raw.pos_z),
             angle: raw.angle().unwrap_or(0),
+            look: 0,
         })
     }
 }
