@@ -136,6 +136,95 @@ impl Land {
         height as i16
     }
 
+    /// Whether a grid point or any of the eight around it is above the sea.
+    fn near_land(&self, x: i32, z: i32) -> bool {
+        (-1..=1).any(|dz| (-1..=1).any(|dx| self.height(x + dx, z + dz) != 0))
+    }
+
+    /// [`Land::near_land`] of a cell's corners, going round: its own, the
+    /// one at z+1, the one opposite and the one at x+1.
+    fn corners_near_land(&self, cx: i32, cz: i32) -> [bool; 4] {
+        [
+            self.near_land(cx, cz),
+            self.near_land(cx, cz + 1),
+            self.near_land(cx + 1, cz + 1),
+            self.near_land(cx + 1, cz),
+        ]
+    }
+
+    /// Whether a cell is part land and part sea: some of its corners are
+    /// near land and some are not, other than just two opposite ones.
+    pub fn is_shore(&self, cx: i32, cz: i32) -> bool {
+        let near = self.corners_near_land(cx, cz);
+        let count = near.iter().filter(|&&near| near).count();
+        match count {
+            0 | 4 => false,
+            2 => near[0] != near[2],
+            _ => true,
+        }
+    }
+
+    /// Whether there is ground to stand on at a position. Inland there is.
+    /// On the shore the ground is a strip a quarter of a cell wide along
+    /// each side that has land at both ends, or just the corner if only one
+    /// corner has land; the rest of the cell is sea, whatever its height.
+    pub fn is_ground(&self, pos: WorldPos) -> bool {
+        let near = self.corners_near_land((pos.x >> 9) as i32, (pos.z >> 9) as i32);
+        // Where in the cell, in eighths.
+        let (x, z) = ((pos.x >> 6) & 7, (pos.z >> 6) & 7);
+        let (low_x, high_x, low_z, high_z) = (x < 2, x >= 6, z < 2, z >= 6);
+        match near {
+            [true, true, true, true] => true,
+            [true, false, false, false] => low_x && low_z,
+            [false, true, false, false] => low_x && high_z,
+            [false, false, true, false] => high_x && high_z,
+            [false, false, false, true] => high_x && low_z,
+            [own, far_z, opposite, far_x] => {
+                (own && far_z && low_x)
+                    || (far_z && opposite && high_z)
+                    || (opposite && far_x && high_x)
+                    || (far_x && own && low_z)
+            }
+        }
+    }
+
+    /// Whether a shore cell lies flat in the water with nothing high next
+    /// to it. (The original also wants no building next to it.)
+    pub fn is_shallows(&self, cx: i32, cz: i32) -> bool {
+        const HIGH: u16 = 336;
+        let around = (-1..=2).flat_map(|dz| (-1..=2).map(move |dx| (dx, dz)));
+        self.is_shore(cx, cz)
+            && around.clone().all(|(dx, dz)| {
+                let height = self.height(cx + dx, cz + dz);
+                let corner = (0..=1).contains(&dx) && (0..=1).contains(&dz);
+                if corner { height == 0 } else { height <= HIGH }
+            })
+    }
+
+    /// Whether the ground at a position is too steep to walk on. A cell is
+    /// judged in quarters: by the triangle the quarter lies in, or by all
+    /// four corners if the fold runs through it.
+    pub fn is_too_steep(&self, pos: WorldPos) -> bool {
+        const STEEPEST: i32 = 384;
+        let (cx, cz) = ((pos.x >> 9) as i32, (pos.z >> 9) as i32);
+        let (far_x, far_z) = (pos.x & 0x100 != 0, pos.z & 0x100 != 0);
+        let h00 = self.height(cx, cz) as i32;
+        let h10 = self.height(cx + 1, cz) as i32;
+        let h01 = self.height(cx, cz + 1) as i32;
+        let h11 = self.height(cx + 1, cz + 1) as i32;
+        let all = [h00, h10, h01, h11];
+        let corners: &[i32] = match (self.folds[index(cx, cz)], far_x, far_z) {
+            (true, false, false) => &[h00, h01, h10],
+            (true, true, true) => &[h01, h11, h10],
+            (false, false, true) => &[h00, h01, h11],
+            (false, true, false) => &[h00, h11, h10],
+            _ => &all,
+        };
+        let highest = corners.iter().copied().max().unwrap_or(0).max(0);
+        let lowest = corners.iter().copied().min().unwrap_or(0).min(0x400);
+        highest - lowest > STEEPEST
+    }
+
     /// Whether all four corners of a cell are at sea level.
     pub fn is_water_cell(&self, cx: i32, cz: i32) -> bool {
         self.height(cx, cz) == 0
