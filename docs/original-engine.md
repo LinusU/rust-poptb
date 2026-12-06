@@ -647,7 +647,10 @@ number of draws.
 person: 4, the ground round it changed, and `0x2000`, it was thrown.
 Both are cleared at the end of the person's own turn, so they are seen
 by one turn of its state at most, and only if what set them came earlier
-in the turn order or after the person's turn the turn before. States
+in the turn order or after the person's turn the turn before. The first
+thing in a person's turn (`0x4eefd0`), before the mover, is that one
+with either flag forgets what it knew of going round things and is to
+work out its heading again. States
 that look at them: 1, 15, 16 and 34 end at once (back to the default
 state); 17 looks again whether its resting place can still be stood on;
 19 does nothing that turn, and ends if the person is more than `0x238`
