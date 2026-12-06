@@ -127,9 +127,28 @@ for what is probably not part of the synchronised state.
 
 The rest differs by type and is not understood yet.
 
-Per-tribe records are 3173 (`0xc65`) bytes each; tribe 0's copy of its
-shaman's position is at `0x89dad9`. Their start and layout are still to be
-found.
+## Tribes
+
+Four records of 3173 (`0xc65`) bytes at `0x89d1c8`, straight after the
+command packets, in the order blue, red, yellow, green. Found by recording
+600 turns of map 84 and looking at what changes:
+
+| Offset | Size | What |
+| --- | --- | --- |
+| `0x000` | 4 × 9 | A 3 × 3 matrix in 2.14 fixed point, probably the player's view |
+| `0x8a1` | 2 × 2 | A position set by packet `0x12` |
+| `0x911` | 2 × 2 | The shaman's position |
+| `0x959` | 4 | Mana: about 16.5 a turn with six braves and a shaman |
+| `0x96d + 4 × spell` | 4 | Charge of each spell the tribe has: 1.5 a turn each in the same recording |
+| `0xa71` | 4 | People: 7 |
+| `0xac1` | 4 | Braves: 6 |
+| `0xafd` | 4 | Shamans: 1 |
+| `0xc20` | 1 | Non-zero when the tribe is playing |
+| `0xc22` | 1 | The tribe's number |
+
+The three counts sit in what is probably a table of counts per person
+model; at turn 0 the same numbers are 18 bytes earlier and move when the
+opening sequence ends.
 
 ## Loading a level
 
@@ -138,11 +157,15 @@ Checked by `pop-oracle check` on every level that starts:
 * People, scenery, creatures, triggers and discoveries start exactly where
   the level file puts them, with the file's type, model and owner. The
   file's positions are already cell centres.
-* Buildings and their add-ons (`General` model 9) are moved on load to fit
-  their footprint, by an offset that depends on model and angle. Level 1's
-  small huts: file `0400,ce00` at angle 1024 becomes `0514,cf10`, and
-  `fc00,d600` at angle 0 becomes `fcec,d6f2`. The rule is still to be
-  worked out; it is what the viewer needs to place buildings exactly.
+* Buildings and their add-ons (`General` model 9) are moved on load. A
+  building keeps its file position (a cell corner) at `0x7a` and stands at
+  that corner plus half a cell plus a small vector that turns with the
+  building's angle. The vector differs by model and by owning tribe, and
+  huts have two per tribe: a tribe-0 small hut has (-20, -16) or
+  (-18, -14) at angle 0, a tribe-0 tower (29, -33), a tribe-1 tower
+  (43, 7). It is not the centre of the model's bounding box. Where it
+  comes from is still to be found; the viewer needs it to place buildings
+  exactly.
 * A vault of knowledge gets a discovery marker (`General` model 10).
 * Level 10's `Effect` 89 ("Atlantis set") sinks its island before turn 0
   and the 40 things standing on it are gone.
