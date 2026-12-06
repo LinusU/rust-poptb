@@ -493,7 +493,30 @@ fn check_level(
             None => made_astray += 1,
         }
     }
+    // Whether each of our things has the slot the original gave it, and
+    // the age it started with there.
+    let ours_count = ours.things().count();
+    let mut same_slot = 0;
+    let mut same_age = 0;
+    for thing in ours.things() {
+        let slot = thing.id.0 as usize;
+        let theirs = Thing {
+            slot,
+            raw: &table[slot * layout::THING_SIZE..(slot + 1) * layout::THING_SIZE],
+        };
+        let (x, z, _) = theirs.position();
+        let owner = thing.tribe.map_or(-1, |tribe| tribe.index() as i8);
+        if (theirs.kind(), theirs.owner(), x, z)
+            == (thing.class.type_number(), owner, thing.pos.x, thing.pos.z)
+        {
+            same_slot += 1;
+            same_age += (theirs.raw[0x2e] == thing.age) as usize;
+        }
+    }
     let left: usize = original.values().map(Vec::len).sum();
+    println!(
+        "          slots: {same_slot} of our {ours_count} things are where the original has them, {same_age} with the same age"
+    );
     println!(
         "level {number:3} {:24} ours {:4}  original {original_count:4}  seed {seed:08x} {}  \
          same place {:4}  buildings {placed:3}  made by the loader {made:2} (astray {made_astray})  \
