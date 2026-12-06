@@ -1,8 +1,9 @@
 # Progress
 
-A modern map viewer for Populous: The Beginning in Rust/Bevy, meant to grow
-into a playable engine. This file is the hand-over note: what exists, why it
-is shaped the way it is, and what to do next.
+A modern engine for Populous: The Beginning in Rust/Bevy. The map viewer
+works; the goal now is to make the whole campaign playable. This file is
+the hand-over note: what exists, why it is shaped the way it is, and what
+to do next.
 
 ## Running
 
@@ -36,6 +37,7 @@ was checked.
 | `pop-render` | Bevy plugin that *observes* a `World` and draws it. | assets, world |
 | `poptb` | The viewer: CLI, camera, lighting, level switching. | all |
 | `pop-dump`, `pop-texbake` | Developer tools. | assets |
+| `pop-oracle` | Runs the original in Drydock and records its state turn by turn. | assets |
 
 Decisions that the rest leans on:
 
@@ -105,7 +107,57 @@ through the same code but nobody has judged them by eye.
   80 and 648 + 8 × tribe; a group is eight view directions). The contact
   sheets from `pop-dump … anims` show the rest.
 
-## Next
+## Towards a playable game
+
+The original executable is the specification. `pop-oracle` runs it
+unmodified in Drydock (`~/coding/drydock86`), on any level or hand-made
+level file, with orders injected as command packets, and writes the state
+before every turn as JSON lines. `pop-sim` is to be ported system by system
+until it produces the same lines. `docs/original-engine.md` holds what is
+known about the original's memory and code, and how to run the oracle.
+
+Decisions:
+
+* **Tick-exact where feasible.** Same turn length (12 a second), same
+  random generator and draw order, same integer state, so that a
+  comparison with the oracle is pass or fail. The generator is known:
+  `seed = (seed * 9377 + 9439).rotate_right(13)`.
+* **Commands are the original's packets.** One 15-byte packet per player
+  per turn is the only way input reaches the original's simulation;
+  `pop-sim`'s `Command` should mirror its types.
+* **Nothing derived from the executable is committed.** No disassembly, no
+  translated code; only our own description of observed behaviour.
+  Recordings and checkpoints live in `target/oracle/`.
+* The reference build is `D3DPopTB.exe` (GOG 1.02). A Theseus translation
+  of it (`~/coding/theseus`, another session's work) will allow hooks
+  inside the game; Drydock already covers observation and injection.
+
+Tools on this machine: `llvm-objdump` (Homebrew LLVM) disassembles the
+executable; Kuna, the decompiler, was not installed when this was written.
+
+Order of work, each step checked against the oracle:
+
+1. Done: oracle, level writer, command injection. Level loading agrees
+   with the original for everything but building placement.
+2. Map the 67 command-packet handlers (`0x43e8e0`) to named commands.
+   Find the per-tribe record's layout (mana, population, spell charges)
+   and add it to the recordings.
+3. Level load in `pop-world`: building footprint offsets, the vault's
+   discovery marker, "Atlantis set", the opening reincarnation sequence.
+4. Things table and movement: states, walking, pathfinding.
+5. Wood, building, huts, population and mana.
+6. Combat, training, conversion.
+7. Spells one at a time, with terrain deformation.
+8. Vehicles, towers, stone heads, vaults, triggers.
+9. The computer players' script interpreter (`cpscr`/`cpatr`),
+   `constant.dat`.
+10. Win conditions, level progression, saves.
+
+In parallel in the Bevy front end, with no reverse engineering needed:
+selection and orders, the spell panel, minimap, walking and working
+animations, sounds.
+
+## Viewer: next
 
 1. Terrain shadow casting (needs a prepass/shadow vertex shader that
    repeats the displacement). Hills do not shade the land behind them yet.
