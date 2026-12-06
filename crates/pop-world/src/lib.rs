@@ -13,7 +13,7 @@ pub mod land;
 pub mod random;
 pub mod thing;
 
-use pop_assets::level::Level;
+use pop_assets::level::{Level, ThingKind};
 
 pub use building::BuildingShapes;
 pub use land::Land;
@@ -115,28 +115,87 @@ const LEVEL_SEED: u32 = 0x09d7_8afe;
 impl World {
     /// Builds the starting state of a level.
     ///
-    /// The original draws random numbers for most things it makes. Only the
-    /// draw for a hut's look is made here so far, so the looks, and the seed
-    /// the game starts with, do not match the original's yet.
+    /// The original draws random numbers while it makes the things, and
+    /// everything random later depends on how many. The same draws are made
+    /// here, in the same order; most of their values are not used yet.
     pub fn from_level(level: &Level, shapes: &BuildingShapes) -> Self {
         let land = Land::from_heights(level.heights.clone());
         let mut random = Random::new(LEVEL_SEED);
         let mut things: Vec<Option<Thing>> = Vec::new();
+        let mut shamans = 0;
         for raw in &level.things {
+            let mut look = 0;
+            match (raw.kind, raw.model) {
+                (ThingKind::Person, model) => {
+                    random.next(); // the way it will turn to face
+                    match model {
+                        1 => {
+                            random.next(); // how long its first state lasts
+                            random.next(); // two timers of wild men
+                            random.next();
+                        }
+                        2..=7 => {
+                            random.next(); // its life
+                        }
+                        _ => {}
+                    }
+                    random.next(); // a byte the loader gives every person
+                    if model == 1 {
+                        random.next(); // the loader starts its state anew
+                    }
+                    if model == 7 {
+                        shamans += 1;
+                    }
+                }
+                (ThingKind::Building, 1..=3) => {
+                    look = (random.next() % building::HUT_LOOKS) as u8;
+                    // Medium and large huts get an add-on six times in
+                    // sixteen. It is one of three kinds, and all but the
+                    // third can stand in two places.
+                    if raw.model > 1 && random.next() & 0xf >= 10 {
+                        let kind = random.next() % 3 + 1;
+                        if kind != 3 {
+                            random.next();
+                        }
+                    }
+                }
+                (ThingKind::Effect, 18 | 26) => {
+                    random.next();
+                }
+                _ => {}
+            }
             let Some(mut thing) = Thing::from_level(raw, ThingId(things.len() as u32)) else {
                 continue;
             };
             if let ThingClass::Building(kind) = thing.class {
-                if kind.is_hut() {
-                    thing.look = (random.next() % building::HUT_LOOKS) as u8;
-                }
+                thing.look = look;
                 let tribe = thing.tribe.map_or(0, Tribe::index);
-                if let Some(pos) = shapes.position(kind, tribe, thing.look, thing.pos, thing.angle)
-                {
+                if let Some(pos) = shapes.position(kind, tribe, look, thing.pos, thing.angle) {
                     thing.pos = pos;
                 }
             }
             things.push(Some(thing));
+        }
+        // What a trigger is linked to stays out of the world until the
+        // trigger goes off, and a person put away like that draws once.
+        let mut hidden = std::collections::BTreeSet::new();
+        for trigger in &level.things {
+            if (trigger.kind, trigger.model) == (ThingKind::General, 6) {
+                hidden.extend(
+                    trigger.extra[6..26]
+                        .chunks_exact(2)
+                        .filter_map(|link| u16::from_le_bytes([link[0], link[1]]).checked_sub(1)),
+                );
+            }
+        }
+        for raw in &level.things {
+            if raw.kind == ThingKind::Person && hidden.contains(&raw.index) {
+                random.next();
+            }
+        }
+        // Each shaman is given an order once everything is made.
+        for _ in 0..shamans {
+            random.next();
         }
         let mut tribe_starts = [WorldPos::default(); 4];
         for (start, raw) in tribe_starts.iter_mut().zip(&level.tribes) {
