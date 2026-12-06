@@ -4,6 +4,7 @@ mod camera;
 mod cli;
 mod game;
 mod hud;
+mod orders;
 
 use std::path::PathBuf;
 
@@ -89,6 +90,7 @@ fn main() {
     .add_plugins(camera::CameraPlugin)
     .add_plugins(hud::HudPlugin)
     .add_plugins(game::GamePlugin)
+    .add_plugins(orders::OrdersPlugin)
     .insert_resource(hud::HudVisible(args.screenshot.is_none()))
     .insert_resource(GameFiles(game))
     .insert_resource(GameWorld(world))

@@ -24,7 +24,9 @@ Options:
   --frames N           frames to render before the screenshot (default 90)
 
 Controls: WASD/arrows move, Q/E or right-drag rotate, wheel zooms,
-R/F tilt, PageUp/PageDown switch level.";
+R/F tilt, PageUp/PageDown switch level. Click one of the blue tribe's
+people to pick it (shift-click to pick more), click the ground to send
+them there, right-click to let them go.";
 
 #[derive(Debug, Clone)]
 pub struct Args {
