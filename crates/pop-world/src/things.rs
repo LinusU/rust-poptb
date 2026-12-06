@@ -36,6 +36,8 @@ pub struct Things {
     made: [u8; TYPES],
     /// Counts trees, which go to the low and the high pool by turns.
     trees: u8,
+    /// The slots in use, in the order their things were made.
+    in_use: Vec<u16>,
 }
 
 impl Default for Things {
@@ -52,6 +54,7 @@ impl Things {
             free_high: (LOW_POOL..HIGH_POOL_END).collect(),
             made: [0; TYPES],
             trees: 0,
+            in_use: Vec::new(),
         }
     }
 
@@ -92,6 +95,7 @@ impl Things {
         };
         let age = self.made[kind as usize];
         self.made[kind as usize] = age.wrapping_add(1);
+        self.in_use.push(slot);
         self.slots[slot as usize] = Some(Thing {
             id: ThingId(slot as u32),
             class,
@@ -114,6 +118,17 @@ impl Things {
 
     pub fn get_mut(&mut self, id: ThingId) -> Option<&mut Thing> {
         self.slots.get_mut(id.0 as usize).and_then(Option::as_mut)
+    }
+
+    /// The things in the order they take their turns: the newest first.
+    /// (The original keeps the things in use in a list and puts a new one
+    /// at its head.)
+    pub fn turn_order(&self) -> Vec<ThingId> {
+        self.in_use
+            .iter()
+            .rev()
+            .map(|&slot| ThingId(slot as u32))
+            .collect()
     }
 
     /// Every thing, by slot.

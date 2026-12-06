@@ -1,7 +1,6 @@
 //! Deterministic simulation of a [`World`].
 //!
-//! Nothing is simulated yet; this crate exists to pin down the contract the
-//! rest of the project is built around:
+//! The contract the rest of the project is built around:
 //!
 //! * The simulation advances in fixed ticks ([`TICKS_PER_SECOND`]) and is a
 //!   pure function of the previous state and the [`Command`]s issued for that
@@ -96,8 +95,15 @@ pub fn step(world: &mut World, commands: &[Command]) {
     for command in commands {
         apply(world, command);
     }
-    // In the order of the slots; the original's order is not known yet.
-    for thing in world.things.iter_mut() {
+    // What is made during a turn waits for the next to take its own.
+    for id in world.things.turn_order() {
+        let Some(thing) = world.things.get_mut(id) else {
+            continue;
+        };
+        if thing.dormant {
+            continue;
+        }
+        thing.age = thing.age.wrapping_add(1);
         people::update(thing, &world.land, &mut world.random);
     }
     world.tick += 1;

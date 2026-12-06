@@ -26,15 +26,12 @@ fn cell_middle(of: WorldPos) -> WorldPos {
     WorldPos::new((of.x & 0xfe00) | 0x100, (of.z & 0xfe00) | 0x100)
 }
 
-/// Takes a person through one turn.
+/// Takes a person through one turn. Its age has been counted up for the
+/// turn already.
 pub fn update(thing: &mut Thing, land: &Land, random: &mut Random) {
     let ThingClass::Person(kind) = thing.class else {
         return;
     };
-    if thing.dormant {
-        return;
-    }
-    thing.age = thing.age.wrapping_add(1);
     let Some(mut motion) = thing.motion else {
         return;
     };
