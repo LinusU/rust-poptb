@@ -208,6 +208,14 @@ which people may be given each and what its parameters mean. Seen so far:
 | 6 | Build the shape in the first parameter (braves only) |
 | 18 (`0x12`) | Shaman only. One exists per tribe from the start, held by nobody, with the position of the tribe's reincarnation site; unknown |
 
+The flags of a kind (four bytes at 6 of its row) say among other things
+where a person rests when the order is done: with `0x20` in the cell of
+the order's place, without it in the cell the person is in. Kind 18 has
+it and kind 3 does not. How near counts as there (`0x43bb60`) goes by
+the person's size, the byte at `0x2a` of its row in the people table:
+32 times the size plus 56 on both axes, which is 440 for the followers
+(size 12) and 216 for a shaman (size 5).
+
 ### Random numbers
 
 One 32-bit seed at `0x89d178`. The generator is inlined at each of its
@@ -747,9 +755,11 @@ with no order does nothing and draws nothing. With one, the speed is
 drawn and the order begun: for a walk, slowing to a stop is set and the
 route is asked for. In the state, with no order left the person goes to
 the state it rests in, 17. A walk (`0x4336c0`) is looked at every fourth
-turn; within 440 of the place on both axes it is done: the resting place
-(`0x68`, a position) becomes the middle of the cell the person is in,
-its spot (below) is forgotten, and it goes to 17.
+turn; when the person is near enough to the place (see "Orders") it is
+done. With an order done, the resting place (`0x68`, a position) becomes
+the middle of a cell, the one the person is in or the one the order was
+for by the kind of order, its spot (below) is forgotten, and it goes to
+17.
 
 **State 17, to the resting place** (going in, `0x4d6f90`). After the
 draw for the speed, the cells round the resting place's are gone
