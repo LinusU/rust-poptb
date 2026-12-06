@@ -1,0 +1,85 @@
+//! Plays a scenario in our simulation next to a recording of the original.
+//!
+//! Unlike `steps`, nothing is taken from the recording along the way, so
+//! this shows how far our whole game has got: it starts from the level
+//! file, is given the same orders, and is compared turn by turn.
+
+use std::io::{BufRead, BufReader};
+use std::path::Path;
+
+use pop_assets::GameDir;
+use pop_assets::level::Level;
+use pop_sim::Command;
+use pop_world::{BuildingShapes, ThingId, Tribe, World};
+use serde_json::Value;
+
+use crate::AnyResult;
+
+/// Where a thing of the recording is: its type, x and z.
+fn recorded(row: &Value, slot: u64) -> Option<(u8, u16, u16)> {
+    let thing = row["things"]
+        .as_array()?
+        .iter()
+        .find(|thing| thing["slot"].as_u64() == Some(slot))?;
+    Some((
+        thing["type"].as_u64()? as u8,
+        thing["x"].as_u64()? as u16,
+        thing["z"].as_u64()? as u16,
+    ))
+}
+
+pub fn play(
+    game: &GameDir,
+    recording: &Path,
+    commands: &[crate::Command],
+    follow: Option<u32>,
+) -> AnyResult<()> {
+    let mut lines = BufReader::new(std::fs::File::open(recording)?).lines();
+    let header: Value = serde_json::from_str(&lines.next().ok_or("empty recording")??)?;
+    let number = u16::try_from(
+        header["level"]
+            .as_u64()
+            .ok_or("recording without a level")?,
+    )?;
+    let level = Level::load(game, number)?;
+    let mut world = World::from_level(&level, &BuildingShapes::load(game)?);
+
+    for line in lines {
+        let row: Value = serde_json::from_str(&line?)?;
+        let turn = row["turn"].as_u64().ok_or("row without a turn")?;
+        // The row is the original before this turn, as our world is now.
+        let ours = world.things().count();
+        let theirs = row["things"].as_array().map_or(0, Vec::len);
+        let same = world
+            .things()
+            .filter(|thing| {
+                recorded(&row, thing.id.0 as u64)
+                    == Some((thing.class.type_number(), thing.pos.x, thing.pos.z))
+            })
+            .count();
+        let seed = row["seed"].as_u64() == Some(world.random.seed as u64);
+        let mut report = format!(
+            "turn {turn:4}  things ours {ours} original {theirs}, in the same place {same}  seed {}",
+            if seed { "same" } else { "differs" }
+        );
+        if let Some(slot) = follow {
+            let ours = world
+                .thing(ThingId(slot))
+                .map(|thing| (thing.pos.x, thing.pos.z));
+            let theirs = recorded(&row, slot as u64).map(|(_, x, z)| (x, z));
+            report += &format!("  slot {slot}: ours {ours:?} original {theirs:?}");
+        }
+        println!("{report}");
+
+        let now: Vec<Command> = commands
+            .iter()
+            .filter(|command| command.turn as u64 == turn)
+            .filter_map(|command| {
+                let tribe = *Tribe::ALL.get(command.player as usize)?;
+                Command::from_packet(tribe, command.kind, command.a, command.b)
+            })
+            .collect();
+        pop_sim::step(&mut world, &now);
+    }
+    Ok(())
+}

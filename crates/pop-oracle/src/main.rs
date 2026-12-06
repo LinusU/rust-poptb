@@ -29,6 +29,7 @@
 
 mod drydock;
 mod layout;
+mod play;
 mod steps;
 mod tables;
 
@@ -71,6 +72,7 @@ struct Options {
     commands: Option<PathBuf>,
     recording: Option<PathBuf>,
     show: usize,
+    slot: Option<u32>,
 }
 
 /// An order for the original's simulation: the body of a command packet.
@@ -123,6 +125,7 @@ fn main() -> AnyResult<()> {
         commands: None,
         recording: None,
         show: 10,
+        slot: None,
     };
     while let Some(flag) = args.next() {
         let mut value = || args.next().ok_or(format!("{flag} needs a value"));
@@ -138,6 +141,7 @@ fn main() -> AnyResult<()> {
             "--commands" => options.commands = Some(value()?.into()),
             "--recording" => options.recording = Some(value()?.into()),
             "--show" => options.show = value()?.parse()?,
+            "--slot" => options.slot = Some(value()?.parse()?),
             other => return Err(format!("unknown option {other}").into()),
         }
     }
@@ -153,6 +157,17 @@ fn main() -> AnyResult<()> {
             steps::steps(&game, recording, options.show)
         }
         "tables" => tables::tables(&options.game),
+        "play" => {
+            let recording = options
+                .recording
+                .as_deref()
+                .ok_or("play needs --recording")?;
+            let commands = match &options.commands {
+                Some(path) => read_commands(path)?,
+                None => Vec::new(),
+            };
+            play::play(&game, recording, &commands, options.slot)
+        }
         _ => {
             eprintln!(
                 "usage: pop-oracle record (--level N | --dat FILE --hdr FILE) [--turns T] [--out FILE]"
@@ -160,6 +175,7 @@ fn main() -> AnyResult<()> {
             eprintln!("       pop-oracle check [--level N]");
             eprintln!("       pop-oracle steps --recording FILE [--show N]");
             eprintln!("       pop-oracle tables");
+            eprintln!("       pop-oracle play --recording FILE [--commands FILE] [--slot N]");
             std::process::exit(2);
         }
     }
