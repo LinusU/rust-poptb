@@ -1,0 +1,307 @@
+//! Runs the original game in Drydock and records what
+//! its simulation does, as ground truth for our own.
+//!
+//! ```text
+//! pop-oracle record --level N [--turns T] [--out FILE]
+//! pop-oracle check [--level N]
+//! ```
+//!
+//! `record` writes one JSON object per line: a header, then the state before
+//! each turn (turn number, random seed, every thing in use). `check` compares
+//! the things of turn 0 with what our level loader reads; without `--level`
+//! it goes through every level.
+//!
+//! Common options: `--game DIR` (default `gamedata`), `--drydock BINARY`
+//! (default: the `DRYDOCK` environment variable, then `drydock` on the
+//! PATH) and `--cache DIR` (default `target/oracle`) for the checkpoint of
+//! the level-select screen that every run starts from.
+//!
+//! The original always starts its first level here; another level is run by
+//! mounting its files over those of level 1.
+
+mod drydock;
+mod layout;
+
+use std::collections::HashMap;
+use std::io::Write;
+use std::path::PathBuf;
+
+use pop_assets::GameDir;
+use pop_assets::level::{Level, ThingKind};
+use serde_json::{Value, json};
+
+use drydock::{Drydock, Stop, encode_hex};
+use layout::Thing;
+
+type AnyResult<T> = Result<T, Box<dyn std::error::Error>>;
+
+/// Registry entries the installer would have made.
+const INSTALL_REG: &str = include_str!("../install.reg");
+
+/// From process start to the level-select screen of a new game: wait for
+/// the main menu, click "New Game", click through the tutorial question,
+/// then skip the intro film.
+const BOOT_STEPS: &str = r#"[
+    {"run": 16.0},
+    {"mouse_rel": [0, -87]}, {"run": 0.5}, {"click_here": "left"}, {"run": 1.0},
+    {"mouse_rel": [4, 234]}, {"run": 0.3}, {"click_here": "left"}, {"run": 6.0},
+    {"key": "Escape"}, {"run": 4.0}
+]"#;
+
+struct Options {
+    game: PathBuf,
+    drydock: PathBuf,
+    cache: PathBuf,
+    level: Option<u16>,
+    turns: u32,
+    out: Option<PathBuf>,
+}
+
+fn main() -> AnyResult<()> {
+    let mut args = std::env::args().skip(1);
+    let command = args.next().unwrap_or_default();
+    let mut options = Options {
+        game: "gamedata".into(),
+        drydock: std::env::var_os("DRYDOCK").unwrap_or_else(|| "drydock".into()).into(),
+        cache: "target/oracle".into(),
+        level: None,
+        turns: 100,
+        out: None,
+    };
+    while let Some(flag) = args.next() {
+        let mut value = || args.next().ok_or(format!("{flag} needs a value"));
+        match flag.as_str() {
+            "--game" => options.game = value()?.into(),
+            "--drydock" => options.drydock = value()?.into(),
+            "--cache" => options.cache = value()?.into(),
+            "--level" => options.level = Some(value()?.parse()?),
+            "--turns" => options.turns = value()?.parse()?,
+            "--out" => options.out = Some(value()?.into()),
+            other => return Err(format!("unknown option {other}").into()),
+        }
+    }
+    let game = GameDir::open(&options.game)?;
+    match command.as_str() {
+        "record" => record(&game, &options),
+        "check" => check(&game, &options),
+        _ => {
+            eprintln!("usage: pop-oracle record --level N [--turns T] [--out FILE]");
+            eprintln!("       pop-oracle check [--level N]");
+            std::process::exit(2);
+        }
+    }
+}
+
+/// A session of the original, stopped before the first turn of a level.
+struct Session {
+    drydock: Drydock,
+    turn: u32,
+}
+
+impl Session {
+    fn start(game: &GameDir, options: &Options, level: u16) -> AnyResult<Self> {
+        std::fs::create_dir_all(&options.cache)?;
+        let cache = options.cache.canonicalize()?;
+        let reg = cache.join("install.reg");
+        std::fs::write(&reg, INSTALL_REG)?;
+        let checkpoint = cache.join("level-select.ddck");
+
+        let mut drydock = Drydock::start(&options.drydock)?;
+        let root = game.root().canonicalize()?;
+        let open = |drydock: &mut Drydock, maps: Vec<String>| -> AnyResult<()> {
+            drydock.call(
+                "open",
+                json!({"exe": layout::EXE, "root": root, "reg": [reg], "audio": "discard", "map": maps}),
+            )?;
+            let state = drydock.call("state", json!({}))?;
+            let hash = state["modules"]
+                .as_array()
+                .and_then(|modules| modules.iter().find(|m| m["name"] == layout::EXE))
+                .map(|m| m["sha256"].clone());
+            if hash != Some(Value::from(layout::EXE_SHA256)) {
+                return Err(format!(
+                    "{} is not the build the oracle's addresses are for (GOG 1.02)",
+                    layout::EXE
+                )
+                .into());
+            }
+            Ok(())
+        };
+
+        if !checkpoint.exists() {
+            eprintln!("booting the original to its level-select screen (once)...");
+            open(&mut drydock, Vec::new())?;
+            let steps: Value = serde_json::from_str(BOOT_STEPS)?;
+            for step in steps.as_array().into_iter().flatten() {
+                drydock.step(step.clone())?;
+            }
+            drydock.call("checkpoint.save", json!({"path": checkpoint, "label": "level select"}))?;
+        }
+
+        open(&mut drydock, level_maps(game, level)?)?;
+        drydock.call("checkpoint.load", json!({"path": checkpoint}))?;
+        drydock.step(json!({"key": "Return"}))?;
+        drydock.call("breakpoint.add", json!({"addr": layout::TURN_LOOP}))?;
+        match drydock.run(60.0)? {
+            Stop::Breakpoint(_) => {}
+            other => return Err(format!("level {level} did not start: {other:?}").into()),
+        }
+        let turn = drydock.read_u32(layout::GAME_TURN)?;
+        if turn != 0 {
+            return Err(format!("expected to stop before turn 0, got turn {turn}").into());
+        }
+        Ok(Self { drydock, turn })
+    }
+
+    /// Runs until the next turn is about to start.
+    fn next_turn(&mut self) -> AnyResult<()> {
+        loop {
+            self.drydock.step_instruction()?;
+            match self.drydock.run(60.0)? {
+                Stop::Breakpoint(_) => {}
+                other => return Err(format!("the turn loop stopped: {other:?}").into()),
+            }
+            let turn = self.drydock.read_u32(layout::GAME_TURN)?;
+            if turn != self.turn {
+                self.turn = turn;
+                return Ok(());
+            }
+        }
+    }
+
+    fn seed(&mut self) -> AnyResult<u32> {
+        self.drydock.read_u32(layout::RNG_SEED)
+    }
+
+    fn things(&mut self) -> AnyResult<Vec<u8>> {
+        self.drydock.read(layout::THINGS, layout::THING_SIZE * layout::THING_SLOTS)
+    }
+}
+
+/// Mounts that put `level`'s files where the original looks for level 1.
+fn level_maps(game: &GameDir, level: u16) -> AnyResult<Vec<String>> {
+    let mut maps = Vec::new();
+    if level == 1 {
+        return Ok(maps);
+    }
+    for extension in ["dat", "hdr", "ver", "inf"] {
+        let rel = format!("levels/levl2{level:03}.{extension}");
+        if game.exists(&rel) {
+            let host = game.path(&rel)?.canonicalize()?;
+            maps.push(format!("C:\\GAME\\levels\\levl2001.{extension}={}", host.display()));
+        }
+    }
+    Ok(maps)
+}
+
+fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
+    let level = options.level.ok_or("record needs --level")?;
+    let mut out: Box<dyn Write> = match &options.out {
+        Some(path) => Box::new(std::io::BufWriter::new(std::fs::File::create(path)?)),
+        None => Box::new(std::io::stdout().lock()),
+    };
+    let mut session = Session::start(game, options, level)?;
+    writeln!(
+        out,
+        "{}",
+        json!({"exe": layout::EXE, "exe_sha256": layout::EXE_SHA256, "level": level, "thing_size": layout::THING_SIZE})
+    )?;
+    for _ in 0..=options.turns {
+        let table = session.things()?;
+        let things: Vec<Value> = Thing::in_table(&table)
+            .map(|thing| {
+                let (x, z, y) = thing.position();
+                json!({
+                    "slot": thing.slot, "type": thing.kind(), "model": thing.model(),
+                    "owner": thing.owner(), "state": thing.state(), "angle": thing.angle(),
+                    "x": x, "z": z, "y": y, "raw": encode_hex(thing.raw),
+                })
+            })
+            .collect();
+        writeln!(out, "{}", json!({"turn": session.turn, "seed": session.seed()?, "things": things}))?;
+        session.next_turn()?;
+    }
+    Ok(())
+}
+
+fn check(game: &GameDir, options: &Options) -> AnyResult<()> {
+    let levels = match options.level {
+        Some(level) => vec![level],
+        None => Level::available(game),
+    };
+    for number in levels {
+        if let Err(error) = check_level(game, options, number) {
+            println!("level {number:2} failed: {error}");
+        }
+    }
+    Ok(())
+}
+
+fn check_level(game: &GameDir, options: &Options, number: u16) -> AnyResult<()> {
+    let level = Level::load(game, number)?;
+    let mut session = Session::start(game, options, number)?;
+    let table = session.things()?;
+
+    // Things of the original by what a level file can say about them.
+    let mut original: HashMap<(u8, u8, i8, u16, u16), Vec<usize>> = HashMap::new();
+    let mut original_count = 0;
+    for thing in Thing::in_table(&table) {
+        let (x, z, _) = thing.position();
+        original.entry((thing.kind(), thing.model(), thing.owner(), x, z)).or_default().push(thing.slot);
+        original_count += 1;
+    }
+
+    let mut unmatched = Vec::new();
+    let mut moved = 0;
+    for thing in &level.things {
+        // Buildings and their add-ons are moved to fit their footprint on
+        // load, so their file position is not where they end up.
+        let add_on = thing.kind == ThingKind::General && thing.model == BUILDING_ADD_ON;
+        if thing.kind == ThingKind::Building || add_on {
+            moved += 1;
+            continue;
+        }
+        let key = (kind_byte(thing.kind), thing.model, thing.owner, thing.pos_x, thing.pos_z);
+        if original.get_mut(&key).and_then(Vec::pop).is_none() {
+            unmatched.push(thing);
+        }
+    }
+    let left: usize = original.values().map(Vec::len).sum();
+    println!(
+        "level {number:3} {:24} ours {:4}  original {original_count:4}  seed {:08x}  \
+         same place {:4}  moved on load {moved:3}  not in original {:2}  only in original {:3}",
+        level.header.name,
+        level.things.len(),
+        session.seed()?,
+        level.things.len() - moved - unmatched.len(),
+        unmatched.len(),
+        left.saturating_sub(moved),
+    );
+    for thing in unmatched {
+        println!(
+            "    not in original: #{} {:?} model {} owner {} at {:04x},{:04x}",
+            thing.index, thing.kind, thing.model, thing.owner, thing.pos_x, thing.pos_z
+        );
+    }
+    Ok(())
+}
+
+/// The `General` model that decorates a building (fences and the like).
+const BUILDING_ADD_ON: u8 = 9;
+
+fn kind_byte(kind: ThingKind) -> u8 {
+    match kind {
+        ThingKind::Person => 1,
+        ThingKind::Building => 2,
+        ThingKind::Creature => 3,
+        ThingKind::Vehicle => 4,
+        ThingKind::Scenery => 5,
+        ThingKind::General => 6,
+        ThingKind::Effect => 7,
+        ThingKind::Shot => 8,
+        ThingKind::Shape => 9,
+        ThingKind::Internal => 10,
+        ThingKind::Spell => 11,
+        ThingKind::Unknown(other) => other,
+    }
+}

@@ -4485,6 +4485,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "pop-oracle"
+version = "0.1.0"
+dependencies = [
+ "pop-assets",
+ "serde_json",
+]
+
+[[package]]
 name = "pop-render"
 version = "0.1.0"
 dependencies = [

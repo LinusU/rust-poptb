@@ -1,0 +1,9 @@
+REGEDIT4
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Bullfrog Productions Ltd\Populous: The Beginning]
+"Language"=dword:00000009
+"BuildTypeCode"=dword:00000001
+"Version"="1.01"
+"InstallDrive"="C:"
+"InstallPath"="C:\\GAME"
+"InstallDirectory"="\\GAME"

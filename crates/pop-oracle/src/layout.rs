@@ -1,0 +1,73 @@
+//! Where the original keeps its state in memory.
+//!
+//! Everything here was found by observation in Drydock and holds for one
+//! executable only: `D3DPopTB.exe` of the GOG 1.02 release. See
+//! `docs/original-engine.md` for how each address was found.
+
+pub const EXE: &str = "D3DPopTB.exe";
+pub const EXE_SHA256: &str = "815ba8a550f571c38b602cf3386f65aab942667a4a2d9c7096b3660deac2eacd";
+
+/// The call that exchanges the players' command packets, at the top of each
+/// pass of the turn loop. Stopping here with a new value in [`GAME_TURN`]
+/// sees the world exactly between two turns.
+pub const TURN_LOOP: u32 = 0x4a5946;
+/// Number of turns simulated so far (`u32`).
+pub const GAME_TURN: u32 = 0x89d184;
+/// The simulation's random seed (`u32`). Each draw is
+/// `seed = (seed * 9377 + 9439).rotate_right(13)`.
+pub const RNG_SEED: u32 = 0x89d178;
+
+/// The table of things: [`THING_SLOTS`] records of [`THING_SIZE`] bytes.
+/// Slot 0 is never used.
+pub const THINGS: u32 = 0x8e0428;
+pub const THING_SIZE: usize = 0xb3;
+pub const THING_SLOTS: usize = 2000;
+
+/// One record of the things table, with the fields understood so far.
+pub struct Thing<'a> {
+    pub slot: usize,
+    pub raw: &'a [u8],
+}
+
+impl<'a> Thing<'a> {
+    /// The things in use among the bytes of the whole table.
+    pub fn in_table(table: &'a [u8]) -> impl Iterator<Item = Thing<'a>> {
+        table
+            .chunks_exact(THING_SIZE)
+            .enumerate()
+            .map(|(slot, raw)| Thing { slot, raw })
+            .filter(|thing| thing.kind() != 0)
+    }
+
+    fn u16_at(&self, offset: usize) -> u16 {
+        u16::from_le_bytes([self.raw[offset], self.raw[offset + 1]])
+    }
+
+    /// Facing, 2048 to a full turn.
+    pub fn angle(&self) -> u16 {
+        self.u16_at(0x26)
+    }
+
+    /// The `Type` byte, as in level files (1 person, 2 building, ...).
+    pub fn kind(&self) -> u8 {
+        self.raw[0x2a]
+    }
+
+    pub fn model(&self) -> u8 {
+        self.raw[0x2b]
+    }
+
+    pub fn state(&self) -> u8 {
+        self.raw[0x2c]
+    }
+
+    /// Owning tribe, -1 for none.
+    pub fn owner(&self) -> i8 {
+        self.raw[0x2f] as i8
+    }
+
+    /// World position: `x`, `z` and height.
+    pub fn position(&self) -> (u16, u16, u16) {
+        (self.u16_at(0x3d), self.u16_at(0x3f), self.u16_at(0x41))
+    }
+}

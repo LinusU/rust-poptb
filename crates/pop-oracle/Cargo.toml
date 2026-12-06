@@ -1,0 +1,11 @@
+[package]
+name = "pop-oracle"
+description = "Developer tool: runs the original game in Drydock and records its state turn by turn"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+pop-assets.workspace = true
+serde_json.workspace = true
