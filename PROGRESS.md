@@ -44,11 +44,11 @@ was checked.
 | --- | --- | --- |
 | `pop-assets` | Reads the original files. No engine types. | – |
 | `pop-world` | World state: land heights, things, integer torus coordinates. | assets |
-| `pop-sim` | Deterministic fixed-tick step driven by commands, which mirror the original's packets. People walk; nothing else moves yet. | world |
+| `pop-sim` | Deterministic fixed-tick step driven by commands, which mirror the original's packets. Every thing takes its turn in the original's order; people walk and the first effects run. | world |
 | `pop-render` | Bevy plugin that *observes* a `World` and draws it. | assets, world |
 | `poptb` | The app: CLI, camera, lighting, level switching, the turn loop (`game.rs`, 12 turns a second), orders with the mouse (`orders.rs`). | all |
 | `pop-dump`, `pop-texbake` | Developer tools. | assets |
-| `pop-oracle` | Runs the original in Drydock and records its state turn by turn; compares our loader, walking step and whole simulation with recordings. | assets, world, sim |
+| `pop-oracle` | Runs the original in Drydock and records its state turn by turn; compares our loader, each thing's turn and whole simulation with recordings. | assets, world, sim |
 
 Decisions that the rest leans on:
 
@@ -162,7 +162,10 @@ How a piece of the original gets found: record a scenario
 (`crates/pop-oracle/scenarios/`), see which bytes change, put a watchpoint
 on them in Drydock to get the code that writes them, decompile that,
 write down what it does in `docs/original-engine.md`, write our own code
-for it, and compare with a recording.
+for it, and compare with a recording. Reading a few functions and
+writing down what they do is work a cheaper helper does well when it is
+told the addresses, the record layout and where a recording is; its
+notes are a lead to check with `pop-oracle turns`, not the truth.
 
 Order of work, each step checked against the oracle:
 
@@ -183,23 +186,46 @@ Order of work, each step checked against the oracle:
    up (how each cell is folded, exact ground height, the shore, what is
    too steep), and the walking step in `pop-sim::motion`: turning,
    stepping over slopes, slowing to a stop, stopping at what is in the
-   way and stepping round it. `pop-oracle steps` replays every person's
-   every turn of a recording through it; all plain walking in
-   `scenarios/walk.jsonl` comes out the same. Things get the original's
-   slot numbers and ages (`pop-world::Things`). `pop-sim` reads the
-   packets that pick people and send them walking, and
-   `pop-sim::people` walks them there, which the app plays live.
-   `pop-oracle play` runs a scenario in our simulation next to a
-   recording; it is the measure to drive to "all the same". Left,
-   roughly in this order: the order things take their turns in; the
-   states proper (10 walking under orders, 17 and 19 going to rest on a
-   person's own spot in its cell, 8 a wild man wandering) with the queue
-   of orders, in place of the stand-in `Errand`; the levelling of the
-   ground round each reincarnation site on turns 17 to 30; buildings'
-   cells being in the way; the route search (`0x420840`; across open
-   ground a route is just the middle of the last cell, then the place
-   itself); walking as a group (see the end of "Walking" in the engine
-   notes); being thrown and falling; freeing a thing's slot.
+   way and stepping round it. Things are kept as the original keeps them
+   (`pop-world::Things`): the same slot numbers and ages, turns taken
+   newest first, the slot of a thing that is gone held back three turns,
+   the things of each cell in the order they came, every thing's height.
+   Effects have a start: the levelling of the ground where a
+   reincarnation site is to stand, with its sparks and their trails
+   (`pop-sim::effects`), which changes the land exactly as the original
+   does. `pop-sim` reads the packets that pick people and send them
+   walking, and `pop-sim::people` walks them there, which the app plays
+   live; that part is still a stand-in (`Errand`), not the original's
+   states.
+
+   **The measure is `pop-oracle turns`.** A recording now holds, for
+   every turn, which things took a turn, in what order and from what
+   seed, and the pools new things get their slots from. `turns` puts our
+   world together as the original's was before each thing's turn, runs
+   our `take_turn` for that one thing with that seed, and at the end of
+   the turn compares every thing and the land with the next line. So
+   each kind of thing in each state is checked on its own, and the tally
+   it prints, by type, model and state, is the list of what is left to
+   port. Porting a state means: write it in `pop-sim`, teach
+   `Raw::thing` in `crates/pop-oracle/src/turns.rs` to read the fields
+   it uses out of a recorded thing, and run the tally until "differ" and
+   "seed differs after" are zero for it. On `scenarios/walk.jsonl` the
+   effects and the land are all the same; people differ wherever a state
+   does more than walk. (`pop-oracle steps` is the older check of the
+   walking step alone and `play` runs a whole scenario side by side;
+   `turns` replaces the first once it covers people.)
+
+   Left, roughly in this order: people's states proper with the queue of
+   orders (8 a wild man wandering, with 5, 6 and 34 that it leads to; 19
+   and 17 a follower going to rest on its own spot in its cell; 10
+   walking under orders); the shaman's opening order, which starts the
+   levelling and then conjures the site (a shot that makes the pillars;
+   read, not ported, see "Effects" in the engine notes); what a change
+   of the land does to what stands on it; buildings' cells being in the
+   way; the route search (`0x420840`; across open ground a route is just
+   the middle of the last cell, then the place itself); walking as a
+   group (see the end of "Walking" in the engine notes); being thrown
+   and falling.
 5. Wood, building, huts, population and mana
    (`scenarios/build-hut.jsonl`).
 6. Combat, training, conversion.
