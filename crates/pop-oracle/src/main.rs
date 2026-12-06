@@ -36,7 +36,7 @@ use std::path::{Path, PathBuf};
 
 use pop_assets::GameDir;
 use pop_assets::level::{Level, ThingKind};
-use pop_world::{BuildingShapes, ThingClass, ThingId, Tribe, WorldPos};
+use pop_world::{BuildingShapes, ThingClass, ThingId, Tribe, World, WorldPos};
 use serde_json::{Value, json};
 
 use drydock::{Drydock, Stop, encode_hex};
@@ -438,13 +438,19 @@ fn check_level(
         }
     }
     let left: usize = original.values().map(Vec::len).sum();
+    let seed = session.seed()?;
+    let ours = World::from_level(&level, shapes);
     println!(
-        "level {number:3} {:24} ours {:4}  original {original_count:4}  seed {:08x}  \
+        "level {number:3} {:24} ours {:4}  original {original_count:4}  seed {seed:08x} {}  \
          same place {:4}  buildings {placed:3}  moved on load {moved:3}  not in original {:2}  \
          only in original {:3}",
         level.header.name,
         level.things.len(),
-        session.seed()?,
+        if ours.random.seed == seed {
+            "same".to_string()
+        } else {
+            format!("ours {:08x}", ours.random.seed)
+        },
         level.things.len() - moved - placed - unmatched.len(),
         unmatched.len(),
         left.saturating_sub(moved),
