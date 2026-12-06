@@ -94,6 +94,18 @@ impl Drydock {
         Ok(out)
     }
 
+    pub fn write(&mut self, addr: u32, bytes: &[u8]) -> AnyResult<()> {
+        self.call("memory.write", json!({"addr": addr, "hex": encode_hex(bytes)}))?;
+        Ok(())
+    }
+
+    /// A general register of the current thread, by name (`"eax"`).
+    pub fn register(&mut self, name: &str) -> AnyResult<u32> {
+        let result = self.call("regs.get", json!({}))?;
+        let value = result["regs"][name].as_u64().ok_or_else(|| format!("no register {name}"))?;
+        Ok(value as u32)
+    }
+
     pub fn read_u32(&mut self, addr: u32) -> AnyResult<u32> {
         let b = self.read(addr, 4)?;
         Ok(u32::from_le_bytes([b[0], b[1], b[2], b[3]]))

@@ -11,6 +11,13 @@ pub const EXE_SHA256: &str = "815ba8a550f571c38b602cf3386f65aab942667a4a2d9c7096
 /// pass of the turn loop. Stopping here with a new value in [`GAME_TURN`]
 /// sees the world exactly between two turns.
 pub const TURN_LOOP: u32 = 0x4a5946;
+/// Just after that call: `al` says whether the turn will run, and the
+/// packets it will act on are in [`PACKETS`].
+pub const AFTER_EXCHANGE: u32 = 0x4a594b;
+/// This turn's command packet of each player, [`PACKET_SIZE`] bytes apiece:
+/// turn (`u32`), two `u32` arguments, the command type, two more bytes.
+pub const PACKETS: u32 = 0x89d18c;
+pub const PACKET_SIZE: u32 = 15;
 /// Number of turns simulated so far (`u32`).
 pub const GAME_TURN: u32 = 0x89d184;
 /// The simulation's random seed (`u32`). Each draw is

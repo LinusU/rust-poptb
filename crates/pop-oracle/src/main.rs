@@ -3,6 +3,7 @@
 //!
 //! ```text
 //! pop-oracle record (--level N | --dat FILE --hdr FILE) [--turns T] [--out FILE]
+//!                   [--commands FILE]
 //! pop-oracle check [--level N]
 //! ```
 //!
@@ -10,6 +11,12 @@
 //! each turn (turn number, random seed, every thing in use). `check` compares
 //! the things of turn 0 with what our level loader reads; without `--level`
 //! it goes through every level.
+//!
+//! `--commands` names a file of orders to give, one JSON object per line:
+//! `{"turn": 40, "player": 0, "type": 110, "a": 130, "b": 3609661696}` puts
+//! a command packet of that type and those two arguments in front of the
+//! simulation as it runs turn 40, as if the player had clicked. See
+//! `docs/original-engine.md` for the command types known so far.
 //!
 //! Common options: `--game DIR` (default `gamedata`), `--drydock BINARY`
 //! (default: the `DRYDOCK` environment variable, then `drydock` on the
@@ -58,6 +65,35 @@ struct Options {
     hdr: Option<PathBuf>,
     turns: u32,
     out: Option<PathBuf>,
+    commands: Option<PathBuf>,
+}
+
+/// An order for the original's simulation: the body of a command packet.
+struct Command {
+    turn: u32,
+    player: u32,
+    kind: u8,
+    a: u32,
+    b: u32,
+}
+
+fn read_commands(path: &Path) -> AnyResult<Vec<Command>> {
+    let mut commands = Vec::new();
+    for line in std::fs::read_to_string(path)?.lines().filter(|line| !line.trim().is_empty()) {
+        let value: Value = serde_json::from_str(line)?;
+        let field = |name: &str| -> AnyResult<u32> {
+            let number = value[name].as_u64().ok_or_else(|| format!("command without {name}: {line}"))?;
+            Ok(u32::try_from(number)?)
+        };
+        commands.push(Command {
+            turn: field("turn")?,
+            player: field("player")?,
+            kind: u8::try_from(field("type")?)?,
+            a: field("a")?,
+            b: field("b")?,
+        });
+    }
+    Ok(commands)
 }
 
 fn main() -> AnyResult<()> {
@@ -72,6 +108,7 @@ fn main() -> AnyResult<()> {
         hdr: None,
         turns: 100,
         out: None,
+        commands: None,
     };
     while let Some(flag) = args.next() {
         let mut value = || args.next().ok_or(format!("{flag} needs a value"));
@@ -84,6 +121,7 @@ fn main() -> AnyResult<()> {
             "--hdr" => options.hdr = Some(value()?.into()),
             "--turns" => options.turns = value()?.parse()?,
             "--out" => options.out = Some(value()?.into()),
+            "--commands" => options.commands = Some(value()?.into()),
             other => return Err(format!("unknown option {other}").into()),
         }
     }
@@ -161,11 +199,32 @@ impl Session {
         Ok(Self { drydock, turn })
     }
 
-    /// Runs until the next turn is about to start.
-    fn next_turn(&mut self) -> AnyResult<()> {
+    /// Runs until the next turn is about to start, giving `commands` to
+    /// the turn that runs meanwhile.
+    fn next_turn(&mut self, commands: &[&Command]) -> AnyResult<()> {
+        let mut pending = !commands.is_empty();
+        if pending {
+            self.drydock.call("breakpoint.add", json!({"addr": layout::AFTER_EXCHANGE}))?;
+        }
         loop {
             self.drydock.step_instruction()?;
             match self.drydock.run(60.0)? {
+                Stop::Breakpoint(layout::AFTER_EXCHANGE) => {
+                    // Only a pass whose exchange succeeded runs a turn.
+                    if pending && self.drydock.register("eax")? & 0xff != 0 {
+                        for command in commands {
+                            let mut body = Vec::with_capacity(10);
+                            body.extend(command.a.to_le_bytes());
+                            body.extend(command.b.to_le_bytes());
+                            body.extend([command.kind, 0]);
+                            let packet = layout::PACKETS + layout::PACKET_SIZE * command.player;
+                            self.drydock.write(packet + 4, &body)?;
+                        }
+                        pending = false;
+                        self.drydock.call("breakpoint.remove", json!({"addr": layout::AFTER_EXCHANGE}))?;
+                    }
+                    continue;
+                }
                 Stop::Breakpoint(_) => {}
                 other => return Err(format!("the turn loop stopped: {other:?}").into()),
             }
@@ -218,6 +277,10 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
         Some(path) => Box::new(std::io::BufWriter::new(std::fs::File::create(path)?)),
         None => Box::new(std::io::stdout().lock()),
     };
+    let commands = match &options.commands {
+        Some(path) => read_commands(path)?,
+        None => Vec::new(),
+    };
     let mut session = Session::start(game, options, maps)?;
     writeln!(
         out,
@@ -237,7 +300,8 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
             })
             .collect();
         writeln!(out, "{}", json!({"turn": session.turn, "seed": session.seed()?, "things": things}))?;
-        session.next_turn()?;
+        let now: Vec<&Command> = commands.iter().filter(|c| c.turn == session.turn).collect();
+        session.next_turn(&now)?;
     }
     Ok(())
 }
