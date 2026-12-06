@@ -606,6 +606,28 @@ fn check_level(
             }
         }
     }
+    // Whether people start out doing what the original has them doing.
+    let mut people = 0;
+    let mut same_start = 0;
+    for thing in ours.things().filter(|thing| thing.person.is_some()) {
+        let slot = thing.id.0 as usize;
+        let raw = &table[slot * layout::THING_SIZE..(slot + 1) * layout::THING_SIZE];
+        let Some(theirs) = turns::Raw(raw).thing(thing.id.0) else {
+            continue;
+        };
+        people += 1;
+        if (theirs.person, theirs.motion, theirs.angle) == (thing.person, thing.motion, thing.angle)
+        {
+            same_start += 1;
+        } else if shown < 8 {
+            shown += 1;
+            println!(
+                "          {:?} in slot {slot} starts out\n            ours     {:?} {:?}\n            original {:?} {:?}",
+                thing.class, thing.person, thing.motion, theirs.person, theirs.motion
+            );
+        }
+    }
+    println!("          people: {same_start} of {people} start out the same");
     // Whether the things sharing a cell are in the original's order: each
     // of the original's things names the next in its cell.
     let mut shared = 0;
