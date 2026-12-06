@@ -519,8 +519,17 @@ the byte at 2 of its record in the people table (`0x5a7064`).
 | Shaman | 18 | 256 | 56 |
 | Angel of death | 19 | 2048 | 140 |
 
+Those speeds are the built-in ones. The balance file,
+`levels/constant.dat`, is read as a level loads (`0x49c1a0`) and puts its
+own numbers in the game's tables: brave 70, warrior 59, preacher 58, spy
+66, firewarrior 55, shaman 58 (`P3CONST_BRAVE_SPEED` and so on; the wild
+man and the angel are not in it). The file is text, `P3CONST_NAME =
+number # remark`, with every bit of every byte flipped but one: bit
+`(place + 5) & 7`, by the byte's place in the file. `pop-assets` reads it
+and `pop-world::Rules` holds what is used of it.
+
 Each time someone sets out, the speed is drawn anew: the table's plus the
-random number modulo a quarter of it (64 to 79 for a brave). The rest of
+random number modulo a quarter of it (70 to 86 for a brave). The rest of
 a row: the longest step on an axis at 8 (192), the fastest fall at 10, how
 deep it can wade at 16, gravity at 18.
 
