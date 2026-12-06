@@ -161,12 +161,13 @@ Order of work, each step checked against the oracle:
    checked in the original, the rest read from the handler), the tribes'
    records and the orders table are in the recordings.
 3. Level load in `pop-world`. Done: buildings stand where the original
-   puts them, and the loader makes the original's random draws, so the
-   seed at turn 0 is the original's on all 38 levels the oracle can start
-   (`pop-oracle check` compares both). Next: keep what the draws decide
-   (life, facing, timers) in the things; make the buildings' add-ons and
-   the vault's discovery marker; put away what triggers are linked to;
-   "Atlantis set"; the opening reincarnation sequence.
+   puts them, the loader makes the original's random draws, so the seed at
+   turn 0 is the original's, and it makes the huts' add-ons and the marks
+   on discoveries. `pop-oracle check` compares all of it on the 38 levels
+   the oracle can start. Left: keep what the draws decide (life, facing,
+   timers) in the things; put away what triggers are linked to; boats
+   (levels 5 and 22); "Atlantis set" (level 10); the opening
+   reincarnation sequence.
 4. Things table and movement: the original's slots, states, orders,
    walking, pathfinding. `scenarios/walk.jsonl` is the first target: one
    brave, one order, 30 turns of walking. The engine notes ("Walking")
