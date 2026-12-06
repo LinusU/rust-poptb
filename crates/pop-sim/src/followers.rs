@@ -81,7 +81,9 @@ fn spot_at(cell: (u8, u8), slot: u8, sharers: u8) -> WorldPos {
         return middle;
     }
     let sharers = if sharers == 0 { SPOTS } else { sharers.min(8) } as i32;
-    let angle = (slot as i32 - 1) * 2048 / sharers;
+    // (The turn from one spot to the next is a whole number, so the
+    // spots do not quite go all the way round.)
+    let angle = (slot as i32 - 1) * (2048 / sharers);
     let radius = RADIUS[sharers as usize];
     middle.offset((sine(angle) * radius) >> 16, (cosine(angle) * radius) >> 16)
 }

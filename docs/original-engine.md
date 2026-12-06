@@ -902,7 +902,9 @@ cell's spots in its low half and how many share the cell in its high
 half; `0x80` has the cell. The spots lie on a circle round the middle of
 the cell, evenly spaced from straight along z, and the circle is wider
 the more share it: radius 0 for one (the middle itself), then 80, 100,
-120, 130, 140 for two to six. A person that does not know how many they
+120, 130, 140 for two to six. (A table made at start-up, `0x42c210`.
+The turn from one spot to the next is the full turn divided by how many
+there are, rounded down, so the last spots fall a little short.) A person that does not know how many they
 are (0 in the high half) uses the circle for six.
 
 Every turn the count at `0x87` goes up. Then by stage:
