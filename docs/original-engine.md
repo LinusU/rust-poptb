@@ -579,6 +579,115 @@ and whether the seed is the same. It is the measure of how far the
 simulation as a whole has come; for now things drift apart from the
 first turns, since wild men wander on draws we do not make yet.
 
+## People
+
+A person is always in a state (the byte at `0x2c`), and the state has a
+stage (`0x2d`). Flag `0x40000000` at `0x0c` says the stage has just begun
+and has yet to set itself up, which it does on the person's next turn in
+it. The `i16` at `0x70` counts down whatever the stage is timing, and
+`0x72` holds the slot of the thing the state is about. `0x7d` is the
+state before this one.
+
+A table at `0x5a6f79` has five bytes of flags for each state. `0x200`:
+going into the state does not draw a new speed (states 10, 22 and 40).
+The people table at `0x5a7064` (50 bytes a model) has the state a model
+is in by default at 0 (8 for a wild man, 10 for the followers, 28 for the
+angel of death) and the state it rests in when its orders are done at 1
+(17 for the followers).
+
+In a turn (`0x4d32b0`), after the mover, the state's code runs and may
+name a state to go into. Going into a state (`0x4d2740`):
+
+* The flags for holding the shown angle, slowing to a stop, turning at
+  once and showing the back are cleared.
+* Unless the state keeps the speed, a new one is drawn.
+* The stage is 0 and just begun, the countdown 0.
+* Then what the state itself wants, below.
+
+Some code changes the state of the person itself, or of another, in the
+middle of a turn the same way. A person with flag `0x100000` (in the
+middle of dying, it seems) is never put in another state.
+
+`pop-oracle turns` plays each person's turn on its own from a recording
+with the seed it began from, so every draw below is checked, as is the
+number of draws.
+
+### Wild men
+
+A wild man has two waits, bytes at `0x7b` and `0x7c`, until he next goes
+to a tree and to the water. A wait is set to a least value (32 and 29,
+half of the people table's bytes 3 and 4) plus a draw modulo the same.
+Both are set when he is made. They count down by one every fourth turn of
+state 8 and at no other time.
+
+**State 8, roaming.** First the waits count down. Every sixteenth turn,
+if the wait for a tree is over, he looks for the nearest tree or bush
+(scenery models 1 to 8): through the rings of cells out to 12 away, each
+ring begun at the cell in the direction he is heading
+(`cells x heading / 2048` into the ring), and through each cell's things
+from the last to come. The first found sends him to state 5 with it as
+the target. Otherwise, if the wait for water is over, he looks the same
+way for the nearest shore cell that is shallows and has places to stand;
+one draw picks which of its two, and he goes to state 6 with that as the
+place to walk to. A search draws nothing unless it finds, and one that
+finds nothing is made again sixteen turns later.
+
+Else, by stage:
+
+* *Stage 0, walking.* Something may catch his eye (below). On beginning:
+  a draw for the countdown (32 to 63), a draw for the speed, a draw for
+  the direction to face, in which he then walks. When the countdown is
+  below zero, stage 1.
+* *Stage 1, standing.* Something may catch his eye. On beginning: speed
+  0 and a draw for the countdown (64 to 127). Every 32nd turn a draw for
+  a new direction to face. When the countdown is below zero, stage 0.
+* Stages 2 and 3 exist (setting the waits anew; getting back to land
+  from the sea) but nothing has been seen to put him in them.
+
+A level starts with every wild man in stage 1, just begun.
+
+**Something catching his eye** (`0x4d66e0`), every fourth turn of stages
+0 and 1 and of states 5 and 6. Two draws pick a cell: his own or one of
+the eight round it (each draw modulo 3, less 1, along x and along z). Its
+things are gone through from the last to come. A stone head or a balloon
+does it at once. Any other person is given one draw: under 24 of 128 and
+that person does it, else the search is over. So only one person is ever
+tried. He goes to state 34 with what he saw as the target, and if that is
+another wild man, that one goes to state 34 with him as the target.
+
+**State 34, staring.** On going in: speed 0, a draw for the countdown
+(100 to 199). Every turn he turns to face the target. Back to state 8
+when the countdown is used up or the target is gone.
+
+**State 5, to a tree.** On going in the countdown is 128. Something may
+catch his eye. Every eighth turn he heads for where the tree is, and
+until the first of those goes on as he was going. Within 120 units of it
+on both axes he draws his wait for a tree anew and goes to state 15.
+State 8 if the tree is gone or the countdown used up.
+
+**State 15, at the tree.** On going in: speed 0, a draw for the countdown
+(50 to 99), and the tree takes a blow (`0x4a79f0`, not read). Then state
+8. (If the tree goes first he looks in his cell for someone carrying
+wood to stare at.)
+
+**State 6, to the water.** On going in the countdown is 128. Something
+may catch his eye. Within 58 units of the place on both axes he draws
+his wait for water anew and goes to state 16. State 8 if the countdown is
+used up or the cell he is going to is no longer shore.
+
+**State 16, in the water.** On going in: speed 0, a draw for the
+countdown (50 to 99), and he is turned at once the way the shore cell he
+stands in has the water. The stage is used as a count from 25 down to
+the next splash; at 0 a draw sets it to 8 to 19. State 8 when the
+countdown is used up.
+
+States 1 (stand for 50 to 99 turns, then the default state) and 4 (walk
+in a drawn direction, a new one every 32 to 95 turns, for good) are in
+the same code and have not been seen used.
+
+None of the code that picks animations draws, and sounds draw from a
+generator of their own at `0x89bc72`.
+
 ## Loading a level
 
 Checked by `pop-oracle check` on every level that starts. Of those 38
@@ -607,9 +716,9 @@ of the file in file order, and making a thing draws numbers. Level 4 draws
 | Hut | One, modulo 3, for which of its three looks it gets. |
 | Medium or large hut | One more; 10 or above in its low four bits gives the hut an add-on (`General` model 9). The add-on draws its kind (modulo 3, plus 1) and, unless that is 3, which of two places it stands in. |
 | Person | One, of which the low 11 bits are the angle it turns to. It starts out facing angle 0 and turns there in its first turns, a quarter turn every two turns. |
-| Wild man | One for how long its first state lasts (any state but 10, 22 and 40 draws this when entered), then two for timers. |
+| Wild man | One for its speed, as any state but 10, 22 and 40 draws when it is gone into, then one each for his waits for a tree and for water (see "Wild men"). |
 | Brave to shaman | One for its life: between three and four quarters of the model's. |
-| Person, by the loader | One, kept in a byte at `0x87`. A wild man is then put in its state once more, which draws again. |
+| Person, by the loader | One, kept in a byte at `0x87`. A wild man is then put in its state once more, which draws his speed again. |
 | `Effect` 18 or 26 | One. |
 
 When everything is made, whatever a trigger (`General` model 6) is linked
