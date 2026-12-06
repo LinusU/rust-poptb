@@ -35,6 +35,24 @@ impl Land {
         land
     }
 
+    /// Land that is taken as it is, with the way each cell is folded given
+    /// rather than worked out. For holding the original's land up to ours.
+    pub fn from_parts(heights: Vec<u16>, folds: Vec<bool>) -> Self {
+        assert_eq!(heights.len(), MAP_SIZE * MAP_SIZE);
+        assert_eq!(folds.len(), MAP_SIZE * MAP_SIZE);
+        Self {
+            heights,
+            folds,
+            revision: 1,
+        }
+    }
+
+    /// Whether a cell is folded along the line between its x+1 and its z+1
+    /// corner.
+    pub fn fold(&self, cx: i32, cz: i32) -> bool {
+        self.folds[index(cx, cz)]
+    }
+
     /// A square of four grid points is two triangles, and which two is
     /// decided by the corner that is furthest from the average height: it
     /// gets a triangle of its own.
