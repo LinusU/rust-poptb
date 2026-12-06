@@ -10,7 +10,7 @@ use std::f32::consts::TAU;
 use bevy::prelude::*;
 use pop_assets::object3d::ModelBank;
 use pop_assets::palette::Palette;
-use pop_world::{BuildingKind, FULL_TURN, SceneryKind, Thing, ThingClass, ThingId, VehicleKind};
+use pop_world::{FULL_TURN, SceneryKind, Thing, ThingClass, ThingId, VehicleKind};
 
 use crate::GameWorld;
 use crate::globe::{ViewFocus, cells_of};
@@ -24,25 +24,11 @@ pub struct ThingView {
     floats: bool,
 }
 
-/// Which model of the object bank shows a thing, in the index layout of
-/// the 158-slot banks (`objs0-2` to `objs0-7`).
+/// Which model shows a thing, as the game numbers models.
 fn model_index(thing: &Thing) -> Option<usize> {
     let tribe = thing.tribe.map(|t| t.index()).unwrap_or(0);
     Some(match thing.class {
-        ThingClass::Building(kind) => match kind {
-            BuildingKind::SmallHut => 107 + tribe * 3,
-            BuildingKind::MediumHut => 119 + tribe * 3,
-            BuildingKind::LargeHut => 131 + tribe * 3,
-            BuildingKind::GuardTower => 79 + tribe,
-            BuildingKind::BoatHut => 83 + tribe,
-            BuildingKind::BalloonHut => 87 + tribe,
-            BuildingKind::SpyTrainer => 91 + tribe,
-            BuildingKind::Temple => 95 + tribe,
-            BuildingKind::FirewarriorTrainer => 99 + tribe,
-            BuildingKind::WarriorTrainer => 103 + tribe,
-            BuildingKind::VaultOfKnowledge => 152,
-            BuildingKind::Prison => 156,
-        },
+        ThingClass::Building(kind) => kind.model(tribe, thing.look),
         ThingClass::Scenery(kind) => match kind {
             SceneryKind::Tree(species) => 13 + species as usize,
             SceneryKind::StoneHead => 45,
@@ -54,21 +40,6 @@ fn model_index(thing: &Thing) -> Option<usize> {
         ThingClass::Vehicle(VehicleKind::Balloon) => 144,
         _ => return None,
     })
-}
-
-/// The 194-slot bank (`objs0-0`) holds the same models with others
-/// inserted between them; this is where each ended up.
-fn to_large_bank(index: usize) -> usize {
-    match index {
-        0..=38 => index,
-        39..=44 => index + 36,
-        45..=50 => index + 37,
-        51 => 90,
-        52 => 89,
-        156 => 94,
-        157 => 19,
-        _ => index + 38,
-    }
 }
 
 /// Meshes built so far for the current level's object bank.
@@ -86,14 +57,12 @@ pub fn spawn_things(
     cache: &mut ModelMeshes,
     scope: impl Bundle + Clone,
 ) {
-    let large = bank.models.len() > 160;
     for thing in world.things() {
         let Some(index) = model_index(thing) else {
             continue;
         };
-        let index = if large { to_large_bank(index) } else { index };
         let mesh = cache.0.entry(index).or_insert_with(|| {
-            bank.get(index)
+            bank.game_model(index)
                 .map(|model| meshes.add(model_mesh(model, palette)))
         });
         let Some(mesh) = mesh else {
