@@ -222,9 +222,16 @@ spreads what is done "every fourth turn" over the turns.
 
 `Things::make` in `pop-world` follows this; `pop-oracle check` counts the
 things that have the original's slot and age at turn 0, which is all of
-them on the levels our loader gets right. Freeing a slot has not been
-read yet, nor the order things take their turns in (ours go by slot,
-upwards).
+them on the levels our loader gets right.
+
+A thing that goes (`0x4edcf0`) leaves its cell's list and the list of
+things in use, gets type 0, and waits in a list of its own with 3 in its
+age byte. Each turn, after the things have had theirs, that byte is
+counted down, and at 0 the slot goes back to its pool (`0x401b40`) as the
+next to be given out. So a slot is free again at the end of the second
+turn after the one its thing went on. `Things::remove` and
+`Things::end_turn` do this; nothing uses them yet, and it has not been
+checked against a recording.
 
 | Offset | Size | What |
 | --- | --- | --- |
