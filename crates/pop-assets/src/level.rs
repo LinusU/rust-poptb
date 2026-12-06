@@ -42,6 +42,22 @@ pub struct Level {
 
 #[derive(Debug, Clone)]
 pub struct LevelHeader {
+    /// Spells the tribes start with, one bit per spell model.
+    pub spells_available: u32,
+    /// Buildings the tribes can build from the start, one bit per model.
+    pub buildings_available: u32,
+    /// Buildings granted for this level only, as a worship site would.
+    pub buildings_level: u32,
+    /// Buildings granted once.
+    pub buildings_once: u32,
+    /// Spells that are available but do not charge.
+    pub spells_not_charging: u32,
+    /// One-shot charges per spell model.
+    pub spells_once: [u8; 32],
+    pub vehicles_available: u16,
+    /// Non-zero turns off the mana cost of training.
+    pub training_mana_off: u8,
+    pub header_flags: u8,
     pub name: String,
     pub num_players: u8,
     pub computer_player_index: [u8; 3],
@@ -59,6 +75,37 @@ pub struct LevelHeader {
 }
 
 impl LevelHeader {
+    /// The `.hdr` file for this header.
+    pub fn to_hdr(&self) -> Vec<u8> {
+        let mut w = Vec::with_capacity(HDR_SIZE);
+        w.extend(self.spells_available.to_le_bytes());
+        w.extend(self.buildings_available.to_le_bytes());
+        w.extend(self.buildings_level.to_le_bytes());
+        w.extend(self.buildings_once.to_le_bytes());
+        w.extend(self.spells_not_charging.to_le_bytes());
+        w.extend(self.spells_once);
+        w.extend(self.vehicles_available.to_le_bytes());
+        w.push(self.training_mana_off);
+        w.push(self.header_flags);
+        let mut name = [0u8; 32];
+        let len = self.name.len().min(31);
+        name[..len].copy_from_slice(&self.name.as_bytes()[..len]);
+        w.extend(name);
+        w.push(self.num_players);
+        w.extend(self.computer_player_index);
+        w.extend(self.default_allies);
+        w.push(self.land_style);
+        w.push(self.object_bank);
+        w.push(self.flags);
+        w.push(0);
+        for marker in &self.markers {
+            w.extend(marker.to_le_bytes());
+        }
+        w.extend(self.start_pos.to_le_bytes());
+        w.extend(self.start_angle.to_le_bytes());
+        w
+    }
+
     /// The style as the character used in file names (`0`..`9`, `a`..`z`).
     pub fn land_style_char(&self) -> char {
         char::from_digit(self.land_style as u32, 36).unwrap_or('0')
@@ -73,6 +120,8 @@ impl LevelHeader {
 pub struct TribeStart {
     pub start_x: i16,
     pub start_z: i16,
+    /// The other twelve bytes of the record; saved games use them.
+    pub rest: [u8; 12],
 }
 
 /// Parameters of the original software lighting model.
@@ -115,6 +164,25 @@ impl From<u8> for ThingKind {
             10 => Self::Internal,
             11 => Self::Spell,
             other => Self::Unknown(other),
+        }
+    }
+}
+
+impl From<ThingKind> for u8 {
+    fn from(kind: ThingKind) -> Self {
+        match kind {
+            ThingKind::Person => 1,
+            ThingKind::Building => 2,
+            ThingKind::Creature => 3,
+            ThingKind::Vehicle => 4,
+            ThingKind::Scenery => 5,
+            ThingKind::General => 6,
+            ThingKind::Effect => 7,
+            ThingKind::Shot => 8,
+            ThingKind::Shape => 9,
+            ThingKind::Internal => 10,
+            ThingKind::Spell => 11,
+            ThingKind::Unknown(other) => other,
         }
     }
 }
@@ -179,6 +247,35 @@ impl Level {
         Self::parse(number, &dat, &hdr)
     }
 
+    /// The `.dat` file for this level. The parts the game ignores (land
+    /// blocks, orientations, access info) are written as zeros.
+    pub fn to_dat(&self) -> Vec<u8> {
+        let mut w = Vec::with_capacity(DAT_SIZE);
+        for height in &self.heights {
+            w.extend(height.to_le_bytes());
+        }
+        w.resize(w.len() + MAP_CELLS * 2, 0);
+        w.extend(&self.no_access);
+        for tribe in &self.tribes {
+            w.extend(tribe.start_x.to_le_bytes());
+            w.extend(tribe.start_z.to_le_bytes());
+            w.extend(tribe.rest);
+        }
+        w.extend([self.sunlight.shade_start, self.sunlight.shade_range, self.sunlight.inclination]);
+        let things_at = w.len();
+        w.resize(DAT_SIZE, 0);
+        for thing in &self.things {
+            let at = things_at + thing.index as usize * THING_SIZE;
+            w[at] = thing.model;
+            w[at + 1] = thing.kind.into();
+            w[at + 2] = thing.owner as u8;
+            w[at + 3..at + 5].copy_from_slice(&thing.pos_x.to_le_bytes());
+            w[at + 5..at + 7].copy_from_slice(&thing.pos_z.to_le_bytes());
+            w[at + 7..at + THING_SIZE].copy_from_slice(&thing.extra);
+        }
+        w
+    }
+
     pub fn parse(number: u16, dat: &[u8], hdr: &[u8]) -> Result<Self> {
         if dat.len() < DAT_SIZE {
             return Err(format_err(
@@ -197,7 +294,7 @@ impl Level {
         for t in &mut tribes {
             t.start_x = r.i16();
             t.start_z = r.i16();
-            r.skip(12);
+            t.rest.copy_from_slice(r.bytes(12));
         }
         let sunlight = Sunlight {
             shade_start: r.u8(),
@@ -247,8 +344,17 @@ fn parse_header(number: u16, hdr: &[u8]) -> Result<LevelHeader> {
             format!("{} bytes, expected {HDR_SIZE}", hdr.len()),
         ));
     }
-    // Skip the 56 bytes of spell/building availability; not needed yet.
-    let mut r = Reader::at(hdr, 56);
+    let mut r = Reader::new(hdr);
+    let spells_available = r.u32();
+    let buildings_available = r.u32();
+    let buildings_level = r.u32();
+    let buildings_once = r.u32();
+    let spells_not_charging = r.u32();
+    let mut spells_once = [0u8; 32];
+    spells_once.copy_from_slice(r.bytes(32));
+    let vehicles_available = r.u16();
+    let training_mana_off = r.u8();
+    let header_flags = r.u8();
     let name_bytes = r.bytes(32);
     let name_len = name_bytes.iter().position(|&b| b == 0).unwrap_or(32);
     let name = String::from_utf8_lossy(&name_bytes[..name_len]).trim().to_string();
@@ -269,6 +375,15 @@ fn parse_header(number: u16, hdr: &[u8]) -> Result<LevelHeader> {
         ));
     }
     Ok(LevelHeader {
+        spells_available,
+        buildings_available,
+        buildings_level,
+        buildings_once,
+        spells_not_charging,
+        spells_once,
+        vehicles_available,
+        training_mana_off,
+        header_flags,
         name,
         num_players,
         computer_player_index,
