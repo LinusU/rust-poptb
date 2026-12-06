@@ -136,9 +136,11 @@ impl World {
         for raw in &level.things {
             let mut look = 0;
             let mut add_on = None;
+            let mut facing = 0;
             match (raw.kind, raw.model) {
                 (ThingKind::Person, model) => {
-                    random.next(); // the way it will turn to face
+                    // The way it will turn to face.
+                    facing = (random.next() & (FULL_TURN as u32 - 1)) as i32;
                     match model {
                         1 => {
                             random.next(); // how long its first state lasts
@@ -186,11 +188,14 @@ impl World {
             loaded.push((raw.index, thing.id));
             let ThingClass::Building(kind) = thing.class else {
                 if let ThingClass::Person(_) = thing.class {
-                    thing.motion = Some(Motion::standing(
-                        land.height_at(thing.pos),
-                        thing.angle,
-                        thing.pos,
-                    ));
+                    // People start out facing along z and turn to a way
+                    // of their own in their first turns.
+                    thing.angle = 0;
+                    thing.motion = Some(Motion {
+                        aim: Aim::Facing(facing),
+                        re_aim: true,
+                        ..Motion::standing(land.height_at(thing.pos), 0, thing.pos)
+                    });
                 }
                 // A discovery that is there from the start is marked.
                 if (raw.kind, raw.model) == (ThingKind::General, DISCOVERY) && raw.extra[2] == 1 {
