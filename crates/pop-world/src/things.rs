@@ -22,6 +22,10 @@ const HIGH_POOL_END: u16 = 1840;
 const HIGH_POOL_CROWDED: usize = 1100;
 const LOW_POOL_SPARE: usize = 0x251;
 
+/// Turn ends a slot waits through after its thing has gone, counting the
+/// one it went on.
+const SLOT_REST: u8 = 3;
+
 /// The original's types of thing, which it counts things by.
 const TYPES: usize = 12;
 
@@ -38,6 +42,9 @@ pub struct Things {
     trees: u8,
     /// The slots in use, in the order their things were made.
     in_use: Vec<u16>,
+    /// Slots whose things are gone, with the turns left until each can be
+    /// given out again, in the order the things went.
+    leaving: Vec<(u16, u8)>,
 }
 
 impl Default for Things {
@@ -55,6 +62,7 @@ impl Things {
             made: [0; TYPES],
             trees: 0,
             in_use: Vec::new(),
+            leaving: Vec::new(),
         }
     }
 
@@ -129,6 +137,37 @@ impl Things {
             .rev()
             .map(|&slot| ThingId(slot as u32))
             .collect()
+    }
+
+    /// Takes a thing out of the world. Its slot is kept back for
+    /// [`SLOT_REST`] turns, so that what still names the thing by its slot
+    /// does not find another there.
+    pub fn remove(&mut self, id: ThingId) -> Option<Thing> {
+        let thing = self.slots.get_mut(id.0 as usize)?.take()?;
+        let slot = id.0 as u16;
+        self.in_use.retain(|&used| used != slot);
+        self.leaving.push((slot, SLOT_REST));
+        Some(thing)
+    }
+
+    /// Counts a turn for the slots that are kept back, and frees those
+    /// whose time is up. A freed slot is the next of its pool to be given
+    /// out. To be called at the end of every turn.
+    pub fn end_turn(&mut self) {
+        // The latest to go is counted first, so of two slots freed on the
+        // same turn it is the earlier one that is given out first.
+        let mut kept = Vec::with_capacity(self.leaving.len());
+        for (slot, turns) in std::mem::take(&mut self.leaving).into_iter().rev() {
+            if turns > 1 {
+                kept.push((slot, turns - 1));
+            } else if slot < LOW_POOL {
+                self.free_low.push(slot);
+            } else {
+                self.free_high.push(slot);
+            }
+        }
+        kept.reverse();
+        self.leaving = kept;
     }
 
     /// Every thing, by slot.

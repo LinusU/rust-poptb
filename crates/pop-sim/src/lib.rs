@@ -106,6 +106,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
         thing.age = thing.age.wrapping_add(1);
         people::update(thing, &world.land, &mut world.random);
     }
+    world.things.end_turn();
     world.tick += 1;
 }
 
