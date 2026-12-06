@@ -229,16 +229,58 @@ Checked by `pop-oracle check` on every level that starts:
 * People, scenery, creatures, triggers and discoveries start exactly where
   the level file puts them, with the file's type, model and owner. The
   file's positions are already cell centres.
-* Buildings and their add-ons (`General` model 9) are moved on load. A
-  building keeps its file position (a cell corner) at `0x7a` and stands at
-  that corner plus half a cell plus a small vector that turns with the
-  building's angle. The vector differs by model and by owning tribe, and
-  huts have two per tribe: a tribe-0 small hut has (-20, -16) or
-  (-18, -14) at angle 0, a tribe-0 tower (29, -33), a tribe-1 tower
-  (43, 7). It is not the centre of the model's bounding box. Where it
-  comes from is still to be found; the viewer needs it to place buildings
-  exactly.
+* Buildings are moved on load, as described below.
 * A vault of knowledge gets a discovery marker (`General` model 10).
 * Level 10's `Effect` 89 ("Atlantis set") sinks its island before turn 0
   and the 40 things standing on it are gone.
 * Boats placed in the file (levels 5 and 22) are not where the file says.
+
+### Where a building stands
+
+The model record of the object bank has more than the mesh
+(`objs0-N.dat`, 54 bytes a model):
+
+| Offset | Size | What |
+| --- | --- | --- |
+| `0x20` | 2 × 3 | Least x, y, z of the model's points |
+| `0x26` | 2 × 3 | Greatest x, y, z |
+| `0x2c` | 1 × 4 | Footprint for each of the four facings, an index into `SHAPES.DAT` |
+| `0x30` | 2 × 3 | An offset, zero for most models |
+
+`SHAPES.DAT` is 64 footprints of 48 bytes followed by their cells: width
+and depth in cells, then the origin cell (x, z), 40 bytes not understood,
+and the offset of the footprint's width × depth cell bytes within the
+cell data.
+
+A building of model record `m`, footprint `f` and facing `q` (angle / 512)
+whose file position is in the cell with corner `c` stands at
+
+```
+q = 0:  c + (m.offset.x - m.min.x,        m.offset.z - m.min.z)
+q = 1:  c + (m.offset.z - m.min.z,        m.min.x - m.offset.x + 512)
+q = 2:  c + (m.min.x - m.offset.x + 512,  m.min.z - m.offset.z + 512)
+q = 3:  c + (m.min.z - m.offset.z + 512,  m.offset.x - m.min.x)
+
+plus 256 × (-ox, -oz), (-ox, h - oz), (w - ox, h - oz), (w - ox, -oz)  for q = 0..3
+where w = 2 × f.width - 6, h = 2 × f.depth - 6, ox = f.origin.x - 2, oz = f.origin.z - 2
+```
+
+This gives the position of 562 of the 571 buildings in the recorded
+levels to the unit. The other nine are the vaults of knowledge, which
+stand (2, 15) from it, turned with the vault; not looked into.
+
+The model record a building uses, in the layout of the 158-model banks:
+
+| Building | Model record |
+| --- | --- |
+| Small, medium, large hut | 107, 108, 109, plus 3 × tribe, plus 12 × look (0 to 2, drawn at random) |
+| Guard tower, boat hut, balloon hut | 79, 83, 87, plus tribe |
+| Spy, temple, firewarrior, warrior training | 91, 95, 99, 103, plus tribe |
+| Vault of knowledge, prison | 154, 156 |
+
+The game always has a 158-model bank in memory, also for the levels whose
+header says bank 0.
+
+A building placed in play goes through the same steps: the `Shape` stands
+on the cell centre and the hut that replaces it is put where the formula
+says for that cell.
