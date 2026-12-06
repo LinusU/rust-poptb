@@ -113,6 +113,13 @@ pub fn wait(random: &mut Random, least: u32) -> u8 {
     (least + random.next() % least) as u8
 }
 
+/// How near a kind of person has to come, on both axes, to have got to
+/// where it was told to go. It goes by its size.
+pub fn reach(kind: PersonKind) -> i32 {
+    let size = if kind == PersonKind::Shaman { 5 } else { 12 };
+    size * 32 + 56
+}
+
 /// How a kind of person moves.
 #[derive(Debug, Clone, Copy)]
 pub struct Gait {

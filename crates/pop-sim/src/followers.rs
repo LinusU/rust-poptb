@@ -9,6 +9,7 @@
 //! cells walking over open ground; see "Followers" in
 //! `docs/original-engine.md` for what is left out.
 
+use pop_world::person::reach;
 use pop_world::{
     Order, PersonKind, SceneryKind, State, Thing, ThingClass, ThingId, World, WorldPos,
 };
@@ -17,9 +18,6 @@ use crate::motion::{self, cosine, sine};
 use crate::people::{cell_middle, face, go_to};
 use crate::rings;
 
-/// How close on both axes counts as having walked to a place. (The
-/// original's depends on the kind of person; this is a brave's.)
-const ARRIVED: i32 = 440;
 /// How close on both axes to its spot counts as being on it.
 const ON_THE_SPOT: i32 = 0x30;
 /// Going to a spot nearer than this, it keeps facing as it did.
@@ -410,6 +408,9 @@ pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
 
 /// A turn of doing what it was told.
 fn under_orders(thing: &mut Thing) -> Option<State> {
+    let ThingClass::Person(kind) = thing.class else {
+        return None;
+    };
     let person = thing.person.as_mut()?;
     match person.order {
         // With nothing to do it goes to rest.
@@ -417,7 +418,7 @@ fn under_orders(thing: &mut Thing) -> Option<State> {
         // Whether it is there yet is only looked at every fourth turn.
         Some(Order::Walk(to)) => {
             let (dx, dz) = thing.pos.delta_to(to);
-            if thing.age & 3 != 0 || dx.abs() >= ARRIVED || dz.abs() >= ARRIVED {
+            if thing.age & 3 != 0 || dx.abs() >= reach(kind) || dz.abs() >= reach(kind) {
                 return None;
             }
             person.order = None;
