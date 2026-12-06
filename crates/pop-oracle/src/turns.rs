@@ -38,6 +38,7 @@ mod flag {
     pub const NEW_ORDER: u32 = 0x10;
     pub const FACING_HELD: u32 = 0x20;
     pub const THROWN: u32 = 0x2000;
+    pub const HELD: u32 = 0x4000;
     /// The aim is a direction, not a place.
     pub const AIM_IS_FACING: u32 = 0x80;
     pub const SLOWS_TO_STOP: u32 = 0x200;
@@ -154,6 +155,7 @@ impl Raw<'_> {
             lost_footing: false,
             shaken: has(flag::SHAKEN),
             thrown: has(flag::THROWN),
+            held: has(flag::HELD),
         });
         let person = matches!(class, ThingClass::Person(_)).then(|| Person {
             state: State(self.state()),

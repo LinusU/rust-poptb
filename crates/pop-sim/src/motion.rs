@@ -217,6 +217,9 @@ pub fn advance(thing: &mut Thing, land: &Land) {
     let Some(mut motion) = thing.motion else {
         return;
     };
+    if motion.held {
+        return;
+    }
     let gait = Gait::of(kind);
 
     if thing.age & 3 == 0 {

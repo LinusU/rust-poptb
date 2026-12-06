@@ -139,6 +139,7 @@ impl Recorded {
                 lost_footing: false,
                 shaken: false,
                 thrown: false,
+                held: false,
             }),
         }
     }

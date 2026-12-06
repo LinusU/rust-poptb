@@ -219,6 +219,8 @@ pub struct Motion {
     pub shaken: bool,
     /// Something has just thrown it. Lasts until its turn is over.
     pub thrown: bool,
+    /// It is kept where it stands: the walking step passes it by.
+    pub held: bool,
 }
 
 impl Motion {
@@ -247,6 +249,7 @@ impl Motion {
             lost_footing: false,
             shaken: false,
             thrown: false,
+            held: false,
         }
     }
 }
