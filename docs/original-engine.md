@@ -408,12 +408,16 @@ deep it can wade at 16, gravity at 18.
 
 ### An order to walk
 
-Read from the code and seen in `scenarios/walk.jsonl`, but not ported, so
-less sure than the above:
+Read from the code and seen in `scenarios/walk.jsonl`. `pop-sim::people`
+does the walk itself this way but stands in for the states: it has no
+order queue, and one "settling" step for states 17 and 19 that goes to the
+middle of the cell rather than to the person's own spot in it.
 
-* The order arrives on one turn; on the next the person enters state 10,
-  draws its speed, and is given the route. For a walk across open ground
-  that is the middle of the cell the walk ends in, then the exact place.
+* A packet recorded with turn N is acted on in the turn that makes row
+  N + 1 out of row N, and the person sets out in that same turn: it
+  enters state 10, draws its speed, and is given the route. For a walk
+  across open ground that is the middle of the cell the walk ends in,
+  then the exact place.
 * Order kind 3 is done when the person is within 440 units of the place
   on both axes (for a brave; it depends on the model's size), which is
   looked at every fourth turn. Then the place to rest at is set to the
