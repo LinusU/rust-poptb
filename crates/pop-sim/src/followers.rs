@@ -442,8 +442,7 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {
         return None;
     };
-    // With the order done it rests in the cell it was sent to, or for a
-    // walk the one it has got to.
+    // With the order done it rests in the cell it was sent to.
     let rest = match thing.person?.order {
         // With nothing to do it goes to rest.
         None => return Some(State::TO_REST),
@@ -453,7 +452,7 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
             if thing.age & 3 != 0 || dx.abs() >= reach(kind) || dz.abs() >= reach(kind) {
                 return None;
             }
-            thing.pos
+            to
         }
         Some(Order::MakeSite(at)) => {
             if !site::make(world, thing, at) {

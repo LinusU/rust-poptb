@@ -210,8 +210,8 @@ which people may be given each and what its parameters mean. Seen so far:
 
 The flags of a kind (four bytes at 6 of its row) say among other things
 where a person rests when the order is done: with `0x20` in the cell of
-the order's place, without it in the cell the person is in. Kind 18 has
-it and kind 3 does not. How near counts as there (`0x43bb60`) goes by
+the order's place, without it in the cell the person is in. Kinds 3 and
+18 both have it. How near counts as there (`0x43bb60`) goes by
 the person's size, the byte at `0x2a` of its row in the people table:
 32 times the size plus 56 on both axes, which is 440 for the followers
 (size 12) and 216 for a shaman (size 5).
