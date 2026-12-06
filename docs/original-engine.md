@@ -89,9 +89,10 @@ The last of those, `0x4ec6f0`, is where the things take their turns. It
 does nothing while bit 1 of `0x89c661` is set (a pause, probably). In
 order, as far as it has been read:
 
-1. Counters and a few functions not looked at; then lists per tribe
-   (at `0x88d` of the tribe's record) and the lists at `0x89035c` and
-   `0x890358`, not looked at either.
+1. Counters and a few functions not looked at; then each tribe's groups
+   of people walking together take a turn (the list at `0x88d` of the
+   tribe's record; see "Walking in a group"); then the lists at
+   `0x89035c` and `0x890358`, not looked at.
 2. Every thing in use whose state is not 0: its age (`0x2e`) goes up by
    one, then it is updated by its type (`0x4ed700`: people at `0x4d32b0`,
    buildings at `0x403280`, creatures at `0x446120`, vehicles at
@@ -211,7 +212,9 @@ which people may be given each and what its parameters mean. Seen so far:
 The flags of a kind (four bytes at 6 of its row) say among other things
 where a person rests when the order is done: with `0x20` in the cell of
 the order's place, without it in the cell the person is in. Kinds 3 and
-18 both have it. How near counts as there (`0x43bb60`) goes by
+18 both have it. With `0x10` the order is one that people walk in
+groups for (see "Walking in a group"); kind 3 has it and kind 18 does
+not. How near counts as there (`0x43bb60`) goes by
 the person's size, the byte at `0x2a` of its row in the people table:
 32 times the size plus 56 on both axes, which is 440 for the followers
 (size 12) and 216 for a shaman (size 5).
@@ -703,13 +706,11 @@ its state after the step (put on its spot in state 19), a state being
 entered that turn, and people sliding as the ground is levelled under
 them.
 
-Over `scenarios/build-hut.jsonl` one more thing shows, and it is not
-understood yet: when the six braves sent to build have walked for 25
-turns, flag `0x200000` is set on all of them, and from then on each one's
-speed and aim are set anew every turn before the step, the aim to a point
-just ahead of it. They seem to be walking as a group. The step cannot be
-checked for those turns, since what it starts from is not in the
-recording.
+Over `scenarios/build-hut.jsonl` one more thing shows: the six braves
+sent to build walk as a group (see "Walking in a group"), which sets
+each one's speed and aim anew every turn before the step. This check
+cannot follow that, since what the step starts from is not in the
+recording; `pop-oracle turns` can.
 
 `pop-oracle play --recording FILE --commands SCENARIO [--slot N]` runs
 our whole simulation from the level file with the scenario's packets and
@@ -720,6 +721,131 @@ happens that is not ported. Over `scenarios/walk.jsonl`,
 `scenarios/round-stone.jsonl` and `scenarios/walk-together.jsonl`
 nothing does: every turn of each ends with every thing where the
 recording has it and the same seed.
+
+## Walking in a group
+
+People of one kind and tribe who walk the same way under orders form a
+group: a thing of its own (type 10, model 1) that nobody sees, which
+goes ahead in a straight line while each of its people keeps to a place
+of its own about it. `scenarios/walk-together.jsonl` has six braves
+cross the map as one, and `scenarios/round-stone.jsonl` one brave
+walking alone; every turn of both comes out the same.
+
+**What a person keeps.** In the byte at `0x76`, bit `0x08` says its
+order is one to walk in groups for, set when the order is begun from the
+flags of the order's kind, and bit `0x20` that it is in a group. The
+byte at `0xab` counts down to when it next looks for company: 8 when an
+order is begun, 24 after each look and when a group lets it go. Going
+into a state clears the bit for being in a group, which the group finds
+out on its own turn, and turning at once with it. Taking a person's
+order away (`0x4364d0`) takes it out of its group, with a draw for a
+speed of its own.
+
+**Looking for company** (`0x5018c0`) is done every turn of state 10,
+after the order's own work and before the order is ended if it is done,
+by a person whose order is walked in groups and who is in no group.
+While the count at `0xab` is not 0 it only goes down. After that, if
+the person has a speed, is not going round something and has walked 24
+turns unhindered, the count is set to 24 and it looks:
+
+1. *For a group to join* (`0x501ab0`). The tribe's groups are gone
+   through in the order of the tribe's list for the first that is of its
+   kind, within `0x837` of it on both axes, heading within `0x70` of the
+   person's own heading, with one of its first eleven places free, and
+   that place no further from where the group is going than the person
+   is from the next point of its own route (by the squares of the two
+   distances, which may differ by `0x40`). The person takes the place.
+2. *Else for others to walk with* (`0x501c00`). Rings 0 to 3 round its
+   cell are gone through for people of its tribe and kind in state 10,
+   with an order that is walked in groups, in no group, whose way to
+   the next point of their route is within `0x70` of the seeker's way to
+   its own. The seeker is one of them. The one nearest its next point
+   leads (in whole units, the first found if two are as near). Two must
+   be found, but the cells that come twice (see "Rings of cells") have
+   the seeker counted twice, so one alone is enough. A group is made
+   where the leader is, at its height and for its tribe. It is going to
+   the leader's next point, and the way there from where it is made is
+   its heading for good. Its speed is the kind's pace and a sixteenth
+   more. One draw `r` gives the count to reshaping, `(r & 0x1f) + 0x20`.
+   The leader takes place 0, and the others found the next places in
+   the order they were found, while one of the first eleven is free.
+
+Whoever takes a place gets the bit, turns at once from then on, and has
+half the group's speed until the group's next turn sets it.
+
+**The group** (set up at `0x500a30`) is in state 1 and lies in no cell.
+Making it does not count up the things made of its type. It goes to the
+head of its tribe's list of groups (`0x88d` of the tribe's record,
+linked through the pointer at 8 of each thing).
+
+| Offset | What |
+| --- | --- |
+| `0x2d` | The model of its people |
+| `0x3b` | 1 while drawn up as an arrowhead |
+| `0x57` | Where it was going when it was made (x, z) |
+| `0x5d` | The heading |
+| `0x5f` | The speed |
+| `0x61` | Turns until it may next change its shape |
+| `0x66` | Turns left as an arrowhead |
+| `0x68`, `0x69` | How many are in it; the first place that is free |
+| `0x6a` | Its people's slots, by place: twelve of them |
+| `0x82` | The twelve places, x and z from where the group is, a signed byte each, in steps of 16 units |
+
+**The places** (`0x501700`). In rows: four rows of three, each 18 steps
+behind the one before, and in a row the middle one first, then 18 steps
+to the left of it (the heading less `0x200`), then 18 to the right. As
+an arrowhead: one at the front, then pairs each 8 steps further back
+and further out than the last, to 24, and the other five in a line
+across, 24 steps back. A step along a heading is the sine and cosine
+times the distance, shifted down 16 bits.
+
+**A group's turn** (`0x501000`) comes before the things take theirs,
+tribe by tribe in the order of the tribe's list:
+
+1. Its people are gone through by place. One stays only if it is still
+   there and has the bit, is not held up (going round something, or
+   having lost its footing), has the next point of its route `0x238` or
+   more away on one axis, has the way to that point within `0x71` of
+   the group's heading, and is within `0x800` of its place. Anyone else
+   is let go: its count at `0xab` is 24, it is out of the group with a
+   draw for a new speed if it still had the bit, and it steers by the
+   next point of its route again.
+2. With fewer than two left, they are let go the same way and the group
+   is removed.
+3. If somebody was held up, the count to reshaping is made `0x28` if it
+   was less. If turns as an arrowhead are left they count down, and at
+   0 the group is in rows again with a draw `r` for the count to
+   reshaping, `(r & 7) + 0x18`. If that count is not 0 it counts down,
+   and at 0 there is a draw: one time in eight (`r & 7` being 2) the
+   group draws up as an arrowhead for 64 turns.
+4. If someone was let go, each column of places (every third) closes up
+   to the front. If place 0 is then empty, whoever has place 1, or else
+   place 2, takes it, and that column closes up again. Everyone is sent
+   to the place it now has.
+5. The one in place 0 leads. The group goes on only while it is within
+   `0x47` of the leader on both axes. Each of its people that is `0x48`
+   or more from its place on an axis is given one and a half times the
+   kind's pace for a speed; the others the group's speed if the group
+   goes on, else 0. Going on, the group moves by the leader's speed
+   along its heading, and everyone is sent to its place as it then is.
+
+A place on the map is where the group is plus the place's steps times
+16. A person in a group steers by its place, and `0x53` keeps the next
+point of its own route.
+
+**The tribes' lists.** At the end of every turn (`0x4ecac0`) the lists
+each tribe keeps of its things are made anew from the list of things in
+use, newest first, each thing going to the head of its list. So a
+tribe's people and its groups are listed oldest first, and a group made
+during a turn stands before the others until the turn ends. Removing a
+thing does not take it out of these lists; whatever goes through one
+passes over what is gone.
+
+**One alone.** So a person walking alone forms a group of itself every
+24 turns of walking unhindered: it gets half the group's speed and
+turns at once. On the next turn the group finds it has only the one,
+lets it go, which draws it a new speed, and is removed, having taken a
+slot of the table for a turn.
 
 ## People
 
@@ -867,7 +993,8 @@ drawn and the order begun: for a walk, slowing to a stop is set and the
 route is asked for. In the state, with no order left the person goes to
 the state it rests in, 17. A walk (`0x4336c0`) is looked at every fourth
 turn; when the person is near enough to the place (see "Orders") it is
-done. With an order done, the resting place (`0x68`, a position) becomes
+done. Then, done or not, a person whose order is walked in groups looks
+for company (see "Walking in a group"). With an order done, the resting place (`0x68`, a position) becomes
 the middle of a cell, the one the person is in or the one the order was
 for by the kind of order, its spot (below) is forgotten, and it goes to
 17.
