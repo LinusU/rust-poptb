@@ -29,6 +29,7 @@
 
 mod drydock;
 mod layout;
+mod steps;
 
 use std::collections::HashMap;
 use std::io::Write;
@@ -67,6 +68,8 @@ struct Options {
     turns: u32,
     out: Option<PathBuf>,
     commands: Option<PathBuf>,
+    recording: Option<PathBuf>,
+    show: usize,
 }
 
 /// An order for the original's simulation: the body of a command packet.
@@ -117,6 +120,8 @@ fn main() -> AnyResult<()> {
         turns: 100,
         out: None,
         commands: None,
+        recording: None,
+        show: 10,
     };
     while let Some(flag) = args.next() {
         let mut value = || args.next().ok_or(format!("{flag} needs a value"));
@@ -130,6 +135,8 @@ fn main() -> AnyResult<()> {
             "--turns" => options.turns = value()?.parse()?,
             "--out" => options.out = Some(value()?.into()),
             "--commands" => options.commands = Some(value()?.into()),
+            "--recording" => options.recording = Some(value()?.into()),
+            "--show" => options.show = value()?.parse()?,
             other => return Err(format!("unknown option {other}").into()),
         }
     }
@@ -137,11 +144,19 @@ fn main() -> AnyResult<()> {
     match command.as_str() {
         "record" => record(&game, &options),
         "check" => check(&game, &options),
+        "steps" => {
+            let recording = options
+                .recording
+                .as_deref()
+                .ok_or("steps needs --recording")?;
+            steps::steps(&game, recording, options.show)
+        }
         _ => {
             eprintln!(
                 "usage: pop-oracle record (--level N | --dat FILE --hdr FILE) [--turns T] [--out FILE]"
             );
             eprintln!("       pop-oracle check [--level N]");
+            eprintln!("       pop-oracle steps --recording FILE [--show N]");
             std::process::exit(2);
         }
     }

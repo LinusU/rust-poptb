@@ -134,7 +134,7 @@ fn parse_stop(stop: &Value) -> Stop {
     }
 }
 
-fn decode_hex(hex: &str) -> AnyResult<Vec<u8>> {
+pub fn decode_hex(hex: &str) -> AnyResult<Vec<u8>> {
     if hex.len() % 2 != 0 {
         return Err("odd-length hex string".into());
     }

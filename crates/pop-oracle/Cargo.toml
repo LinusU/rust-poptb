@@ -8,5 +8,6 @@ publish = false
 
 [dependencies]
 pop-assets.workspace = true
+pop-sim.workspace = true
 pop-world.workspace = true
 serde_json.workspace = true
