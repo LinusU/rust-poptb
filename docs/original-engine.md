@@ -950,8 +950,15 @@ Every turn the count at `0x87` goes up. Then by stage:
 * **9, watching the shaman.** With 32 on the countdown it turns to her
   every fourth turn. At the end, if she is within `0x937` on both axes
   the countdown starts again, else stage 5.
-* **10** plays a longer animation and ends with it. Not ported, since
-  its length comes from the animation tables.
+* **10, fidgeting**, plays a longer animation and ends with it, going
+  back to stage 5. A brave always does; a warrior or a firewarrior only
+  if it knows of nobody else in its cell; anyone else goes straight
+  back. The countdown is the frames of the animation, times how often
+  it is played, plus one: 13 for a brave, 15 for a warrior and 29 for a
+  firewarrior with the animations the game comes with (animations 712,
+  728 and 720 of the animation file, of 12, 14 and 14 frames, the last
+  played twice). `pop-sim` has those numbers and does not read them
+  from the file.
 
 In stages 2 to 7, every fourth turn, a person whose cell's spots were
 numbered anew (bit 1 of `0x76`) goes to stage 1 to walk to where its
@@ -963,7 +970,7 @@ through, from the one at -x, +z round by +x with her own last, for the
 first person of her tribe in state 19 at stage 5, 7 or 8. That one is
 put in stage 9, just begun, facing her.
 
-Not ported: the order queue and the routes, and stage 10.
+Not ported: the order queue and the search for a route.
 
 ## The reincarnation site
 

@@ -651,7 +651,30 @@ fn at_ease(world: &mut World, thing: &mut Thing) -> Option<State> {
                 thing.motion.as_mut()?.speed = 0;
             }
         }
-        // Fidgeting lasts as long as its animation; not known yet.
+        stage::FIDGETING => {
+            let person = thing.person.as_mut()?;
+            if person.entered {
+                person.entered = false;
+                // A warrior or a firewarrior only fidgets when it knows
+                // of nobody else in its cell.
+                let fidgets = match kind {
+                    PersonKind::Brave => true,
+                    PersonKind::Warrior | PersonKind::Firewarrior => person.spot_sharers <= 1,
+                    _ => false,
+                };
+                if fidgets {
+                    person.countdown = world.rules.fidget[kind as usize] + 1;
+                } else if !matches!(kind, PersonKind::Warrior | PersonKind::Firewarrior) {
+                    person.countdown = 0;
+                }
+            }
+            person.countdown -= 1;
+            if person.countdown < 1 {
+                person.countdown = 0;
+                person.stage = stage::STANDING;
+                person.entered = true;
+            }
+        }
         _ => {}
     }
     let person = thing.person.as_mut()?;

@@ -13,12 +13,18 @@ pub struct Rules {
     /// turn, by [`PersonKind`]. A stretch of walking is done at this or
     /// up to a quarter more.
     pub pace: [i32; 8],
+    /// How many turns each kind of person fidgets for when it does, by
+    /// [`PersonKind`]; 0 for those that do not. (The original has the
+    /// lengths of the animations it plays for it, which these are for
+    /// the animations the game comes with.)
+    pub fidget: [i16; 8],
 }
 
 impl Default for Rules {
     fn default() -> Self {
         Self {
             pace: [40, 64, 48, 48, 64, 32, 56, 140],
+            fidget: [0, 12, 14, 0, 0, 28, 0, 0],
         }
     }
 }
