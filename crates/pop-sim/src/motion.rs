@@ -5,8 +5,8 @@
 //! has to be exact, down to how each division rounds: where everyone
 //! stands decides everything else that happens in a game.
 //!
-//! Not here yet: being pushed or thrown, falling, swimming, and buildings
-//! being in the way. See "Walking" in `docs/original-engine.md`.
+//! Not here yet: being pushed or thrown, swimming, and buildings being in
+//! the way. See "Walking" in `docs/original-engine.md`.
 
 use std::f64::consts::{PI, TAU};
 use std::sync::LazyLock;
@@ -41,6 +41,10 @@ const LONG_WALK: u8 = 0x41;
 const SIDESTEP: i32 = 0xaa;
 /// How many ways round are tried, at walking pace and again at twice that.
 const SIDESTEPS: i32 = 11;
+/// How much faster a person in the air falls every turn.
+const GRAVITY: i32 = 32;
+/// How much a person in the air slows along each axis every turn.
+const DRAG: i32 = 2;
 
 /// Sine of every angle as 16.16 fixed point, rounded towards zero.
 static SINES: LazyLock<Vec<i32>> = LazyLock::new(|| {
@@ -174,6 +178,35 @@ fn step_aside(
     None
 }
 
+/// Moves a person that is above the ground, which it is when it has been
+/// thrown or the ground has sunk away under it. It goes on at the velocity
+/// it last had, slowing along the ground and falling ever faster, and that
+/// velocity may be left from a walk long over: someone who stood still
+/// when the ground sank is carried off the way it last walked.
+///
+/// (The original also has it bounce off buildings and stone heads.)
+fn fall(thing: &mut Thing, motion: &mut Motion, gait: Gait, land: &Land) {
+    let slowed = |along: i32| {
+        if along.abs() >= DRAG {
+            along - DRAG * along.signum()
+        } else {
+            0
+        }
+    };
+    motion.velocity = [
+        slowed(motion.velocity[0]).clamp(-gait.longest_step, gait.longest_step),
+        (motion.velocity[1] - GRAVITY).clamp(-gait.fastest_fall, gait.fastest_fall),
+        slowed(motion.velocity[2]).clamp(-gait.longest_step, gait.longest_step),
+    ];
+    thing.pos = thing.pos.offset(motion.velocity[0], motion.velocity[2]);
+    let height = thing.height as i32 + motion.velocity[1];
+    let ground = land.height_at(thing.pos) as i32;
+    if height <= ground {
+        motion.re_aim = true;
+    }
+    thing.height = height.max(ground) as i16;
+}
+
 /// Moves a person through one turn: turns it towards its aim, steps it
 /// forward over the land, and changes its aim once it is near enough.
 /// [`Thing::age`] is to have been counted up for the turn already.
@@ -212,6 +245,12 @@ pub fn advance(thing: &mut Thing, land: &Land) {
         } else {
             motion.heading
         };
+    }
+
+    if thing.height > land.height_at(thing.pos) {
+        fall(thing, &mut motion, gait, land);
+        thing.motion = Some(motion);
+        return;
     }
 
     let mut speed = motion.speed;
