@@ -36,8 +36,10 @@ mod flag {
     pub const FACES_BACKWARDS: u32 = 0x8000;
     pub const FALLING: u32 = 0x8_0000;
     pub const TURNS_AT_ONCE: u32 = 0x20_0000;
+    /// Getting out from among the cells of a building.
+    pub const AMONG_BUILDING: u32 = 0x2000_0000;
     /// With any of these the step is not plain walking.
-    pub const NOT_WALKING: u32 = NEW_ORDER | GOING_ROUND | PUSHED | HELD | FALLING;
+    pub const NOT_WALKING: u32 = NEW_ORDER | PUSHED | HELD | FALLING | AMONG_BUILDING;
 }
 
 struct Recorded {
@@ -80,8 +82,9 @@ impl Recorded {
     }
 
     /// What our step leaves behind that the original keeps too: place,
-    /// height, heading, facing and the step along x and z.
-    fn outcome(&self) -> [i32; 7] {
+    /// height, heading, facing, the step along x and z, and what it knows
+    /// of going round things.
+    fn outcome(&self) -> [i32; 11] {
         [
             self.u16_at(0x3d) as i32,
             self.u16_at(0x3f) as i32,
@@ -90,6 +93,10 @@ impl Recorded {
             self.u16_at(0x26) as i32,
             self.i16_at(0x49),
             self.i16_at(0x4d),
+            (self.flags() & flag::GOING_ROUND != 0) as i32,
+            self.i16_at(0x61),
+            self.raw[0x65] as i32,
+            self.raw[0x66] as i32,
         ]
     }
 
@@ -123,12 +130,16 @@ impl Recorded {
                 facing_held: has(flag::FACING_HELD),
                 faces_backwards: has(flag::FACES_BACKWARDS),
                 walked: self.raw[0x65],
+                going_round: has(flag::GOING_ROUND),
+                detour: self.i16_at(0x61),
+                blocked: self.raw[0x66],
+                lost_footing: false,
             }),
         }
     }
 }
 
-fn outcome_of(thing: &Thing) -> [i32; 7] {
+fn outcome_of(thing: &Thing) -> [i32; 11] {
     let motion = thing.motion.expect("a person has motion");
     [
         thing.pos.x as i32,
@@ -138,6 +149,10 @@ fn outcome_of(thing: &Thing) -> [i32; 7] {
         thing.angle,
         motion.velocity[0],
         motion.velocity[2],
+        motion.going_round as i32,
+        motion.detour,
+        motion.walked as i32,
+        motion.blocked as i32,
     ]
 }
 
@@ -224,7 +239,10 @@ pub fn steps(game: &GameDir, recording: &Path, show: usize) -> AnyResult<()> {
                 continue;
             };
             let in_the_air = was.i16_at(0x41) > land.height_at(was.pos()) as i32;
-            if was.flags() & flag::NOT_WALKING != 0 || was.raw[0x7e] != 0 || in_the_air {
+            // The flags at 0x10 that mark someone going in or out of a building.
+            let at_a_door = was.raw[0x10] & 7 != 0 || was.raw[0x12] & 1 != 0;
+            if was.flags() & flag::NOT_WALKING != 0 || was.raw[0x7e] != 0 || in_the_air || at_a_door
+            {
                 skipped += 1;
                 continue;
             }
@@ -241,7 +259,7 @@ pub fn steps(game: &GameDir, recording: &Path, show: usize) -> AnyResult<()> {
                 continue;
             }
             // Heading and step are only written by the step itself.
-            if ours[3] == theirs[3] && ours[5..] == theirs[5..] {
+            if ours[3] == theirs[3] && ours[5..7] == theirs[5..7] {
                 tally.moved_after += 1;
                 continue;
             }
