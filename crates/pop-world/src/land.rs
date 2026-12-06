@@ -1,6 +1,6 @@
 //! The deformable landscape.
 
-use crate::{CELL_UNITS, MAP_SIZE, WorldPos};
+use crate::{MAP_SIZE, WorldPos};
 
 /// Ground heights on the wrapping 128x128 grid. Height zero is sea level;
 /// there is no terrain below it.
@@ -11,16 +11,42 @@ use crate::{CELL_UNITS, MAP_SIZE, WorldPos};
 #[derive(Debug, Clone)]
 pub struct Land {
     heights: Vec<u16>,
+    /// Per cell, whether it is folded along the line between its x+1 and its
+    /// z+1 corner rather than between the other two.
+    folds: Vec<bool>,
     revision: u64,
 }
 
 impl Land {
     pub fn from_heights(heights: Vec<u16>) -> Self {
         assert_eq!(heights.len(), MAP_SIZE * MAP_SIZE);
-        Self {
+        let mut land = Self {
             heights,
+            folds: vec![false; MAP_SIZE * MAP_SIZE],
             revision: 1,
+        };
+        for z in 0..MAP_SIZE as i32 {
+            for x in 0..MAP_SIZE as i32 {
+                land.folds[index(x, z)] = land.fold_of(x, z);
+            }
         }
+        land
+    }
+
+    /// A square of four grid points is two triangles, and which two is
+    /// decided by the corner that is furthest from the average height: it
+    /// gets a triangle of its own.
+    fn fold_of(&self, x: i32, z: i32) -> bool {
+        let corners = [
+            self.height(x, z) as i32,
+            self.height(x, z + 1) as i32,
+            self.height(x + 1, z) as i32,
+            self.height(x + 1, z + 1) as i32,
+        ];
+        let average = corners.iter().sum::<i32>() >> 2;
+        let apart = corners.map(|height| (average - height).abs());
+        let most = apart.into_iter().max().unwrap_or(0);
+        apart[0] == most || apart[3] == most
     }
 
     pub fn revision(&self) -> u64 {
@@ -34,37 +60,40 @@ impl Land {
 
     /// Height of a grid point; coordinates wrap.
     pub fn height(&self, x: i32, z: i32) -> u16 {
-        let x = x.rem_euclid(MAP_SIZE as i32) as usize;
-        let z = z.rem_euclid(MAP_SIZE as i32) as usize;
-        self.heights[z * MAP_SIZE + x]
+        self.heights[index(x, z)]
     }
 
     pub fn set_height(&mut self, x: i32, z: i32, height: u16) {
-        let x = x.rem_euclid(MAP_SIZE as i32) as usize;
-        let z = z.rem_euclid(MAP_SIZE as i32) as usize;
-        self.heights[z * MAP_SIZE + x] = height;
+        self.heights[index(x, z)] = height;
+        for (cx, cz) in [(x - 1, z - 1), (x, z - 1), (x - 1, z), (x, z)] {
+            self.folds[index(cx, cz)] = self.fold_of(cx, cz);
+        }
         self.revision += 1;
     }
 
-    /// Ground height under an arbitrary position, interpolated between the
-    /// four surrounding grid points. Integer only, so it is deterministic.
+    /// Ground height under a position, as the original works it out: on the
+    /// triangle of the cell that the position is over, in steps of two
+    /// units, rounding each slope down.
     pub fn height_at(&self, pos: WorldPos) -> u16 {
-        let cell = CELL_UNITS as i64;
-        let (cx, cz) = (
-            (pos.x as u32 / CELL_UNITS) as i32,
-            (pos.z as u32 / CELL_UNITS) as i32,
-        );
-        let (fx, fz) = (
-            (pos.x as u32 % CELL_UNITS) as i64,
-            (pos.z as u32 % CELL_UNITS) as i64,
-        );
-        let h00 = self.height(cx, cz) as i64;
-        let h10 = self.height(cx + 1, cz) as i64;
-        let h01 = self.height(cx, cz + 1) as i64;
-        let h11 = self.height(cx + 1, cz + 1) as i64;
-        let top = h00 * (cell - fx) + h10 * fx;
-        let bottom = h01 * (cell - fx) + h11 * fx;
-        ((top * (cell - fz) + bottom * fz) / (cell * cell)) as u16
+        let (cx, cz) = ((pos.x >> 9) as i32, (pos.z >> 9) as i32);
+        let (fx, fz) = (((pos.x & 0x1fe) >> 1) as i32, ((pos.z & 0x1fe) >> 1) as i32);
+        let h00 = self.height(cx, cz) as i32;
+        let h10 = self.height(cx + 1, cz) as i32;
+        let h01 = self.height(cx, cz + 1) as i32;
+        let h11 = self.height(cx + 1, cz + 1) as i32;
+        let along = |rise: i32, part: i32| (rise * part) >> 8;
+        let height = if self.folds[index(cx, cz)] {
+            if fx + fz >= 256 {
+                h11 + along(h10 - h11, 256 - fz) + along(h01 - h11, 256 - fx)
+            } else {
+                h00 + along(h10 - h00, fx) + along(h01 - h00, fz)
+            }
+        } else if fx <= fz {
+            h00 + along(h11 - h01, fx) + along(h01 - h00, fz)
+        } else {
+            h00 + along(h11 - h10, fz) + along(h10 - h00, fx)
+        };
+        height as u16
     }
 
     /// Whether all four corners of a cell are at sea level.
@@ -78,4 +107,11 @@ impl Land {
     pub fn max_height(&self) -> u16 {
         self.heights.iter().copied().max().unwrap_or(0)
     }
+}
+
+/// Where a grid point or cell is in the row-major grids; coordinates wrap.
+fn index(x: i32, z: i32) -> usize {
+    let x = x.rem_euclid(MAP_SIZE as i32) as usize;
+    let z = z.rem_euclid(MAP_SIZE as i32) as usize;
+    z * MAP_SIZE + x
 }
