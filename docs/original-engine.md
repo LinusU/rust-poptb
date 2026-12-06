@@ -230,8 +230,7 @@ Checked by `pop-oracle check` on every level that starts:
 * People, scenery, creatures, triggers and discoveries start exactly where
   the level file puts them, with the file's type, model and owner. The
   file's positions are already cell centres.
-* Buildings are moved on load, as described below. Their add-ons
-  (`General` model 9) are moved too; how is not known.
+* Buildings are moved on load, as described below.
 * A vault of knowledge gets a discovery marker (`General` model 10).
 * Level 10's `Effect` 89 ("Atlantis set") sinks its island before turn 0
   and the 40 things standing on it are gone.
@@ -241,20 +240,41 @@ Checked by `pop-oracle check` on every level that starts:
 
 Loading a level sets the random seed to `0x9d78afe`, then makes the things
 of the file in file order, and making a thing draws numbers. Level 4 draws
-346 before turn 0. The draws found so far:
+346 before turn 0. In order:
 
 | Thing | Draws |
 | --- | --- |
-| Hut | One, for which of its three looks it gets. |
-| Building whose model has an add-on | One; 10 or more in its low four bits makes the add-on (`General` model 9). |
-| Person | One for the facing it starts to turn to, and one for its life if the model's life varies: between three and four quarters of the model's. |
-| Wild man | Two more, for two timers. |
-| Angel of death | One more, for its facing. |
-| Person, by the loader | One more, kept in a byte at `0x87`. |
-| Person entering its first state | Up to two (`0x4d2740`), not read yet. |
+| Hut | One, modulo 3, for which of its three looks it gets. |
+| Medium or large hut | One more; 10 or above in its low four bits gives the hut an add-on (`General` model 9). The add-on draws its kind (modulo 3, plus 1) and, unless that is 3, which of two places it stands in. |
+| Person | One for the facing it starts to turn to. |
+| Wild man | One for how long its first state lasts (any state but 10, 22 and 40 draws this when entered), then two for timers. |
+| Brave to shaman | One for its life: between three and four quarters of the model's. |
+| Person, by the loader | One, kept in a byte at `0x87`. A wild man is then put in its state once more, which draws again. |
+| `Effect` 18 or 26 | One. |
 
-Our loader has to make the same draws in the same order before the seed of
-turn 0, and with it everything random afterwards, can match.
+When everything is made, each person that a trigger (`General` model 6)
+is linked to is put away until the trigger goes off, which draws once (it
+enters state 0). The links are ten thing numbers at offset 6 of the
+trigger's extra bytes, one more than the index in the file. Last, each
+shaman is given an order (kind 18, to its reincarnation site), which draws
+once.
+
+`World::from_level` makes the same draws, and `pop-oracle check` compares
+the seed it ends with to the original's at turn 0: the same on all 38
+levels that start in the oracle. The add-ons in a level file are not
+loaded; the game makes its own.
+
+An add-on stands at the corner of its hut's cell, less the footprint's
+origin cell, plus the two bytes at `0x11 + 3 × place` and
+`0x13 + 3 × place` of the footprint record times 32; not in our loader
+yet.
+
+Tables in the executable that this goes by: buildings at `0x5a7228`
+(76 bytes a model: first model record at 0, capacity at `0x20`, whether it
+gets an add-on at `0x3e`, flags at `0x49` with `0x20` for huts and `0x40`
+for a model per tribe), people at `0x5a7064` (50 bytes a model: resting
+state at 0, life at `0x0c`, flags at `0x2c` with 8 for a life that
+varies), states at `0x5a6f78` (5 bytes a state, flags from byte 1).
 
 ### Where a building stands
 
