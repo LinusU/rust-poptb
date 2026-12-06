@@ -8,7 +8,8 @@
 //! ```
 //!
 //! `record` writes one JSON object per line: a header, then the state before
-//! each turn (turn number, random seed, every thing in use). `check` compares
+//! each turn (turn number, random seed, the tribes' records, every thing in
+//! use). `check` compares
 //! the things of turn 0 with what our level loader reads; without `--level`
 //! it goes through every level.
 //!
@@ -240,6 +241,10 @@ impl Session {
         self.drydock.read_u32(layout::RNG_SEED)
     }
 
+    fn tribes(&mut self) -> AnyResult<Vec<u8>> {
+        self.drydock.read(layout::TRIBES, layout::TRIBE_SIZE * layout::TRIBE_COUNT)
+    }
+
     fn things(&mut self) -> AnyResult<Vec<u8>> {
         self.drydock.read(layout::THINGS, layout::THING_SIZE * layout::THING_SLOTS)
     }
@@ -299,7 +304,13 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
                 })
             })
             .collect();
-        writeln!(out, "{}", json!({"turn": session.turn, "seed": session.seed()?, "things": things}))?;
+        let tribes = session.tribes()?;
+        let tribes: Vec<String> = tribes.chunks_exact(layout::TRIBE_SIZE).map(encode_hex).collect();
+        writeln!(
+            out,
+            "{}",
+            json!({"turn": session.turn, "seed": session.seed()?, "tribes": tribes, "things": things})
+        )?;
         let now: Vec<&Command> = commands.iter().filter(|c| c.turn == session.turn).collect();
         session.next_turn(&now)?;
     }

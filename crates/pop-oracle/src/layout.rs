@@ -30,6 +30,12 @@ pub const THINGS: u32 = 0x8e0428;
 pub const THING_SIZE: usize = 0xb3;
 pub const THING_SLOTS: usize = 2000;
 
+/// The four tribes' records, [`TRIBE_SIZE`] bytes each, in the order blue,
+/// red, yellow, green.
+pub const TRIBES: u32 = 0x89d1c8;
+pub const TRIBE_SIZE: usize = 0xc65;
+pub const TRIBE_COUNT: usize = 4;
+
 /// One record of the things table, with the fields understood so far.
 pub struct Thing<'a> {
     pub slot: usize,
