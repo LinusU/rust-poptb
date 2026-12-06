@@ -478,6 +478,8 @@ Every thing counts its own turns in the byte at `0x2e`, and what happens
 | `0x66` | Times something was in the way, up to 48 |
 | `0x68` | The place to rest at (x, z) |
 
+The mover does nothing at all for a person that is held still.
+
 Angle 0 is towards +z and 512 towards +x. The table of sines at `0x5ddde8`
 is the sine times 65536 rounded towards zero, and the arc tangents at
 `0x5861b4` are the angle for each 256th up to one, rounded down. The
