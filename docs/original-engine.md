@@ -177,9 +177,35 @@ on turns where nothing asks for a number.
 ## Things
 
 2000 records of 179 (`0xb3`) bytes at `0x8e0428`; slot 0 is never used.
-Slots are handed out downwards from three ranges: up to 639 for things that
-stay put (buildings, scenery), up to 1839 for the rest, and above that
-for what is probably not part of the synchronised state.
+The slot is how everything else names a thing (a packet picking a person,
+an order's parameter), so ours have to get the same ones.
+
+A new thing (`0x4ed8a0`) takes the highest free slot of one of two pools:
+1 to 639 or 640 to 1839. Slots 1840 to 1999 are a third pool with a maker
+of its own, for things that are only shown. The low pool is for:
+
+* types marked in a table at `0x5a6832` (3 bytes a type, bit 0 of the
+  first): buildings and shapes;
+* scenery whose model is marked `0x1000000` in the scenery table at
+  `0x5a79c4` (24 bytes a model): wood piles;
+* every other tree. Scenery marked `0x2000000` (models 1 to 6) counts up
+  a byte, and goes low when the count is then odd, so the first tree of a
+  level is low, the second high.
+
+Everything else goes high. When more than 1100 high slots are in use,
+effects, shots and spells go low instead while fewer than 593 low ones
+are.
+
+The byte at `0x2e` is the thing's age, counted up by one on each of its
+turns. A new thing starts it at the number of things of its type made
+before it (a byte a type, wrapping; type 10 does not count), which
+spreads what is done "every fourth turn" over the turns.
+
+`Things::make` in `pop-world` follows this; `pop-oracle check` counts the
+things that have the original's slot and age at turn 0, which is all of
+them on the levels our loader gets right. Freeing a slot has not been
+read yet, nor the order things take their turns in (ours go by slot,
+upwards).
 
 | Offset | Size | What |
 | --- | --- | --- |
@@ -191,6 +217,7 @@ for what is probably not part of the synchronised state.
 | `0x2a` | 1 | Type, as in level files |
 | `0x2b` | 1 | Model |
 | `0x2c` | 1 | State |
+| `0x2e` | 1 | Age: turns it has been through |
 | `0x2f` | 1 | Owner, -1 for none |
 | `0x3d` | 2 × 3 | Position: x, z, height |
 | `0x6c` | 2 × 2 | People: probably life and its maximum |
