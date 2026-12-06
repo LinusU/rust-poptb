@@ -18,6 +18,7 @@ pub struct Land {
 }
 
 impl Land {
+    /// The land of a level, set up the way the original does it on loading.
     pub fn from_heights(heights: Vec<u16>) -> Self {
         assert_eq!(heights.len(), MAP_SIZE * MAP_SIZE);
         let mut land = Self {
@@ -30,6 +31,7 @@ impl Land {
                 land.folds[index(x, z)] = land.fold_of(x, z);
             }
         }
+        land.lift_inland_points();
         land
     }
 
@@ -47,6 +49,25 @@ impl Land {
         let apart = corners.map(|height| (average - height).abs());
         let most = apart.into_iter().max().unwrap_or(0);
         apart[0] == most || apart[3] == most
+    }
+
+    /// Points at sea level that are surrounded by land are not sea: the
+    /// original lifts them one step, which is what keeps a hollow from
+    /// being taken for water.
+    fn lift_inland_points(&mut self) {
+        let around =
+            |x: i32, z: i32| (-1..=1).flat_map(move |dz| (-1..=1).map(move |dx| (x + dx, z + dz)));
+        let near_land: Vec<bool> = (0..MAP_SIZE as i32)
+            .flat_map(|z| (0..MAP_SIZE as i32).map(move |x| (x, z)))
+            .map(|(x, z)| around(x, z).any(|(x, z)| self.height(x, z) != 0))
+            .collect();
+        for z in 0..MAP_SIZE as i32 {
+            for x in 0..MAP_SIZE as i32 {
+                if self.height(x, z) == 0 && around(x, z).all(|(x, z)| near_land[index(x, z)]) {
+                    self.heights[index(x, z)] = 1;
+                }
+            }
+        }
     }
 
     pub fn revision(&self) -> u64 {
