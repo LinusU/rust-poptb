@@ -4,6 +4,10 @@
 //! round it in this order: the cell itself, then the ring of cells one
 //! away, then two, and so on, each ring clockwise from the cell straight
 //! along z. Where the first thing found is taken, the order decides which.
+//!
+//! The original comes to the first cell of a ring once more when it has
+//! gone round it, in every ring but the last it was asked for. That
+//! matters where what is found is counted.
 
 use std::sync::LazyLock;
 
@@ -39,9 +43,12 @@ static RING: LazyLock<Vec<Vec<(i32, i32)>>> = LazyLock::new(|| {
 /// The steps to the cells of rings `first..=last`, in the order the
 /// original goes through them.
 pub fn cells(first: usize, last: usize) -> impl Iterator<Item = (i32, i32)> {
-    RING[first..=last.min(RINGS - 1)]
-        .iter()
-        .flat_map(|ring| ring.iter().copied())
+    let last = last.min(RINGS - 1);
+    (first..=last).flat_map(move |ring| {
+        let again = if ring < last { 1 } else { 0 };
+        let ring = &RING[ring];
+        ring.iter().chain(&ring[..again]).copied()
+    })
 }
 
 /// The same cells, but each ring begun at the cell that lies in a
@@ -50,10 +57,15 @@ pub fn cells(first: usize, last: usize) -> impl Iterator<Item = (i32, i32)> {
 /// front of it.
 pub fn cells_from(heading: i32, first: usize, last: usize) -> impl Iterator<Item = (i32, i32)> {
     let heading = (heading & (pop_world::FULL_TURN - 1)) as usize;
-    RING[first..=last.min(RINGS - 1)]
-        .iter()
-        .flat_map(move |ring| {
-            let start = (ring.len() * heading) >> 11;
-            ring[start..].iter().chain(&ring[..start]).copied()
-        })
+    let last = last.min(RINGS - 1);
+    (first..=last).flat_map(move |ring| {
+        let again = if ring < last { 1 } else { 0 };
+        let ring = &RING[ring];
+        let start = (ring.len() * heading) >> 11;
+        ring[start..]
+            .iter()
+            .chain(&ring[..start])
+            .chain(&ring[start..start + again])
+            .copied()
+    })
 }

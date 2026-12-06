@@ -318,6 +318,12 @@ along +z. The tables are made at start-up (pairs of start and count at
 `0x8929cd`, steps at `0x892a4d`); the rule above gives the same lists for
 rings 0 to 11, which is as far as was compared.
 
+Going through several rings, the first cell of a ring comes once more
+when the ring has been gone round, in every ring but the last asked for
+(the middle cell, which is all of ring 0, comes twice). Where the first
+thing that fits is taken that changes nothing, but where things are
+counted, those in such a cell are counted twice.
+
 ## Effects
 
 Effects are things of type 7 whose model says what they do. The code for
