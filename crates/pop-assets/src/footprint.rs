@@ -1,0 +1,65 @@
+//! Footprints: `objects/SHAPES.DAT`.
+//!
+//! The cells a building covers, for each way it can face. The file is a
+//! table of 64 records of 48 bytes followed by the cells of every
+//! footprint, a byte per cell.
+
+use crate::reader::Reader;
+use crate::{GameDir, Result, format_err};
+
+const COUNT: usize = 64;
+const RECORD_SIZE: usize = 48;
+
+#[derive(Debug, Clone)]
+pub struct Footprint {
+    /// Cells along x.
+    pub width: u8,
+    /// Cells along z.
+    pub depth: u8,
+    /// The cell (x, z) of the footprint that the building is placed by.
+    pub origin: (u8, u8),
+    /// `width * depth` bytes, row by row. What the values mean is not
+    /// known yet.
+    pub cells: Vec<u8>,
+}
+
+#[derive(Debug, Clone)]
+pub struct Footprints(Vec<Footprint>);
+
+impl Footprints {
+    pub fn load(game: &GameDir) -> Result<Self> {
+        Self::parse(&game.read("objects/shapes.dat")?)
+    }
+
+    pub fn parse(data: &[u8]) -> Result<Self> {
+        let table = COUNT * RECORD_SIZE;
+        if data.len() < table {
+            return Err(format_err("footprints", "file too short"));
+        }
+        let cells = &data[table..];
+        let mut footprints = Vec::with_capacity(COUNT);
+        for record in data[..table].chunks_exact(RECORD_SIZE) {
+            let mut r = Reader::new(record);
+            let width = r.u8();
+            let depth = r.u8();
+            let origin = (r.u8(), r.u8());
+            r.skip(40);
+            let start = r.u32() as usize;
+            let end = start + width as usize * depth as usize;
+            if end > cells.len() {
+                return Err(format_err("footprints", "cells out of range"));
+            }
+            footprints.push(Footprint {
+                width,
+                depth,
+                origin,
+                cells: cells[start..end].to_vec(),
+            });
+        }
+        Ok(Self(footprints))
+    }
+
+    pub fn get(&self, index: usize) -> Option<&Footprint> {
+        self.0.get(index)
+    }
+}

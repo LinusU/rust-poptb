@@ -6,6 +6,7 @@
 //! at their own copy (see [`install`]).
 
 pub mod anim;
+pub mod footprint;
 pub mod game_dir;
 pub mod install;
 pub mod land_style;
