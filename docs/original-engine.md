@@ -697,8 +697,9 @@ our whole simulation from the level file with the scenario's packets and
 prints, turn by turn, how many things are where the recording has them
 and whether the seed is the same. It is the measure of how far the
 simulation as a whole has come; things drift apart once something
-happens that is not ported, which on map 84 is the shaman's opening
-order in the first turns.
+happens that is not ported. Over `scenarios/walk.jsonl` nothing does:
+all 161 turns end with every thing where the recording has it and the
+same seed.
 
 ## People
 
