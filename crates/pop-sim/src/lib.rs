@@ -14,15 +14,45 @@
 //!   through commands.
 
 pub mod motion;
+pub mod people;
 
-use pop_world::{Tribe, World, WorldPos};
+use pop_world::{Errand, ThingClass, ThingId, Tribe, World, WorldPos};
 
 /// Simulation rate. The original game logic ran at 12 turns per second.
 pub const TICKS_PER_SECOND: u32 = 12;
 
+/// The types of the original's command packets that are understood. See
+/// "Command packets" in `docs/original-engine.md`.
+pub mod packet {
+    pub const DESELECT: u8 = 0x1e;
+    pub const SELECT_ALL: u8 = 0x48;
+    pub const ORDER: u8 = 0x57;
+    pub const SELECT: u8 = 0x7b;
+    /// The kind of order that a click on the ground gives.
+    pub const WALK: u32 = 3;
+}
+
 /// An order from a player, applied at the start of a tick.
 #[derive(Debug, Clone)]
 pub enum Command {
+    /// Picks one of the tribe's people to take orders, instead of or as
+    /// well as those already picked.
+    Select {
+        tribe: Tribe,
+        thing: ThingId,
+        add: bool,
+    },
+    SelectAll {
+        tribe: Tribe,
+    },
+    Deselect {
+        tribe: Tribe,
+    },
+    /// Sends the picked people somewhere.
+    Walk {
+        tribe: Tribe,
+        to: WorldPos,
+    },
     /// Raise or lower the land around a point. Placeholder for the land
     /// altering spells; lets the renderer's reaction to deformation be
     /// exercised before any spell exists.
@@ -34,16 +64,72 @@ pub enum Command {
     },
 }
 
+impl Command {
+    /// Reads one of the original's command packets, so that what drives
+    /// the original can drive this simulation too. `None` for the ones not
+    /// understood yet.
+    pub fn from_packet(tribe: Tribe, kind: u8, a: u32, b: u32) -> Option<Self> {
+        match kind {
+            packet::SELECT => Some(Self::Select {
+                tribe,
+                thing: ThingId(b),
+                add: a != 0,
+            }),
+            packet::SELECT_ALL => Some(Self::SelectAll { tribe }),
+            packet::DESELECT => Some(Self::Deselect { tribe }),
+            // The place is a cell of half the usual size, x in the low
+            // byte and z in the next, and the walk ends in its middle.
+            packet::ORDER if a == packet::WALK => Some(Self::Walk {
+                tribe,
+                to: WorldPos::new(
+                    ((b & 0xff) << 8 | 0x80) as u16,
+                    ((b >> 8 & 0xff) << 8 | 0x80) as u16,
+                ),
+            }),
+            _ => None,
+        }
+    }
+}
+
 /// Advances the world by exactly one tick.
 pub fn step(world: &mut World, commands: &[Command]) {
     for command in commands {
         apply(world, command);
     }
+    // In the order of the slots; the original's order is not known yet.
+    for thing in world.things.iter_mut() {
+        people::update(thing, &world.land, &mut world.random);
+    }
     world.tick += 1;
+}
+
+/// The people of a tribe that its player can give orders to.
+fn followers(world: &mut World, tribe: Tribe) -> impl Iterator<Item = &mut pop_world::Thing> {
+    world.things.iter_mut().filter(move |thing| {
+        thing.tribe == Some(tribe)
+            && !thing.dormant
+            && matches!(thing.class, ThingClass::Person(kind) if people::takes_orders(kind))
+    })
 }
 
 fn apply(world: &mut World, command: &Command) {
     match *command {
+        Command::Select { tribe, thing, add } => {
+            for follower in followers(world, tribe) {
+                follower.selected = follower.id == thing || (add && follower.selected);
+            }
+        }
+        Command::SelectAll { tribe } => {
+            followers(world, tribe).for_each(|follower| follower.selected = true);
+        }
+        Command::Deselect { tribe } => {
+            followers(world, tribe).for_each(|follower| follower.selected = false);
+        }
+        Command::Walk { tribe, to } => {
+            for follower in followers(world, tribe).filter(|follower| follower.selected) {
+                follower.errand = Errand::Told(to);
+            }
+        }
         Command::AdjustLand {
             at,
             radius_cells,
