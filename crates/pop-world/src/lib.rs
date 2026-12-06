@@ -219,8 +219,9 @@ impl World {
             let (at, angle) = (read.pos, read.angle);
             let tribe = read.tribe.map_or(0, Tribe::index);
             thing.look = look;
+            let id = thing.id;
             if let Some(pos) = shapes.position(kind, tribe, look, at, angle) {
-                thing.pos = pos;
+                things.move_to(id, pos);
             }
             if let Some((add_on, place)) = add_on
                 && let Some(pos) = shapes.add_on_position(kind, tribe, look, at, angle, place)
@@ -249,9 +250,7 @@ impl World {
             }
         }
         for (index, id) in loaded {
-            if let Some(thing) = things.get_mut(id) {
-                thing.dormant = dormant.contains(&index);
-            }
+            things.set_dormant(id, dormant.contains(&index));
         }
         // Each shaman is given an order once everything is made.
         for _ in 0..shamans {

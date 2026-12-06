@@ -5,8 +5,8 @@
 //! slot, and two games only stay in step if a new thing gets the same slot
 //! in both.
 
-use crate::WorldPos;
 use crate::thing::{Errand, SceneryKind, Thing, ThingClass, ThingId, Tribe};
+use crate::{MAP_SIZE, WorldPos};
 
 /// Slots of the table. Slot 0 is never used, and the last 160 are for
 /// things that are only for show.
@@ -42,6 +42,10 @@ pub struct Things {
     trees: u8,
     /// The slots in use, in the order their things were made.
     in_use: Vec<u16>,
+    /// The things standing in each cell of the map, the one that came
+    /// last at the end. What looks through a cell meets them latest
+    /// first, so the order decides who is found.
+    cells: Vec<Vec<u16>>,
     /// Slots whose things are gone, with the turns left until each can be
     /// given out again, in the order the things went.
     leaving: Vec<(u16, u8)>,
@@ -62,6 +66,7 @@ impl Things {
             made: [0; TYPES],
             trees: 0,
             in_use: Vec::new(),
+            cells: vec![Vec::new(); MAP_SIZE * MAP_SIZE],
             leaving: Vec::new(),
         }
     }
@@ -104,6 +109,7 @@ impl Things {
         let age = self.made[kind as usize];
         self.made[kind as usize] = age.wrapping_add(1);
         self.in_use.push(slot);
+        self.cells[cell_of(pos)].push(slot);
         self.slots[slot as usize] = Some(Thing {
             id: ThingId(slot as u32),
             class,
@@ -125,6 +131,8 @@ impl Things {
         self.slots.get(id.0 as usize).and_then(Option::as_ref)
     }
 
+    /// To change anything about a thing but where it is; for that there
+    /// is [`Things::move_to`].
     pub fn get_mut(&mut self, id: ThingId) -> Option<&mut Thing> {
         self.slots.get_mut(id.0 as usize).and_then(Option::as_mut)
     }
@@ -147,6 +155,7 @@ impl Things {
         let thing = self.slots.get_mut(id.0 as usize)?.take()?;
         let slot = id.0 as u16;
         self.in_use.retain(|&used| used != slot);
+        self.cells[cell_of(thing.pos)].retain(|&there| there != slot);
         self.leaving.push((slot, SLOT_REST));
         Some(thing)
     }
@@ -171,6 +180,63 @@ impl Things {
         self.leaving = kept;
     }
 
+    /// Moves a thing. In a cell it was not in before, it is the latest
+    /// to have come.
+    pub fn move_to(&mut self, id: ThingId, pos: WorldPos) {
+        let Some(thing) = self.slots.get_mut(id.0 as usize).and_then(Option::as_mut) else {
+            return;
+        };
+        let (from, to) = (cell_of(thing.pos), cell_of(pos));
+        thing.pos = pos;
+        if from != to {
+            let slot = id.0 as u16;
+            let was_there = self.cells[from].iter().position(|&there| there == slot);
+            if let Some(place) = was_there {
+                self.cells[from].remove(place);
+                self.cells[to].push(slot);
+            }
+        }
+    }
+
+    /// Puts back a thing that was copied out with [`Things::get`] and
+    /// changed, where it is included.
+    pub fn put_back(&mut self, thing: Thing) {
+        let id = thing.id;
+        let pos = thing.pos;
+        let Some(slot) = self.slots.get_mut(id.0 as usize).and_then(Option::as_mut) else {
+            return;
+        };
+        let was = slot.pos;
+        *slot = Thing { pos: was, ..thing };
+        self.move_to(id, pos);
+    }
+
+    /// Takes a thing off the map without ending it, or puts it back.
+    /// Nothing looking through its cell finds it meanwhile.
+    pub fn set_dormant(&mut self, id: ThingId, dormant: bool) {
+        let Some(thing) = self.slots.get_mut(id.0 as usize).and_then(Option::as_mut) else {
+            return;
+        };
+        if thing.dormant == dormant {
+            return;
+        }
+        thing.dormant = dormant;
+        let (cell, slot) = (cell_of(thing.pos), id.0 as u16);
+        if dormant {
+            self.cells[cell].retain(|&there| there != slot);
+        } else {
+            self.cells[cell].push(slot);
+        }
+    }
+
+    /// The things in a cell, the one that came last first.
+    pub fn in_cell(&self, cx: usize, cz: usize) -> impl Iterator<Item = ThingId> + '_ {
+        self.cells[(cz % MAP_SIZE) * MAP_SIZE + cx % MAP_SIZE]
+            .iter()
+            .rev()
+            .map(|&slot| ThingId(slot as u32))
+    }
+
     /// Every thing, by slot.
     pub fn iter(&self) -> impl Iterator<Item = &Thing> {
         self.slots.iter().flatten()
@@ -179,4 +245,9 @@ impl Things {
     pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Thing> {
         self.slots.iter_mut().flatten()
     }
+}
+
+fn cell_of(pos: WorldPos) -> usize {
+    let (cx, cz) = pos.cell();
+    cz * MAP_SIZE + cx
 }

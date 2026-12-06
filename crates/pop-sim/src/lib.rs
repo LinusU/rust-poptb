@@ -97,14 +97,15 @@ pub fn step(world: &mut World, commands: &[Command]) {
     }
     // What is made during a turn waits for the next to take its own.
     for id in world.things.turn_order() {
-        let Some(thing) = world.things.get_mut(id) else {
+        let Some(mut thing) = world.things.get(id).cloned() else {
             continue;
         };
         if thing.dormant {
             continue;
         }
         thing.age = thing.age.wrapping_add(1);
-        people::update(thing, &world.land, &mut world.random);
+        people::update(&mut thing, &world.land, &mut world.random);
+        world.things.put_back(thing);
     }
     world.things.end_turn();
     world.tick += 1;

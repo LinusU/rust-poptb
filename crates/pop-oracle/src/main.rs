@@ -563,6 +563,25 @@ fn check_level(
             }
         }
     }
+    // Whether the things sharing a cell are in the original's order: each
+    // of the original's things names the next in its cell.
+    let mut shared = 0;
+    let mut same_next = 0;
+    for thing in ours.things().filter(|thing| !thing.dormant) {
+        let (cx, cz) = thing.pos.cell();
+        let mut cell = ours.things.in_cell(cx, cz).skip_while(|&id| id != thing.id);
+        let next = cell.nth(1).map_or(0, |id| id.0);
+        let there = ours.things.in_cell(cx, cz).count();
+        if there > 1 {
+            shared += 1;
+            let slot = thing.id.0 as usize;
+            let raw = &table[slot * layout::THING_SIZE..(slot + 1) * layout::THING_SIZE];
+            same_next += (u16::from_le_bytes([raw[0x20], raw[0x21]]) as u32 == next) as usize;
+        }
+    }
+    println!(
+        "          cells: {shared} things share a cell, {same_next} with the same thing after them there"
+    );
     let left: usize = original.values().map(Vec::len).sum();
     println!(
         "          slots: {same_slot} of our {ours_count} things are where the original has them, {same_age} with the same age, {same_height} at the same height"
