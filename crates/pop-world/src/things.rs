@@ -16,8 +16,8 @@ const SLOTS: usize = 2000;
 const LOW_POOL: u16 = 640;
 /// The high pool ends below this slot.
 const HIGH_POOL_END: u16 = 1840;
-/// With more than this many slots of the high pool in use, shots, spells
-/// and effects are put in the low pool, while fewer than
+/// With more than this many slots of the high pool in use, scenery,
+/// shots, spells and effects are put in the low pool, while fewer than
 /// [`LOW_POOL_SPARE`] of its slots are in use.
 const HIGH_POOL_CROWDED: usize = 1100;
 const LOW_POOL_SPARE: usize = 0x251;
@@ -160,10 +160,10 @@ impl Things {
         };
         let high_in_use = (HIGH_POOL_END - LOW_POOL) as usize - self.free_high.len();
         let low_in_use = (LOW_POOL - 1) as usize - self.free_low.len();
-        let short_lived = matches!(kind, 7 | 8 | 11);
+        let may_overflow = matches!(kind, 5 | 7 | 8 | 11);
         let overflow = !low
             && high_in_use > HIGH_POOL_CROWDED
-            && short_lived
+            && may_overflow
             && low_in_use < LOW_POOL_SPARE
             && !self.free_low.is_empty();
         let slot = if low || overflow {
