@@ -31,7 +31,21 @@ the random seed, the tribes' records, the orders in use and every thing in
 use (decoded common fields plus the whole record as hex). `turns_taken`
 lists what the turn that starts from the row then did: each thing that
 took its turn, in order, with the seed as it was when that began. With it
-one thing's turn can be played on its own and compared.
+one thing's turn can be played on its own and compared. `pools` has what
+decides the slot of a new thing: the free slots of each pool in the order
+they will be given out (the first 400), the slots of things that have gone
+with the turns each still waits, and the counts of things made.
+
+`pop-oracle turns --recording FILE [--show N] [--slot N]` is the main
+check of the simulation. For every recorded turn it puts our world
+together as the original's was, gives each thing its turn through our
+code with the seed the original's began from, and at the end of the turn
+compares each thing with the next row, the things made with the
+original's in the same slots, the seed after each thing with the seed
+the next began from, and the land. It tallies by type, model and state,
+so the table it prints is the list of what is ported and what is not.
+What is compared is what our `Thing` holds; a field of the original's
+that we do not keep is not checked.
 
 A scenario is a level plus orders. `--dat` and `--hdr` run any pair of level
 files; `Level::to_dat` and `LevelHeader::to_hdr` in `pop-assets` write them
@@ -255,6 +269,70 @@ checked against a recording.
 | `0x8b` | 2 × 8 | People: the queue of orders |
 
 The rest differs by type and is not understood yet.
+
+### Types
+
+Each type has its own code for a thing's turn, by the table at
+`0x4ed7ec`: people `0x4d32b0`, buildings `0x403280`, creatures
+`0x446120`, vehicles `0x463780`, scenery `0x4a6480`, general `0x4fa8f0`,
+effects `0x50a750`, shots `0x4bae30`, shapes `0x4b81e0`, internal
+`0x500ec0`, spells `0x4c1940`; and for setting a new thing up
+(`0x4ed580`): people `0x4d23d0`, buildings `0x402ec0`, effects
+`0x509c10`, shots `0x4bab10`, and so on.
+
+### Things in a cell
+
+The things standing in a cell are a list from the cell record's slot at
+6, linked by the slots at `0x20` (next) and `0x22` (previous) of each
+thing. A thing that comes into a cell, by being made or by moving, goes
+to the head of its list. Code that looks for something in a cell takes
+the first that fits, so the order matters. `pop-oracle check` compares
+the order at turn 0.
+
+### Rings of cells
+
+What is done "round a place" mostly goes through cells by a table of
+rings (`0x49a2f0` starts it, `0x49a3f0` gives the next cell): ring `n` is
+the cells whose distance from the middle one, in whole cells rounded
+down, is `n`; within a ring they go clockwise from the one straight
+along +z. The tables are made at start-up (pairs of start and count at
+`0x8929cd`, steps at `0x892a4d`); the rule above gives the same lists for
+rings 0 to 11, which is as far as was compared.
+
+## Effects
+
+Effects are things of type 7 whose model says what they do. The code for
+a new one (`0x509c10`) puts it on the ground if it was made below it,
+then sets it up by model, usually to a state of its own; the code for
+its turn (`0x50a750`) goes by state. Ported so far:
+
+**Levelling** (model 8, state 7; turn at `0x50c840`). A shaman starts
+one where her tribe's reincarnation site is to stand. A tribe has one at
+a time (bit 0 of the flags at `0x93d` of its record); a second removes
+itself as it is set up. Its height is rounded to the nearest 64 (down
+when halfway), between 64 and 1024, and is also written to the tribe's
+record at `0x915`.
+
+* On its first turn it makes 32 sparks (model 60) where it stands, 40
+  below itself, evenly round the circle, each holding the slot of the
+  next at `0x6e` (its own `0x6e` has the first).
+* Every turn it goes through the cells of rings 0 to 3 round its own.
+  If the cell's corner point is within its reach (`0x72`, squared
+  distance compared), the point's height is brought 128 nearer its own.
+  Scenery in the cell that is not a fire, a pillar or a rock keeps the
+  effect alive at the end, and trees, plants and wood are set alight
+  (effect model 5; not ported). A wild man there joins the tribe (not
+  ported).
+* For its first 16 turns the reach and the sparks' circle (`0x74`) grow
+  by 160, to 2560 and 2048 at most; they start at 160.
+* Then each spark leaves a trail (model 61, gone on its sixth turn) where
+  it is, goes 91 angle units on round, and is put on the circle at the
+  levelling's height.
+* After its 21st turn the sparks are removed, and so is the effect and
+  the tribe's flag unless scenery was in reach that turn.
+
+Checked with `pop-oracle turns` on the opening of map 84: the effect,
+sparks, trails and the land come out the same on every turn.
 
 ## Tribes
 
