@@ -128,7 +128,8 @@ impl Recorded {
                 } else {
                     Aim::Point(WorldPos::new(self.u16_at(0x57), self.u16_at(0x59)))
                 },
-                then: None,
+                waypoint: self.pos(),
+                on_route: false,
                 re_aim: has(flag::RE_AIM),
                 slows_to_stop: has(flag::SLOWS_TO_STOP),
                 turns_at_once: has(flag::TURNS_AT_ONCE),

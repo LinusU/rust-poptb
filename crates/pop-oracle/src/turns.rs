@@ -91,7 +91,7 @@ impl Raw<'_> {
         order: impl Fn(usize) -> Option<Vec<u8>>,
     ) -> Option<Thing> {
         let mut thing = self.thing(slot)?;
-        let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) else {
+        let Some(person) = thing.person.as_mut() else {
             return Some(thing);
         };
         // The order it is at in its queue, unless one overrides them.
@@ -111,14 +111,6 @@ impl Raw<'_> {
             18 => Some(Order::MakeSite(place)),
             _ => None,
         };
-        // The recording has no routes. Over open ground the one point
-        // after the one steered by is the place itself.
-        if let (Some(Order::Walk(to)), Aim::Point(aim)) = (person.order, motion.aim)
-            && aim != to
-            && person.state == State::UNDER_ORDERS
-        {
-            motion.then = Some(to);
-        }
         Some(thing)
     }
 
@@ -142,7 +134,8 @@ impl Raw<'_> {
             } else {
                 Aim::Point(WorldPos::new(self.u16_at(0x57), self.u16_at(0x59)))
             },
-            then: None,
+            waypoint: WorldPos::new(self.u16_at(0x53), self.u16_at(0x55)),
+            on_route: self.u16_at(0x63) != 0,
             re_aim: has(flag::RE_AIM),
             slows_to_stop: has(flag::SLOWS_TO_STOP),
             turns_at_once: has(flag::TURNS_AT_ONCE),

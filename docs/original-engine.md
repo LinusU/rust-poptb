@@ -672,6 +672,19 @@ is no search for a route round things.
 * In state 19 it walks to its own spot in the cell, turning at once and
   slowing to a stop, and is then put exactly on it. See "Followers".
 
+**Routes.** `0x4e9e80` sets where a person is going (`0x4f`). For one
+under orders (flag `0x02000000`, which going into state 10 with an order
+sets and going into any state clears) a route is looked for: `0x63` gets
+its slot and `0x53` its first point, and whether the person is at that
+point already is looked at there and then. For anyone else a route it
+had is given up and `0x53` is the place itself. (`0x4e9d80` does all
+that and then has the person steer by `0x53`; `0x4e9e50` only sets what
+it steers by.) At the end of every step (`0x4eadc0`) a person on a route
+that is within `0xe0` of the route's point on both axes goes on to the
+next. After the last the route is given up, `0x53` becomes where the
+person is going, and it steers by that whatever it steered by before.
+One who has never been sent anywhere has 0, 0 at `0x53`.
+
 ### How this is checked
 
 `pop-oracle steps --recording FILE` takes every person as recorded after

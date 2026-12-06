@@ -349,9 +349,11 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 // between.)
                 go_to(thing, to);
                 let motion = thing.motion.as_mut()?;
-                motion.aim = pop_world::Aim::Point(cell_middle(to));
-                motion.then = Some(to);
+                motion.waypoint = cell_middle(to);
+                motion.on_route = true;
+                motion.aim = pop_world::Aim::Point(motion.waypoint);
                 motion.walked = 0;
+                motion::follow_route(thing);
             }
             None
         }

@@ -217,7 +217,6 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
 /// Has a person turn to a direction, where it stands or as it walks.
 pub(crate) fn face(motion: &mut Motion, angle: i32) {
     motion.aim = Aim::Facing(angle);
-    motion.then = None;
     motion.re_aim = true;
 }
 
@@ -228,7 +227,8 @@ pub(crate) fn go_to(thing: &mut Thing, to: WorldPos) {
     }
     if let Some(motion) = thing.motion.as_mut() {
         motion.aim = Aim::Point(to);
-        motion.then = None;
+        motion.waypoint = to;
+        motion.on_route = false;
         motion.re_aim = true;
     }
 }

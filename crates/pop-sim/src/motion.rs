@@ -299,13 +299,26 @@ pub fn advance(thing: &mut Thing, land: &Land) {
     }
     thing.height = land.height_at(thing.pos);
 
-    if let (Aim::Point(point), Some(next)) = (motion.aim, motion.then) {
-        let (dx, dz) = thing.pos.delta_to(point);
-        if dx.abs() <= NEAR_ENOUGH && dz.abs() <= NEAR_ENOUGH {
-            motion.aim = Aim::Point(next);
-            motion.then = None;
-            motion.re_aim = true;
-        }
-    }
     thing.motion = Some(motion);
+    follow_route(thing);
+}
+
+/// Near enough to the place on its route that it is walking to, a person
+/// goes on to the next. (A route has only the one place yet, and after it
+/// comes where the person is going.) It steers by that then, whatever it
+/// steered by before.
+pub(crate) fn follow_route(thing: &mut Thing) {
+    let (Some(person), Some(motion)) = (thing.person, thing.motion.as_mut()) else {
+        return;
+    };
+    if !motion.on_route {
+        return;
+    }
+    let (dx, dz) = thing.pos.delta_to(motion.waypoint);
+    if dx.abs() <= NEAR_ENOUGH && dz.abs() <= NEAR_ENOUGH {
+        motion.on_route = false;
+        motion.waypoint = person.goal;
+        motion.aim = Aim::Point(person.goal);
+        motion.re_aim = true;
+    }
 }

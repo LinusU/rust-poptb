@@ -330,6 +330,7 @@ impl World {
                 person.idle = 0;
                 motion.speed = speed;
                 motion.aim = Aim::Point(thing.pos);
+                motion.waypoint = thing.pos;
                 motion.slows_to_stop = true;
             }
         }
