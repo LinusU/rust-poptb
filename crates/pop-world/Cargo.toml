@@ -1,0 +1,9 @@
+[package]
+name = "pop-world"
+description = "Renderer-independent world state for Populous: The Beginning"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+pop-assets.workspace = true
