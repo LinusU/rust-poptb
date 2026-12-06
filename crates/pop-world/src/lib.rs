@@ -333,7 +333,7 @@ impl World {
         // to where she stands and make ready her tribe's reincarnation
         // site, and draws the speed to go about it at.
         let mut tribes = [TribeState::default(); 4];
-        let routes = Routes::new();
+        let mut routes = Routes::new();
         for shaman in shamans {
             let speed = rules.roll_speed(PersonKind::Shaman, &mut random);
             let Some(thing) = things.get_mut(shaman) else {
@@ -353,6 +353,12 @@ impl World {
                 motion.waypoint = thing.pos;
                 motion.slows_to_stop = true;
                 motion.finds_way = true;
+            }
+            // She asks the way there, which takes a route and, as she
+            // is there already, gives it up again.
+            if let Some(slot) = routes.free_slot() {
+                routes.join(slot);
+                routes.leave(slot);
             }
         }
         let mut tribe_starts = [WorldPos::default(); 4];
