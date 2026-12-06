@@ -329,6 +329,9 @@ record at `0x915`.
 * Every turn it goes through the cells of rings 0 to 3 round its own.
   If the cell's corner point is within its reach (`0x72`, squared
   distance compared), the point's height is brought 128 nearer its own.
+  Whenever a point does move, every thing in the nine cells round the
+  point's own gets flag 4 at `0x0c` (`0x44f2f0`); see "Jolts" under
+  "People" for what a person makes of it.
   Scenery in the cell that is not a fire, a pillar or a rock keeps the
   effect alive at the end, and trees, plants and wood are set alight
   (effect model 5; not ported). A wild man there joins the tribe (not
@@ -639,6 +642,16 @@ middle of dying, it seems) is never put in another state.
 `pop-oracle turns` plays each person's turn on its own from a recording
 with the seed it began from, so every draw below is checked, as is the
 number of draws.
+
+**Jolts.** Two flags at `0x0c` say something has just happened to a
+person: 4, the ground round it changed, and `0x2000`, it was thrown.
+Both are cleared at the end of the person's own turn, so they are seen
+by one turn of its state at most, and only if what set them came earlier
+in the turn order or after the person's turn the turn before. States
+that look at them: 1, 15, 16 and 34 end at once (back to the default
+state); 17 looks again whether its resting place can still be stood on;
+19 does nothing that turn, and ends if the person is more than `0x238`
+from where it was going on either axis.
 
 **States anyone can be in.** State 1 stands for 50 to 99 turns (a draw
 on going in) and then goes to the default state. State 4 walks in a
