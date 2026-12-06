@@ -197,8 +197,10 @@ When the player's order packet is acted on (`0x444f60`), before any thing
 takes its turn, each of them that is not in state 25 or 29 forgets what
 it knew of going round things and is put in its default state, 10, there
 and then, with 0 for the state it came from. So the speed for the walk is
-drawn at that moment, from the seed the turn begins with. With nothing
-left to do a person goes to state 17 and on to 19; see "Followers".
+drawn at that moment, from the seed the turn begins with. They are told
+one after another, the oldest first (see "The tribes' lists"). With
+nothing left to do a person goes to state 17 and on to 19; see
+"Followers".
 
 There are 35 kinds, in a table at `0x5a7dc4` (22 bytes each) that says
 which people may be given each and what its parameters mean. Seen so far:
