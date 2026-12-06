@@ -89,7 +89,9 @@ The last of those, `0x4ec6f0`, is where the things take their turns. It
 does nothing while bit 1 of `0x89c661` is set (a pause, probably). In
 order, as far as it has been read:
 
-1. Counters and a few functions not looked at; then each tribe's groups
+1. Counters, among them each tribe's count of searches for a way, which
+   starts from 0 (see "Routes"), and a few functions not looked at; then
+   each tribe's groups
    of people walking together take a turn (the list at `0x88d` of the
    tribe's record; see "Walking in a group"); then the lists at
    `0x89035c` and `0x890358`, not looked at.
@@ -103,7 +105,8 @@ order, as far as it has been read:
 3. The list at `0x890360`, by type; `0x4ef7f0`; `0x4f0460`.
 4. The things that are only for show (list at `0x890330`), the same way.
 5. The things that are gone (list at `0x890328`): see "Things".
-6. A row of functions, the land's (`0x44df40`) among them.
+6. A row of functions, the land's (`0x44df40`) among them, and the one
+   that counts down the searches that found no way (`0x4ec390`).
 
 ### Command packets
 
@@ -490,7 +493,7 @@ and the map wraps.
 
 | Offset | What |
 | --- | --- |
-| `0x00` | Flags (`u32`): 1 the fold, `0x20` every height around is between 1 and 511, `0x200` a building stands on it, `0x1000000` shallows; 4 and `0x80000` also stop walkers, meaning unknown |
+| `0x00` | Flags (`u32`): 1 the fold, `0x20` every height around is between 1 and 511, `0x200` a building stands on it, `0x1000000` shallows; 2 scenery that fills it stands on it (a tree, say); `0x80000` a stone head or a portal stands on it, and nobody walks there; 4 also stops walkers, meaning unknown |
 | `0x04` | Height of the corner (`i16`) |
 | `0x08` | Low ten bits: the slot of the building that stands on it |
 | `0x0a` | Steepness: highest minus lowest of the corner and the eight around it, over 8, at least 1 and at most 127; 0 if all nine are at sea level |
@@ -537,12 +540,33 @@ position is over, with the place inside the cell counted in 256ths (so in
 steps of two units) and each slope's share rounded down on its own. On
 nearly flat ground that can give -1.
 
-Whether ground is too steep to walk on is kept as a map of bits, one for
-each quarter of a cell, at `0x96aaba` (`0x422a60` fills it). A quarter is
-judged by the three corners of the triangle it lies in, or by all four if
-the fold runs through it: more than 384 between the highest and the lowest
-is too steep. A second map at `0x96caba` with the limit 210 is not
-understood yet.
+Whether ground can be walked on is kept as a map of bits, one for each
+quarter of a cell (256 x 256 of them, row by row along x), at `0x96aaba`.
+A quarter is judged by the three corners of the triangle it lies in, or
+by all four if the fold runs through it: more than 384 between the
+highest and the lowest is too steep. Nor can the quarters of a cell with
+flag 4 or `0x80000` be walked on. A second map at `0x96caba` is the same
+with the limit 210: the gentle ground, where a way is looked for first
+(see "Routes"). `0x422a60` fills both for a square of quarters, when the
+level is loaded, around a change to the land, and for a cell whose flag
+`0x80000` changes.
+
+Flag `0x80000` is worked out from the things in a cell (`0x44fad0`): it
+is set if one of them is scenery whose model has `0x100000` among its
+flags (the `u32` at the start of its 24 bytes in the table at
+`0x5a79c4`). Those are the stone head and the portal, though a portal
+whose byte at `0x88` is 1 does not count; what that byte says is not
+known. Scenery with model flag `0x80000`, trees among it, sets cell
+flag 2 the same way.
+
+**A stretch of the gentle map is wiped.** Starting a level, `0x48c620`
+clears three runs of 256 bytes that lie `0x3108` apart. The first two
+are tables of their own; the third, at `0x96cbd2`, is in the middle of
+the gentle map. It looks like a loop over three of something where there
+are two. So 2048 quarters, from quarter 192 of row 8 to quarter 191 of
+row 16, count as too steep for the gentle search whatever the ground is
+like, until the map is filled again there because the land changed. On
+map 84 they still do after 60 turns. `pop-world` keeps the mistake.
 
 The land changes as a level starts: on turns 17 to 30 the ground around
 each reincarnation site is levelled to the site's height, a ring further
@@ -566,7 +590,7 @@ Every thing counts its own turns in the byte at `0x2e`, and what happens
 
 | Offset | What |
 | --- | --- |
-| `0x0c` | Flags: `0x20` do not turn the shown angle, `0x80` the aim is a direction, `0x200` slow down to stop at the aim, `0x800` going round something, `0x1000` work out the heading, `0x2000` thrown, `0x4000` held still, `0x8000` shown back to front, `0x80000` lost its footing, `0x200000` turn at once, `0x20000000` among the cells of a building |
+| `0x0c` | Flags: `0x20` do not turn the shown angle, `0x80` the aim is a direction, `0x200` slow down to stop at the aim, `0x800` going round something, `0x1000` work out the heading, `0x2000` thrown, `0x4000` held still, `0x8000` shown back to front, `0x80000` lost its footing, `0x200000` turn at once, `0x2000000` finds its way by routes, `0x20000000` among the cells of a building, `0x80000000` asks the way again at the start of its next turn |
 | `0x26` | The angle shown |
 | `0x30` | Which row of the movement table (below) |
 | `0x49` | The last step: x, up, z (`i16` each) |
@@ -579,6 +603,7 @@ Every thing counts its own turns in the byte at `0x2e`, and what happens
 | `0x63` | The route's slot, 0 for none |
 | `0x65` | Turns walked unhindered, up to 100 |
 | `0x66` | Times something was in the way, up to 48 |
+| `0x67` | Which place of the route `0x53` is |
 | `0x68` | The place to rest at (x, z) |
 
 The mover does nothing at all for a person that is held still.
@@ -621,10 +646,13 @@ For someone on the ground who is not thrown, held or fallen:
    it for a number of turns: half of (times blocked + 1) x (how many
    steps of 170 it took). Which side comes first swaps with each time it
    is blocked. If no step can be taken and it stands where it is too
-   steep, it loses its footing.
+   steep, it loses its footing. One that had walked more than 64 turns
+   unhindered when it was blocked asks the way again (flag
+   `0x80000000`), and so does one still going round on every 32nd turn
+   of its age, unless it steers by a direction.
 6. **Height** is the ground's at the new place.
-7. **The route.** Within `0xe0` of the route's point on both axes, the
-   next one is taken. The last is the exact place the walk ends.
+7. **The route.** Within `0xe0` of the route's place on both axes, the
+   next one is taken (see "Routes").
 
 **In the air.** Before any of that, after the turning, the mover looks
 whether the person is above the ground where it stands. If so it does
@@ -676,33 +704,19 @@ deep it can wade at 16, gravity at 18.
 ### An order to walk
 
 Read from the code and seen in `scenarios/walk.jsonl`. `pop-sim` does it
-this way, but a person holds one order, not a queue of eight, and there
-is no search for a route round things.
+this way, but a person holds one order, not a queue of eight.
 
 * A packet recorded with turn N is acted on in the turn that makes row
   N + 1 out of row N, and the person sets out in that same turn: it
-  enters state 10, draws its speed, and is given the route. For a walk
-  across open ground that is the middle of the cell the walk ends in,
-  then the exact place.
+  enters state 10, draws its speed, and is given a route (see
+  "Routes"). For a walk across open ground that is the middle of the
+  cell the walk ends in, then the exact place.
 * Order kind 3 is done when the person is within 440 units of the place
   on both axes (for a brave; it depends on the model's size), which is
   looked at every fourth turn. Then the place to rest at is set to the
   middle of that cell, and the person goes to state 17 and on to 19.
 * In state 19 it walks to its own spot in the cell, turning at once and
   slowing to a stop, and is then put exactly on it. See "Followers".
-
-**Routes.** `0x4e9e80` sets where a person is going (`0x4f`). For one
-under orders (flag `0x02000000`, which going into state 10 with an order
-sets and going into any state clears) a route is looked for: `0x63` gets
-its slot and `0x53` its first point, and whether the person is at that
-point already is looked at there and then. For anyone else a route it
-had is given up and `0x53` is the place itself. (`0x4e9d80` does all
-that and then has the person steer by `0x53`; `0x4e9e50` only sets what
-it steers by.) At the end of every step (`0x4eadc0`) a person on a route
-that is within `0xe0` of the route's point on both axes goes on to the
-next. After the last the route is given up, `0x53` becomes where the
-person is going, and it steers by that whatever it steered by before.
-One who has never been sent anywhere has 0, 0 at `0x53`.
 
 ### How this is checked
 
@@ -728,9 +742,176 @@ prints, turn by turn, how many things are where the recording has them
 and whether the seed is the same. It is the measure of how far the
 simulation as a whole has come; things drift apart once something
 happens that is not ported. Over `scenarios/walk.jsonl`,
-`scenarios/round-stone.jsonl` and `scenarios/walk-together.jsonl`
-nothing does: every turn of each ends with every thing where the
-recording has it and the same seed.
+`scenarios/round-stone.jsonl`, `scenarios/walk-together.jsonl`,
+`scenarios/walk-again.jsonl` and `scenarios/walk-far.jsonl` nothing
+does: every turn of each ends with every thing where the recording has
+it, the same seed and the same routes.
+
+## Routes
+
+Read from the code, ported in `pop-sim::routes`, and checked against
+`scenarios/walk-far.jsonl`, in which a brave is sent to the far side of
+map 84. The short way there is over the edge of the map and is sea, so
+the search fails that way round before it finds the long one: a route of
+16 places, round hills and along the shore, most of which the brave has
+walked when the recording ends 520 turns later. Every turn of it comes
+out the same in `pop-oracle turns` and `play`, the table of routes
+included.
+
+### Being sent somewhere
+
+`0x4e9e80` sets where a person is going (`0x4f`). (`0x4e9d80` does that
+and then has the person steer by `0x53`; `0x4e9e50` only sets what it
+steers by.) What happens next depends on flag `0x2000000`, which going
+into state 10 with an order sets and going into any other state clears;
+the shamans have it from the start.
+
+* **Without it**, a route the person had is given up and `0x53` is the
+  place itself.
+* **With it**, a way is looked for from the quarter of a cell the person
+  stands in to the quarter of the place. If either is in a shore cell,
+  the place a cell's width from it straight away from the water is used
+  instead (512 units against the shore's direction), and if that was
+  done for where it is going, `0x4f` is set to that too and flag
+  `0x4000000` at `0x10` says so. If a route is had, `0x63` gets its slot,
+  `0x67` is 0, `0x53` is the route's first place, the count of turns
+  walked unhindered starts over, and whether the person is at that place
+  already is looked at there and then (below). If no way is found, it is
+  as without the flag, and flag `0x10000000` at `0x10` is set.
+
+A place of a route is a quarter of a cell, and the person walks to the
+middle of its cell. One who has never been sent anywhere has 0, 0 at
+`0x53`.
+
+### The table
+
+Routes are shared. There are 400 records of `0x6d` bytes, slot 1 at
+`0x955c96`, of which the last is never given out.
+
+| Offset | What |
+| --- | --- |
+| `0x00` | How many people walk it (`i16`); 0 and the slot is free |
+| `0x02` | Flags: 1 some of it is over water, 2 and 4 to do with boats |
+| `0x04` | Where it starts: x, z in quarters, and whether on water |
+| `0x08` | Where it ends, likewise |
+| `0x0c` | Up to 23 places, four bytes each: x, z, whether on water |
+| `0x6c` | How many places |
+
+A freed record keeps what it held. Around the table: the slot last given
+to a new route (`0x9557ac`), the slot of the route someone last set out
+on (`0x9557ae`), how many routes are walked (`0x9557b0`), and how many
+searches each tribe has made this turn (`0x9557b6`, four `i16`, zeroed as
+a turn starts). There could be a limit on those (`0x89ce5d` for players,
+`0x89ce5f` for the computer; one over it would ask again next turn), but
+both are set to 0 at level set-up, which means none.
+
+**Sharing** (`0x4ea550`). Before a way is searched for, the table is
+looked through backwards from the slot last set out on, wrapping from
+slot 1 to slot 400, for as many slots as there are routes walked, free
+ones counted too. A route is taken if it is walked, is not the person's
+own, ends in the same quarter and starts within two quarters on both
+axes. So a crowd sent the same way makes one search. (And since the
+count is of slots looked at, not of routes found, a route far back in
+the table is not found.)
+
+**A new route** (`0x4ea970`) takes the first free slot after the one
+last given out, wrapping from 399 to 1, and that slot counts as given
+out even if no way is then found.
+
+**Dead ends.** Eight searches that found no way are remembered at
+`0x955bd9`, ten bytes each: turns left (`i16`, 16 to begin with, one
+fewer at the end of each turn), and the cells they were from and to. A
+new one takes the place of the one with the fewest turns left. While one
+is remembered, nobody searches between those two cells again: asking
+gives no route at once. What a person does then is another state
+(`0x4d9650`: it waits and asks again a few times) that is not ported.
+
+### The search
+
+`0x420840`. It works on the quarters of cells, with coordinates that are
+not wrapped. A quarter can be stepped onto if its bit in the map of
+ground is set and its cell is land all over; shore and sea stop one on
+foot, and so does a cell a building stands on (not ported). Steps go
+along x or z only.
+
+1. Nothing to do if both ends are the same quarter: that is a route
+   with no places. No way if the place is in a cell of sea.
+2. The place is tried as it is, or shifted a map's width along an axis
+   where that is the shorter way round. If that fails, it is tried the
+   other way round the map along x, along z, and along both (those of
+   them that are different places).
+3. For each of those, a way is looked for over the gentle ground first
+   and then over any ground that can be walked on. The first way found
+   is used. Each try counts as a search of the tribe.
+
+One try (`0x421130`), from the start:
+
+* **Straight on.** Step along the straight line to the place: with
+  `dx` and `dz` to go, a running sum starts at `|dz|/2 + |dx|/2`; while
+  `|dx|` is no more than the sum the step is along z and takes `|dx|`
+  off it, otherwise it is along x and adds `|dz|`.
+* **Round.** When a step cannot be taken, the spot is noted as a corner
+  of the way, and two tracers start from it, one turning left and one
+  right of the step that failed. They step in turn, one step each, until
+  one is done. Every step of either counts towards a limit of 1500 for
+  the whole try, as does every step straight on.
+* A tracer keeps what is in the way on one hand. It turns away from
+  that hand until it can step, steps, and turns back towards the hand
+  if it can step that way next. Wherever it turned it notes a corner.
+* A tracer is done when it stands on the place, or when all of this
+  holds: at its last corner the place was not behind the step it took;
+  the place is not behind the way it now faces, nor on the far side of
+  its hand; it is between where it started and the place on both axes,
+  give or take one, and not where it started; the step it last took
+  could be taken again from here; and from the next spot the way it
+  faces, either that step could be taken once more or the spot is level
+  with the place on an axis.
+* If both tracers meet head on after having been apart, they have been
+  all the way round: the place is shut in, or the start is, and the try
+  fails. So it does if neither can step, or when the way gets more than
+  200 corners.
+* The corners of the tracer that was done first are straightened
+  (below) and added to the way, and the search goes straight on again
+  from the last of them.
+
+**Straightening** (`0x421b70`). From the start, and then from each
+corner kept: if the straight line to the fourth corner ahead can be
+walked, as worked out above, the three between are left out; else the
+third, the second, the next. This is done over and over until nothing
+is left out. The whole way is straightened once more when it is found,
+with the map of ground that found it.
+
+Then a place is put in the middle of every stretch that is 128 quarters
+or more long on an axis, and the first 23 places are the route. A way
+with more ends short of where the person is going.
+
+### Walking a route
+
+At the end of every step of the mover (`0x4eadc0`), a person on a route
+who has not lost its footing and is within `0xe0` of its route's place
+on both axes goes on: `0x67` counts up, `0x53` is the next place, and it
+steers by that, whatever it steered by before. After the last place the
+route is given up, `0x53` becomes where the person is going, and it
+steers by that. A route with no places has the middle of the cell it
+starts in for its only place.
+
+But if the last place is not in the cell the person is going to, the
+route was cut short, and the person keeps it and sets flag `0x80000000`.
+At the start of its next turn, before the mover, the flag is cleared
+and, unless the person steers by a direction, it is sent to where it is
+going all over again (`0x4e9d80`): a new search from where it stands.
+The same flag is set by the mover when a walk is blocked (see "One
+step"), so that one who had to go round something gets a fresh route
+from where that left it.
+
+### What is not ported
+
+Buildings: their cells stop the search, a search from inside one starts
+at its door, and nothing is searched between two cells of the same
+building. Boats, and with them everything about water in a route. The
+state of one for whom no way was found. The check every sixteenth turn
+that a route is still good (`0x4ebab0`), which only ever fails for
+routes over water.
 
 ## Walking in a group
 
