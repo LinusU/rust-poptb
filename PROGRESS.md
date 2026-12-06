@@ -44,7 +44,7 @@ was checked.
 | --- | --- | --- |
 | `pop-assets` | Reads the original files. No engine types. | – |
 | `pop-world` | World state: land heights, things, integer torus coordinates. | assets |
-| `pop-sim` | Deterministic fixed-tick step driven by commands, which mirror the original's packets. Every thing takes its turn in the original's order; people walk and the first effects run. | world |
+| `pop-sim` | Deterministic fixed-tick step driven by commands, which mirror the original's packets. Every thing takes its turn in the original's order: people by their state, effects, shots, the stones of a site. | world |
 | `pop-render` | Bevy plugin that *observes* a `World` and draws it. | assets, world |
 | `poptb` | The app: CLI, camera, lighting, level switching, the turn loop (`game.rs`, 12 turns a second), orders with the mouse (`orders.rs`). | all |
 | `pop-dump`, `pop-texbake` | Developer tools. | assets |
@@ -180,52 +180,75 @@ Order of work, each step checked against the oracle:
    the oracle can start. Things a trigger is linked to are kept out of the
    world (nothing sets a trigger off yet). Left: keep what the draws
    decide (life, facing, timers) in the things; boats
-   (levels 5 and 22); "Atlantis set" (level 10); the opening
-   reincarnation sequence.
-4. Things table and movement. Done: the land as the original sets it
-   up (how each cell is folded, exact ground height, the shore, what is
-   too steep), and the walking step in `pop-sim::motion`: turning,
-   stepping over slopes, slowing to a stop, stopping at what is in the
-   way and stepping round it. Things are kept as the original keeps them
-   (`pop-world::Things`): the same slot numbers and ages, turns taken
-   newest first, the slot of a thing that is gone held back three turns,
-   the things of each cell in the order they came, every thing's height.
-   Effects have a start: the levelling of the ground where a
-   reincarnation site is to stand, with its sparks and their trails
-   (`pop-sim::effects`), which changes the land exactly as the original
-   does. `pop-sim` reads the packets that pick people and send them
-   walking, and `pop-sim::people` walks them there, which the app plays
-   live; that part is still a stand-in (`Errand`), not the original's
-   states.
+   (levels 5 and 22); "Atlantis set" (level 10); stones of a site that
+   are in a level file (the original raises them as it loads).
+4. Things table and movement. Done, each exact against the recording
+   of `scenarios/walk.jsonl` on map 84:
+   * the land as the original sets it up (how each cell is folded, exact
+     ground height, the shore, what is too steep);
+   * things kept as the original keeps them (`pop-world::Things`): the
+     same slots and ages, turns taken newest first, the slot of a thing
+     that is gone held back three turns, each cell's things in the order
+     they came;
+   * the walking step (`pop-sim::motion`): turning, slopes, slowing to a
+     stop, stopping at what is in the way and stepping round it, being
+     carried off when the ground sinks away;
+   * people's states (`pop-sim::people` enters and dispatches them):
+     wild men in all of theirs (`wild.rs`); a tribe's people under
+     orders, going to rest and standing at ease on a spot of their own
+     in the cell, turning to watch the shaman (`followers.rs`). Walking
+     speeds come from the game's balance file (`pop-world::Rules`);
+   * orders: picking people and sending them walking takes effect when
+     the packet arrives, as in the original;
+   * the shaman's opening order (`site.rs`): she waits, has the land
+     levelled (`effects.rs`, which jolts whoever stands there), and
+     calls up the eight stones, each by a shot (`shots.rs`) that raises
+     a stone where it lands, in a burst of debris and dust;
+   * what is known of each tribe's record (`TribeState`).
 
-   **The measure is `pop-oracle turns`.** A recording now holds, for
-   every turn, which things took a turn, in what order and from what
-   seed, and the pools new things get their slots from. `turns` puts our
-   world together as the original's was before each thing's turn, runs
-   our `take_turn` for that one thing with that seed, and at the end of
-   the turn compares every thing and the land with the next line. So
-   each kind of thing in each state is checked on its own, and the tally
-   it prints, by type, model and state, is the list of what is left to
-   port. Porting a state means: write it in `pop-sim`, teach
+   **The measure is `pop-oracle turns`.** A recording holds, for every
+   turn, which things took a turn, in what order and from what seed, and
+   the pools new things get their slots from. `turns` puts our world
+   together as the original's was before each thing's turn, runs our
+   `take_turn` for that one thing with that seed, and at the end of the
+   turn compares every thing, the land and the tribes with the next
+   line; `--commands` gives it the scenario's packets too. The tally it
+   prints, by type, model and state, is the list of what is left to
+   port. Porting something means: write it in `pop-sim`, teach
    `Raw::thing` in `crates/pop-oracle/src/turns.rs` to read the fields
    it uses out of a recorded thing, and run the tally until "differ" and
-   "seed differs after" are zero for it. On `scenarios/walk.jsonl` the
-   effects and the land are all the same; people differ wherever a state
-   does more than walk. (`pop-oracle steps` is the older check of the
-   walking step alone and `play` runs a whole scenario side by side;
-   `turns` replaces the first once it covers people.)
+   "seed differs after" are zero for it. On `walk.jsonl` they are zero
+   for everything that takes a turn in its 161 turns:
 
-   Left, roughly in this order: people's states proper with the queue of
-   orders (8 a wild man wandering, with 5, 6 and 34 that it leads to; 19
-   and 17 a follower going to rest on its own spot in its cell; 10
-   walking under orders); the shaman's opening order, which starts the
-   levelling and then conjures the site (a shot that makes the pillars;
-   read, not ported, see "Effects" in the engine notes); what a change
-   of the land does to what stands on it; buildings' cells being in the
-   way; the route search (`0x420840`; across open ground a route is just
-   the middle of the last cell, then the place itself); walking as a
-   group (see the end of "Walking" in the engine notes); being thrown
-   and falling.
+   ```bash
+   export DRYDOCK=~/coding/drydock86/target/release/drydock
+   ./target/debug/pop-oracle record --level 84 --turns 160 --commands crates/pop-oracle/scenarios/walk.jsonl --out target/oracle/walk.jsonl
+   ./target/debug/pop-oracle turns --recording target/oracle/walk.jsonl --commands crates/pop-oracle/scenarios/walk.jsonl
+   ./target/debug/pop-oracle play --recording target/oracle/walk.jsonl --commands crates/pop-oracle/scenarios/walk.jsonl
+   ```
+
+   `play` runs our whole simulation from the level file beside the
+   recording, and it too ends every one of those turns with all 112
+   things in the same place and the same seed. That scenario is
+   exhausted; the next things to port need new ones (walking far, into
+   water, round buildings, many people to one place), which is where to
+   start. (`pop-oracle steps` is the older check of the walking step
+   alone and can go.)
+
+   Left, roughly in this order: cells closed to walkers (a stone's, a
+   building's; the original marks the cell, `pop-sim` has no such mark
+   yet) and the mark on the cells of a site; the route search
+   (`0x420840`; across open ground a route is just the middle of the
+   last cell, then the place itself); the queue of eight orders; walking
+   as a group (see the end of "Walking" in the engine notes); being
+   thrown, drowning; fidgeting at ease (stage 10 of state 19, as long as
+   an animation); trees' and other scenery's own turns; what the
+   levelling does besides the land (it turns wild men to the tribe and
+   sets trees alight); a stone sinking away.
+
+   In the app the site is made as the game starts, but the renderer
+   does not draw effects or shots, and draws a stone at its full height
+   while it is still rising.
 5. Wood, building, huts, population and mana
    (`scenarios/build-hut.jsonl`).
 6. Combat, training, conversion.
