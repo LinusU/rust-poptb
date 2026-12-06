@@ -36,8 +36,8 @@ decides the slot of a new thing: the free slots of each pool in the order
 they will be given out (the first 400), the slots of things that have gone
 with the turns each still waits, and the counts of things made.
 
-`pop-oracle turns --recording FILE [--show N] [--slot N]` is the main
-check of the simulation. For every recorded turn it puts our world
+`pop-oracle turns --recording FILE [--commands FILE] [--show N] [--slot N]`
+is the main check of the simulation. For every recorded turn it puts our world
 together as the original's was, gives each thing its turn through our
 code with the seed the original's began from, and at the end of the turn
 compares each thing with the next row, the things made with the
@@ -45,7 +45,11 @@ original's in the same slots, the seed after each thing with the seed
 the next began from, and the land. It tallies by type, model and state,
 so the table it prints is the list of what is ported and what is not.
 What is compared is what our `Thing` holds; a field of the original's
-that we do not keep is not checked.
+that we do not keep is not checked. Given the scenario the recording was
+made with, the players' commands are played too, each before the turn it
+reached the original in, from the seed that turn began with: a command
+changes people before any of them takes its turn, and the rows alone do
+not say why.
 
 A scenario is a level plus orders. `--dat` and `--hdr` run any pair of level
 files; `Level::to_dat` and `LevelHeader::to_hdr` in `pop-assets` write them
