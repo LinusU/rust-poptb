@@ -1,0 +1,118 @@
+# Progress
+
+A modern map viewer for Populous: The Beginning in Rust/Bevy, meant to grow
+into a playable engine. This file is the hand-over note: what exists, why it
+is shaped the way it is, and what to do next.
+
+## Running
+
+The game's data is not in the repository. Point the viewer at the GOG
+installer (needs `innoextract` on the PATH; extracted once into `gamedata/`)
+or at an installed game directory:
+
+```bash
+cargo run -- "/path/to/setup_populous_the_beginning_….exe" --level 4
+```
+
+After the first run `cargo run -- --level 4` is enough. Controls: WASD/arrows
+pan, Q/E or right-drag rotate, R/F tilt, wheel zooms, PageUp/PageDown change
+level. For unattended checks:
+
+```bash
+cargo run -- --level 4 --focus 22,2 --distance 6 --pitch 35 --yaw 200 --screenshot shot.png --frames 60
+```
+
+`cargo run -p pop-dump -- gamedata <out-dir> [styles|textures|sprites|levels|models|anims]`
+writes PNG/text dumps of the original data, which is how every format below
+was checked.
+
+## Architecture
+
+| Crate | Role | Depends on |
+| --- | --- | --- |
+| `pop-assets` | Reads the original files. No engine types. | – |
+| `pop-world` | World state: land heights, things, integer torus coordinates. | assets |
+| `pop-sim` | Deterministic fixed-tick step driven by commands. Only a land-edit command so far. | world |
+| `pop-render` | Bevy plugin that *observes* a `World` and draws it. | assets, world |
+| `poptb` | The viewer: CLI, camera, lighting, level switching. | all |
+| `pop-dump`, `pop-texbake` | Developer tools. | assets |
+
+Decisions that the rest leans on:
+
+* **The simulation never knows the renderer.** `Land::revision` is bumped on
+  every change; the renderer compares it and rebuilds its own data. Integer
+  only state, no floats, so lockstep multiplayer stays possible.
+* **Render detail is independent of the 128×128 simulation grid.**
+  `RenderLand` (`land_field.rs`) turns the grid into a 1024×1024 float field
+  (height, gradient, signed distance to shore) with Catmull-Rom
+  interpolation, a noise-warped and rounded coastline, and an invented sea
+  bed. Terrain, water and object placement all read that field, on the GPU
+  as a texture and on the CPU as arrays. Deforming the land only re-uploads
+  that texture.
+* **The planet is drawn around the camera.** The map is a flat torus; render
+  space has the view focus at the origin on top of a sphere and everything
+  is wrapped onto it (`globe.rs`, `common.wesl`). Terrain and water are
+  camera-centred grids displaced in the vertex shader; things are placed on
+  the CPU each frame with `ViewFocus::place`. Radius is 1.5× the radius at
+  which the map would close exactly; any value in 1–2× tiles seamlessly.
+* **Styles are interpreted, not replaced.** `StyleTables::derive` reads the
+  original `bigf/cliff/pal` tables into an albedo ramp over altitude and
+  weights of eight PBR layers (grass, sand, dirt, rock, snow, gravel, ash,
+  moss) by classifying the ramp's colours. The shader blends the layers by
+  those weights, slope and shore, then pulls their colour to the ramp, so
+  all 36 styles keep their palette without any per-style authoring.
+* Units: 1 render unit = 1 cell = 512 world units. Heights are drawn at 256
+  height units per cell (2× exaggeration, judged by eye against the models).
+  Model coordinates are world units after `scale / 160`.
+
+## Done
+
+* Formats: levels (`.dat`/`.hdr`), landscape styles, palettes, PSFB sprite
+  banks, animations (`VSTART/VFRA/VELE`), 3D models (`objs/pnts/facs`),
+  object textures (`BL320`), sky images. GOG installer extraction.
+* Terrain: layered PBR with fal-generated textures (see
+  `assets/textures/terrain/README.md`; about $0.53 of the $20 budget was
+  spent), height blending, two tiling scales against repetition, triplanar
+  cliffs, wet shoreline, receives shadows.
+* Water: swell and ripples that wrap with the map, depth colour from the
+  style's sea row, shore foam, sky reflection by fresnel.
+* Sky: the style's cloud image on a dome around the viewer, drifting; fog
+  and ambient light take the sky's colour (`poptb/src/camera.rs`).
+* Grass: one mesh of blades on a lattice that follows the camera; the
+  vertex shader reads the land field and the style's layer weights, so
+  blades appear wherever the style paints grass and move with the land.
+* Things: buildings, trees, stone heads, decorations and vehicles as the
+  original models with the style's textures (index 0 cut-outs for fences);
+  people as composed original sprites (tribe colours, follower outfits,
+  per-tribe shamans) on camera-facing quads with eight view directions.
+* Viewer: orbit camera, level switching, a small HUD (H hides it),
+  `--screenshot` for unattended checks.
+
+Looked at so far: levels 1, 2, 3, 4, 9, 14 and 20. The other styles load
+through the same code but nobody has judged them by eye.
+
+## Open questions
+
+* Which faces are colour-keyed. For now a texture tile that is more than
+  1/8 palette index 0 is treated as a cut-out (`models.rs`).
+* Object banks: `objs0-0` has 194 slots, `objs0-2..7` have 158 with the
+  same models at other indices (`things.rs::to_large_bank`). The level
+  header's bank number picks the file; whether the original did exactly
+  that is unverified.
+* Facing of models (sign of the angle, possible mirroring) is unverified.
+* People have no facing in level files; they are scattered pseudo-randomly.
+* Only standing animations are mapped (`sprites.rs` constants: groups 8,
+  80 and 648 + 8 × tribe; a group is eight view directions). The contact
+  sheets from `pop-dump … anims` show the rest.
+
+## Next
+
+1. Terrain shadow casting (needs a prepass/shadow vertex shader that
+   repeats the displacement). Hills do not shade the land behind them yet.
+2. Lighting from the level's sunlight values; an environment map from the
+   sky image so that water and wet ground mirror the real clouds.
+3. Terrain state texture (scorched/lava rows of `cliff0`) for spells.
+4. Remaining things: plants, fires, wood piles, discoveries, triggers
+   (as editor markers), creatures; walking/working animations.
+5. Sounds (`Sound/`), selection and orders, the simulation proper.
+6. Grass is thin close up; a denser near ring or textured cards would help.
