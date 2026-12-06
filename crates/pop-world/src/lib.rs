@@ -9,11 +9,13 @@
 //! divided into [`MAP_SIZE`] x [`MAP_SIZE`] cells of [`CELL_UNITS`] each.
 
 pub mod land;
+pub mod random;
 pub mod thing;
 
 use pop_assets::level::Level;
 
 pub use land::Land;
+pub use random::Random;
 pub use thing::{BuildingKind, PersonKind, SceneryKind, Thing, ThingClass, ThingId, Tribe, VehicleKind};
 
 /// Cells along one side of the world.
@@ -96,6 +98,9 @@ pub struct World {
     things: Vec<Option<Thing>>,
     /// Simulation ticks elapsed.
     pub tick: u64,
+    /// The simulation's random numbers. The original starts each level
+    /// from a seed we cannot derive yet, so this starts at zero.
+    pub random: Random,
 }
 
 impl World {
@@ -130,6 +135,7 @@ impl World {
             land,
             things,
             tick: 0,
+            random: Random::new(0),
         }
     }
 
