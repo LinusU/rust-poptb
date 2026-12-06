@@ -44,7 +44,7 @@ was checked.
 | --- | --- | --- |
 | `pop-assets` | Reads the original files. No engine types. | – |
 | `pop-world` | World state: land heights, things, integer torus coordinates. | assets |
-| `pop-sim` | Deterministic fixed-tick step driven by commands, which mirror the original's packets. Every thing takes its turn in the original's order: people by their state, effects, shots, the stones of a site. | world |
+| `pop-sim` | Deterministic fixed-tick step driven by commands, which mirror the original's packets. Groups of walkers take their turns, then every thing in the original's order: people by their state, effects, shots, the stones of a site. | world |
 | `pop-render` | Bevy plugin that *observes* a `World` and draws it. | assets, world |
 | `poptb` | The app: CLI, camera, lighting, level switching, the turn loop (`game.rs`, 12 turns a second), orders with the mouse (`orders.rs`). | all |
 | `pop-dump`, `pop-texbake` | Developer tools. | assets |
@@ -182,8 +182,9 @@ Order of work, each step checked against the oracle:
    decide (life, facing, timers) in the things; boats
    (levels 5 and 22); "Atlantis set" (level 10); stones of a site that
    are in a level file (the original raises them as it loads).
-4. Things table and movement. Done, each exact against the recording
-   of `scenarios/walk.jsonl` on map 84:
+4. Things table and movement. Done, each exact against the recordings
+   of `scenarios/walk.jsonl`, `round-stone.jsonl` and
+   `walk-together.jsonl` on map 84:
    * the land as the original sets it up (how each cell is folded, exact
      ground height, the shore, what is too steep);
    * things kept as the original keeps them (`pop-world::Things`): the
@@ -196,10 +197,15 @@ Order of work, each step checked against the oracle:
    * people's states (`pop-sim::people` enters and dispatches them):
      wild men in all of theirs (`wild.rs`); a tribe's people under
      orders, going to rest and standing at ease on a spot of their own
-     in the cell, turning to watch the shaman (`followers.rs`). Walking
-     speeds come from the game's balance file (`pop-world::Rules`);
+     in the cell, turning to watch the shaman, fidgeting
+     (`followers.rs`). Walking speeds come from the game's balance file
+     (`pop-world::Rules`);
    * orders: picking people and sending them walking takes effect when
      the packet arrives, as in the original;
+   * walking in a group (`groups.rs`): people sent the same way form a
+     group, a thing of its own that takes its turn before the others,
+     and keep to their places about it; one walking alone forms and
+     loses a group of itself every 24 turns, which changes its speed;
    * the shaman's opening order (`site.rs`): she waits, has the land
      levelled (`effects.rs`, which jolts whoever stands there), and
      calls up the eight stones, each by a shot (`shots.rs`) that raises
@@ -217,8 +223,9 @@ Order of work, each step checked against the oracle:
    port. Porting something means: write it in `pop-sim`, teach
    `Raw::thing` in `crates/pop-oracle/src/turns.rs` to read the fields
    it uses out of a recorded thing, and run the tally until "differ" and
-   "seed differs after" are zero for it. On `walk.jsonl` they are zero
-   for everything that takes a turn in its 161 turns:
+   "seed differs after" are zero for it. On all three recordings they
+   are zero for everything that takes a turn (the same three commands
+   with the other scenarios' names and 220 and 300 turns):
 
    ```bash
    export DRYDOCK=~/coding/drydock86/target/release/drydock
@@ -228,21 +235,22 @@ Order of work, each step checked against the oracle:
    ```
 
    `play` runs our whole simulation from the level file beside the
-   recording, and it too ends every one of those turns with all 112
-   things in the same place and the same seed. That scenario is
-   exhausted; the next things to port need new ones (walking far, into
-   water, round buildings, many people to one place), which is where to
-   start. (`pop-oracle steps` is the older check of the walking step
-   alone and can go.)
+   recording, and it too ends every turn of all three with all 112
+   things in the same place and the same seed. Those scenarios are
+   exhausted; the next things to port need new ones (walking into
+   water, round buildings and up slopes, a new order to people already
+   walking in a group), which is where to start. A scenario can give
+   one packet a turn for each player. (`pop-oracle steps` is the older
+   check of the walking step alone and can go.)
 
-   Left, roughly in this order: cells closed to walkers (a stone's, a
-   building's; the original marks the cell, `pop-sim` has no such mark
-   yet) and the mark on the cells of a site; the route search
-   (`0x420840`; across open ground a route is just the middle of the
-   last cell, then the place itself); the queue of eight orders; walking
-   as a group (see the end of "Walking" in the engine notes); being
-   thrown, drowning; fidgeting at ease (stage 10 of state 19, as long as
-   an animation); trees' and other scenery's own turns; what the
+   Left, roughly in this order: the route search (`0x420840`; across
+   open ground a route is just the middle of the last cell, then the
+   place itself; a stone of a site does not stop a walker, a building
+   will); the queue of eight orders; being thrown, drowning; an idle
+   follower finding work (only its giving up is ported); reading the
+   lengths of the fidgets from the animation file
+   (`Rules::fidget` has them for the stock files); trees' and other
+   scenery's own turns; what the
    levelling does besides the land (it turns wild men to the tribe and
    sets trees alight); a stone sinking away.
 
