@@ -268,6 +268,54 @@ pub(crate) fn leave_spot(world: &mut World, thing: &mut Thing, state: State) {
     }
 }
 
+/// Every eighth turn of hers a shaman has one of her people near her turn
+/// and watch her: the first found standing at ease in the cells round
+/// hers, gone through from the one at -x, +z round by +x, and her own
+/// cell last.
+pub fn draw_a_look(world: &mut World, shaman: &Thing) {
+    const ROUND: [(i32, i32); 9] = [
+        (-1, 1),
+        (0, 1),
+        (1, 1),
+        (1, 0),
+        (1, -1),
+        (0, -1),
+        (-1, -1),
+        (-1, 0),
+        (0, 0),
+    ];
+    if shaman.age & 7 != 0 {
+        return;
+    }
+    let (cx, cz) = shaman.pos.cell();
+    let watcher = ROUND.iter().find_map(|&(dx, dz)| {
+        let (x, z) = (
+            (cx as i32 + dx).rem_euclid(128) as usize,
+            (cz as i32 + dz).rem_euclid(128) as usize,
+        );
+        world.things.in_cell(x, z).find(|&id| {
+            world.things.get(id).is_some_and(|other| {
+                id != shaman.id
+                    && other.tribe == shaman.tribe
+                    && matches!(other.class, ThingClass::Person(_))
+                    && other.person.is_some_and(|person| {
+                        person.state == State::AT_EASE
+                            && matches!(person.stage, stage::STANDING | stage::LOOKING | 8)
+                    })
+            })
+        })
+    });
+    let Some(watcher) = watcher.and_then(|id| world.things.get_mut(id)) else {
+        return;
+    };
+    let (dx, dz) = watcher.pos.delta_to(shaman.pos);
+    if let (Some(person), Some(motion)) = (watcher.person.as_mut(), watcher.motion.as_mut()) {
+        person.stage = stage::WATCHING;
+        person.entered = true;
+        face(motion, motion::bearing(dx, dz));
+    }
+}
+
 /// What going into a state sets up, for the states of followers.
 pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {

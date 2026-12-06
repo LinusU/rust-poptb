@@ -49,6 +49,9 @@ pub fn update(world: &mut World, id: ThingId) {
     motion::advance(&mut thing, &world.land);
     // Whoever looks through the cells this turn finds it where it is.
     world.things.move_to(id, thing.pos);
+    if kind == PersonKind::Shaman {
+        followers::draw_a_look(world, &thing);
+    }
     let next = match thing.person.map(|person| person.state) {
         Some(State::WAITING | State::STROLLING | State::STARING) => anyones(world, &mut thing),
         _ if kind == PersonKind::Wild => wild::turn(world, &mut thing),
