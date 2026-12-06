@@ -399,6 +399,42 @@ What makes a thing can hand it up to five numbers on a small stack
 (`0x892443`); a flag (`0x89243a`) has the maker (`0x4ed8a0`) set bit
 `0x400` at `0x0c` of the new thing, and its set-up takes them off again.
 
+## Shots
+
+Shots are things of type 8 (set up at `0x4bab10`, turn at `0x4bae30`).
+One model is ported, 1, which a shaman calls up the stones of her site
+with (`0x4baf00`).
+
+It is made where it is to land and remembers that place and height
+(`0x76`). Where it sets off from is at `0x70` (x, z) and `0x74`
+(height): by default high above a cell kept in the tribe's record, but
+the shaman puts herself there. On its first turn it is put at that
+place; nothing tells its cell, so until it is removed it stays in the
+list of the cell it is to land in.
+
+A turn is 20 steps of 70 (speed 1400, at `0x5f`, over the 20 at `0x6a`).
+At each step:
+
+* two draws put a puff (effect model 4) up to 8 to either side of the
+  shot along x and z, at its height. The puff's count is set to the
+  shot's byte at `0x7f`, which is 4 as set up and 0 for the shaman's, so
+  hers fade at once;
+* if the shot is within 108 of where it is going on x, z and in height
+  (plain differences, taking no account of the map going round), it has
+  landed, which is acted on at the start of the next step or after the
+  last. Otherwise it moves one step straight at the place (`0x4e6ac0`):
+  the yaw is the direction over the land, the pitch that of the longer
+  of the two distances over the land against twice the height to climb,
+  and the step is taken as for a particle, half of it counting for the
+  height.
+
+Landing (`0x4bb290`): if the byte at `0x7c` is not 0, a thing of that
+type and the model at `0x7d` is made at the landing place, handed the
+four numbers from `0x80` on if `0x7e` is set, and given its turn at
+once. Then the shot is removed. The shaman's makes effect model 7.
+
+The 16 shots on the opening of map 84 come out the same step for step.
+
 ## Tribes
 
 Four records of 3173 (`0xc65`) bytes at `0x89d1c8`, straight after the
