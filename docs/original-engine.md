@@ -774,8 +774,19 @@ round something, it looks whether the resting place can still be rested
 in, and if not gets flag `0x10`, which has the housekeeping at the start
 of its next turn put it in its default state again.
 
+A model with bit `0x400` in the flags at `0x2c` of its row in the people
+table, which is the shaman alone, does not look for a cell if it is
+within `0x237` of its resting place on both axes and the cell it is in
+can be rested in: its speed is set to 0 and where it stands becomes its
+resting place. It goes on to state 19 if it is in the cell it was last
+sent to.
+
 **State 19, at ease** (`0x4d73e0`; going in, `0x4d7330`). Going in marks
-the person as having a spot (bit 0 of `0x76`). Everyone at ease in a
+the person as having a spot (bit 0 of `0x76`). A shaman (the same bit
+`0x400`) takes none, though: she goes in at stage 8 with speed 0 and
+stays in it, where she stands. She is not counted among those sharing a
+cell, and has no spot to give up when she leaves the state. Everyone
+else at ease in a
 cell stands on a spot of their own. The byte at `0x82` has which of the
 cell's spots in its low half and how many share the cell in its high
 half; `0x80` has the cell. The spots lie on a circle round the middle of
@@ -823,6 +834,7 @@ Every turn the count at `0x87` goes up. Then by stage:
   even and a greater if odd. Goes on into 7.
 * **7, looking.** At the end of the countdown, stage 5, sent to the
   middle of its cell, which at speed 0 only turns it that way.
+* **8** is where a shaman stands. It does nothing after its first turn.
 * **9, watching the shaman.** With 32 on the countdown it turns to her
   every fourth turn. At the end, if she is within `0x937` on both axes
   the countdown starts again, else stage 5.
@@ -835,8 +847,7 @@ through, from the one at -x, +z round by +x with her own last, for the
 first person of her tribe in state 19 at stage 5, 7 or 8. That one is
 put in stage 9, just begun, facing her.
 
-Not ported: the order queue and the routes, stage 10, and whatever
-stage 8 is.
+Not ported: the order queue and the routes, and stage 10.
 
 ## Loading a level
 
