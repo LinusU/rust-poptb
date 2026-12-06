@@ -16,6 +16,7 @@ pub mod effects;
 pub mod motion;
 pub mod people;
 pub mod rings;
+pub mod wild;
 
 use pop_world::{Errand, ThingClass, ThingId, Tribe, World, WorldPos};
 
@@ -107,7 +108,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
 
 /// Gives one thing its turn.
 pub fn take_turn(world: &mut World, id: ThingId) {
-    let Some(mut thing) = world.things.get(id).cloned() else {
+    let Some(thing) = world.things.get_mut(id) else {
         return;
     };
     if thing.dormant {
@@ -115,11 +116,9 @@ pub fn take_turn(world: &mut World, id: ThingId) {
     }
     thing.age = thing.age.wrapping_add(1);
     if thing.effect.is_some() {
-        world.things.put_back(thing);
         effects::update(world, id);
     } else {
-        people::update(&mut thing, &world.land, &mut world.random);
-        world.things.put_back(thing);
+        people::update(world, id);
     }
 }
 

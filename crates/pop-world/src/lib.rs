@@ -10,6 +10,7 @@
 
 pub mod building;
 pub mod land;
+pub mod person;
 pub mod random;
 pub mod thing;
 pub mod things;
@@ -18,6 +19,7 @@ use pop_assets::level::{Level, ThingKind};
 
 pub use building::BuildingShapes;
 pub use land::{Land, Shore};
+pub use person::{Gait, Person, State};
 pub use random::Random;
 pub use thing::{
     Aim, BuildingKind, Effect, Errand, Motion, PersonKind, SceneryKind, Thing, ThingClass, ThingId,
@@ -143,22 +145,24 @@ impl World {
         let land = Land::from_heights(level.heights.clone());
         let mut random = Random::new(LEVEL_SEED);
         let mut things = Things::new();
-        let mut shamans = 0;
+        let mut shamans = Vec::new();
         // The thing made from each file index.
         let mut loaded: Vec<(u16, ThingId)> = Vec::new();
         for raw in &level.things {
             let mut look = 0;
             let mut add_on = None;
             let mut facing = 0;
+            let mut speed = 0;
+            let (mut until_tree, mut until_water) = (0, 0);
             match (raw.kind, raw.model) {
                 (ThingKind::Person, model) => {
                     // The way it will turn to face.
                     facing = (random.next() & (FULL_TURN as u32 - 1)) as i32;
                     match model {
                         1 => {
-                            random.next(); // how long its first state lasts
-                            random.next(); // two timers of wild men
-                            random.next();
+                            random.next(); // a speed, drawn again below
+                            until_tree = person::wait(&mut random, person::TREE_WAIT);
+                            until_water = person::wait(&mut random, person::WATER_WAIT);
                         }
                         2..=7 => {
                             random.next(); // its life
@@ -167,10 +171,8 @@ impl World {
                     }
                     random.next(); // a byte the loader gives every person
                     if model == 1 {
-                        random.next(); // the loader starts its state anew
-                    }
-                    if model == 7 {
-                        shamans += 1;
+                        // The loader starts a wild man's state anew.
+                        speed = Gait::of(PersonKind::Wild).roll_speed(&mut random);
                     }
                 }
                 (ThingKind::Building, 1..=3) => {
@@ -207,15 +209,40 @@ impl World {
             let height = thing.height;
             loaded.push((raw.index, thing.id));
             let ThingClass::Building(kind) = thing.class else {
-                if let ThingClass::Person(_) = thing.class {
+                if let ThingClass::Person(kind) = thing.class {
                     // People start out facing along z and turn to a way
                     // of their own in their first turns.
                     thing.angle = 0;
                     thing.motion = Some(Motion {
                         aim: Aim::Facing(facing),
                         re_aim: true,
+                        speed,
                         ..Motion::standing(0, thing.pos)
                     });
+                    // A wild man starts out standing, a follower waiting
+                    // for orders.
+                    let wild = kind == PersonKind::Wild;
+                    let state = if wild {
+                        State::ROAMING
+                    } else {
+                        State::UNDER_ORDERS
+                    };
+                    thing.person = Some(Person {
+                        state,
+                        came_from: if wild { state } else { State::NONE },
+                        stage: wild as u8,
+                        entered: true,
+                        goal: WorldPos::new(
+                            thing.pos.x & 0xfe00 | 0x100,
+                            thing.pos.z & 0xfe00 | 0x100,
+                        ),
+                        until_tree,
+                        until_water,
+                        ..Person::default()
+                    });
+                    if kind == PersonKind::Shaman {
+                        shamans.push(thing.id);
+                    }
                 }
                 // A discovery that is there from the start is marked.
                 if (raw.kind, raw.model) == (ThingKind::General, DISCOVERY) && raw.extra[2] == 1 {
@@ -263,9 +290,20 @@ impl World {
         for (index, id) in loaded {
             things.set_dormant(id, dormant.contains(&index));
         }
-        // Each shaman is given an order once everything is made.
-        for _ in 0..shamans {
-            random.next();
+        // Each shaman is given an order once everything is made, to go
+        // to where she stands and make ready her tribe's reincarnation
+        // site, and draws the speed to go about it at.
+        for shaman in shamans {
+            let speed = Gait::of(PersonKind::Shaman).roll_speed(&mut random);
+            let Some(thing) = things.get_mut(shaman) else {
+                continue;
+            };
+            if let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) {
+                person.came_from = person.state;
+                motion.speed = speed;
+                motion.aim = Aim::Point(thing.pos);
+                motion.slows_to_stop = true;
+            }
         }
         let mut tribe_starts = [WorldPos::default(); 4];
         for (start, raw) in tribe_starts.iter_mut().zip(&level.tribes) {

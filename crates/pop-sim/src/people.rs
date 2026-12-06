@@ -1,14 +1,19 @@
 //! What a person does in a turn.
 //!
-//! The walking step is the original's ([`crate::motion`]). What is round
-//! it here is a first, plain version of what the original does with
-//! states and queues of orders: enough for someone told to walk somewhere
-//! to go there and stop. It follows the original where that is known
-//! ("An order to walk" in `docs/original-engine.md`) and says where not.
+//! Every turn a person is first moved by the walking step
+//! ([`crate::motion`]) and then does what the state it is in says, which
+//! may be to go into another state. Wild men are run as the original runs
+//! them ([`crate::wild`]). What followers do is still a first, plain
+//! version of the original's states and queues of orders: enough for
+//! someone told to walk somewhere to go there and stop. See "People" in
+//! `docs/original-engine.md`.
 
-use pop_world::{Aim, Errand, Land, PersonKind, Random, Thing, ThingClass, WorldPos};
+use pop_world::{
+    Aim, Errand, Gait, Motion, PersonKind, State, Thing, ThingClass, ThingId, World, WorldPos,
+};
 
-use crate::motion::{self, Gait};
+use crate::motion;
+use crate::wild;
 
 /// How close on both axes counts as having walked to a place. The
 /// original's depends on how big the person is; this is a brave's.
@@ -22,16 +27,144 @@ fn within(from: WorldPos, to: WorldPos, reach: i32) -> bool {
 }
 
 /// The middle of the cell a place is in.
-fn cell_middle(of: WorldPos) -> WorldPos {
+pub(crate) fn cell_middle(of: WorldPos) -> WorldPos {
     WorldPos::new((of.x & 0xfe00) | 0x100, (of.z & 0xfe00) | 0x100)
+}
+
+/// The state a kind of person is in when it has nothing else to be in.
+pub fn default_state(kind: PersonKind) -> State {
+    match kind {
+        PersonKind::Wild => State::ROAMING,
+        PersonKind::AngelOfDeath => State(28),
+        _ => State::UNDER_ORDERS,
+    }
 }
 
 /// Takes a person through one turn. Its age has been counted up for the
 /// turn already.
-pub fn update(thing: &mut Thing, land: &Land, random: &mut Random) {
+pub fn update(world: &mut World, id: ThingId) {
+    let Some(mut thing) = world.things.get(id).cloned() else {
+        return;
+    };
     let ThingClass::Person(kind) = thing.class else {
         return;
     };
+    if kind == PersonKind::Wild {
+        motion::advance(&mut thing, &world.land);
+        // Whoever looks through the cells this turn finds it where it is.
+        world.things.move_to(id, thing.pos);
+        if let Some(state) = wild::turn(world, &mut thing) {
+            enter(world, &mut thing, state);
+        }
+    } else {
+        follow(world, &mut thing, kind);
+    }
+    world.things.put_back(thing);
+}
+
+/// Puts a person into a state. Whatever it was doing about its facing and
+/// stopping is forgotten, it draws a new speed (but for the few states
+/// that keep the old), and the state sets up what it needs. The state's
+/// first stage is left to set itself up on the person's next turn in it.
+pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
+    let (land, random) = (&world.land, &mut world.random);
+    let ThingClass::Person(kind) = thing.class else {
+        return;
+    };
+    let (Some(mut person), Some(mut motion)) = (thing.person, thing.motion) else {
+        return;
+    };
+    person.came_from = person.state;
+    person.state = state;
+    motion.facing_held = false;
+    motion.slows_to_stop = false;
+    motion.turns_at_once = false;
+    motion.faces_backwards = false;
+    if !state.keeps_speed() {
+        motion.speed = Gait::of(kind).roll_speed(random);
+    }
+    person.entered = true;
+    person.stage = 0;
+    person.countdown = 0;
+    match state {
+        State::WAITING => {
+            motion.speed = 0;
+            person.countdown = (random.next() % 50) as i16 + 50;
+        }
+        State::STROLLING => {
+            person.countdown = (random.next() & 0x3f) as i16 + 0x20;
+            face(&mut motion, (random.next() & 0x7ff) as i32);
+        }
+        State::TO_TREE => {
+            settle(&mut motion);
+            person.target = None;
+            person.countdown = wild::PATIENCE;
+        }
+        State::TO_WATER => {
+            settle(&mut motion);
+            person.countdown = wild::PATIENCE;
+        }
+        State::ROAMING => person.target = None,
+        State::AT_TREE => {
+            // (The original has the tree take a blow here.)
+            motion.speed = 0;
+            person.countdown = (random.next() % 50) as i16 + 50;
+        }
+        State::AT_WATER => {
+            motion.speed = 0;
+            person.stage = wild::FIRST_SPLASH;
+            person.countdown = (random.next() % 50) as i16 + 50;
+            // Turned at once to look out over the water. (Where there is
+            // no shore the original turns it to a direction that is none.)
+            let (cx, cz) = ((thing.pos.x >> 9) as i32, (thing.pos.z >> 9) as i32);
+            if let Some(shore) = land.shore(cx, cz) {
+                if let Aim::Facing(_) = motion.aim {
+                    motion.aim = Aim::Facing(shore.towards_water);
+                }
+                motion.heading = shore.towards_water;
+                thing.angle = shore.towards_water;
+            }
+        }
+        State::STARING => {
+            motion.speed = 0;
+            person.countdown = (random.next() % 100) as i16 + 100;
+        }
+        _ => {}
+    }
+    thing.person = Some(person);
+    thing.motion = Some(motion);
+}
+
+/// Has a person turn to a direction, where it stands or as it walks.
+pub(crate) fn face(motion: &mut Motion, angle: i32) {
+    motion.aim = Aim::Facing(angle);
+    motion.then = None;
+    motion.re_aim = true;
+}
+
+/// Sends a person straight to a place.
+pub(crate) fn go_to(thing: &mut Thing, to: WorldPos) {
+    if let Some(person) = thing.person.as_mut() {
+        person.goal = to;
+    }
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.aim = Aim::Point(to);
+        motion.then = None;
+        motion.re_aim = true;
+    }
+}
+
+/// Forgets what a person knew of going round things.
+fn settle(motion: &mut Motion) {
+    motion.going_round = false;
+    motion.re_aim = true;
+    motion.detour = 0;
+    motion.blocked = 0;
+}
+
+/// A follower's turn, for now: walk to where it was told and stop.
+fn follow(world: &mut World, thing: &mut Thing, kind: PersonKind) {
+    let (land, random) = (&world.land, &mut world.random);
     let Some(mut motion) = thing.motion else {
         return;
     };

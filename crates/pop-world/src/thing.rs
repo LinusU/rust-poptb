@@ -3,6 +3,7 @@
 use pop_assets::level::Thing as RawThing;
 
 use crate::WorldPos;
+use crate::person::Person;
 
 /// Stable handle to a thing for the lifetime of a game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -305,6 +306,8 @@ pub struct Thing {
     pub age: u8,
     /// How it is moving, for people.
     pub motion: Option<Motion>,
+    /// What it is doing, for people.
+    pub person: Option<Person>,
     /// Picked by its tribe's player to take the next order.
     pub selected: bool,
     pub errand: Errand,
@@ -333,6 +336,7 @@ impl Thing {
             dormant: false,
             age: 0,
             motion: None,
+            person: None,
             selected: false,
             errand: Errand::None,
             effect: None,

@@ -178,6 +178,7 @@ impl Things {
             dormant: false,
             age,
             motion: None,
+            person: None,
             selected: false,
             errand: Errand::None,
             effect: None,

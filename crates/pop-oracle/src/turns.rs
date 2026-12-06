@@ -20,8 +20,8 @@ use pop_assets::GameDir;
 use pop_assets::level::Level;
 use pop_world::thing::effect;
 use pop_world::{
-    Aim, BuildingShapes, Effect, Land, Motion, Pools, Thing, ThingClass, ThingId, Things, Tribe,
-    TribeState, World, WorldPos,
+    Aim, BuildingShapes, Effect, Land, Motion, Person, Pools, State, Thing, ThingClass, ThingId,
+    Things, Tribe, TribeState, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -38,10 +38,12 @@ mod flag {
     pub const RE_AIM: u32 = 0x1000;
     pub const FACES_BACKWARDS: u32 = 0x8000;
     pub const TURNS_AT_ONCE: u32 = 0x20_0000;
+    /// The stage of its state has just begun.
+    pub const ENTERED: u32 = 0x4000_0000;
 }
 
 /// A thing's record as recorded.
-struct Raw<'a>(&'a [u8]);
+pub(crate) struct Raw<'a>(pub(crate) &'a [u8]);
 
 impl Raw<'_> {
     fn u16_at(&self, offset: usize) -> u16 {
@@ -74,7 +76,7 @@ impl Raw<'_> {
     }
 
     /// The thing as our simulation holds it.
-    fn thing(&self, slot: u32) -> Option<Thing> {
+    pub(crate) fn thing(&self, slot: u32) -> Option<Thing> {
         let (kind, model) = (self.0[0x2a], self.0[0x2b]);
         let class = ThingClass::from_numbers(kind, model)?;
         let flags = self.u32_at(0x0c);
@@ -105,6 +107,17 @@ impl Raw<'_> {
             blocked: self.0[0x66],
             lost_footing: false,
         });
+        let person = matches!(class, ThingClass::Person(_)).then(|| Person {
+            state: State(self.state()),
+            came_from: State(self.0[0x7d]),
+            stage: self.0[0x2d],
+            entered: has(flag::ENTERED),
+            countdown: self.i16_at(0x70),
+            target: self.id_at(0x72),
+            goal: WorldPos::new(self.u16_at(0x4f), self.u16_at(0x51)),
+            until_tree: self.0[0x7b],
+            until_water: self.0[0x7c],
+        });
         let effect = match (kind, model) {
             (7, effect::LEVELLING) => Some(Effect::Levelling {
                 turns: self.0[0x2d],
@@ -133,6 +146,7 @@ impl Raw<'_> {
             dormant: self.state() == 0,
             age: self.0[0x2e],
             motion,
+            person,
             selected: false,
             errand: pop_world::Errand::None,
             effect,

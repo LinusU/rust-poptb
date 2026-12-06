@@ -1,0 +1,339 @@
+//! What wild men do.
+//!
+//! Left to himself a wild man roams: he walks some way in a direction he
+//! picks at random, stands a while looking about, and so on. Now and then
+//! he goes to the nearest tree, or to the nearest shallows to stand in
+//! the water. And every so often someone in a cell next to him catches
+//! his eye and he stops to stare, another wild man staring back.
+//!
+//! All of it is the original's, draw for draw; see "Wild men" in
+//! `docs/original-engine.md`. Not here yet: what he does on finding
+//! himself in the sea, drowning, and what his visit does to the tree.
+
+use pop_world::person::{TREE_WAIT, WATER_WAIT, wait};
+use pop_world::{
+    Gait, PersonKind, SceneryKind, State, Thing, ThingClass, ThingId, VehicleKind, World,
+};
+
+use crate::motion;
+use crate::people::{default_state, enter, face, go_to};
+use crate::rings;
+
+/// How many cells away he looks for a tree or for water.
+const SIGHT: usize = 12;
+/// He gives up on getting to a tree or to the water after this many turns.
+pub(crate) const PATIENCE: i16 = 0x80;
+/// How near a tree, on both axes, he has to be to be at it.
+const AT_THE_TREE: i32 = 0x78;
+/// How near the place in the water he was going to.
+const IN_THE_WATER: i32 = 0x3a;
+/// Out of 128, how often the first person he sees catches his eye.
+const EYE_CATCHING: u32 = 0x18;
+/// Turns until the first splash once he stands in the water.
+pub(crate) const FIRST_SPLASH: u8 = 0x19;
+
+/// The stages of roaming.
+mod stage {
+    pub const WALKING: u8 = 0;
+    pub const STANDING: u8 = 1;
+    pub const SETTING_OUT: u8 = 2;
+}
+
+/// What a wild man does in a turn, after the walking step. Gives the
+/// state he is to go into next, if the state he is in has run its course.
+pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
+    let state = thing.person?.state;
+    let home = default_state(PersonKind::Wild);
+    match state {
+        State::ROAMING => {
+            roam(world, thing);
+            None
+        }
+        State::TO_TREE => to_tree(world, thing),
+        State::TO_WATER => to_water(world, thing),
+        State::AT_TREE => {
+            let person = thing.person.as_mut()?;
+            // With the tree gone there is nothing to stay for. (The
+            // original has him look for someone carrying wood first.)
+            if person
+                .target
+                .and_then(|tree| world.things.get(tree))
+                .is_none()
+            {
+                person.countdown = 0;
+            }
+            person.countdown -= 1;
+            (person.countdown <= 0).then_some(home)
+        }
+        State::AT_WATER => {
+            let person = thing.person.as_mut()?;
+            person.countdown -= 1;
+            if person.countdown < 1 {
+                return Some(home);
+            }
+            // The stage counts down to the next splash.
+            person.stage = person.stage.wrapping_sub(1);
+            if person.stage == 0 {
+                person.stage = (world.random.next() % 12) as u8 + 8;
+            }
+            None
+        }
+        State::STARING => {
+            // What he was staring at may be gone.
+            let Some(target) = thing.person?.target.and_then(|at| world.things.get(at)) else {
+                return Some(home);
+            };
+            let (dx, dz) = thing.pos.delta_to(target.pos);
+            face(thing.motion.as_mut()?, motion::bearing(dx, dz));
+            let person = thing.person.as_mut()?;
+            person.countdown -= 1;
+            (person.countdown <= 0).then_some(home)
+        }
+        State::WAITING => {
+            let person = thing.person.as_mut()?;
+            person.countdown -= 1;
+            (person.countdown <= 0).then_some(home)
+        }
+        State::STROLLING => {
+            let person = thing.person.as_mut()?;
+            person.countdown -= 1;
+            if person.countdown < 0 {
+                person.countdown = (world.random.next() & 0x3f) as i16 + 0x20;
+                face(thing.motion.as_mut()?, (world.random.next() & 0x7ff) as i32);
+            }
+            None
+        }
+        _ => None,
+    }
+}
+
+/// A turn of roaming.
+fn roam(world: &mut World, thing: &mut Thing) -> Option<()> {
+    let age = thing.age;
+    let person = thing.person.as_mut()?;
+    if age & 3 == 0 {
+        person.until_tree = person.until_tree.saturating_sub(1);
+        person.until_water = person.until_water.saturating_sub(1);
+    }
+    let (tree_due, water_due) = (person.until_tree == 0, person.until_water == 0);
+    if age & 0xf == 0 {
+        if tree_due && let Some(tree) = nearest_tree(world, thing) {
+            enter(world, thing, State::TO_TREE);
+            thing.person.as_mut()?.target = Some(tree);
+            return Some(());
+        }
+        if water_due && let Some(spot) = nearest_water(world, thing) {
+            enter(world, thing, State::TO_WATER);
+            go_to(thing, spot);
+            return Some(());
+        }
+    }
+    match thing.person?.stage {
+        stage::WALKING => {
+            if catches_eye(world, thing) {
+                return Some(());
+            }
+            let (person, motion) = (thing.person.as_mut()?, thing.motion.as_mut()?);
+            if person.entered {
+                person.entered = false;
+                person.countdown = (world.random.next() & 0x1f) as i16 + 0x20;
+                motion.speed = Gait::of(PersonKind::Wild).roll_speed(&mut world.random);
+                face(motion, (world.random.next() & 0x7ff) as i32);
+            }
+            person.countdown -= 1;
+            if person.countdown < 0 {
+                person.stage = stage::STANDING;
+                person.entered = true;
+            }
+        }
+        stage::STANDING => {
+            if catches_eye(world, thing) {
+                return Some(());
+            }
+            let (person, motion) = (thing.person.as_mut()?, thing.motion.as_mut()?);
+            if person.entered {
+                person.entered = false;
+                motion.speed = 0;
+                person.countdown = (world.random.next() & 0x3f) as i16 + 0x40;
+            }
+            // Turns to look another way now and then.
+            if age & 0x1f == 0 {
+                face(motion, (world.random.next() & 0x7ff) as i32);
+            }
+            person.countdown -= 1;
+            if person.countdown < 0 {
+                person.stage = stage::WALKING;
+                person.entered = true;
+            }
+        }
+        // Nothing has been seen to put a wild man in this stage.
+        stage::SETTING_OUT => {
+            let (person, motion) = (thing.person.as_mut()?, thing.motion.as_mut()?);
+            if person.entered {
+                person.entered = false;
+                person.countdown = 0x20;
+                motion.speed = Gait::of(PersonKind::Wild).roll_speed(&mut world.random);
+                person.until_tree = wait(&mut world.random, TREE_WAIT);
+                person.until_water = wait(&mut world.random, WATER_WAIT);
+            }
+            person.countdown -= 1;
+            if person.countdown < 0 {
+                person.stage = stage::STANDING;
+                person.entered = true;
+            }
+        }
+        _ => {}
+    }
+    Some(())
+}
+
+/// Whether something next to him catches his eye, every fourth turn. If
+/// so he is staring at it now, and if it is another wild man, that one is
+/// staring back.
+///
+/// He looks at one cell, his own or one of the eight round it. A stone
+/// head or a balloon there always does it. Of people only the one that
+/// came into the cell last is considered, and it does it less than one
+/// time in five.
+fn catches_eye(world: &mut World, thing: &mut Thing) -> bool {
+    if thing.age & 3 != 0 {
+        return false;
+    }
+    let cx = (thing.pos.x >> 9) as u32 + 127 + world.random.next() % 3;
+    let cz = (thing.pos.z >> 9) as u32 + 127 + world.random.next() % 3;
+    let there: Vec<ThingId> = world.things.in_cell(cx as usize, cz as usize).collect();
+    let mut seen = None;
+    for id in there {
+        let Some(other) = world.things.get(id) else {
+            continue;
+        };
+        match other.class {
+            ThingClass::Scenery(SceneryKind::StoneHead)
+            | ThingClass::Vehicle(VehicleKind::Balloon) => {
+                seen = Some(id);
+                break;
+            }
+            ThingClass::Person(_) if id != thing.id => {
+                if world.random.next() & 0x7f < EYE_CATCHING {
+                    seen = Some(id);
+                }
+                break;
+            }
+            _ => {}
+        }
+    }
+    let Some(seen) = seen else {
+        return false;
+    };
+    enter(world, thing, State::STARING);
+    if let Some(person) = thing.person.as_mut() {
+        person.target = Some(seen);
+    }
+    if let Some(mut other) = world.things.get(seen).cloned()
+        && other.class == ThingClass::Person(PersonKind::Wild)
+    {
+        enter(world, &mut other, State::STARING);
+        if let Some(person) = other.person.as_mut() {
+            person.target = Some(thing.id);
+        }
+        world.things.put_back(other);
+    }
+    true
+}
+
+/// The nearest tree or bush within sight: the cells are gone through
+/// ring by ring, each ring from the cell in front of him, and the first
+/// found is it.
+fn nearest_tree(world: &World, thing: &Thing) -> Option<ThingId> {
+    let (cx, cz) = thing.pos.cell();
+    rings::cells_from(thing.motion?.heading, 0, SIGHT).find_map(|(dx, dz)| {
+        world
+            .things
+            .in_cell(wrapped(cx, dx), wrapped(cz, dz))
+            .find(|&id| {
+                world.things.get(id).is_some_and(|other| {
+                    matches!(
+                        other.class,
+                        ThingClass::Scenery(SceneryKind::Tree(_) | SceneryKind::Plant(_))
+                    )
+                })
+            })
+    })
+}
+
+/// A place to stand in the nearest shallows within sight, found the same
+/// way. One draw to pick which of the cell's two places, if there is one.
+fn nearest_water(world: &mut World, thing: &Thing) -> Option<pop_world::WorldPos> {
+    let (cx, cz) = thing.pos.cell();
+    let spots = rings::cells_from(thing.motion?.heading, 0, SIGHT).find_map(|(dx, dz)| {
+        let (x, z) = (wrapped(cx, dx) as i32, wrapped(cz, dz) as i32);
+        world
+            .land
+            .is_shallows(x, z)
+            .then(|| world.land.shore(x, z)?.spots)
+            .flatten()
+    })?;
+    Some(spots[(world.random.next() & 1) as usize])
+}
+
+/// A cell number a few cells along from another, round the map.
+fn wrapped(cell: usize, step: i32) -> usize {
+    (cell as i32 + step).rem_euclid(pop_world::MAP_SIZE as i32) as usize
+}
+
+/// A turn on the way to a tree.
+fn to_tree(world: &mut World, thing: &mut Thing) -> Option<State> {
+    let home = default_state(PersonKind::Wild);
+    if catches_eye(world, thing) {
+        return None;
+    }
+    let Some(tree) = thing.person?.target.and_then(|tree| world.things.get(tree)) else {
+        return Some(home);
+    };
+    let tree = tree.pos;
+    let person = thing.person.as_mut()?;
+    person.countdown -= 1;
+    if person.countdown <= 0 {
+        return Some(home);
+    }
+    // He looks again where the tree is every eighth turn, and until the
+    // first time goes on as he was going.
+    if thing.age & 7 == 0 {
+        go_to(thing, tree);
+    }
+    if apart(tree.x, thing.pos.x) < AT_THE_TREE && apart(tree.z, thing.pos.z) < AT_THE_TREE {
+        thing.person.as_mut()?.until_tree = wait(&mut world.random, TREE_WAIT);
+        return Some(State::AT_TREE);
+    }
+    None
+}
+
+/// A turn on the way to the water.
+fn to_water(world: &mut World, thing: &mut Thing) -> Option<State> {
+    let home = default_state(PersonKind::Wild);
+    if catches_eye(world, thing) {
+        return None;
+    }
+    let person = thing.person.as_mut()?;
+    person.countdown -= 1;
+    let goal = person.goal;
+    // The shore may have changed under way.
+    let still_shore = world
+        .land
+        .shore((goal.x >> 9) as i32, (goal.z >> 9) as i32)
+        .is_some();
+    if person.countdown < 1 || !still_shore {
+        return Some(home);
+    }
+    if apart(goal.x, thing.pos.x) < IN_THE_WATER && apart(goal.z, thing.pos.z) < IN_THE_WATER {
+        person.until_water = wait(&mut world.random, WATER_WAIT);
+        return Some(State::AT_WATER);
+    }
+    None
+}
+
+/// How far apart two coordinates are, as the original works it out for
+/// these: without regard for the map going round.
+fn apart(a: u16, b: u16) -> i32 {
+    (a as i16 as i32 - b as i16 as i32).abs()
+}

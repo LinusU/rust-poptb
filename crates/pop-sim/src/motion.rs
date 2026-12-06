@@ -11,7 +11,7 @@
 use std::f64::consts::{PI, TAU};
 use std::sync::LazyLock;
 
-use pop_world::{Aim, Land, Motion, PersonKind, Random, Thing, ThingClass, WorldPos};
+use pop_world::{Aim, Gait, Land, Motion, PersonKind, Thing, ThingClass, WorldPos};
 
 const FULL_TURN: i32 = pop_world::FULL_TURN;
 const HALF_TURN: i32 = FULL_TURN / 2;
@@ -127,45 +127,6 @@ pub fn stride(land: &Land, from: WorldPos, speed: i32, heading: i32) -> (i32, i3
         (sine(heading) * speed) >> 16,
         (cosine(heading) * speed) >> 16,
     )
-}
-
-/// How a kind of person moves.
-#[derive(Debug, Clone, Copy)]
-pub struct Gait {
-    /// The most it turns in a turn.
-    pub turn: i32,
-    /// The speed it sets out with is this plus up to a quarter more.
-    pub pace: i32,
-    /// The longest step along either axis.
-    pub longest_step: i32,
-    /// The fastest it rises or falls.
-    pub fastest_fall: i32,
-}
-
-impl Gait {
-    pub fn of(kind: PersonKind) -> Self {
-        let (turn, pace, fastest_fall) = match kind {
-            PersonKind::Wild => (256, 40, 2048),
-            PersonKind::Brave => (256, 64, 512),
-            PersonKind::Warrior => (256, 48, 512),
-            PersonKind::Preacher => (256, 48, 512),
-            PersonKind::Spy => (256, 64, 512),
-            PersonKind::Firewarrior => (256, 32, 512),
-            PersonKind::Shaman => (256, 56, 512),
-            PersonKind::AngelOfDeath => (2048, 140, 256),
-        };
-        Self {
-            turn,
-            pace,
-            longest_step: 192,
-            fastest_fall,
-        }
-    }
-
-    /// The speed for a new stretch of walking. One draw.
-    pub fn roll_speed(&self, random: &mut Random) -> i32 {
-        self.pace + (random.next() % (self.pace as u32 >> 2).max(1)) as i32
-    }
 }
 
 /// Whether a person cannot step to a place: it is too steep there, or sea,
