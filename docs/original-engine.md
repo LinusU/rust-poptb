@@ -445,6 +445,13 @@ just ahead of it. They seem to be walking as a group. The step cannot be
 checked for those turns, since what it starts from is not in the
 recording.
 
+`pop-oracle play --recording FILE --commands SCENARIO [--slot N]` runs
+our whole simulation from the level file with the scenario's packets and
+prints, turn by turn, how many things are where the recording has them
+and whether the seed is the same. It is the measure of how far the
+simulation as a whole has come; for now things drift apart from the
+first turns, since wild men wander on draws we do not make yet.
+
 ## Loading a level
 
 Checked by `pop-oracle check` on every level that starts. Of those 38
