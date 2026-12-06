@@ -198,7 +198,11 @@ takes its turn, each of them that is not in state 25 or 29 forgets what
 it knew of going round things and is put in its default state, 10, there
 and then, with 0 for the state it came from. So the speed for the walk is
 drawn at that moment, from the seed the turn begins with. They are told
-one after another, the oldest first (see "The tribes' lists"). With
+one after another, the oldest first (see "The tribes' lists"). Before
+any of them is told, each has the order it had taken away, which takes
+one that walks in a group out of it with a draw for a speed: so those
+draws all come before the draws for the new order
+(`scenarios/walk-again.jsonl`). With
 nothing left to do a person goes to state 17 and on to 19; see
 "Followers".
 

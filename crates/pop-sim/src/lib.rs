@@ -166,6 +166,13 @@ pub fn apply(world: &mut World, command: &Command) {
                         && matches!(thing.class, ThingClass::Person(kind) if people::takes_orders(kind))
                 })
             });
+            // First each has the order it had taken away, which takes it
+            // out of the group it walked in.
+            for &id in &told {
+                if let Some(thing) = world.things.get_mut(id) {
+                    groups::leave(thing, &world.rules, &mut world.random);
+                }
+            }
             for id in told {
                 people::give_order(world, id, Order::Walk(to));
             }

@@ -11,7 +11,7 @@ use pop_world::{
 };
 
 use crate::motion;
-use crate::{followers, wild};
+use crate::{followers, groups, wild};
 
 /// The middle of the cell a place is in.
 pub(crate) fn cell_middle(of: WorldPos) -> WorldPos {
@@ -83,6 +83,9 @@ pub fn give_order(world: &mut World, id: ThingId, order: Order) {
     let ThingClass::Person(kind) = thing.class else {
         return;
     };
+    // The order it had is taken away, and with it the group it walked
+    // in for it.
+    groups::leave(&mut thing, &world.rules, &mut world.random);
     let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) else {
         return;
     };

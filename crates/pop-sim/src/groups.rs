@@ -147,7 +147,7 @@ fn steer(thing: &mut Thing, to: WorldPos) {
 
 /// Takes a person out of the walking it did in a group, if it did: it
 /// draws a speed of its own again.
-pub(crate) fn leave(thing: &mut Thing, rules: &Rules, random: &mut pop_world::Random) {
+pub fn leave(thing: &mut Thing, rules: &Rules, random: &mut pop_world::Random) {
     let ThingClass::Person(kind) = thing.class else {
         return;
     };
