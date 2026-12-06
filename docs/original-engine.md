@@ -727,11 +727,14 @@ its map cell's list. This goes for people, effects, discoveries, stone
 heads and other triggers alike. A person draws once when that happens. The links are ten thing numbers at offset 6 of the
 trigger's extra bytes, one more than the index in the file. Last, each
 shaman is given an order (kind 18, to its reincarnation site), which draws
-once.
+her speed.
 
 `World::from_level` makes the same draws, and `pop-oracle check` compares
 the seed it ends with to the original's at turn 0: the same on all 38
-levels that start in the oracle. The add-ons in a level file are not
+levels that start in the oracle. It also compares what each person
+starts out doing (state, stage, waits, speed, what it steers by): the
+same for all but a few people on some levels, which have not been looked
+into. The add-ons in a level file are not
 loaded; the game makes its own.
 
 An add-on stands at the corner of its hut's cell, less the footprint's
