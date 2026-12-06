@@ -33,7 +33,9 @@ use crate::{AnyResult, layout};
 
 /// The flags of a person at `0x0c`.
 mod flag {
+    pub const SHAKEN: u32 = 4;
     pub const FACING_HELD: u32 = 0x20;
+    pub const THROWN: u32 = 0x2000;
     /// The aim is a direction, not a place.
     pub const AIM_IS_FACING: u32 = 0x80;
     pub const SLOWS_TO_STOP: u32 = 0x200;
@@ -109,6 +111,8 @@ impl Raw<'_> {
             detour: self.i16_at(0x61) as i32,
             blocked: self.0[0x66],
             lost_footing: false,
+            shaken: has(flag::SHAKEN),
+            thrown: has(flag::THROWN),
         });
         let person = matches!(class, ThingClass::Person(_)).then(|| Person {
             state: State(self.state()),

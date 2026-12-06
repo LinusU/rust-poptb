@@ -59,6 +59,10 @@ pub fn update(world: &mut World, id: ThingId) {
     } else {
         follow(world, &mut thing, kind);
     }
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.shaken = false;
+        motion.thrown = false;
+    }
     world.things.put_back(thing);
 }
 

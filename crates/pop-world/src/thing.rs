@@ -215,9 +215,18 @@ pub struct Motion {
     /// It could not go on or round, and where it stands is no place to
     /// stand either. (What becomes of it then is not in the simulation yet.)
     pub lost_footing: bool,
+    /// The ground under it has just changed. Lasts until its turn is over.
+    pub shaken: bool,
+    /// Something has just thrown it. Lasts until its turn is over.
+    pub thrown: bool,
 }
 
 impl Motion {
+    /// Whether something has just moved it or the ground under it.
+    pub fn jolted(&self) -> bool {
+        self.shaken || self.thrown
+    }
+
     /// Standing still, facing a way.
     pub fn standing(heading: i32, at: WorldPos) -> Self {
         Self {
@@ -236,6 +245,8 @@ impl Motion {
             detour: 0,
             blocked: 0,
             lost_footing: false,
+            shaken: false,
+            thrown: false,
         }
     }
 }

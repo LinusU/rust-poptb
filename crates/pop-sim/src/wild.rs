@@ -61,12 +61,12 @@ pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
                 person.countdown = 0;
             }
             person.countdown -= 1;
-            (person.countdown <= 0).then_some(home)
+            (person.countdown <= 0 || thing.motion?.jolted()).then_some(home)
         }
         State::AT_WATER => {
             let person = thing.person.as_mut()?;
             person.countdown -= 1;
-            if person.countdown < 1 {
+            if person.countdown < 1 || thing.motion?.jolted() {
                 return Some(home);
             }
             // The stage counts down to the next splash.
@@ -85,12 +85,12 @@ pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
             face(thing.motion.as_mut()?, motion::bearing(dx, dz));
             let person = thing.person.as_mut()?;
             person.countdown -= 1;
-            (person.countdown <= 0).then_some(home)
+            (person.countdown <= 0 || thing.motion?.jolted()).then_some(home)
         }
         State::WAITING => {
             let person = thing.person.as_mut()?;
             person.countdown -= 1;
-            (person.countdown <= 0).then_some(home)
+            (person.countdown <= 0 || thing.motion?.jolted()).then_some(home)
         }
         State::STROLLING => {
             let person = thing.person.as_mut()?;

@@ -138,6 +138,8 @@ impl Recorded {
                 detour: self.i16_at(0x61),
                 blocked: self.raw[0x66],
                 lost_footing: false,
+                shaken: false,
+                thrown: false,
             }),
         }
     }

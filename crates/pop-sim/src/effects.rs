@@ -157,7 +157,9 @@ fn level(world: &mut World, id: ThingId) {
         if far_x * far_x + far_z * far_z > reach as i32 * reach as i32 {
             continue;
         }
-        world.land.step_height(x, z, height, LEVELLING_STEP);
+        if world.land.step_height(x, z, height, LEVELLING_STEP) {
+            shake(world, x, z);
+        }
         // Trees, plants and wood in the cell keep the levelling going
         // until they are gone. (The original also sets them alight, and
         // turns wild men to the tribe; neither is in the simulation yet.)
@@ -237,6 +239,27 @@ fn level(world: &mut World, id: ThingId) {
             orbit,
             sparks,
         });
+    }
+}
+
+/// Tells everyone in the cells round a grid point that the ground there
+/// has changed.
+fn shake(world: &mut World, x: i32, z: i32) {
+    for (dx, dz) in rings::cells(0, 1) {
+        let (cx, cz) = (
+            (x + dx).rem_euclid(128) as usize,
+            (z + dz).rem_euclid(128) as usize,
+        );
+        let there: Vec<ThingId> = world.things.in_cell(cx, cz).collect();
+        for id in there {
+            if let Some(motion) = world
+                .things
+                .get_mut(id)
+                .and_then(|thing| thing.motion.as_mut())
+            {
+                motion.shaken = true;
+            }
+        }
     }
 }
 
