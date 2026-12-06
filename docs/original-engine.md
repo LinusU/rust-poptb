@@ -27,8 +27,8 @@ mounting its `.dat/.hdr/.ver/.inf` over those of level 1. Runs are
 deterministic: the same level gives the same seed and the same turns.
 
 `record` writes JSON lines: a header, then for each turn the turn number,
-the random seed and every thing in use (decoded common fields plus the
-whole record as hex).
+the random seed, the tribes' records, the orders in use and every thing in
+use (decoded common fields plus the whole record as hex).
 
 A scenario is a level plus orders. `--dat` and `--hdr` run any pair of level
 files; `Level::to_dat` and `LevelHeader::to_hdr` in `pop-assets` write them
@@ -79,17 +79,87 @@ of 100 at `0x8979d3 + 0x5e2 × player`.
 | 13 | 1 | ? |
 | 14 | 1 | Low byte of the random seed every 32 turns, otherwise 0: the multiplayer sync check |
 
-`0x43e8e0(player, packet)` handles one packet. Types run from `0x0c` to
+`0x43e8e0(tribe, packet)` handles one packet. Types run from `0x0c` to
 `0x86` through a jump table at `0x4422c0` (index bytes at `0x4423f0`), to
-67 different handlers. Known so far:
+67 different handlers; a good third of the types do nothing.
+
+No packet names the people it is for. Who is selected is part of the
+simulation: bit 7 of byte `0x7a` of each person, changed by selection
+packets, and an order goes to everyone of the tribe with that bit set.
+A recording of a game is therefore the packets of every turn, selection
+included.
+
+Positions come in two forms. A *cell* is 16 bits, `x >> 8` in the low byte
+and `z >> 8` in the high byte; handlers that want a map cell round each to
+its centre, `((byte & 0xfe) + 1) << 8`. A *point* is `z << 16 | x`.
+
+Checked in the original, by watching what its own interface sends or by
+injecting the packet and watching the result:
 
 | Type | Arguments | What |
 | --- | --- | --- |
-| `0x6e` | `a` = spell model + `0x80`, `b` = `z << 16 \| x` | Cast a spell at a world position. Seen from a click with Blast (`a` = `0x82`), and injected: the shaman walks into range (state 38), then a `Spell` thing appears on the target's cell centre, followed by its effects. |
+| `0x0e` | `a` = building model, orientation (0 to 3) in the next byte; `b` = cell | Place a building. Makes a `Shape` (model 1) on the cell centre and gives everyone selected order 6 for it. Refused (a reason bit is set at tribe `0x93d`) inside a reincarnation site and on unfit land. On map 84 six braves turn the shape into a small hut in 335 turns. |
+| `0x1e` | | Deselect everyone. Sent by a right click. |
+| `0x48` | `a` = 0 | Select all people but the shaman. |
+| `0x57` | `a` = order kind, `b` = cell, flags from bit 16 up | Give the selected people one order, replacing what they were doing. A click on the ground sends kind 3 with `b` = `0x30000 \| cell`: walk there. The target is the middle of the 256-unit square, `byte << 8 \| 0x80`. |
+| `0x6e` | `a` = spell model + `0x80`, `b` = point | Cast a spell. Seen from a click with Blast (`a` = `0x82`), and injected: the shaman walks into range (state 38), then a `Spell` thing appears on the target's cell centre, followed by its effects. Nothing happens while the spell has no charge. |
+| `0x76` | | Cheat: every spell fully charged. |
+| `0x7a` | | Sent when a building is picked in the panel; restarts the count that lets several placements queue up. |
+| `0x7b` | `b` = thing slot, `a` ≠ 0 to add to the selection | Select a thing. Sent by a click on a person. |
+| `0x86` | `a` = type `<< 16 \|` model, `b` = point | Debug: make any thing there, owned by the sender. Handy for scenarios. |
+
+Read from the handler with Kuna but not tried yet:
+
+| Type | What |
+| --- | --- |
+| `0x37`–`0x3e` | As `0x57`–`0x5e` but the selection stays. The eight types are the eight places in a person's queue of orders; the first replaces the queue. |
+| `0x58`–`0x5e` | Append an order at the second to eighth place of the queue. |
+| `0x11` | Demolish the building on cell `b`. |
+| `0x2a`, `0x46`–`0x47`, `0x53`–`0x55`, `0x61`, `0x66`–`0x67`, `0x6d`, `0x71`–`0x72`, `0x77`, `0x79`, `0x7d`, `0x7f`–`0x81` | Other ways to select: toggle one, control groups (`0x46` stores, `0x47` recalls), by model, by what they are doing, the people in a building, a dragged box (`0x6d` replaces, `0x79` adds). |
+| `0x2b`, `0x43`, `0x60` | Send people out of a building or vehicle. |
+| `0x3f`, `0x7e` | Stop. |
+| `0x40` | Keep people in a building, or let them go. |
+| `0x62` | Selected people walk to cell `b`; others standing there step aside. |
+| `0x82` | Selected people follow the shaman. |
+| `0x4f`–`0x51`, `0x84` | Make a spell or its effects at a point without the shaman. |
+| `0x56`, `0x74`, `0x75` | Choose which spells charge. |
+| `0x49` | Ally with tribe `a`, or end it. |
+| `0x0c`, `0x1c`, `0x1d`, `0x1f`, `0x20` | Pause, resign, a player dropping out. |
+| `0x15` | Change the game speed (`0x895dac`) by `a`. |
+| `0x1b`, `0x28`, `0x29`, `0x4a` | Restart, save, load, load level `a`. |
+| `0x2c`, `0x31`, `0x44`, `0x45` | Cheats: reset the random seed to `0x23cece7`, mana, all spells, all buildings. |
+| `0x83` | Armageddon. |
 
 `pop-oracle` gives an order by overwriting bytes 4 to 13 of the player's
 packet at `0x4a594b`, between the exchange and the handler, on a pass where
 the exchange returned true.
+
+### Orders
+
+An order is a record of 10 bytes in a table of 800 at `0x938830`, shared
+by everyone who was given it:
+
+| Offset | Size | What |
+| --- | --- | --- |
+| 0 | 1 | Kind |
+| 1 | 1 | Flags |
+| 2 | 2 | How many people hold it |
+| 6 | 2 × 2 | Parameters: a position (x, z), or a thing slot and a cell |
+
+A person holds the slots of up to eight orders at `0x8b`, the place it has
+reached in that queue at `0xa6` and the kind it is carrying out at `0xa7`.
+Being given an order puts a person in state 10; with nothing left to do it
+goes back to state 19 and, if it stands elsewhere, walks to the centre of
+its cell.
+
+There are 35 kinds, in a table at `0x5a7dc4` (22 bytes each) that says
+which people may be given each and what its parameters mean. Seen so far:
+
+| Kind | What |
+| --- | --- |
+| 3 | Walk to a position |
+| 6 | Build the shape in the first parameter (braves only) |
+| 18 (`0x12`) | Shaman only. One exists per tribe from the start, held by nobody, with the position of the tribe's reincarnation site; unknown |
 
 ### Random numbers
 
@@ -123,7 +193,9 @@ for what is probably not part of the synchronised state.
 | `0x2f` | 1 | Owner, -1 for none |
 | `0x3d` | 2 × 3 | Position: x, z, height |
 | `0x6c` | 2 × 2 | People: probably life and its maximum |
-| `0x7b` | 2 × 2 | Buildings: the position from the level file |
+| `0x7a` | 2 × 2 | Buildings: the position from the level file |
+| `0x7a` | 1 | People: bit 7 is set while selected; the low bits are control groups |
+| `0x8b` | 2 × 8 | People: the queue of orders |
 
 The rest differs by type and is not understood yet.
 
