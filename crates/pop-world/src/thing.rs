@@ -99,6 +99,67 @@ pub enum ThingClass {
     Marker(u8, u8),
 }
 
+/// What a walker is steering by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Aim {
+    /// A place to get to.
+    Point(WorldPos),
+    /// A direction to turn to, standing where it is.
+    Facing(i32),
+}
+
+/// How a person is moving: what the walking step of a turn reads and
+/// leaves behind. The step itself is in `pop-sim`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Motion {
+    /// Height above the sea; the ground's while walking.
+    pub height: i16,
+    /// The direction it moves in, which [`Thing::angle`] follows unless
+    /// `facing_held`.
+    pub heading: i32,
+    /// Units a turn over flat ground, before the slope has its say.
+    pub speed: i32,
+    /// The last step: along x, upwards, along z.
+    pub velocity: [i32; 3],
+    pub aim: Aim,
+    /// Where to head once the aim is nearly reached. A walk first makes for
+    /// the middle of the cell it ends in, then for the exact spot.
+    pub then: Option<WorldPos>,
+    /// The heading is to be worked out again. Otherwise that happens every
+    /// fourth turn only.
+    pub re_aim: bool,
+    /// Shorten the last steps so as not to overshoot the aim.
+    pub slows_to_stop: bool,
+    /// Turn to the wanted heading in one go rather than a bit a turn.
+    pub turns_at_once: bool,
+    /// Leave [`Thing::angle`] alone while the heading changes.
+    pub facing_held: bool,
+    /// Show the back: [`Thing::angle`] is the opposite of the heading.
+    pub faces_backwards: bool,
+    /// Turns walked since setting out, up to 100.
+    pub walked: u8,
+}
+
+impl Motion {
+    /// Standing still at a height, facing a way.
+    pub fn standing(height: i16, heading: i32, at: WorldPos) -> Self {
+        Self {
+            height,
+            heading,
+            speed: 0,
+            velocity: [0; 3],
+            aim: Aim::Point(at),
+            then: None,
+            re_aim: false,
+            slows_to_stop: false,
+            turns_at_once: false,
+            facing_held: false,
+            faces_backwards: false,
+            walked: 0,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Thing {
     pub id: ThingId,
@@ -111,6 +172,12 @@ pub struct Thing {
     pub look: u8,
     /// Out of the world until the trigger linked to it goes off.
     pub dormant: bool,
+    /// Turns it has been through, wrapping. Things do what they do every
+    /// so many turns by this count, not by the game's, so they do not all
+    /// do it on the same turn.
+    pub age: u8,
+    /// How it is moving, for people.
+    pub motion: Option<Motion>,
 }
 
 impl Thing {
@@ -175,6 +242,8 @@ impl Thing {
             angle: raw.angle().unwrap_or(0),
             look: 0,
             dormant: false,
+            age: 0,
+            motion: None,
         })
     }
 }

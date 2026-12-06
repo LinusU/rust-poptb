@@ -19,7 +19,8 @@ pub use building::BuildingShapes;
 pub use land::Land;
 pub use random::Random;
 pub use thing::{
-    BuildingKind, PersonKind, SceneryKind, Thing, ThingClass, ThingId, Tribe, VehicleKind,
+    Aim, BuildingKind, Motion, PersonKind, SceneryKind, Thing, ThingClass, ThingId, Tribe,
+    VehicleKind,
 };
 
 /// Cells along one side of the world.
@@ -192,6 +193,8 @@ impl World {
                         angle: 0,
                         look: 0,
                         dormant: false,
+                        age: 0,
+                        motion: None,
                     }));
                 }
                 continue;
@@ -215,6 +218,8 @@ impl World {
                     angle,
                     look: add_on,
                     dormant: false,
+                    age: 0,
+                    motion: None,
                 }));
             }
         }
