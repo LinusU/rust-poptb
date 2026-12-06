@@ -52,7 +52,12 @@ impl TerrainLayers {
             orh.push(load("orh")?.into_raw());
         }
         Ok(Self {
-            albedo: images.add(array_image(&albedo, size, TextureFormat::Rgba8UnormSrgb, true)),
+            albedo: images.add(array_image(
+                &albedo,
+                size,
+                TextureFormat::Rgba8UnormSrgb,
+                true,
+            )),
             normal: images.add(array_image(&normal, size, TextureFormat::Rgba8Unorm, false)),
             orh: images.add(array_image(&orh, size, TextureFormat::Rgba8Unorm, false)),
             mean_color,
@@ -65,7 +70,13 @@ fn array_image(layers: &[Vec<u8>], size: u32, format: TextureFormat, srgb: bool)
     let mip_count = size.ilog2() + 1;
     let mut data = Vec::new();
     for layer in layers {
-        data.extend(mip_chain(layer.clone(), size as usize, size as usize, mip_count, srgb));
+        data.extend(mip_chain(
+            layer.clone(),
+            size as usize,
+            size as usize,
+            mip_count,
+            srgb,
+        ));
     }
     let mut image = Image::new(
         Extent3d {

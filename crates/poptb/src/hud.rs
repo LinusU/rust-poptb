@@ -12,8 +12,13 @@ pub struct HudPlugin;
 
 impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn_hud)
-            .add_systems(Update, (toggle_hud, describe_level.run_if(resource_changed::<GameWorld>)));
+        app.add_systems(Startup, spawn_hud).add_systems(
+            Update,
+            (
+                toggle_hud,
+                describe_level.run_if(resource_changed::<GameWorld>),
+            ),
+        );
     }
 }
 
@@ -36,7 +41,11 @@ fn spawn_hud(mut commands: Commands, visible: Res<HudVisible>) {
             bottom: Val::Px(10.0),
             ..default()
         },
-        if visible.0 { Visibility::Visible } else { Visibility::Hidden },
+        if visible.0 {
+            Visibility::Visible
+        } else {
+            Visibility::Hidden
+        },
     ));
 }
 

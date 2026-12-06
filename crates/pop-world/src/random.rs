@@ -18,7 +18,11 @@ impl Random {
     /// Draws the next number, which is also the new seed. Callers mask or
     /// scale it; the original uses the low bits.
     pub fn next(&mut self) -> u32 {
-        self.seed = self.seed.wrapping_mul(9377).wrapping_add(9439).rotate_right(13);
+        self.seed = self
+            .seed
+            .wrapping_mul(9377)
+            .wrapping_add(9439)
+            .rotate_right(13);
         self.seed
     }
 }

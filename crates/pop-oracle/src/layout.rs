@@ -36,6 +36,13 @@ pub const TRIBES: u32 = 0x89d1c8;
 pub const TRIBE_SIZE: usize = 0xc65;
 pub const TRIBE_COUNT: usize = 4;
 
+/// The orders people are carrying out: [`ORDER_SLOTS`] records of
+/// [`ORDER_SIZE`] bytes, shared by everyone who was given the same order.
+/// Each person keeps the slots of up to eight of them at `0x8b`.
+pub const ORDERS: u32 = 0x938830;
+pub const ORDER_SIZE: usize = 10;
+pub const ORDER_SLOTS: usize = 800;
+
 /// One record of the things table, with the fields understood so far.
 pub struct Thing<'a> {
     pub slot: usize,

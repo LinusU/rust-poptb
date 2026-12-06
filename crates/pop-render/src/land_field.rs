@@ -116,7 +116,13 @@ impl RenderLand {
         // everything drawn along the shore; a small blur of the signed
         // distance recovers a smooth line.
         let signed: Vec<f32> = (0..n * n)
-            .map(|i| if is_land[i] { to_water[i] - 0.5 } else { 0.5 - to_land[i] })
+            .map(|i| {
+                if is_land[i] {
+                    to_water[i] - 0.5
+                } else {
+                    0.5 - to_land[i]
+                }
+            })
             .collect();
         let signed = blur(&blur(&signed, 1), 1);
 
@@ -162,7 +168,12 @@ impl RenderLand {
     pub fn to_image(&self) -> Image {
         let mut data = Vec::with_capacity(FIELD_SIZE * FIELD_SIZE * 8);
         for i in 0..FIELD_SIZE * FIELD_SIZE {
-            for v in [self.height[i], self.gradient[i].x, self.gradient[i].y, self.shore[i]] {
+            for v in [
+                self.height[i],
+                self.gradient[i].x,
+                self.gradient[i].y,
+                self.shore[i],
+            ] {
                 data.extend_from_slice(&f16::from_f32(v).to_le_bytes());
             }
         }
@@ -268,7 +279,9 @@ fn periodic_noise(cell: Vec2, period: u32, seed: u32) -> f32 {
     let at = |dx: i32, dz: i32| -> f32 {
         let x = (fx as i32 + dx).rem_euclid(period as i32) as u32;
         let z = (fz as i32 + dz).rem_euclid(period as i32) as u32;
-        let mut h = x.wrapping_mul(0x9E37_79B1) ^ z.wrapping_mul(0x85EB_CA77) ^ seed.wrapping_mul(0xC2B2_AE3D);
+        let mut h = x.wrapping_mul(0x9E37_79B1)
+            ^ z.wrapping_mul(0x85EB_CA77)
+            ^ seed.wrapping_mul(0xC2B2_AE3D);
         h ^= h >> 15;
         h = h.wrapping_mul(0x2C1B_3C6D);
         h ^= h >> 12;
@@ -325,7 +338,10 @@ fn distance_transform(mask: &[bool], target: bool) -> Vec<f32> {
     const BIG: f32 = 1e9;
     const DIAG: f32 = std::f32::consts::SQRT_2;
     let n = FIELD_SIZE;
-    let mut d: Vec<f32> = mask.iter().map(|&m| if m == target { 0.0 } else { BIG }).collect();
+    let mut d: Vec<f32> = mask
+        .iter()
+        .map(|&m| if m == target { 0.0 } else { BIG })
+        .collect();
     let idx = |x: usize, z: usize| (z % n) * n + (x % n);
     // Two rounds so that distances propagate across the wrap seam.
     for _ in 0..2 {

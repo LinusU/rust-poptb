@@ -43,7 +43,11 @@ impl GameDir {
             }
         }
         let dir = Self { root, index };
-        for required in ["data/pal0-0.dat", "levels/levl2001.dat", "objects/objs0-0.dat"] {
+        for required in [
+            "data/pal0-0.dat",
+            "levels/levl2001.dat",
+            "objects/objs0-0.dat",
+        ] {
             if !dir.exists(required) {
                 return Err(Error::Missing(format!(
                     "{required} (is {} a Populous: The Beginning installation?)",

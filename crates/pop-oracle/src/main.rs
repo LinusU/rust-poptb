@@ -8,10 +8,9 @@
 //! ```
 //!
 //! `record` writes one JSON object per line: a header, then the state before
-//! each turn (turn number, random seed, the tribes' records, every thing in
-//! use). `check` compares
-//! the things of turn 0 with what our level loader reads; without `--level`
-//! it goes through every level.
+//! each turn (turn number, random seed, the tribes' records, the orders in use,
+//! every thing in use). `check` compares the things of turn 0 with what our
+//! level loader reads; without `--level` it goes through every level.
 //!
 //! `--commands` names a file of orders to give, one JSON object per line:
 //! `{"turn": 40, "player": 0, "type": 110, "a": 130, "b": 3609661696}` puts
@@ -80,10 +79,15 @@ struct Command {
 
 fn read_commands(path: &Path) -> AnyResult<Vec<Command>> {
     let mut commands = Vec::new();
-    for line in std::fs::read_to_string(path)?.lines().filter(|line| !line.trim().is_empty()) {
+    for line in std::fs::read_to_string(path)?
+        .lines()
+        .filter(|line| !line.trim().is_empty())
+    {
         let value: Value = serde_json::from_str(line)?;
         let field = |name: &str| -> AnyResult<u32> {
-            let number = value[name].as_u64().ok_or_else(|| format!("command without {name}: {line}"))?;
+            let number = value[name]
+                .as_u64()
+                .ok_or_else(|| format!("command without {name}: {line}"))?;
             Ok(u32::try_from(number)?)
         };
         commands.push(Command {
@@ -102,7 +106,9 @@ fn main() -> AnyResult<()> {
     let command = args.next().unwrap_or_default();
     let mut options = Options {
         game: "gamedata".into(),
-        drydock: std::env::var_os("DRYDOCK").unwrap_or_else(|| "drydock".into()).into(),
+        drydock: std::env::var_os("DRYDOCK")
+            .unwrap_or_else(|| "drydock".into())
+            .into(),
         cache: "target/oracle".into(),
         level: None,
         dat: None,
@@ -131,7 +137,9 @@ fn main() -> AnyResult<()> {
         "record" => record(&game, &options),
         "check" => check(&game, &options),
         _ => {
-            eprintln!("usage: pop-oracle record (--level N | --dat FILE --hdr FILE) [--turns T] [--out FILE]");
+            eprintln!(
+                "usage: pop-oracle record (--level N | --dat FILE --hdr FILE) [--turns T] [--out FILE]"
+            );
             eprintln!("       pop-oracle check [--level N]");
             std::process::exit(2);
         }
@@ -182,7 +190,10 @@ impl Session {
             for step in steps.as_array().into_iter().flatten() {
                 drydock.step(step.clone())?;
             }
-            drydock.call("checkpoint.save", json!({"path": checkpoint, "label": "level select"}))?;
+            drydock.call(
+                "checkpoint.save",
+                json!({"path": checkpoint, "label": "level select"}),
+            )?;
         }
 
         open(&mut drydock, maps)?;
@@ -205,7 +216,8 @@ impl Session {
     fn next_turn(&mut self, commands: &[&Command]) -> AnyResult<()> {
         let mut pending = !commands.is_empty();
         if pending {
-            self.drydock.call("breakpoint.add", json!({"addr": layout::AFTER_EXCHANGE}))?;
+            self.drydock
+                .call("breakpoint.add", json!({"addr": layout::AFTER_EXCHANGE}))?;
         }
         loop {
             self.drydock.step_instruction()?;
@@ -222,7 +234,8 @@ impl Session {
                             self.drydock.write(packet + 4, &body)?;
                         }
                         pending = false;
-                        self.drydock.call("breakpoint.remove", json!({"addr": layout::AFTER_EXCHANGE}))?;
+                        self.drydock
+                            .call("breakpoint.remove", json!({"addr": layout::AFTER_EXCHANGE}))?;
                     }
                     continue;
                 }
@@ -242,17 +255,27 @@ impl Session {
     }
 
     fn tribes(&mut self) -> AnyResult<Vec<u8>> {
-        self.drydock.read(layout::TRIBES, layout::TRIBE_SIZE * layout::TRIBE_COUNT)
+        self.drydock
+            .read(layout::TRIBES, layout::TRIBE_SIZE * layout::TRIBE_COUNT)
+    }
+
+    fn orders(&mut self) -> AnyResult<Vec<u8>> {
+        self.drydock
+            .read(layout::ORDERS, layout::ORDER_SIZE * layout::ORDER_SLOTS)
     }
 
     fn things(&mut self) -> AnyResult<Vec<u8>> {
-        self.drydock.read(layout::THINGS, layout::THING_SIZE * layout::THING_SLOTS)
+        self.drydock
+            .read(layout::THINGS, layout::THING_SIZE * layout::THING_SLOTS)
     }
 }
 
 /// A mount that puts `host` where the original looks for a file of level 1.
 fn level_1_map(extension: &str, host: &Path) -> AnyResult<String> {
-    Ok(format!("C:\\GAME\\levels\\levl2001.{extension}={}", host.canonicalize()?.display()))
+    Ok(format!(
+        "C:\\GAME\\levels\\levl2001.{extension}={}",
+        host.canonicalize()?.display()
+    ))
 }
 
 /// Mounts that put `level`'s files where the original looks for level 1.
@@ -273,9 +296,10 @@ fn level_maps(game: &GameDir, level: u16) -> AnyResult<Vec<String>> {
 fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
     let (maps, level) = match (options.level, &options.dat, &options.hdr) {
         (Some(level), None, None) => (level_maps(game, level)?, json!(level)),
-        (None, Some(dat), Some(hdr)) => {
-            (vec![level_1_map("dat", dat)?, level_1_map("hdr", hdr)?], json!(dat.display().to_string()))
-        }
+        (None, Some(dat), Some(hdr)) => (
+            vec![level_1_map("dat", dat)?, level_1_map("hdr", hdr)?],
+            json!(dat.display().to_string()),
+        ),
         _ => return Err("record needs either --level or both --dat and --hdr".into()),
     };
     let mut out: Box<dyn Write> = match &options.out {
@@ -305,11 +329,24 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
             })
             .collect();
         let tribes = session.tribes()?;
-        let tribes: Vec<String> = tribes.chunks_exact(layout::TRIBE_SIZE).map(encode_hex).collect();
+        let tribes: Vec<String> = tribes
+            .chunks_exact(layout::TRIBE_SIZE)
+            .map(encode_hex)
+            .collect();
+        let orders = session.orders()?;
+        let orders: Vec<Value> = orders
+            .chunks_exact(layout::ORDER_SIZE)
+            .enumerate()
+            .filter(|(_, raw)| raw.iter().any(|&byte| byte != 0))
+            .map(|(slot, raw)| json!({"slot": slot, "raw": encode_hex(raw)}))
+            .collect();
         writeln!(
             out,
             "{}",
-            json!({"turn": session.turn, "seed": session.seed()?, "tribes": tribes, "things": things})
+            json!({
+                "turn": session.turn, "seed": session.seed()?, "tribes": tribes, "orders": orders,
+                "things": things,
+            })
         )?;
         let now: Vec<&Command> = commands.iter().filter(|c| c.turn == session.turn).collect();
         session.next_turn(&now)?;
@@ -340,7 +377,10 @@ fn check_level(game: &GameDir, options: &Options, number: u16) -> AnyResult<()> 
     let mut original_count = 0;
     for thing in Thing::in_table(&table) {
         let (x, z, _) = thing.position();
-        original.entry((thing.kind(), thing.model(), thing.owner(), x, z)).or_default().push(thing.slot);
+        original
+            .entry((thing.kind(), thing.model(), thing.owner(), x, z))
+            .or_default()
+            .push(thing.slot);
         original_count += 1;
     }
 
@@ -354,7 +394,13 @@ fn check_level(game: &GameDir, options: &Options, number: u16) -> AnyResult<()> 
             moved += 1;
             continue;
         }
-        let key = (u8::from(thing.kind), thing.model, thing.owner, thing.pos_x, thing.pos_z);
+        let key = (
+            u8::from(thing.kind),
+            thing.model,
+            thing.owner,
+            thing.pos_x,
+            thing.pos_z,
+        );
         if original.get_mut(&key).and_then(Vec::pop).is_none() {
             unmatched.push(thing);
         }

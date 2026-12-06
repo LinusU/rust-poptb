@@ -84,7 +84,8 @@ impl LandStyle {
 
     /// RGB the original renderer would draw, see [`Self::palette_index`].
     pub fn color(&self, altitude_row: usize, brightness: u8) -> [u8; 3] {
-        self.palette.rgb(self.palette_index(altitude_row, brightness))
+        self.palette
+            .rgb(self.palette_index(altitude_row, brightness))
     }
 
     /// The sky image as RGB, `SKY_SIZE` square. Its pixels count into a
@@ -92,8 +93,17 @@ impl LandStyle {
     pub fn sky_rgb(&self) -> Option<Vec<[u8; 3]>> {
         let sky = self.sky.as_ref()?;
         let pixels = &sky[..SKY_SIZE * SKY_SIZE];
-        let offset = if pixels.iter().all(|&p| p < 16) { SKY_PALETTE_BASE } else { 0 };
-        Some(pixels.iter().map(|&p| self.palette.rgb(p.saturating_add(offset))).collect())
+        let offset = if pixels.iter().all(|&p| p < 16) {
+            SKY_PALETTE_BASE
+        } else {
+            0
+        };
+        Some(
+            pixels
+                .iter()
+                .map(|&p| self.palette.rgb(p.saturating_add(offset)))
+                .collect(),
+        )
     }
 
     /// The raw `cliff0` table: 64 rows of 128 palette indices.
@@ -103,7 +113,11 @@ impl LandStyle {
 
     /// Table row for a ground height as stored in a level.
     pub fn altitude_row(height: u16, is_water: bool) -> usize {
-        let bias = if is_water { WATER_ALTITUDE_BIAS } else { LAND_ALTITUDE_BIAS };
+        let bias = if is_water {
+            WATER_ALTITUDE_BIAS
+        } else {
+            LAND_ALTITUDE_BIAS
+        };
         (height.saturating_add(bias)).min(MAX_ALTITUDE_ROW) as usize
     }
 }

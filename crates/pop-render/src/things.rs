@@ -92,10 +92,10 @@ pub fn spawn_things(
             continue;
         };
         let index = if large { to_large_bank(index) } else { index };
-        let mesh = cache
-            .0
-            .entry(index)
-            .or_insert_with(|| bank.get(index).map(|model| meshes.add(model_mesh(model, palette))));
+        let mesh = cache.0.entry(index).or_insert_with(|| {
+            bank.get(index)
+                .map(|model| meshes.add(model_mesh(model, palette)))
+        });
         let Some(mesh) = mesh else {
             continue;
         };

@@ -1,8 +1,8 @@
 //! Populous: The Beginning map viewer.
 
 mod camera;
-mod hud;
 mod cli;
+mod hud;
 
 use std::path::PathBuf;
 
@@ -24,15 +24,18 @@ fn main() {
         }
     };
 
-    let game = match pop_assets::install::locate(&args.game, &pop_assets::install::default_cache_dir()) {
-        Ok(game) => game,
-        Err(e) => {
-            eprintln!("Could not find the game files: {e}\n\n{}", cli::USAGE);
-            std::process::exit(1);
-        }
-    };
+    let game =
+        match pop_assets::install::locate(&args.game, &pop_assets::install::default_cache_dir()) {
+            Ok(game) => game,
+            Err(e) => {
+                eprintln!("Could not find the game files: {e}\n\n{}", cli::USAGE);
+                std::process::exit(1);
+            }
+        };
     let levels = Level::available(&game);
-    let number = args.level.unwrap_or_else(|| levels.first().copied().unwrap_or(1));
+    let number = args
+        .level
+        .unwrap_or_else(|| levels.first().copied().unwrap_or(1));
     let level = match Level::load(&game, number) {
         Ok(level) => level,
         Err(e) => {
@@ -47,7 +50,8 @@ fn main() {
             .set(WindowPlugin {
                 primary_window: Some(Window {
                     title: "Populous: The Beginning".into(),
-                    resolution: WindowResolution::new(args.width, args.height).with_scale_factor_override(1.0),
+                    resolution: WindowResolution::new(args.width, args.height)
+                        .with_scale_factor_override(1.0),
                     present_mode: PresentMode::AutoVsync,
                     ..default()
                 }),
@@ -58,13 +62,18 @@ fn main() {
                 ..default()
             }),
     )
-    .add_plugins(PopRenderPlugin { assets_dir: assets_dir() })
+    .add_plugins(PopRenderPlugin {
+        assets_dir: assets_dir(),
+    })
     .add_plugins(camera::CameraPlugin)
     .add_plugins(hud::HudPlugin)
     .insert_resource(hud::HudVisible(args.screenshot.is_none()))
     .insert_resource(GameFiles(game))
     .insert_resource(GameWorld(World::from_level(&level)))
-    .insert_resource(LevelList { levels, current: number })
+    .insert_resource(LevelList {
+        levels,
+        current: number,
+    })
     .insert_resource(camera::OrbitCamera::from_args(&args))
     .add_systems(Update, switch_level);
 

@@ -73,8 +73,16 @@ impl Figure {
         let mut all = vec![Figure::Wild];
         for tribe in 0..4 {
             all.push(Figure::Shaman { tribe });
-            all.push(Figure::Follower { tribe, outfit: None });
-            for outfit in [Outfit::Warrior, Outfit::Preacher, Outfit::Spy, Outfit::Firewarrior] {
+            all.push(Figure::Follower {
+                tribe,
+                outfit: None,
+            });
+            for outfit in [
+                Outfit::Warrior,
+                Outfit::Preacher,
+                Outfit::Spy,
+                Outfit::Firewarrior,
+            ] {
                 all.push(Figure::Follower {
                     tribe,
                     outfit: Some(outfit),
@@ -134,7 +142,15 @@ impl SpriteAtlas {
                     continue;
                 };
                 for frame in sequence {
-                    if let Some(cell) = compose(frame, tribe, outfit, &bank, palette, &mut decoded, &mut packer) {
+                    if let Some(cell) = compose(
+                        frame,
+                        tribe,
+                        outfit,
+                        &bank,
+                        palette,
+                        &mut decoded,
+                        &mut packer,
+                    ) {
                         cells.push(cell);
                     }
                 }
@@ -186,7 +202,9 @@ fn compose(
     let layers: Vec<_> = frame.layers(tribe, outfit).collect();
     let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
     for element in &layers {
-        let image = decoded.entry(element.sprite).or_insert_with(|| bank.decode(element.sprite));
+        let image = decoded
+            .entry(element.sprite)
+            .or_insert_with(|| bank.decode(element.sprite));
         let Some(image) = image else { continue };
         x0 = x0.min(element.x as i32);
         y0 = y0.min(element.y as i32);
@@ -204,8 +222,16 @@ fn compose(
         };
         for y in 0..image.height {
             for x in 0..image.width {
-                let sx = if element.flip_x { image.width - 1 - x } else { x };
-                let sy = if element.flip_y { image.height - 1 - y } else { y };
+                let sx = if element.flip_x {
+                    image.width - 1 - x
+                } else {
+                    x
+                };
+                let sy = if element.flip_y {
+                    image.height - 1 - y
+                } else {
+                    y
+                };
                 if !image.mask[sy * image.width + sx] {
                     continue;
                 }
@@ -266,7 +292,11 @@ impl Packer {
 #[derive(Component)]
 pub struct SpriteBatch;
 
-pub fn spawn_sprite_batch(commands: &mut Commands, meshes: &mut Assets<Mesh>, atlas: &SpriteAtlas) -> Entity {
+pub fn spawn_sprite_batch(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    atlas: &SpriteAtlas,
+) -> Entity {
     let mesh = Mesh::new(
         PrimitiveTopology::TriangleList,
         RenderAssetUsages::RENDER_WORLD | RenderAssetUsages::MAIN_WORLD,

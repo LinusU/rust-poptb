@@ -16,7 +16,9 @@ use pop_assets::level::Level;
 
 pub use land::Land;
 pub use random::Random;
-pub use thing::{BuildingKind, PersonKind, SceneryKind, Thing, ThingClass, ThingId, Tribe, VehicleKind};
+pub use thing::{
+    BuildingKind, PersonKind, SceneryKind, Thing, ThingClass, ThingId, Tribe, VehicleKind,
+};
 
 /// Cells along one side of the world.
 pub const MAP_SIZE: usize = 128;
@@ -48,7 +50,10 @@ impl WorldPos {
     }
 
     pub fn cell(self) -> (usize, usize) {
-        ((self.x as u32 / CELL_UNITS) as usize, (self.z as u32 / CELL_UNITS) as usize)
+        (
+            (self.x as u32 / CELL_UNITS) as usize,
+            (self.z as u32 / CELL_UNITS) as usize,
+        )
     }
 
     /// Shortest signed offset from `self` to `other` around the torus.
@@ -151,9 +156,12 @@ impl World {
     /// first building, else the middle of the map.
     pub fn default_focus(&self) -> WorldPos {
         let shaman = self.things().find(|t| {
-            t.tribe == Some(Tribe::Blue) && matches!(t.class, ThingClass::Person(PersonKind::Shaman))
+            t.tribe == Some(Tribe::Blue)
+                && matches!(t.class, ThingClass::Person(PersonKind::Shaman))
         });
-        let building = self.things().find(|t| matches!(t.class, ThingClass::Building(_)));
+        let building = self
+            .things()
+            .find(|t| matches!(t.class, ThingClass::Building(_)));
         shaman
             .or(building)
             .map(|t| t.pos)

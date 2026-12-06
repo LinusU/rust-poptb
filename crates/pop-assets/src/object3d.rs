@@ -83,7 +83,10 @@ impl ModelBank {
                 || face_end - 1 > face_count
                 || point_end - 1 > point_count
             {
-                return Err(format_err("object bank", format!("model {index} out of range")));
+                return Err(format_err(
+                    "object bank",
+                    format!("model {index} out of range"),
+                ));
             }
 
             let points: Vec<[i16; 3]> = (point_start - 1..point_end - 1)

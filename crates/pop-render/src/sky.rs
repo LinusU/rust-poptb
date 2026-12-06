@@ -5,7 +5,9 @@ use bevy::camera::visibility::NoFrustumCulling;
 use bevy::image::{ImageAddressMode, ImageFilterMode, ImageSampler, ImageSamplerDescriptor};
 use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::prelude::*;
-use bevy::render::render_resource::{AsBindGroup, Extent3d, ShaderType, TextureDimension, TextureFormat};
+use bevy::render::render_resource::{
+    AsBindGroup, Extent3d, ShaderType, TextureDimension, TextureFormat,
+};
 use bevy::shader::ShaderRef;
 use pop_assets::land_style::{LandStyle, SKY_SIZE};
 
@@ -71,7 +73,12 @@ fn cloud_image(style: &LandStyle, haze: Vec3) -> Image {
     }
     let mut data = Vec::with_capacity(n * n * 4);
     for p in pixels {
-        data.extend_from_slice(&[linear_to_srgb8(p.x), linear_to_srgb8(p.y), linear_to_srgb8(p.z), 255]);
+        data.extend_from_slice(&[
+            linear_to_srgb8(p.x),
+            linear_to_srgb8(p.y),
+            linear_to_srgb8(p.z),
+            255,
+        ]);
     }
     let mut image = Image::new(
         Extent3d {

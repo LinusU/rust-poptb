@@ -210,9 +210,12 @@ impl Thing {
     /// kind stores one.
     pub fn angle(&self) -> Option<i32> {
         match self.kind {
-            ThingKind::Building => {
-                Some(i32::from_le_bytes([self.extra[0], self.extra[1], self.extra[2], self.extra[3]]))
-            }
+            ThingKind::Building => Some(i32::from_le_bytes([
+                self.extra[0],
+                self.extra[1],
+                self.extra[2],
+                self.extra[3],
+            ])),
             ThingKind::Scenery => Some(i16::from_le_bytes([self.extra[3], self.extra[4]]) as i32),
             _ => None,
         }
@@ -234,7 +237,8 @@ impl Level {
             .filter_map(|name| {
                 let num = name.strip_prefix("levl2")?.strip_suffix(".dat")?;
                 let num: u16 = num.parse().ok()?;
-                game.exists(&format!("levels/levl2{num:03}.hdr")).then_some(num)
+                game.exists(&format!("levels/levl2{num:03}.hdr"))
+                    .then_some(num)
             })
             .collect();
         out.sort_unstable();
@@ -261,7 +265,11 @@ impl Level {
             w.extend(tribe.start_z.to_le_bytes());
             w.extend(tribe.rest);
         }
-        w.extend([self.sunlight.shade_start, self.sunlight.shade_range, self.sunlight.inclination]);
+        w.extend([
+            self.sunlight.shade_start,
+            self.sunlight.shade_range,
+            self.sunlight.inclination,
+        ]);
         let things_at = w.len();
         w.resize(DAT_SIZE, 0);
         for thing in &self.things {
@@ -357,7 +365,9 @@ fn parse_header(number: u16, hdr: &[u8]) -> Result<LevelHeader> {
     let header_flags = r.u8();
     let name_bytes = r.bytes(32);
     let name_len = name_bytes.iter().position(|&b| b == 0).unwrap_or(32);
-    let name = String::from_utf8_lossy(&name_bytes[..name_len]).trim().to_string();
+    let name = String::from_utf8_lossy(&name_bytes[..name_len])
+        .trim()
+        .to_string();
     let num_players = r.u8();
     let computer_player_index = [r.u8(), r.u8(), r.u8()];
     let default_allies = [r.u8(), r.u8(), r.u8(), r.u8()];

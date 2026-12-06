@@ -39,8 +39,9 @@ pub enum Layer {
 }
 
 pub const LAYER_COUNT: usize = 8;
-pub const LAYER_NAMES: [&str; LAYER_COUNT] =
-    ["grass", "sand", "dirt", "rock", "snow", "gravel", "ash", "moss"];
+pub const LAYER_NAMES: [&str; LAYER_COUNT] = [
+    "grass", "sand", "dirt", "rock", "snow", "gravel", "ash", "moss",
+];
 
 /// Everything the renderer needs to know about a style.
 #[derive(Resource, Debug, Clone)]
@@ -134,7 +135,8 @@ impl StyleTables {
             ]);
             for l in 0..LAYER_COUNT {
                 let row = 1 + l / 4;
-                data[(row * RAMP_SIZE + i) * 4 + l % 4] = (self.weights[i][l] * 255.0).round() as u8;
+                data[(row * RAMP_SIZE + i) * 4 + l % 4] =
+                    (self.weights[i][l] * 255.0).round() as u8;
             }
         }
         let mut image = Image::new(
@@ -188,7 +190,8 @@ fn classify(c: Vec3) -> [f32; LAYER_COUNT] {
     // Yellows and oranges: light ones sand, dark ones earth.
     let warm = band(35.0, 40.0) * colourful * (1.0 - olive);
     w[Layer::Sand as usize] = warm * smooth(0.12, 0.35, luma);
-    w[Layer::Dirt as usize] = warm * (1.0 - smooth(0.12, 0.35, luma)) + band(15.0, 25.0) * colourful * 0.6;
+    w[Layer::Dirt as usize] =
+        warm * (1.0 - smooth(0.12, 0.35, luma)) + band(15.0, 25.0) * colourful * 0.6;
     // Greys by brightness: snow, rock, ash.
     w[Layer::Snow as usize] = grey * smooth(0.45, 0.8, value) + smooth(0.75, 0.95, luma);
     w[Layer::Rock as usize] = grey * (1.0 - smooth(0.45, 0.8, value)) * smooth(0.03, 0.15, value);
@@ -233,13 +236,21 @@ fn hue_degrees(c: Vec3) -> f32 {
 pub fn srgb_to_linear(c: [u8; 3]) -> Vec3 {
     let f = |v: u8| {
         let v = v as f32 / 255.0;
-        if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
     };
     Vec3::new(f(c[0]), f(c[1]), f(c[2]))
 }
 
 pub fn linear_to_srgb8(v: f32) -> u8 {
     let v = v.clamp(0.0, 1.0);
-    let s = if v <= 0.0031308 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 };
+    let s = if v <= 0.0031308 {
+        v * 12.92
+    } else {
+        1.055 * v.powf(1.0 / 2.4) - 0.055
+    };
     (s * 255.0).round() as u8
 }

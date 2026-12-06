@@ -4,12 +4,12 @@
 //! `pop_render::globe`). Moving means changing the [`ViewFocus`]; the camera
 //! itself only orbits the top of the planet.
 
+use bevy::camera::{Exposure, Hdr};
 use bevy::core_pipeline::tonemapping::Tonemapping;
 use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll};
 use bevy::light::{CascadeShadowConfigBuilder, GlobalAmbientLight};
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
-use bevy::camera::{Exposure, Hdr};
 use pop_render::ViewFocus;
 use pop_render::land_field::RenderLand;
 use pop_render::style::StyleTables;
@@ -47,8 +47,14 @@ pub struct CameraPlugin;
 impl Plugin for CameraPlugin {
     fn build(&self, app: &mut App) {
         app.add_systems(Startup, spawn_camera)
-            .add_systems(Update, (apply_initial_focus, control_camera, place_camera).chain())
-            .add_systems(Update, apply_atmosphere.run_if(resource_exists_and_changed::<StyleTables>));
+            .add_systems(
+                Update,
+                (apply_initial_focus, control_camera, place_camera).chain(),
+            )
+            .add_systems(
+                Update,
+                apply_atmosphere.run_if(resource_exists_and_changed::<StyleTables>),
+            );
     }
 }
 
@@ -64,7 +70,10 @@ fn spawn_camera(mut commands: Commands) {
         Bloom::NATURAL,
         Msaa::Sample4,
         DistanceFog {
-            falloff: FogFalloff::Linear { start: 30.0, end: 110.0 },
+            falloff: FogFalloff::Linear {
+                start: 30.0,
+                end: 110.0,
+            },
             ..default()
         },
         Projection::Perspective(PerspectiveProjection {
@@ -99,7 +108,11 @@ fn spawn_camera(mut commands: Commands) {
     commands.insert_resource(ClearColor(Color::srgb(0.02, 0.03, 0.06)));
 }
 
-fn apply_initial_focus(mut orbit: ResMut<OrbitCamera>, mut focus: ResMut<ViewFocus>, land: Option<Res<RenderLand>>) {
+fn apply_initial_focus(
+    mut orbit: ResMut<OrbitCamera>,
+    mut focus: ResMut<ViewFocus>,
+    land: Option<Res<RenderLand>>,
+) {
     if land.is_none() {
         return;
     }
@@ -169,7 +182,9 @@ fn place_camera(
     mut orbit: ResMut<OrbitCamera>,
     mut camera: Single<&mut Transform, With<Camera3d>>,
 ) {
-    let target_ground = land.map(|l| l.height_at(focus.wrapped()).max(0.0)).unwrap_or(0.0);
+    let target_ground = land
+        .map(|l| l.height_at(focus.wrapped()).max(0.0))
+        .unwrap_or(0.0);
     let blend = 1.0 - (-6.0 * time.delta_secs()).exp();
     orbit.ground += (target_ground - orbit.ground) * blend;
 

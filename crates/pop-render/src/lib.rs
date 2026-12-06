@@ -30,10 +30,10 @@ use pop_world::World;
 pub use globe::ViewFocus;
 use grass::GrassMaterial;
 use land_field::RenderLand;
-use style::StyleTables;
-use terrain::TerrainMaterial;
 use sky::SkyMaterial;
 use sprites::SpriteAtlas;
+use style::StyleTables;
+use terrain::TerrainMaterial;
 use terrain_layers::TerrainLayers;
 use things::ModelMeshes;
 use water::WaterMaterial;
@@ -68,34 +68,38 @@ impl Plugin for PopRenderPlugin {
             TerrainLayers::load(&self.assets_dir, &mut images)
                 .unwrap_or_else(|e| panic!("cannot load terrain textures: {e}"))
         };
-        let shared = SharedShaders(vec![app.world().resource::<AssetServer>().load("shaders/common.wesl")]);
+        let shared = SharedShaders(vec![
+            app.world()
+                .resource::<AssetServer>()
+                .load("shaders/common.wesl"),
+        ]);
         app.add_plugins((
             MaterialPlugin::<TerrainMaterial>::default(),
             MaterialPlugin::<WaterMaterial>::default(),
             MaterialPlugin::<SkyMaterial>::default(),
             MaterialPlugin::<GrassMaterial>::default(),
         ))
-            .insert_resource(layers)
-            .insert_resource(shared)
-            .init_resource::<ViewFocus>()
-            .add_systems(Update, setup_level.run_if(level_changed))
-            // Everything that follows the camera or the world runs late, in
-            // one place, so that all of it sees the same state each frame.
-            .add_systems(
-                PostUpdate,
-                (
-                    refresh_land,
-                    terrain::update_terrain_params,
-                    water::update_water_params,
-                    sky::update_sky_params,
-                    grass::update_grass_params,
-                    things::place_things,
-                    sprites::update_sprites,
-                )
-                    .chain()
-                    .run_if(resource_exists::<RenderLand>)
-                    .before(TransformSystems::Propagate),
-            );
+        .insert_resource(layers)
+        .insert_resource(shared)
+        .init_resource::<ViewFocus>()
+        .add_systems(Update, setup_level.run_if(level_changed))
+        // Everything that follows the camera or the world runs late, in
+        // one place, so that all of it sees the same state each frame.
+        .add_systems(
+            PostUpdate,
+            (
+                refresh_land,
+                terrain::update_terrain_params,
+                water::update_water_params,
+                sky::update_sky_params,
+                grass::update_grass_params,
+                things::place_things,
+                sprites::update_sprites,
+            )
+                .chain()
+                .run_if(resource_exists::<RenderLand>)
+                .before(TransformSystems::Propagate),
+        );
     }
 }
 
@@ -143,15 +147,41 @@ fn setup_level(
     let land = RenderLand::new(&world.land, &mut images);
     let ramp = images.add(tables.to_image());
 
-    let grass = grass::spawn_grass(&mut commands, &mut meshes, &mut grass_materials, &land, ramp.clone());
+    let grass = grass::spawn_grass(
+        &mut commands,
+        &mut meshes,
+        &mut grass_materials,
+        &land,
+        ramp.clone(),
+    );
     commands.entity(grass).insert(LevelScoped);
-    let terrain =
-        terrain::spawn_terrain(&mut commands, &mut meshes, &mut terrain_materials, &land, ramp, &tables, &layers);
+    let terrain = terrain::spawn_terrain(
+        &mut commands,
+        &mut meshes,
+        &mut terrain_materials,
+        &land,
+        ramp,
+        &tables,
+        &layers,
+    );
     commands.entity(terrain).insert(LevelScoped);
-    let water = water::spawn_water(&mut commands, &mut meshes, &mut water_materials, &land, &tables);
+    let water = water::spawn_water(
+        &mut commands,
+        &mut meshes,
+        &mut water_materials,
+        &land,
+        &tables,
+    );
     commands.entity(water).insert(LevelScoped);
 
-    let dome = sky::spawn_sky(&mut commands, &mut meshes, &mut sky_materials, &mut images, &style, &tables);
+    let dome = sky::spawn_sky(
+        &mut commands,
+        &mut meshes,
+        &mut sky_materials,
+        &mut images,
+        &style,
+        &tables,
+    );
     commands.entity(dome).insert(LevelScoped);
 
     // Things: models from the level's object bank, people as sprites.
@@ -162,7 +192,9 @@ fn setup_level(
     ) {
         (Ok(bank), Ok(textures)) => {
             let material = materials.add(StandardMaterial {
-                base_color_texture: Some(images.add(models::object_atlas(&textures, &style.palette))),
+                base_color_texture: Some(
+                    images.add(models::object_atlas(&textures, &style.palette)),
+                ),
                 alpha_mode: AlphaMode::Mask(0.5),
                 perceptual_roughness: 0.85,
                 reflectance: 0.25,
@@ -216,7 +248,11 @@ fn object_bank_file(files: &GameDir, bank: u8) -> u8 {
 }
 
 /// Rebuilds the render field when the simulation has changed the land.
-fn refresh_land(world: Res<GameWorld>, mut land: ResMut<RenderLand>, mut images: ResMut<Assets<Image>>) {
+fn refresh_land(
+    world: Res<GameWorld>,
+    mut land: ResMut<RenderLand>,
+    mut images: ResMut<Assets<Image>>,
+) {
     if land.revision == world.0.land.revision() {
         return;
     }

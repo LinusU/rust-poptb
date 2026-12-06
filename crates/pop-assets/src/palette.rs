@@ -11,7 +11,10 @@ pub struct Palette {
 impl Palette {
     pub fn parse(data: &[u8]) -> Result<Self> {
         if data.len() < 1024 {
-            return Err(format_err("palette", format!("{} bytes, expected 1024", data.len())));
+            return Err(format_err(
+                "palette",
+                format!("{} bytes, expected 1024", data.len()),
+            ));
         }
         let mut colors = [[0u8; 3]; 256];
         for (i, c) in colors.iter_mut().enumerate() {

@@ -32,14 +32,54 @@ struct Material {
 }
 
 const MATERIALS: &[Material] = &[
-    Material { name: "grass", roughness: 0.85, bump: 2.2, height_from_luma: 1.0 },
-    Material { name: "sand", roughness: 0.92, bump: 1.4, height_from_luma: 1.0 },
-    Material { name: "dirt", roughness: 0.93, bump: 2.4, height_from_luma: 1.0 },
-    Material { name: "rock", roughness: 0.82, bump: 3.2, height_from_luma: 1.0 },
-    Material { name: "snow", roughness: 0.6, bump: 1.6, height_from_luma: 1.0 },
-    Material { name: "gravel", roughness: 0.8, bump: 3.0, height_from_luma: 1.0 },
-    Material { name: "ash", roughness: 0.78, bump: 3.0, height_from_luma: 1.0 },
-    Material { name: "moss", roughness: 0.88, bump: 2.6, height_from_luma: 1.0 },
+    Material {
+        name: "grass",
+        roughness: 0.85,
+        bump: 2.2,
+        height_from_luma: 1.0,
+    },
+    Material {
+        name: "sand",
+        roughness: 0.92,
+        bump: 1.4,
+        height_from_luma: 1.0,
+    },
+    Material {
+        name: "dirt",
+        roughness: 0.93,
+        bump: 2.4,
+        height_from_luma: 1.0,
+    },
+    Material {
+        name: "rock",
+        roughness: 0.82,
+        bump: 3.2,
+        height_from_luma: 1.0,
+    },
+    Material {
+        name: "snow",
+        roughness: 0.6,
+        bump: 1.6,
+        height_from_luma: 1.0,
+    },
+    Material {
+        name: "gravel",
+        roughness: 0.8,
+        bump: 3.0,
+        height_from_luma: 1.0,
+    },
+    Material {
+        name: "ash",
+        roughness: 0.78,
+        bump: 3.0,
+        height_from_luma: 1.0,
+    },
+    Material {
+        name: "moss",
+        roughness: 0.88,
+        bump: 2.6,
+        height_from_luma: 1.0,
+    },
 ];
 
 type Field = Vec<f32>;
@@ -54,18 +94,27 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     std::fs::create_dir_all(out)?;
     for material in MATERIALS {
         let path = src.join(format!("{}.png", material.name));
-        let image = image::open(&path)?.resize_exact(SIZE as u32, SIZE as u32, FilterType::Lanczos3).to_rgb8();
+        let image = image::open(&path)?
+            .resize_exact(SIZE as u32, SIZE as u32, FilterType::Lanczos3)
+            .to_rgb8();
         bake(material, &image, out)?;
         println!("baked {}", material.name);
     }
     Ok(())
 }
 
-fn bake(material: &Material, image: &RgbImage, out: &Path) -> Result<(), Box<dyn std::error::Error>> {
+fn bake(
+    material: &Material,
+    image: &RgbImage,
+    out: &Path,
+) -> Result<(), Box<dyn std::error::Error>> {
     let n = SIZE;
     // Work in linear light.
     let mut rgb: [Field; 3] = std::array::from_fn(|c| {
-        image.pixels().map(|p| srgb_to_linear(p.0[c] as f32 / 255.0)).collect()
+        image
+            .pixels()
+            .map(|p| srgb_to_linear(p.0[c] as f32 / 255.0))
+            .collect()
     });
 
     // 1. Flatten low frequency brightness drift: divide by a heavy blur.
@@ -87,7 +136,11 @@ fn bake(material: &Material, image: &RgbImage, out: &Path) -> Result<(), Box<dyn
     let luma = luminance(&rgb);
     let fine = wrap_blur(&luma, n, 1);
     let coarse = wrap_blur(&luma, n, 24);
-    let mut height: Field = fine.iter().zip(&coarse).map(|(f, c)| (f - c) * material.height_from_luma).collect();
+    let mut height: Field = fine
+        .iter()
+        .zip(&coarse)
+        .map(|(f, c)| (f - c) * material.height_from_luma)
+        .collect();
     normalize(&mut height);
 
     // 4. Normal map from the height gradient.
@@ -109,9 +162,14 @@ fn bake(material: &Material, image: &RgbImage, out: &Path) -> Result<(), Box<dyn
     for i in 0..n * n {
         let cavity = (surround[i] - height[i]).max(0.0);
         let ao = (1.0 - cavity * 2.5).clamp(0.35, 1.0);
-        let roughness = (material.roughness + cavity * 0.3 - (height[i] - 0.5) * 0.1).clamp(0.05, 1.0);
+        let roughness =
+            (material.roughness + cavity * 0.3 - (height[i] - 0.5) * 0.1).clamp(0.05, 1.0);
         let to8 = |v: f32| (v * 255.0).round() as u8;
-        orh.put_pixel((i % n) as u32, (i / n) as u32, Rgb([to8(ao), to8(roughness), to8(height[i])]));
+        orh.put_pixel(
+            (i % n) as u32,
+            (i / n) as u32,
+            Rgb([to8(ao), to8(roughness), to8(height[i])]),
+        );
     }
 
     let albedo: RgbImage = ImageBuffer::from_fn(n as u32, n as u32, |x, y| {
@@ -119,8 +177,16 @@ fn bake(material: &Material, image: &RgbImage, out: &Path) -> Result<(), Box<dyn
         Rgb([0, 1, 2].map(|c| (linear_to_srgb(rgb[c][i]) * 255.0).round() as u8))
     });
 
-    save_jpeg(&albedo, &out.join(format!("{}_albedo.jpg", material.name)), 92)?;
-    save_jpeg(&normal, &out.join(format!("{}_normal.jpg", material.name)), 95)?;
+    save_jpeg(
+        &albedo,
+        &out.join(format!("{}_albedo.jpg", material.name)),
+        92,
+    )?;
+    save_jpeg(
+        &normal,
+        &out.join(format!("{}_normal.jpg", material.name)),
+        95,
+    )?;
     save_jpeg(&orh, &out.join(format!("{}_orh.jpg", material.name)), 92)?;
     Ok(())
 }
@@ -137,7 +203,9 @@ fn wrap(v: i32, n: usize) -> usize {
 }
 
 fn luminance(rgb: &[Field; 3]) -> Field {
-    (0..rgb[0].len()).map(|i| 0.2126 * rgb[0][i] + 0.7152 * rgb[1][i] + 0.0722 * rgb[2][i]).collect()
+    (0..rgb[0].len())
+        .map(|i| 0.2126 * rgb[0][i] + 0.7152 * rgb[1][i] + 0.0722 * rgb[2][i])
+        .collect()
 }
 
 fn normalize(f: &mut Field) {
@@ -159,17 +227,23 @@ fn wrap_blur(src: &Field, n: usize, radius: usize) -> Field {
     for _ in 0..3 {
         for y in 0..n {
             let row = &a[y * n..(y + 1) * n];
-            let mut sum: f32 = (0..=2 * radius).map(|i| row[wrap(i as i32 - radius as i32, n)]).sum();
+            let mut sum: f32 = (0..=2 * radius)
+                .map(|i| row[wrap(i as i32 - radius as i32, n)])
+                .sum();
             for x in 0..n {
                 b[y * n + x] = sum / w;
-                sum += row[wrap(x as i32 + radius as i32 + 1, n)] - row[wrap(x as i32 - radius as i32, n)];
+                sum += row[wrap(x as i32 + radius as i32 + 1, n)]
+                    - row[wrap(x as i32 - radius as i32, n)];
             }
         }
         for x in 0..n {
-            let mut sum: f32 = (0..=2 * radius).map(|i| b[wrap(i as i32 - radius as i32, n) * n + x]).sum();
+            let mut sum: f32 = (0..=2 * radius)
+                .map(|i| b[wrap(i as i32 - radius as i32, n) * n + x])
+                .sum();
             for y in 0..n {
                 a[y * n + x] = sum / w;
-                sum += b[wrap(y as i32 + radius as i32 + 1, n) * n + x] - b[wrap(y as i32 - radius as i32, n) * n + x];
+                sum += b[wrap(y as i32 + radius as i32 + 1, n) * n + x]
+                    - b[wrap(y as i32 - radius as i32, n) * n + x];
             }
         }
     }
@@ -204,10 +278,18 @@ fn make_seamless(src: &Field, n: usize) -> Field {
 }
 
 fn srgb_to_linear(v: f32) -> f32 {
-    if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+    if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
 }
 
 fn linear_to_srgb(v: f32) -> f32 {
     let v = v.clamp(0.0, 1.0);
-    if v <= 0.0031308 { v * 12.92 } else { 1.055 * v.powf(1.0 / 2.4) - 0.055 }
+    if v <= 0.0031308 {
+        v * 12.92
+    } else {
+        1.055 * v.powf(1.0 / 2.4) - 0.055
+    }
 }

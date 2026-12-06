@@ -16,8 +16,11 @@ pub fn downsample(src: &[u8], width: usize, height: usize, srgb: bool) -> Vec<u8
     for y in 0..h {
         for x in 0..w {
             for c in 0..4 {
-                let at = |dx: usize, dy: usize| decode(src[((y * 2 + dy) * width + x * 2 + dx) * 4 + c], c);
-                out[(y * w + x) * 4 + c] = encode((at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1)) / 4.0, c);
+                let at = |dx: usize, dy: usize| {
+                    decode(src[((y * 2 + dy) * width + x * 2 + dx) * 4 + c], c)
+                };
+                out[(y * w + x) * 4 + c] =
+                    encode((at(0, 0) + at(1, 0) + at(0, 1) + at(1, 1)) / 4.0, c);
             }
         }
     }

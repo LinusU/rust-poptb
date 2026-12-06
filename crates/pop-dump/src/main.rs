@@ -23,7 +23,9 @@ type AnyResult<T> = Result<T, Box<dyn std::error::Error>>;
 fn main() -> AnyResult<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.len() < 2 {
-        eprintln!("usage: pop-dump <game-dir> <out-dir> [styles|textures|sprites|levels|models|anims]...");
+        eprintln!(
+            "usage: pop-dump <game-dir> <out-dir> [styles|textures|sprites|levels|models|anims]..."
+        );
         std::process::exit(2);
     }
     let game = GameDir::open(&args[0])?;
@@ -54,12 +56,16 @@ fn main() -> AnyResult<()> {
 }
 
 fn save_rgb(path: &Path, w: u32, h: u32, rgb: Vec<u8>) -> AnyResult<()> {
-    image::RgbImage::from_raw(w, h, rgb).ok_or("bad image size")?.save(path)?;
+    image::RgbImage::from_raw(w, h, rgb)
+        .ok_or("bad image size")?
+        .save(path)?;
     Ok(())
 }
 
 fn save_rgba(path: &Path, w: u32, h: u32, rgba: Vec<u8>) -> AnyResult<()> {
-    image::RgbaImage::from_raw(w, h, rgba).ok_or("bad image size")?.save(path)?;
+    image::RgbaImage::from_raw(w, h, rgba)
+        .ok_or("bad image size")?
+        .save(path)?;
     Ok(())
 }
 
@@ -85,14 +91,26 @@ fn dump_styles(game: &GameDir, out: &Path) -> AnyResult<()> {
         let c = char::from_digit(index as u32, 36).unwrap();
         save_rgb(&out.join(format!("style_{c}.png")), 256, h as u32, rgb)?;
         let cliff = style.cliff_table();
-        let rgba = style.palette.to_rgba(&cliff[..(cliff.len() / 128) * 128], None);
-        save_rgba(&out.join(format!("cliff_{c}.png")), 128, (cliff.len() / 128) as u32, rgba)?;
+        let rgba = style
+            .palette
+            .to_rgba(&cliff[..(cliff.len() / 128) * 128], None);
+        save_rgba(
+            &out.join(format!("cliff_{c}.png")),
+            128,
+            (cliff.len() / 128) as u32,
+            rgba,
+        )?;
         if let Some(sky) = &style.sky {
             let rgba = style.palette.to_rgba(&sky[..512 * 512], None);
             save_rgba(&out.join(format!("sky_{c}.png")), 512, 512, rgba)?;
         }
     }
-    save_rgb(&out.join("styles_all.png"), (strip_w * STYLE_COUNT as usize) as u32, h as u32, all)?;
+    save_rgb(
+        &out.join("styles_all.png"),
+        (strip_w * STYLE_COUNT as usize) as u32,
+        h as u32,
+        all,
+    )?;
     Ok(())
 }
 
@@ -103,7 +121,12 @@ fn dump_textures(game: &GameDir, out: &Path) -> AnyResult<()> {
         let data = game.read(&format!("data/bl320-{c}.dat"))?;
         // As four 256x256 pages stacked vertically.
         let rgba = pal.to_rgba(&data, None);
-        save_rgba(&out.join(format!("bl320_{c}.png")), 256, (data.len() / 256) as u32, rgba)?;
+        save_rgba(
+            &out.join(format!("bl320_{c}.png")),
+            256,
+            (data.len() / 256) as u32,
+            rgba,
+        )?;
         if let Ok(data) = game.read(&format!("data/bl160-{c}.dat")) {
             let rows = data.len() / 256;
             let rgba = pal.to_rgba(&data[..rows * 256], None);
@@ -150,7 +173,12 @@ fn dump_sprites(game: &GameDir, out: &Path) -> AnyResult<()> {
                     }
                 }
             }
-            save_rgba(&out.join(format!("{bank_name}_{sheet}.png")), w as u32, h as u32, rgba)?;
+            save_rgba(
+                &out.join(format!("{bank_name}_{sheet}.png")),
+                w as u32,
+                h as u32,
+                rgba,
+            )?;
         }
     }
     Ok(())
@@ -173,7 +201,9 @@ fn dump_levels(game: &GameDir, out: &Path) -> AnyResult<()> {
             level.header.name,
         )?;
         for t in &level.things {
-            *histogram.entry((format!("{:?}", t.kind), t.model)).or_default() += 1;
+            *histogram
+                .entry((format!("{:?}", t.kind), t.model))
+                .or_default() += 1;
         }
     }
     writeln!(text, "\nthing histogram (kind, model): count")?;
@@ -231,8 +261,16 @@ fn dump_anims(game: &GameDir, out: &Path) -> AnyResult<()> {
     let anims = Animations::load(game)?;
     let mut text = String::new();
     for (i, seq) in anims.sequences.iter().enumerate() {
-        let sprites: Vec<usize> = seq.first().map(|f| f.elements.iter().map(|e| e.sprite).collect()).unwrap_or_default();
-        writeln!(text, "{i:4}: frames {:3} first-frame sprites {:?}", seq.len(), sprites)?;
+        let sprites: Vec<usize> = seq
+            .first()
+            .map(|f| f.elements.iter().map(|e| e.sprite).collect())
+            .unwrap_or_default();
+        writeln!(
+            text,
+            "{i:4}: frames {:3} first-frame sprites {:?}",
+            seq.len(),
+            sprites
+        )?;
     }
     std::fs::write(out.join("anims.txt"), &text)?;
     Ok(())
@@ -274,7 +312,14 @@ fn dump_anim_sheet(game: &GameDir, out: &Path) -> AnyResult<()> {
     let anims = Animations::load(game)?;
     let tile = 48usize;
     // (variant, tribe) of the extra element drawn on top of the common ones.
-    let options: [Option<(u8, u8)>; 6] = [None, Some((2, 1)), Some((2, 2)), Some((2, 3)), Some((3, 1)), Some((1, 1))];
+    let options: [Option<(u8, u8)>; 6] = [
+        None,
+        Some((2, 1)),
+        Some((2, 2)),
+        Some((2, 3)),
+        Some((3, 1)),
+        Some((1, 1)),
+    ];
     let directions = [0usize, 2];
     let cols = options.len() * directions.len();
     let groups = anims.sequences.len() / 8;
@@ -291,7 +336,10 @@ fn dump_anim_sheet(game: &GameDir, out: &Path) -> AnyResult<()> {
                     continue;
                 };
                 for (o, option) in options.iter().enumerate() {
-                    let (ox, oy) = (24 + (d * options.len() + o) * tile + tile / 2, row * tile + tile - 8);
+                    let (ox, oy) = (
+                        24 + (d * options.len() + o) * tile + tile / 2,
+                        row * tile + tile - 8,
+                    );
                     for element in &frame.elements {
                         let extra = (element.variant, element.tribe);
                         let common = element.variant == 0 && !element.hidden;
@@ -331,7 +379,12 @@ fn dump_anim_sheet(game: &GameDir, out: &Path) -> AnyResult<()> {
                 big[to..to + 4].copy_from_slice(&rgba[from..from + 4]);
             }
         }
-        save_rgba(&out.join(format!("animsheet_{sheet}.png")), (w * scale) as u32, (h * scale) as u32, big)?;
+        save_rgba(
+            &out.join(format!("animsheet_{sheet}.png")),
+            (w * scale) as u32,
+            (h * scale) as u32,
+            big,
+        )?;
     }
     Ok(())
 }
