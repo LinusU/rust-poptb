@@ -330,6 +330,35 @@ impl Session {
             .read(layout::ORDERS, layout::ORDER_SIZE * layout::ORDER_SLOTS)
     }
 
+    /// The routes that are walked, and what decides the slot of the next
+    /// and who shares which.
+    fn routes(&mut self) -> AnyResult<Value> {
+        let table = self
+            .drydock
+            .read(layout::ROUTES, layout::ROUTE_SIZE * layout::ROUTE_SLOTS)?;
+        let walked: Vec<Value> = table
+            .chunks_exact(layout::ROUTE_SIZE)
+            .enumerate()
+            .filter(|(_, raw)| raw[0] != 0 || raw[1] != 0)
+            .map(|(index, raw)| json!({"slot": index + 1, "raw": encode_hex(raw)}))
+            .collect();
+        let counts = self.drydock.read(layout::ROUTE_COUNTS, 6)?;
+        let count = |at: usize| u16::from_le_bytes([counts[at], counts[at + 1]]);
+        let searches = self.drydock.read(layout::ROUTE_SEARCHES, 8)?;
+        let searches: Vec<u16> = searches
+            .chunks_exact(2)
+            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
+            .collect();
+        let dead_ends = self.drydock.read(
+            layout::DEAD_ENDS_AT,
+            layout::DEAD_END_SIZE * layout::DEAD_ENDS,
+        )?;
+        Ok(json!({
+            "walked": walked, "last_made": count(0), "last_taken": count(2),
+            "in_use": count(4), "searches": searches, "dead_ends": encode_hex(&dead_ends),
+        }))
+    }
+
     /// The height of every grid point (`u16` each) and how every cell is
     /// folded (a byte each).
     fn land(&mut self) -> AnyResult<(Vec<u8>, Vec<u8>)> {
@@ -451,7 +480,7 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
             .collect();
         let mut row = json!({
             "turn": session.turn, "seed": session.seed()?, "tribes": tribes, "orders": orders,
-            "things": things, "pools": session.pools(&table)?,
+            "things": things, "pools": session.pools(&table)?, "routes": session.routes()?,
         });
         // The land is big and seldom changes, so it is only written when it has.
         let land = session.land()?;

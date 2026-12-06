@@ -58,6 +58,27 @@ pub const ORDERS: u32 = 0x938830;
 pub const ORDER_SIZE: usize = 10;
 pub const ORDER_SLOTS: usize = 800;
 
+/// The routes people walk: [`ROUTE_SLOTS`] records of [`ROUTE_SIZE`] bytes
+/// from slot 1 on. A record has the number of people walking it (`i16`)
+/// at 0, where it starts and ends (x and z in quarters of cells) at 4 and
+/// 8, its places (four bytes each, x and z first) from 12 and how many
+/// they are in its last byte.
+pub const ROUTES: u32 = 0x955c96;
+pub const ROUTE_SIZE: usize = 0x6d;
+pub const ROUTE_SLOTS: usize = 400;
+/// Three `i16`: the slot last given to a new route, the slot of the route
+/// last set out on, and how many routes are walked.
+pub const ROUTE_COUNTS: u32 = 0x9557ac;
+/// How many searches for a way each tribe has made this turn (`i16` each).
+pub const ROUTE_SEARCHES: u32 = 0x9557b6;
+/// The searches that found no way: [`DEAD_ENDS`] records of
+/// [`DEAD_END_SIZE`] bytes, with the turns each is remembered for yet
+/// (`i16`) at 0, the cell it was from at 2 and 3 and the cell it was to at
+/// 6 and 7.
+pub const DEAD_ENDS_AT: u32 = 0x955bd9;
+pub const DEAD_END_SIZE: usize = 10;
+pub const DEAD_ENDS: usize = 8;
+
 /// The land: a record of [`CELL_SIZE`] bytes for each of the 128 x 128
 /// cells, row by row along x. The height of the cell's corner is an `i16`
 /// at 4, and the lowest bit of the flags at 0 says which way the cell is
