@@ -282,27 +282,137 @@ every one of those changes.
 
 ## Walking
 
-Not ported yet. What `scenarios/walk.jsonl` shows of one brave given
-order 3 on turn 72, as a start:
+A person's update for a turn (`0x4d32b0`) is some housekeeping (`0x4d42a0`,
+which is also where a waiting order puts the person in the state its kind
+rests in), then the mover (`0x4e6d00`), then the code of its state, which
+gives the state to be in next. So the mover has already stepped when a
+state decides anything, and a state that wants someone somewhere else
+moves them again. Positions are only written through `0x4ee580`, which
+keeps the cells' lists of things in step.
 
-* Angle 0 faces +z, 512 faces +x. A person turns 256 a turn until it faces
-  where it is going, and walks while it turns.
-* On level ground a brave moves 76 units a turn along its facing, each
-  axis rounded down (53 and -54 at 45 degrees).
-* The speed follows the slope: 144 a turn on the way down a bank, 2 a turn
-  climbing back up it.
-* It does not head straight for the order's position but for a point on
-  the way (it walks at angle 1053 where the target lies at 1078), so there
-  is a route.
-* With the order done (turn 92) it is back in state 19 and walks to the
-  centre of the cell it stands in.
+Every thing counts its own turns in the byte at `0x2e`, and what happens
+"every fourth turn" goes by that count, not by the game's.
 
-Where to read on: the last step of the world update (`0x4ec6f0`) goes
-through the things and calls each one's update by type. A person's is
-`0x4d32b0`: some housekeeping (`0x4d42a0`, `0x51fed0`, `0x4e9050`), then
-the mover `0x4e6d00`, which is the big one, then a switch on the state
-that returns the next state. Positions are only ever written through
-`0x4ee580`, which also keeps the map cells' lists of things in step.
+### What the mover keeps
+
+| Offset | What |
+| --- | --- |
+| `0x0c` | Flags: `0x20` do not turn the shown angle, `0x80` the aim is a direction, `0x200` slow down to stop at the aim, `0x800` going round something, `0x1000` work out the heading, `0x2000` thrown, `0x4000` held still, `0x8000` shown back to front, `0x80000` lost its footing, `0x200000` turn at once, `0x20000000` among the cells of a building |
+| `0x26` | The angle shown |
+| `0x30` | Which row of the movement table (below) |
+| `0x49` | The last step: x, up, z (`i16` each) |
+| `0x4f` | Where the walk ends (x, z) |
+| `0x53` | The next point of the route |
+| `0x57` | What the mover steers by: a point, or an angle with flag `0x80` |
+| `0x5d` | The heading |
+| `0x5f` | The speed |
+| `0x61` | Turns left of going round something |
+| `0x63` | The route's slot, 0 for none |
+| `0x65` | Turns walked unhindered, up to 100 |
+| `0x66` | Times something was in the way, up to 48 |
+| `0x68` | The place to rest at (x, z) |
+
+Angle 0 is towards +z and 512 towards +x. The table of sines at `0x5ddde8`
+is the sine times 65536 rounded towards zero, and the arc tangents at
+`0x5861b4` are the angle for each 256th up to one, rounded down. The
+direction of an offset (`0x586074`) is looked up one eighth of the circle
+at a time, the shorter side over the longer. `pop-oracle tables` checks
+that working these out gives the original's numbers.
+
+### One step
+
+For someone on the ground who is not thrown, held or fallen:
+
+1. **Heading.** It is worked out when flag `0x1000` is set, which every
+   fourth turn does, and whatever changes the aim. It is the direction to
+   the point steered by (kept as it is when standing exactly on it), and
+   the person turns to it by the shorter way, at most as much as the
+   movement table allows in a turn. Having to stop short leaves the flag
+   set, so it turns again next turn. With flag `0x200000` it turns at
+   once. Nothing of this happens while going round something.
+2. **The angle shown** follows the heading unless flag `0x20` holds it.
+3. **Speed.** The speed at `0x5f`. With flag `0x200`, within `0x438` of
+   the aim on both axes, it is no more than the distance left. At speed
+   zero nothing more happens.
+4. **The step.** The ground 32 units ahead is compared with the ground
+   underfoot. Each unit of difference, up to 16, adds a sixteenth of the
+   speed going down and takes one away going up; level counts as one unit
+   down, so on the flat a brave of speed 72 does 76. The result is at
+   least 3. The step is that far along the heading, each axis rounded
+   down (53 and -54 at 45 degrees), and no more than 192 on an axis.
+5. **Something in the way.** The step is not taken if where it leads is
+   too steep, is not ground (see the shore above), is a building's cell,
+   or for a wild man is shore that is not shallows. Then, if the person
+   was still turning, it stays where it is. Otherwise it tries steps to
+   the sides: 170 off the heading to one side, then the other, then 340,
+   and so on up to 1020, first at its speed and then at twice that. The
+   first that can be taken is, its heading is kept, and flag `0x800` holds
+   it for a number of turns: half of (times blocked + 1) x (how many
+   steps of 170 it took). Which side comes first swaps with each time it
+   is blocked. If no step can be taken and it stands where it is too
+   steep, it loses its footing.
+6. **Height** is the ground's at the new place.
+7. **The route.** Within `0xe0` of the route's point on both axes, the
+   next one is taken. The last is the exact place the walk ends.
+
+Being thrown, falling, and getting out from among a building's cells are
+other branches of the mover that have not been read closely.
+
+### How fast
+
+The movement table at `0x5a7b90` has rows of 26 bytes. A person's row is
+the byte at 2 of its record in the people table (`0x5a7064`).
+
+| Who | Row | Turn a turn | Speed |
+| --- | --- | --- | --- |
+| Wild man | 0 | 256 | 40 |
+| Brave | 2 | 256 | 64 |
+| Warrior | 14 | 256 | 48 |
+| Preacher | 15 | 256 | 48 |
+| Spy | 16 | 256 | 64 |
+| Firewarrior | 17 | 256 | 32 |
+| Shaman | 18 | 256 | 56 |
+| Angel of death | 19 | 2048 | 140 |
+
+Each time someone sets out, the speed is drawn anew: the table's plus the
+random number modulo a quarter of it (64 to 79 for a brave). The rest of
+a row: the longest step on an axis at 8 (192), the fastest fall at 10, how
+deep it can wade at 16, gravity at 18.
+
+### An order to walk
+
+Read from the code and seen in `scenarios/walk.jsonl`, but not ported, so
+less sure than the above:
+
+* The order arrives on one turn; on the next the person enters state 10,
+  draws its speed, and is given the route. For a walk across open ground
+  that is the middle of the cell the walk ends in, then the exact place.
+* Order kind 3 is done when the person is within 440 units of the place
+  on both axes (for a brave; it depends on the model's size), which is
+  looked at every fourth turn. Then the place to rest at is set to the
+  middle of that cell, and the person goes to state 17 and on to 19.
+* In state 19 it walks to its own spot in the cell, turning at once and
+  slowing to a stop, and is then put exactly on it.
+
+### How this is checked
+
+`pop-oracle steps --recording FILE` takes every person as recorded after
+each turn, moves it one turn with our step, and compares with the next
+turn: place, height, heading, shown angle, the step, and the counts of
+going round things. Over `scenarios/walk.jsonl`, all 8600 or so cases of
+plain walking come out the same, wild men wandering along the shore and
+stepping aside included. What differs is a person being moved again by
+its state after the step (put on its spot in state 19), a state being
+entered that turn, and people sliding as the ground is levelled under
+them.
+
+Over `scenarios/build-hut.jsonl` one more thing shows, and it is not
+understood yet: when the six braves sent to build have walked for 25
+turns, flag `0x200000` is set on all of them, and from then on each one's
+speed and aim are set anew every turn before the step, the aim to a point
+just ahead of it. They seem to be walking as a group. The step cannot be
+checked for those turns, since what it starts from is not in the
+recording.
 
 ## Loading a level
 
