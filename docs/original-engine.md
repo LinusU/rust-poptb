@@ -189,9 +189,15 @@ by everyone who was given it:
 
 A person holds the slots of up to eight orders at `0x8b`, the place it has
 reached in that queue at `0xa6` and the kind it is carrying out at `0xa7`.
-Being given an order puts a person in state 10; with nothing left to do it
-goes back to state 19 and, if it stands elsewhere, walks to the centre of
-its cell.
+The slot of an order at `0x9b`, when there is one, goes before the queue.
+
+The people a player has picked have bit `0x80` set in the byte at `0x7a`.
+When the player's order packet is acted on (`0x444f60`), before any thing
+takes its turn, each of them that is not in state 25 or 29 forgets what
+it knew of going round things and is put in its default state, 10, there
+and then, with 0 for the state it came from. So the speed for the walk is
+drawn at that moment, from the seed the turn begins with. With nothing
+left to do a person goes to state 17 and on to 19; see "Followers".
 
 There are 35 kinds, in a table at `0x5a7dc4` (22 bytes each) that says
 which people may be given each and what its parameters mean. Seen so far:
