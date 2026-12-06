@@ -356,6 +356,49 @@ record at `0x915`.
 Checked with `pop-oracle turns` on the opening of map 84: the effect,
 sparks, trails and the land come out the same on every turn.
 
+**Particles** (models 3 and 4, states 3 and 5, then 4 for both; turn at
+`0x50bd70`). Every turn the effects' own mover (`0x4e7a80`) runs, and
+then the count at `0x6c` goes down. In its first state, at the end of
+the count the particle goes to state 4 with 3 on the count and another
+picture; in state 4, at the end it is removed.
+
+For these the mover works the step out anew each turn from the yaw at
+`0x57`, the pitch at `0x59` (an angle from straight up) and the speed at
+`0x5f`: the rise is the cosine of the pitch times half the speed, and
+along the land it is the sine of the pitch times the speed, shared
+between x and z by the yaw. Then 2 is taken off the step along x and z
+(a step shorter than 2 becomes none), all three are kept within the
+limits of row 10 of the movement table (192 and 512), and the particle
+is moved, to the ground's height if that leaves it below the ground.
+Nothing pulls it down (flag `0x40000` at `0x0c`).
+
+* Model 3 is debris. It is set up with 4 on the count and speed 20, and
+  draws once from another seed (`0x89bc72`, which the sounds use), but
+  what makes it sets the count, speed and angles itself.
+* Model 4 is a puff, as a shot leaves along its way. It has no speed, so
+  it stays where it is and only rises with the ground.
+
+**A burst** (model 9, state 8; set up at `0x50ccd0`) is put 90 above
+where it was made and at once makes 32 pieces of debris there. For each
+one that there was a slot for, three draws: the count is 1 or 2, then
+the pitch and the yaw, any angle each; the speed is 60. The burst itself
+is removed on its second turn.
+
+**Dust** (model 51, state 42; set up at `0x5137c0`) is put 112 below the
+ground and removed on its 20th turn. A rising stone makes it.
+
+**Raising a stone** (model 7; set up at `0x50c690`) does all it does as
+it is set up, and removes itself before that is over, so it never has a
+turn; but it has taken a slot, which then waits its three turns like any
+other. See "The reincarnation site".
+
+All of these come out the same on every turn of the same recording,
+about 4700 turns of theirs, and the draws with them.
+
+What makes a thing can hand it up to five numbers on a small stack
+(`0x892443`); a flag (`0x89243a`) has the maker (`0x4ed8a0`) set bit
+`0x400` at `0x0c` of the new thing, and its set-up takes them off again.
+
 ## Tribes
 
 Four records of 3173 (`0xc65`) bytes at `0x89d1c8`, straight after the
