@@ -223,6 +223,23 @@ The three counts sit in what is probably a table of counts per person
 model; at turn 0 the same numbers are 18 bytes earlier and move when the
 opening sequence ends.
 
+## Walking
+
+Not ported yet. What `scenarios/walk.jsonl` shows of one brave given
+order 3 on turn 72, as a start:
+
+* Angle 0 faces +z, 512 faces +x. A person turns 256 a turn until it faces
+  where it is going, and walks while it turns.
+* On level ground a brave moves 76 units a turn along its facing, each
+  axis rounded down (53 and -54 at 45 degrees).
+* The speed follows the slope: 144 a turn on the way down a bank, 2 a turn
+  climbing back up it.
+* It does not head straight for the order's position but for a point on
+  the way (it walks at angle 1053 where the target lies at 1078), so there
+  is a route.
+* With the order done (turn 92) it is back in state 19 and walks to the
+  centre of the cell it stands in.
+
 ## Loading a level
 
 Checked by `pop-oracle check` on every level that starts:
