@@ -1,0 +1,370 @@
+//! People, drawn with the original sprites.
+//!
+//! The animation tables describe each frame as a stack of sprites (body,
+//! tribe colours, outfit). At level load every frame we need is composed
+//! once into an atlas. Each rendered frame, one mesh holding a camera-facing
+//! quad per person is rebuilt from the world state; that is the whole cost
+//! of a few hundred animated figures.
+
+use std::collections::HashMap;
+use std::f32::consts::TAU;
+
+use bevy::asset::RenderAssetUsages;
+use bevy::camera::visibility::NoFrustumCulling;
+use bevy::image::ImageSampler;
+use bevy::mesh::{Indices, PrimitiveTopology};
+use bevy::prelude::*;
+use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
+use pop_assets::GameDir;
+use pop_assets::anim::{Animations, Frame, Outfit};
+use pop_assets::palette::Palette;
+use pop_assets::sprite::{SpriteBank, SpriteImage};
+use pop_world::{FULL_TURN, PersonKind, Thing, ThingClass};
+
+use crate::GameWorld;
+use crate::globe::{MODEL_UNITS_PER_CELL, ViewFocus, cells_of};
+use crate::land_field::RenderLand;
+
+/// World units covered by one sprite pixel. Chosen so that a brave stands
+/// about a third as tall as a small hut, as in the original.
+const UNITS_PER_PIXEL: f32 = 7.5;
+/// Animation frames shown per second.
+const FRAMES_PER_SECOND: f32 = 8.0;
+const ATLAS_WIDTH: usize = 1024;
+const PADDING: usize = 2;
+
+// First sequence of the eight (one per view direction) of each animation.
+const ANIM_WILD_STAND: usize = 8;
+const ANIM_FOLLOWER_STAND: usize = 80;
+/// Followed by the same for the red, yellow and green shamans.
+const ANIM_SHAMAN_STAND: usize = 648;
+
+/// Who a sprite depicts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Figure {
+    Wild,
+    Follower { tribe: u8, outfit: Option<Outfit> },
+    Shaman { tribe: u8 },
+}
+
+impl Figure {
+    pub fn of(thing: &Thing) -> Option<Self> {
+        let ThingClass::Person(kind) = thing.class else {
+            return None;
+        };
+        let tribe = thing.tribe.map(|t| t.index() as u8);
+        Some(match (kind, tribe) {
+            (PersonKind::Wild, _) | (_, None) => Figure::Wild,
+            (PersonKind::Shaman, Some(tribe)) => Figure::Shaman { tribe },
+            (kind, Some(tribe)) => Figure::Follower {
+                tribe,
+                outfit: match kind {
+                    PersonKind::Warrior => Some(Outfit::Warrior),
+                    PersonKind::Preacher => Some(Outfit::Preacher),
+                    PersonKind::Spy => Some(Outfit::Spy),
+                    PersonKind::Firewarrior => Some(Outfit::Firewarrior),
+                    _ => None,
+                },
+            },
+        })
+    }
+
+    fn all() -> Vec<Figure> {
+        let mut all = vec![Figure::Wild];
+        for tribe in 0..4 {
+            all.push(Figure::Shaman { tribe });
+            all.push(Figure::Follower { tribe, outfit: None });
+            for outfit in [Outfit::Warrior, Outfit::Preacher, Outfit::Spy, Outfit::Firewarrior] {
+                all.push(Figure::Follower {
+                    tribe,
+                    outfit: Some(outfit),
+                });
+            }
+        }
+        all
+    }
+
+    /// (first sequence, tribe for layering, outfit).
+    fn animation(self) -> (usize, u8, Option<Outfit>) {
+        match self {
+            Figure::Wild => (ANIM_WILD_STAND, 0, None),
+            Figure::Follower { tribe, outfit } => (ANIM_FOLLOWER_STAND, tribe, outfit),
+            Figure::Shaman { tribe } => (ANIM_SHAMAN_STAND + 8 * tribe as usize, 0, None),
+        }
+    }
+}
+
+/// One composed frame in the atlas.
+#[derive(Debug, Clone, Copy)]
+struct Cell {
+    uv_min: Vec2,
+    uv_max: Vec2,
+    /// Pixel offset of the left edge from the point the figure stands on.
+    left: f32,
+    /// Pixel height of the top edge above that point.
+    top: f32,
+    size: Vec2,
+}
+
+#[derive(Resource)]
+pub struct SpriteAtlas {
+    pub material: Handle<StandardMaterial>,
+    /// Frames per figure and view direction.
+    frames: HashMap<Figure, [Vec<Cell>; 8]>,
+}
+
+impl SpriteAtlas {
+    pub fn build(
+        game: &GameDir,
+        palette: &Palette,
+        images: &mut Assets<Image>,
+        materials: &mut Assets<StandardMaterial>,
+    ) -> pop_assets::Result<Self> {
+        let bank = SpriteBank::load(game, "data/hspr0-0.dat")?;
+        let anims = Animations::load(game)?;
+        let mut decoded: HashMap<usize, Option<SpriteImage>> = HashMap::new();
+        let mut packer = Packer::default();
+        let mut frames = HashMap::new();
+
+        for figure in Figure::all() {
+            let (first, tribe, outfit) = figure.animation();
+            let mut directions: [Vec<Cell>; 8] = Default::default();
+            for (direction, cells) in directions.iter_mut().enumerate() {
+                let Some(sequence) = anims.sequences.get(first + direction) else {
+                    continue;
+                };
+                for frame in sequence {
+                    if let Some(cell) = compose(frame, tribe, outfit, &bank, palette, &mut decoded, &mut packer) {
+                        cells.push(cell);
+                    }
+                }
+            }
+            frames.insert(figure, directions);
+        }
+
+        let (pixels, height) = packer.finish();
+        for cells in frames.values_mut().flat_map(|d| d.iter_mut()).flatten() {
+            let scale = Vec2::new(1.0 / ATLAS_WIDTH as f32, 1.0 / height as f32);
+            cells.uv_min *= scale;
+            cells.uv_max *= scale;
+        }
+        let mut image = Image::new(
+            Extent3d {
+                width: ATLAS_WIDTH as u32,
+                height: height as u32,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            pixels,
+            TextureFormat::Rgba8UnormSrgb,
+            RenderAssetUsages::RENDER_WORLD,
+        );
+        image.sampler = ImageSampler::nearest();
+        let material = materials.add(StandardMaterial {
+            base_color_texture: Some(images.add(image)),
+            alpha_mode: AlphaMode::Mask(0.5),
+            perceptual_roughness: 1.0,
+            reflectance: 0.0,
+            double_sided: true,
+            cull_mode: None,
+            ..default()
+        });
+        Ok(Self { material, frames })
+    }
+}
+
+/// Stacks a frame's sprites into the atlas.
+fn compose(
+    frame: &Frame,
+    tribe: u8,
+    outfit: Option<Outfit>,
+    bank: &SpriteBank,
+    palette: &Palette,
+    decoded: &mut HashMap<usize, Option<SpriteImage>>,
+    packer: &mut Packer,
+) -> Option<Cell> {
+    let layers: Vec<_> = frame.layers(tribe, outfit).collect();
+    let (mut x0, mut y0, mut x1, mut y1) = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+    for element in &layers {
+        let image = decoded.entry(element.sprite).or_insert_with(|| bank.decode(element.sprite));
+        let Some(image) = image else { continue };
+        x0 = x0.min(element.x as i32);
+        y0 = y0.min(element.y as i32);
+        x1 = x1.max(element.x as i32 + image.width as i32);
+        y1 = y1.max(element.y as i32 + image.height as i32);
+    }
+    if x1 <= x0 || y1 <= y0 {
+        return None;
+    }
+    let (w, h) = ((x1 - x0) as usize, (y1 - y0) as usize);
+    let (ox, oy) = packer.allocate(w, h);
+    for element in &layers {
+        let Some(Some(image)) = decoded.get(&element.sprite) else {
+            continue;
+        };
+        for y in 0..image.height {
+            for x in 0..image.width {
+                let sx = if element.flip_x { image.width - 1 - x } else { x };
+                let sy = if element.flip_y { image.height - 1 - y } else { y };
+                if !image.mask[sy * image.width + sx] {
+                    continue;
+                }
+                let c = palette.rgb(image.pixels[sy * image.width + sx]);
+                let px = ox + (element.x as i32 - x0) as usize + x;
+                let py = oy + (element.y as i32 - y0) as usize + y;
+                packer.put(px, py, [c[0], c[1], c[2], 255]);
+            }
+        }
+    }
+    Some(Cell {
+        uv_min: Vec2::new(ox as f32, oy as f32),
+        uv_max: Vec2::new((ox + w) as f32, (oy + h) as f32),
+        left: x0 as f32,
+        top: -y0 as f32,
+        size: Vec2::new(w as f32, h as f32),
+    })
+}
+
+/// A simple shelf packer over a growing RGBA image.
+#[derive(Default)]
+struct Packer {
+    pixels: Vec<u8>,
+    x: usize,
+    y: usize,
+    shelf: usize,
+}
+
+impl Packer {
+    fn allocate(&mut self, w: usize, h: usize) -> (usize, usize) {
+        if self.x + w + PADDING > ATLAS_WIDTH {
+            self.x = 0;
+            self.y += self.shelf + PADDING;
+            self.shelf = 0;
+        }
+        let at = (self.x + PADDING / 2, self.y + PADDING / 2);
+        self.x += w + PADDING;
+        self.shelf = self.shelf.max(h);
+        let needed = (self.y + self.shelf + PADDING) * ATLAS_WIDTH * 4;
+        if self.pixels.len() < needed {
+            self.pixels.resize(needed, 0);
+        }
+        at
+    }
+
+    fn put(&mut self, x: usize, y: usize, rgba: [u8; 4]) {
+        let at = (y * ATLAS_WIDTH + x) * 4;
+        self.pixels[at..at + 4].copy_from_slice(&rgba);
+    }
+
+    fn finish(mut self) -> (Vec<u8>, usize) {
+        let height = (self.y + self.shelf + PADDING).next_multiple_of(4).max(4);
+        self.pixels.resize(height * ATLAS_WIDTH * 4, 0);
+        (self.pixels, height)
+    }
+}
+
+#[derive(Component)]
+pub struct SpriteBatch;
+
+pub fn spawn_sprite_batch(commands: &mut Commands, meshes: &mut Assets<Mesh>, atlas: &SpriteAtlas) -> Entity {
+    let mesh = Mesh::new(
+        PrimitiveTopology::TriangleList,
+        RenderAssetUsages::RENDER_WORLD | RenderAssetUsages::MAIN_WORLD,
+    )
+    .with_inserted_attribute(Mesh::ATTRIBUTE_POSITION, Vec::<[f32; 3]>::new())
+    .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, Vec::<[f32; 3]>::new())
+    .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, Vec::<[f32; 2]>::new())
+    .with_inserted_indices(Indices::U32(Vec::new()));
+    commands
+        .spawn((
+            SpriteBatch,
+            Mesh3d(meshes.add(mesh)),
+            MeshMaterial3d(atlas.material.clone()),
+            NoFrustumCulling,
+        ))
+        .id()
+}
+
+/// A stable pseudo-random number in 0..1 per thing.
+fn scatter(id: u32, salt: u32) -> f32 {
+    let mut h = id.wrapping_mul(0x9E37_79B1) ^ salt.wrapping_mul(0x85EB_CA77);
+    h ^= h >> 15;
+    h = h.wrapping_mul(0x2C1B_3C6D);
+    h ^= h >> 12;
+    (h & 0xFFFF) as f32 / 65536.0
+}
+
+/// Rebuilds the quads of every person.
+pub fn update_sprites(
+    world: Res<GameWorld>,
+    focus: Res<ViewFocus>,
+    land: Res<RenderLand>,
+    atlas: Option<Res<SpriteAtlas>>,
+    time: Res<Time>,
+    camera: Query<&Transform, With<Camera3d>>,
+    batch: Query<&Mesh3d, With<SpriteBatch>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+) {
+    let (Some(atlas), Ok(camera), Ok(batch)) = (atlas, camera.single(), batch.single()) else {
+        return;
+    };
+    let mut positions: Vec<[f32; 3]> = Vec::new();
+    let mut normals: Vec<[f32; 3]> = Vec::new();
+    let mut uvs: Vec<[f32; 2]> = Vec::new();
+    let mut indices: Vec<u32> = Vec::new();
+    let pixel = UNITS_PER_PIXEL / MODEL_UNITS_PER_CELL;
+
+    for thing in world.0.things() {
+        let Some(figure) = Figure::of(thing) else {
+            continue;
+        };
+        let Some(directions) = atlas.frames.get(&figure) else {
+            continue;
+        };
+        let cells = cells_of(thing.pos);
+        let (foot, upright) = focus.place(cells, land.height_at(cells).max(0.0));
+        let up = upright * Vec3::Y;
+
+        // Which of the eight views of the figure the camera sees.
+        let to_camera = camera.translation - foot;
+        let to_camera = (to_camera - up * to_camera.dot(up)).normalize_or_zero();
+        // Level files give people no facing; scatter them.
+        let angle = (thing.angle as f32 / FULL_TURN as f32 + scatter(thing.id.0, 1)) * TAU;
+        let facing = upright * Vec3::new(angle.cos(), 0.0, angle.sin());
+        let turn = up.dot(to_camera.cross(facing)).atan2(to_camera.dot(facing));
+        let direction = ((turn / (TAU / 8.0)).round() as i32).rem_euclid(8) as usize;
+        let frames = &directions[direction];
+        if frames.is_empty() {
+            continue;
+        }
+        let clock = time.elapsed_secs() * FRAMES_PER_SECOND + scatter(thing.id.0, 2) * 64.0;
+        let cell = frames[clock as usize % frames.len()];
+
+        let right = up.cross(to_camera).normalize_or_zero();
+        let left = cell.left * pixel;
+        let top = cell.top * pixel;
+        let size = cell.size * pixel;
+        let base = positions.len() as u32;
+        let corners = [
+            (left, top, cell.uv_min),
+            (left + size.x, top, Vec2::new(cell.uv_max.x, cell.uv_min.y)),
+            (left + size.x, top - size.y, cell.uv_max),
+            (left, top - size.y, Vec2::new(cell.uv_min.x, cell.uv_max.y)),
+        ];
+        for (x, y, uv) in corners {
+            positions.push((foot + right * x + up * y).to_array());
+            // Lit like the ground they stand on, so that a crowd reads as
+            // one evenly lit group rather than flickering with the camera.
+            normals.push(up.to_array());
+            uvs.push(uv.to_array());
+        }
+        indices.extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
+    }
+
+    if let Some(mut mesh) = meshes.get_mut(&batch.0) {
+        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
+        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
+        mesh.insert_indices(Indices::U32(indices));
+    }
+}

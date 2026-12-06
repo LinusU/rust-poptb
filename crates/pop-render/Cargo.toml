@@ -1,0 +1,13 @@
+[package]
+name = "pop-render"
+description = "Bevy rendering of a pop-world World"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+pop-assets.workspace = true
+pop-world.workspace = true
+bevy.workspace = true
+image.workspace = true
+half = "2"
