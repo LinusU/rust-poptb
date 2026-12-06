@@ -964,6 +964,15 @@ In stages 2 to 7, every fourth turn, a person whose cell's spots were
 numbered anew (bit 1 of `0x76`) goes to stage 1 to walk to where its
 spot now is.
 
+**Looking for something to do** (`0x4d9bd0`, at the end of the turn of
+every person that belongs to a tribe). A person other than a shaman, in
+state 1, 4, 13, 17, 18 or 19, with nothing at `0x9f` (not understood),
+whose count at `0x87` has reached 256, looks for a building site to
+work on (a brave) or a building to go into (in a player's tribe).
+Finding nothing, the count is put back to 128, so it looks again 128
+turns on. Only that last part is ported, there being nothing to find
+yet.
+
 **The shaman is watched.** Every eighth turn of hers (`0x4e0270`, after
 her step and before her state), the nine cells round hers are gone
 through, from the one at -x, +z round by +x with her own last, for the

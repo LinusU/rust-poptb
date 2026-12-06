@@ -685,6 +685,31 @@ fn at_ease(world: &mut World, thing: &mut Thing) -> Option<State> {
     None
 }
 
+/// How long one stands idle before it looks for something to do, and
+/// what its count of idle turns is put back to when it finds nothing.
+const BORED: u16 = 0x100;
+const STILL_BORED: u16 = 0x80;
+
+/// At the end of its turn, a follower who has stood idle long enough
+/// looks for something to do. (What it would find is not in the
+/// simulation yet: a building site to work on, a building to go into.)
+/// A shaman does not.
+pub(crate) fn look_for_work(thing: &mut Thing) {
+    let ThingClass::Person(kind) = thing.class else {
+        return;
+    };
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    let unoccupied = matches!(
+        person.state,
+        State::WAITING | State::STROLLING | State(13) | State::TO_REST | State(18) | State::AT_EASE
+    );
+    if kind != PersonKind::Shaman && thing.tribe.is_some() && unoccupied && person.idle >= BORED {
+        person.idle = STILL_BORED;
+    }
+}
+
 /// The angle a person is shown at for a heading.
 fn shown(heading: i32, backwards: bool) -> i32 {
     if backwards {
