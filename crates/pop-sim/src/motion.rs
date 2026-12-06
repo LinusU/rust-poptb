@@ -1,0 +1,236 @@
+//! How a person gets over the land in one turn.
+//!
+//! This is the original's walking step, worked out from its behaviour and
+//! checked turn by turn against recordings of it (`pop-oracle steps`). It
+//! has to be exact, down to how each division rounds: where everyone
+//! stands decides everything else that happens in a game.
+//!
+//! Not here yet: being pushed or thrown, falling, swimming, and going
+//! round what is in the way. See "Walking" in `docs/original-engine.md`.
+
+use std::f64::consts::{PI, TAU};
+use std::sync::LazyLock;
+
+use pop_world::{Aim, Land, PersonKind, Random, Thing, ThingClass, WorldPos};
+
+const FULL_TURN: i32 = pop_world::FULL_TURN;
+const HALF_TURN: i32 = FULL_TURN / 2;
+const QUARTER_TURN: i32 = FULL_TURN / 4;
+
+/// How far ahead a walker feels for the slope.
+const REACH: i32 = 32;
+/// The slope stops counting beyond this many units of height over the reach.
+const STEEPEST: i32 = 16;
+/// Nobody walking moves less than this a turn.
+const SLOWEST: i32 = 3;
+/// Within this of the aim on both axes, a walker that is to stop there
+/// starts shortening its steps.
+const BRAKING_RANGE: i32 = 0x438;
+/// Within this of the aim on both axes, a walker with somewhere to go
+/// after it turns to that.
+const NEAR_ENOUGH: i32 = 0xe0;
+/// [`Motion::walked`] stops counting here.
+const MOST_WALKED: u8 = 100;
+
+/// Sine of every angle as 16.16 fixed point, rounded towards zero.
+static SINES: LazyLock<Vec<i32>> = LazyLock::new(|| {
+    (0..FULL_TURN)
+        .map(|angle| ((angle as f64 * TAU / FULL_TURN as f64).sin() * 65536.0) as i32)
+        .collect()
+});
+
+/// The angle whose tangent is each 256th up to one, rounded down.
+static ARCS: LazyLock<Vec<i32>> = LazyLock::new(|| {
+    (0..=256)
+        .map(|part| ((part as f64 / 256.0).atan() * HALF_TURN as f64 / PI).floor() as i32)
+        .collect()
+});
+
+/// How much of a step at an angle goes along x, as 16.16 fixed point.
+pub fn sine(angle: i32) -> i32 {
+    SINES[(angle & (FULL_TURN - 1)) as usize]
+}
+
+/// How much of a step at an angle goes along z, as 16.16 fixed point.
+pub fn cosine(angle: i32) -> i32 {
+    sine(angle + QUARTER_TURN)
+}
+
+/// The angle of the tangent table's entry for a 256th.
+pub fn arc(part: usize) -> i32 {
+    ARCS[part]
+}
+
+/// The direction of an offset. Angle zero is towards +z and a quarter turn
+/// is towards +x. Each eighth of the circle is looked up on its own, so the
+/// result is not quite symmetric, and that is how the original has it.
+pub fn bearing(dx: i32, dz: i32) -> i32 {
+    if dx == 0 && dz == 0 {
+        return 0;
+    }
+    let arc = |short: i32, long: i32| ARCS[(short * 256 / long) as usize];
+    let (across, back) = (dx.abs(), -dz);
+    let angle = match (dx >= 0, back < 0) {
+        (true, true) if -back <= across => QUARTER_TURN - arc(-back, across),
+        (true, true) => arc(across, -back),
+        (true, false) if back <= across => QUARTER_TURN + arc(back, across),
+        (true, false) => HALF_TURN - arc(across, back),
+        (false, true) if -back <= across => 3 * QUARTER_TURN + arc(-back, across),
+        (false, true) => FULL_TURN - arc(across, -back),
+        (false, false) if back <= across => 3 * QUARTER_TURN - arc(back, across),
+        (false, false) => HALF_TURN + arc(across, back),
+    };
+    angle & (FULL_TURN - 1)
+}
+
+/// Turns from one heading towards another by the shorter way, but by no
+/// more than `most`. Also says whether that fell short.
+pub fn turn_towards(from: i32, to: i32, most: i32) -> (i32, bool) {
+    let apart = to - from;
+    let size = if apart.abs() > HALF_TURN {
+        FULL_TURN - apart.abs()
+    } else {
+        apart.abs()
+    };
+    let way = if apart.abs() > HALF_TURN {
+        -apart.signum()
+    } else {
+        apart.signum()
+    };
+    let heading = (from + size.min(most) * way) & (FULL_TURN - 1);
+    (heading, size > most)
+}
+
+/// The step a walker takes from a place at a speed and heading: longer
+/// downhill and shorter uphill, by a sixteenth of the speed for every unit
+/// the ground changes over the walker's reach. Flat ground counts as one
+/// unit down.
+pub fn stride(land: &Land, from: WorldPos, speed: i32, heading: i32) -> (i32, i32) {
+    let ahead = from.offset(
+        (sine(heading) * REACH) >> 16,
+        (cosine(heading) * REACH) >> 16,
+    );
+    let drop = land.height_at(from) as i32 - land.height_at(ahead) as i32;
+    let change = (drop.abs().clamp(1, STEEPEST) * 16 * speed) >> 8;
+    let speed = (speed + if drop < 0 { -change } else { change }).max(SLOWEST);
+    (
+        (sine(heading) * speed) >> 16,
+        (cosine(heading) * speed) >> 16,
+    )
+}
+
+/// How a kind of person moves.
+#[derive(Debug, Clone, Copy)]
+pub struct Gait {
+    /// The most it turns in a turn.
+    pub turn: i32,
+    /// The speed it sets out with is this plus up to a quarter more.
+    pub pace: i32,
+    /// The longest step along either axis.
+    pub longest_step: i32,
+    /// The fastest it rises or falls.
+    pub fastest_fall: i32,
+}
+
+impl Gait {
+    pub fn of(kind: PersonKind) -> Self {
+        let (turn, pace, fastest_fall) = match kind {
+            PersonKind::Wild => (256, 40, 2048),
+            PersonKind::Brave => (256, 64, 512),
+            PersonKind::Warrior => (256, 48, 512),
+            PersonKind::Preacher => (256, 48, 512),
+            PersonKind::Spy => (256, 64, 512),
+            PersonKind::Firewarrior => (256, 32, 512),
+            PersonKind::Shaman => (256, 56, 512),
+            PersonKind::AngelOfDeath => (2048, 140, 256),
+        };
+        Self {
+            turn,
+            pace,
+            longest_step: 192,
+            fastest_fall,
+        }
+    }
+
+    /// The speed for a new stretch of walking. One draw.
+    pub fn roll_speed(&self, random: &mut Random) -> i32 {
+        self.pace + (random.next() % (self.pace as u32 >> 2).max(1)) as i32
+    }
+}
+
+/// Moves a person through one turn: turns it towards its aim, steps it
+/// forward over the land, and changes its aim once it is near enough.
+/// [`Thing::age`] is to have been counted up for the turn already.
+pub fn advance(thing: &mut Thing, land: &Land) {
+    let ThingClass::Person(kind) = thing.class else {
+        return;
+    };
+    let Some(mut motion) = thing.motion else {
+        return;
+    };
+    let gait = Gait::of(kind);
+
+    if thing.age & 3 == 0 {
+        motion.re_aim = true;
+    }
+    let mut still_turning = false;
+    if motion.re_aim {
+        let wanted = match motion.aim {
+            Aim::Facing(angle) => angle,
+            Aim::Point(point) if point != thing.pos => {
+                let (dx, dz) = thing.pos.delta_to(point);
+                bearing(dx, dz)
+            }
+            Aim::Point(_) => motion.heading,
+        };
+        if motion.turns_at_once {
+            motion.heading = wanted;
+        } else {
+            (motion.heading, still_turning) = turn_towards(motion.heading, wanted, gait.turn);
+        }
+        motion.re_aim = still_turning;
+    }
+    if !motion.facing_held {
+        thing.angle = if motion.faces_backwards {
+            (motion.heading + HALF_TURN) & (FULL_TURN - 1)
+        } else {
+            motion.heading
+        };
+    }
+
+    let mut speed = motion.speed;
+    if motion.slows_to_stop
+        && let Aim::Point(point) = motion.aim
+    {
+        let (dx, dz) = thing.pos.delta_to(point);
+        if dx.abs() < BRAKING_RANGE && dz.abs() < BRAKING_RANGE {
+            let apart = (dx * dx + dz * dz) as u32;
+            if apart < (speed * speed) as u32 {
+                speed = apart.isqrt() as i32;
+            }
+        }
+    }
+    if speed != 0 {
+        if motion.walked < MOST_WALKED {
+            motion.walked += 1;
+        }
+        let (along_x, along_z) = stride(land, thing.pos, speed, motion.heading);
+        motion.velocity = [
+            along_x.clamp(-gait.longest_step, gait.longest_step),
+            motion.velocity[1].clamp(0, gait.fastest_fall),
+            along_z.clamp(-gait.longest_step, gait.longest_step),
+        ];
+        thing.pos = thing.pos.offset(motion.velocity[0], motion.velocity[2]);
+    }
+    motion.height = land.height_at(thing.pos) as i16;
+
+    if let (Aim::Point(point), Some(next)) = (motion.aim, motion.then) {
+        let (dx, dz) = thing.pos.delta_to(point);
+        if dx.abs() <= NEAR_ENOUGH && dz.abs() <= NEAR_ENOUGH {
+            motion.aim = Aim::Point(next);
+            motion.then = None;
+            motion.re_aim = true;
+        }
+    }
+    thing.motion = Some(motion);
+}

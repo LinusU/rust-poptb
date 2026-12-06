@@ -13,6 +13,8 @@
 //! * Players (local input, AI, network peers) influence the world only
 //!   through commands.
 
+pub mod motion;
+
 use pop_world::{Tribe, World, WorldPos};
 
 /// Simulation rate. The original game logic ran at 12 turns per second.
