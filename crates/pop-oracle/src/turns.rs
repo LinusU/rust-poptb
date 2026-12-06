@@ -193,6 +193,16 @@ impl Raw<'_> {
                 life: self.i16_at(0x6c),
                 bearing: self.u16_at(0x57) as i32,
             }),
+            (7, effect::DEBRIS | effect::PUFF) => Some(Effect::Particle {
+                yaw: self.u16_at(0x57) as i32,
+                pitch: self.u16_at(0x59) as i32,
+                speed: self.i16_at(0x5f) as i32,
+                life: self.i16_at(0x6c),
+                fading: self.state() == 4,
+            }),
+            (7, effect::BURST | effect::DUST) => Some(Effect::Passing {
+                life: self.i16_at(0x6c),
+            }),
             _ => None,
         };
         Some(Thing {

@@ -256,7 +256,11 @@ impl Motion {
 
 /// The models of the effects that the simulation knows how to run.
 pub mod effect {
+    pub const DEBRIS: u8 = 3;
+    pub const PUFF: u8 = 4;
     pub const LEVELLING: u8 = 8;
+    pub const BURST: u8 = 9;
+    pub const DUST: u8 = 51;
     pub const SPARK: u8 = 60;
     pub const TRAIL: u8 = 61;
 }
@@ -285,6 +289,22 @@ pub enum Effect {
     },
     /// What a spark leaves where it has been, for a few turns.
     Trail { life: i16, bearing: i32 },
+    /// A bit of something in the air: debris thrown out from a burst, a
+    /// puff of what a shot trails. It goes the way it was thrown at an
+    /// even speed, never below the ground, and then fades.
+    Particle {
+        /// The way it goes over the land, and how steeply: an angle from
+        /// straight up.
+        yaw: i32,
+        pitch: i32,
+        speed: i32,
+        /// Turns left until it fades, or fading until it is gone.
+        life: i16,
+        fading: bool,
+    },
+    /// Something only to be seen, for so many turns: the burst where a
+    /// stone comes out of the ground, the dust round its foot.
+    Passing { life: i16 },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

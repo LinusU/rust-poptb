@@ -6,9 +6,12 @@
 //! slots and turns, because some of them change the world.
 
 use pop_world::thing::effect;
-use pop_world::{CELL_UNITS, Effect, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::{
+    CELL_UNITS, Effect, Land, Thing, ThingClass, ThingId, Things, Tribe, World, WorldPos,
+};
 
-use crate::{motion, rings};
+use crate::motion::{self, cosine, sine};
+use crate::rings;
 
 /// How much further a levelling reaches each turn, and its sparks circle.
 const WIDENING: i16 = 0xa0;
@@ -29,6 +32,89 @@ const SPARKS_BELOW: i16 = 0x28;
 /// How far round the circle a spark goes in a turn.
 const SPARK_TURN: i32 = 0x5b;
 const TRAIL_LIFE: i16 = 6;
+
+/// How far above where it is made a burst is, how many pieces of debris
+/// it throws out, how fast they fly and how long the burst is there.
+const BURST_HEIGHT: i16 = 0x5a;
+const BURST_DEBRIS: usize = 32;
+const DEBRIS_SPEED: i32 = 60;
+const BURST_LIFE: i16 = 2;
+/// How far below the ground the dust round a rising stone is put, and how
+/// long it is there.
+const DUST_DEPTH: i16 = 0x70;
+const DUST_LIFE: i16 = 20;
+/// Turns a particle takes to fade.
+const FADING: i16 = 3;
+/// How much a particle slows along the land every turn, and the most it
+/// moves in one, along the land and in height.
+const DRAG: i32 = 2;
+const LONGEST_STEP: i32 = 192;
+const FASTEST_RISE: i32 = 512;
+
+/// Makes an effect. No effect starts out below the ground.
+fn make<'a>(
+    things: &'a mut Things,
+    land: &Land,
+    model: u8,
+    tribe: Option<Tribe>,
+    at: WorldPos,
+    height: i16,
+) -> Option<&'a mut Thing> {
+    let thing = things.make(ThingClass::Marker(7, model), tribe, at)?;
+    thing.height = height.max(land.height_at(at));
+    Some(thing)
+}
+
+/// Throws debris out from above a place, every way: what shows where a
+/// stone of a site comes out of the ground, or goes.
+pub fn burst(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16) {
+    let (things, land) = (&mut world.things, &world.land);
+    let Some(burst) = make(things, land, effect::BURST, tribe, at, height) else {
+        return;
+    };
+    burst.height += BURST_HEIGHT;
+    burst.effect = Some(Effect::Passing { life: BURST_LIFE });
+    let height = burst.height;
+    for _ in 0..BURST_DEBRIS {
+        // Nothing is drawn for a piece there was no room for.
+        let Some(piece) = make(things, land, effect::DEBRIS, tribe, at, height) else {
+            continue;
+        };
+        let life = (world.random.next() % 2) as i16 + 1;
+        let pitch = (world.random.next() & 0x7ff) as i32;
+        let yaw = (world.random.next() & 0x7ff) as i32;
+        piece.effect = Some(Effect::Particle {
+            yaw,
+            pitch,
+            speed: DEBRIS_SPEED,
+            life,
+            fading: false,
+        });
+    }
+}
+
+/// Leaves a puff in the air, as a shot does along its way.
+pub fn puff(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16, life: i16) {
+    let (things, land) = (&mut world.things, &world.land);
+    if let Some(puff) = make(things, land, effect::PUFF, tribe, at, height) {
+        puff.effect = Some(Effect::Particle {
+            yaw: 0,
+            pitch: 0,
+            speed: 0,
+            life,
+            fading: false,
+        });
+    }
+}
+
+/// Raises dust round the foot of a stone coming out of the ground.
+pub fn dust(world: &mut World, tribe: Option<Tribe>, at: WorldPos) {
+    let (things, land) = (&mut world.things, &world.land);
+    if let Some(dust) = make(things, land, effect::DUST, tribe, at, 0) {
+        dust.height = land.height_at(at) - DUST_DEPTH;
+        dust.effect = Some(Effect::Passing { life: DUST_LIFE });
+    }
+}
 
 /// The height a levelling brings land to: the nearest multiple of 64 to
 /// what is asked for (the lower when halfway), between 64 and 1024.
@@ -96,7 +182,84 @@ pub fn update(world: &mut World, id: ThingId) {
                 });
             }
         }
+        Some(Effect::Particle { .. }) => drift(world, id),
+        // One with no life set is there for good.
+        Some(Effect::Passing { life }) if life >= 0 => {
+            if life <= 1 {
+                world.things.remove(id);
+            } else if let Some(thing) = world.things.get_mut(id) {
+                thing.effect = Some(Effect::Passing { life: life - 1 });
+            }
+        }
         _ => {}
+    }
+}
+
+/// A turn of a particle: a step the way it was thrown, and a turn nearer
+/// to fading or to being gone.
+fn drift(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let Some(Effect::Particle {
+        yaw,
+        pitch,
+        speed,
+        mut life,
+        mut fading,
+    }) = thing.effect
+    else {
+        return;
+    };
+    let (mut at, mut height) = (thing.pos, thing.height as i32);
+    if speed >= 0 {
+        // Half of the speed counts for the height. Nothing pulls it down.
+        let mut step = [0; 3];
+        if speed != 0 {
+            step[1] = (cosine(pitch) * (speed >> 1)) >> 16;
+            let along = (sine(pitch) * speed) >> 16;
+            if along != 0 {
+                step[0] = (sine(yaw) * along) >> 16;
+                step[2] = (cosine(yaw) * along) >> 16;
+            }
+        }
+        let slowed = |along: i32| {
+            let along = if along.abs() >= DRAG {
+                along - DRAG * along.signum()
+            } else {
+                0
+            };
+            along.clamp(-LONGEST_STEP, LONGEST_STEP)
+        };
+        at = at.offset(slowed(step[0]), slowed(step[2]));
+        height += step[1].clamp(-FASTEST_RISE, FASTEST_RISE);
+    }
+    let height = height.max(world.land.height_at(at) as i32) as i16;
+    world.things.move_to(id, at);
+    if !fading {
+        if life >= 0 {
+            life -= 1;
+            if life <= 0 {
+                fading = true;
+                life = FADING;
+            }
+        }
+    } else {
+        life -= 1;
+        if life <= 0 {
+            world.things.remove(id);
+            return;
+        }
+    }
+    if let Some(thing) = world.things.get_mut(id) {
+        thing.height = height;
+        thing.effect = Some(Effect::Particle {
+            yaw,
+            pitch,
+            speed,
+            life,
+            fading,
+        });
     }
 }
 
@@ -268,5 +431,3 @@ fn in_the_way_of_levelling(kind: pop_world::SceneryKind) -> bool {
     use pop_world::SceneryKind::*;
     !matches!(kind, Fire | ReincarnationPillar | Rock)
 }
-
-use pop_world::Thing;
