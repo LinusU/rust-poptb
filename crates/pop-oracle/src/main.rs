@@ -30,6 +30,7 @@
 mod drydock;
 mod layout;
 mod steps;
+mod tables;
 
 use std::collections::HashMap;
 use std::io::Write;
@@ -151,12 +152,14 @@ fn main() -> AnyResult<()> {
                 .ok_or("steps needs --recording")?;
             steps::steps(&game, recording, options.show)
         }
+        "tables" => tables::tables(&options.game),
         _ => {
             eprintln!(
                 "usage: pop-oracle record (--level N | --dat FILE --hdr FILE) [--turns T] [--out FILE]"
             );
             eprintln!("       pop-oracle check [--level N]");
             eprintln!("       pop-oracle steps --recording FILE [--show N]");
+            eprintln!("       pop-oracle tables");
             std::process::exit(2);
         }
     }
