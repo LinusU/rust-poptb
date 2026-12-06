@@ -169,11 +169,21 @@ Order of work, each step checked against the oracle:
    decide (life, facing, timers) in the things; boats
    (levels 5 and 22); "Atlantis set" (level 10); the opening
    reincarnation sequence.
-4. Things table and movement: the original's slots, states, orders,
-   walking, pathfinding. `scenarios/walk.jsonl` is the first target: one
-   brave, one order, 30 turns of walking. The engine notes ("Walking")
-   say what the recording shows and where the original's code for it is;
-   nothing of it is ported.
+4. Things table and movement. Done: the land as the original sets it
+   up (how each cell is folded, exact ground height, the shore, what is
+   too steep), and the walking step in `pop-sim::motion`: turning,
+   stepping over slopes, slowing to a stop, stopping at what is in the
+   way and stepping round it. `pop-oracle steps` replays every person's
+   every turn of a recording through it; all plain walking in
+   `scenarios/walk.jsonl` comes out the same. Left, roughly in this
+   order: nothing calls the step yet, so the things need their states
+   (10 walking under orders, 17 and 19 going to rest, 8 a wild man
+   wandering), orders and the per-thing turn counter; buildings' cells
+   being in the way; the route search (`0x420840`; across open ground a
+   route is just the middle of the last cell, then the place itself);
+   walking as a group (see the end of "Walking" in the engine notes);
+   being thrown and falling; the levelling of the ground round each
+   reincarnation site on turns 17 to 30.
 5. Wood, building, huts, population and mana
    (`scenarios/build-hut.jsonl`).
 6. Combat, training, conversion.
