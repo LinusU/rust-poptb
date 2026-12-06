@@ -240,6 +240,13 @@ order 3 on turn 72, as a start:
 * With the order done (turn 92) it is back in state 19 and walks to the
   centre of the cell it stands in.
 
+Where to read on: the last step of the world update (`0x4ec6f0`) goes
+through the things and calls each one's update by type. A person's is
+`0x4d32b0`: some housekeeping (`0x4d42a0`, `0x51fed0`, `0x4e9050`), then
+the mover `0x4e6d00`, which is the big one, then a switch on the state
+that returns the next state. Positions are only ever written through
+`0x4ee580`, which also keeps the map cells' lists of things in step.
+
 ## Loading a level
 
 Checked by `pop-oracle check` on every level that starts:
