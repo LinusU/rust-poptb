@@ -109,6 +109,11 @@ pub struct World {
     pub random: Random,
 }
 
+/// The `General` models of a discovery (a spell or building to be found,
+/// in a vault of knowledge or a stone head) and of the mark that shows one.
+const DISCOVERY: u8 = 2;
+pub const DISCOVERY_MARKER: u8 = 10;
+
 /// The seed the original starts every level from.
 const LEVEL_SEED: u32 = 0x09d7_8afe;
 
@@ -125,6 +130,7 @@ impl World {
         let mut shamans = 0;
         for raw in &level.things {
             let mut look = 0;
+            let mut add_on = None;
             match (raw.kind, raw.model) {
                 (ThingKind::Person, model) => {
                     random.next(); // the way it will turn to face
@@ -153,28 +159,59 @@ impl World {
                     // sixteen. It is one of three kinds, and all but the
                     // third can stand in two places.
                     if raw.model > 1 && random.next() & 0xf >= 10 {
-                        let kind = random.next() % 3 + 1;
-                        if kind != 3 {
-                            random.next();
-                        }
+                        let kind = (random.next() % 3) as u8;
+                        let place = if kind == 2 { 2 } else { random.next() & 1 };
+                        add_on = Some((kind, place as usize));
                     }
                 }
                 (ThingKind::Effect, 18 | 26) => {
                     random.next();
                 }
+                // The game makes the add-ons itself.
+                (ThingKind::General, building::ADD_ON) => continue,
                 _ => {}
             }
             let Some(mut thing) = Thing::from_level(raw, ThingId(things.len() as u32)) else {
                 continue;
             };
-            if let ThingClass::Building(kind) = thing.class {
-                thing.look = look;
-                let tribe = thing.tribe.map_or(0, Tribe::index);
-                if let Some(pos) = shapes.position(kind, tribe, look, thing.pos, thing.angle) {
-                    thing.pos = pos;
+            let ThingClass::Building(kind) = thing.class else {
+                // A discovery that is there from the start is marked.
+                let marker =
+                    (raw.kind, raw.model) == (ThingKind::General, DISCOVERY) && raw.extra[2] == 1;
+                let pos = thing.pos;
+                things.push(Some(thing));
+                if marker {
+                    things.push(Some(Thing {
+                        id: ThingId(things.len() as u32),
+                        class: ThingClass::Marker(6, DISCOVERY_MARKER),
+                        tribe: None,
+                        pos,
+                        angle: 0,
+                        look: 0,
+                    }));
                 }
+                continue;
+            };
+            let (at, angle) = (thing.pos, thing.angle);
+            let tribe = thing.tribe.map_or(0, Tribe::index);
+            thing.look = look;
+            if let Some(pos) = shapes.position(kind, tribe, look, at, angle) {
+                thing.pos = pos;
             }
+            let owner = thing.tribe;
             things.push(Some(thing));
+            if let Some((add_on, place)) = add_on
+                && let Some(pos) = shapes.add_on_position(kind, tribe, look, at, angle, place)
+            {
+                things.push(Some(Thing {
+                    id: ThingId(things.len() as u32),
+                    class: ThingClass::Marker(6, building::ADD_ON),
+                    tribe: owner,
+                    pos,
+                    angle,
+                    look: add_on,
+                }));
+            }
         }
         // What a trigger is linked to stays out of the world until the
         // trigger goes off, and a person put away like that draws once.

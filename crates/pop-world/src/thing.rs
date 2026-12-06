@@ -107,7 +107,7 @@ pub struct Thing {
     pub pos: WorldPos,
     /// Facing in game angle units ([`crate::FULL_TURN`] to a full turn).
     pub angle: i32,
-    /// Which of its looks a hut has; 0 for everything else.
+    /// Which of its looks a hut or a hut's add-on has; 0 for everything else.
     pub look: u8,
 }
 

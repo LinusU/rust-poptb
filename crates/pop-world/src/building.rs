@@ -13,6 +13,15 @@ use crate::{BuildingKind, CELL_UNITS, FULL_TURN, WorldPos};
 /// How many looks a hut can have; one is drawn at random when it is made.
 pub const HUT_LOOKS: u32 = 3;
 
+/// The model of the `General` things that stand by some huts: one of three
+/// looks of things a household keeps outside.
+pub const ADD_ON: u8 = 9;
+
+/// The model, as the game numbers models, that shows an add-on.
+pub fn add_on_model(look: u8) -> usize {
+    51 + look as usize
+}
+
 impl BuildingKind {
     pub fn is_hut(self) -> bool {
         matches!(self, Self::SmallHut | Self::MediumHut | Self::LargeHut)
@@ -92,10 +101,34 @@ impl BuildingShapes {
             2 => (cell - x, cell - z, width - origin_x, depth - origin_z),
             _ => (cell - z, x, width - origin_x, -origin_z),
         };
-        let corner = WorldPos::new(
-            at.x & !(CELL_UNITS as u16 - 1),
-            at.z & !(CELL_UNITS as u16 - 1),
-        );
+        let corner = cell_corner(at);
         Some(corner.offset(dx + half_cells_x * cell / 2, dz + half_cells_z * cell / 2))
     }
+
+    /// Where the add-on of a hut stands; the arguments are those of
+    /// [`Self::position`], and `place` is which of its three places.
+    pub fn add_on_position(
+        &self,
+        kind: BuildingKind,
+        tribe: usize,
+        look: u8,
+        at: WorldPos,
+        angle: i32,
+        place: usize,
+    ) -> Option<WorldPos> {
+        let model = self.models.game_model(kind.model(tribe, look))?;
+        let quarter = (angle.rem_euclid(FULL_TURN) / (FULL_TURN / 4)) as usize;
+        let footprint = self.footprints.get(model.footprints[quarter] as usize)?;
+        let (x, z) = footprint.add_ons[place];
+        let half_cell = CELL_UNITS as i32 / 2;
+        Some(cell_corner(at).offset(
+            x as i32 * 32 - footprint.origin.0 as i32 * half_cell,
+            z as i32 * 32 - footprint.origin.1 as i32 * half_cell,
+        ))
+    }
+}
+
+fn cell_corner(at: WorldPos) -> WorldPos {
+    let mask = !(CELL_UNITS as u16 - 1);
+    WorldPos::new(at.x & mask, at.z & mask)
 }
