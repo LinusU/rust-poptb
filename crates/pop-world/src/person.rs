@@ -113,6 +113,12 @@ pub fn wait(random: &mut Random, least: u32) -> u8 {
     (least + random.next() % least) as u8
 }
 
+/// Whether a kind of person stands where it is when at ease, taking no
+/// spot among those sharing a cell.
+pub fn stands_alone(kind: PersonKind) -> bool {
+    kind == PersonKind::Shaman
+}
+
 /// How near a kind of person has to come, on both axes, to have got to
 /// where it was told to go. It goes by its size.
 pub fn reach(kind: PersonKind) -> i32 {

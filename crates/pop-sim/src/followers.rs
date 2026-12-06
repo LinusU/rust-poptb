@@ -9,7 +9,7 @@
 //! cells walking over open ground; see "Followers" in
 //! `docs/original-engine.md` for what is left out.
 
-use pop_world::person::reach;
+use pop_world::person::{reach, stands_alone};
 use pop_world::{
     Order, PersonKind, SceneryKind, State, Thing, ThingClass, ThingId, World, WorldPos,
 };
@@ -18,6 +18,9 @@ use crate::motion::{self, cosine, sine};
 use crate::people::{cell_middle, face, go_to};
 use crate::rings;
 
+/// Within this of where it means to rest, on both axes, one who stands
+/// alone stays where it is.
+const NEAR_ITS_REST: i32 = 0x238;
 /// How close on both axes to its spot counts as being on it.
 const ON_THE_SPOT: i32 = 0x30;
 /// Going to a spot nearer than this, it keeps facing as it did.
@@ -48,6 +51,8 @@ mod stage {
     pub const STANDING: u8 = 5;
     pub const TURNING: u8 = 6;
     pub const LOOKING: u8 = 7;
+    /// Where one who takes no spot stands instead.
+    pub const ALONE: u8 = 8;
     pub const WATCHING: u8 = 9;
     pub const FIDGETING: u8 = 10;
 }
@@ -199,8 +204,11 @@ fn count_sharers(world: &mut World, me: &mut Thing, cell: (u8, u8)) {
             } else {
                 world.things.get(id)
             };
-            thing.and_then(|thing| thing.person).is_some_and(|person| {
-                person.has_spot && person.spot_slot != 0 && person.spot_cell == cell
+            thing.is_some_and(|thing| {
+                !matches!(thing.class, ThingClass::Person(kind) if stands_alone(kind))
+                    && thing.person.is_some_and(|person| {
+                        person.has_spot && person.spot_slot != 0 && person.spot_cell == cell
+                    })
             })
         })
         .collect();
@@ -251,12 +259,14 @@ fn count_sharers(world: &mut World, me: &mut Thing, cell: (u8, u8)) {
 
 /// Going into a state that takes it away, a person gives up its spot,
 /// and those it shared the cell with close up. (They do not when it only
-/// goes back under orders with none to follow.)
+/// goes back under orders with none to follow.) One who stands alone has
+/// none to give up.
 pub(crate) fn leave_spot(world: &mut World, thing: &mut Thing, state: State) {
+    let alone = matches!(thing.class, ThingClass::Person(kind) if stands_alone(kind));
     let Some(person) = thing.person.as_mut() else {
         return;
     };
-    if !person.has_spot || !matches!(state, State::UNDER_ORDERS | State::STROLLING) {
+    if alone || !person.has_spot || !matches!(state, State::UNDER_ORDERS | State::STROLLING) {
         return;
     }
     person.has_spot = false;
@@ -298,7 +308,10 @@ pub fn draw_a_look(world: &mut World, shaman: &Thing) {
                     && matches!(other.class, ThingClass::Person(_))
                     && other.person.is_some_and(|person| {
                         person.state == State::AT_EASE
-                            && matches!(person.stage, stage::STANDING | stage::LOOKING | 8)
+                            && matches!(
+                                person.stage,
+                                stage::STANDING | stage::LOOKING | stage::ALONE
+                            )
                     })
             })
         })
@@ -343,27 +356,43 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             None
         }
         State::TO_REST => {
-            // The nearest cell to where it means to rest that can be
-            // stood about in.
-            let (cx, cz) = thing.person?.rest.cell();
-            let free = rings::cells(0, REST_SIGHT)
-                .map(|(dx, dz)| {
-                    WorldPos::cell_center(
-                        (cx as i32 + dx).rem_euclid(128) as usize,
-                        (cz as i32 + dz).rem_euclid(128) as usize,
-                    )
-                })
-                .find(|&middle| free_to_rest(world, middle));
-            if let Some(free) = free {
-                thing.person.as_mut()?.rest = free;
-            }
             let rest = thing.person?.rest;
-            go_to(thing, rest);
-            // Already in that cell, it is at ease at once.
-            same_cell(thing.pos, rest).then_some(State::AT_EASE)
+            if stands_alone(kind)
+                && near(rest, thing.pos, NEAR_ITS_REST)
+                && free_to_rest(world, cell_middle(thing.pos))
+            {
+                // One who stands alone rests where it is, if that is
+                // near where it meant to.
+                thing.motion.as_mut()?.speed = 0;
+                thing.person.as_mut()?.rest = thing.pos;
+            } else {
+                // The nearest cell to where it means to rest that can be
+                // stood about in.
+                let (cx, cz) = rest.cell();
+                let free = rings::cells(0, REST_SIGHT)
+                    .map(|(dx, dz)| {
+                        WorldPos::cell_center(
+                            (cx as i32 + dx).rem_euclid(128) as usize,
+                            (cz as i32 + dz).rem_euclid(128) as usize,
+                        )
+                    })
+                    .find(|&middle| free_to_rest(world, middle));
+                if let Some(free) = free {
+                    thing.person.as_mut()?.rest = free;
+                }
+                let rest = thing.person?.rest;
+                go_to(thing, rest);
+            }
+            // Already in the cell it is going to, it is at ease at once.
+            same_cell(thing.pos, thing.person?.goal).then_some(State::AT_EASE)
         }
         State::AT_EASE => {
-            thing.person.as_mut()?.has_spot = true;
+            let person = thing.person.as_mut()?;
+            person.has_spot = true;
+            if stands_alone(kind) {
+                person.stage = stage::ALONE;
+                thing.motion.as_mut()?.speed = 0;
+            }
             None
         }
         _ => None,
@@ -597,6 +626,13 @@ fn at_ease(world: &mut World, thing: &mut Thing) -> Option<State> {
                     person.stage = stage::STANDING;
                     person.entered = true;
                 }
+            }
+        }
+        stage::ALONE => {
+            let person = thing.person.as_mut()?;
+            if person.entered {
+                person.entered = false;
+                thing.motion.as_mut()?.speed = 0;
             }
         }
         // Fidgeting lasts as long as its animation; not known yet.
