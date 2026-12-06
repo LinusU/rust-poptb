@@ -157,6 +157,9 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     person.stage = 0;
     person.countdown = 0;
     person.idle = 0;
+    if !state.keeps_work() {
+        person.work = None;
+    }
     match state {
         State::WAITING => {
             motion.speed = 0;

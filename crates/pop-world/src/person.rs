@@ -44,6 +44,11 @@ impl State {
     pub fn keeps_speed(self) -> bool {
         matches!(self.0, 10 | 22 | 40)
     }
+
+    /// Whether going into the state leaves [`Person::work`] as it was.
+    pub fn keeps_work(self) -> bool {
+        matches!(self.0, 11 | 12 | 14 | 25)
+    }
 }
 
 /// The state of a person and the numbers that go with it.
@@ -60,6 +65,9 @@ pub struct Person {
     pub countdown: i16,
     /// The thing the state is about: the tree walked to, who is stared at.
     pub target: Option<ThingId>,
+    /// The thing it is at work on. A few states keep it from the state
+    /// before; going into any other forgets it.
+    pub work: Option<ThingId>,
     /// Where it is going in the end. The walking step steers by
     /// [`crate::Motion::aim`], which is this or a place on the way.
     pub goal: WorldPos,
