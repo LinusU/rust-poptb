@@ -953,6 +953,10 @@ Every turn the count at `0x87` goes up. Then by stage:
 * **10** plays a longer animation and ends with it. Not ported, since
   its length comes from the animation tables.
 
+In stages 2 to 7, every fourth turn, a person whose cell's spots were
+numbered anew (bit 1 of `0x76`) goes to stage 1 to walk to where its
+spot now is.
+
 **The shaman is watched.** Every eighth turn of hers (`0x4e0270`, after
 her step and before her state), the nine cells round hers are gone
 through, from the one at -x, +z round by +x with her own last, for the

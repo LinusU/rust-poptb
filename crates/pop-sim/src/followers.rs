@@ -608,7 +608,6 @@ fn at_ease(world: &mut World, thing: &mut Thing) -> Option<State> {
             }
         }
         stage::WATCHING => {
-            busy = true;
             let tribe = thing.tribe;
             let shaman = world
                 .things
