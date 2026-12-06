@@ -12,6 +12,7 @@ pub mod building;
 pub mod land;
 pub mod person;
 pub mod random;
+pub mod route;
 pub mod rules;
 pub mod thing;
 pub mod things;
@@ -22,6 +23,7 @@ pub use building::BuildingShapes;
 pub use land::{Land, Quarter, Shore, Slope};
 pub use person::{Gait, Order, Person, State};
 pub use random::Random;
+pub use route::{DeadEnd, Route, Routes};
 pub use rules::Rules;
 pub use thing::{
     Aim, Brings, BuildingKind, Effect, GROUP_SIZE, Group, Motion, PersonKind, SceneryKind, Shot,
@@ -142,6 +144,8 @@ pub struct World {
     /// one: the oldest first, but those made this turn before them, the
     /// newest first.
     pub groups: [Vec<ThingId>; 4],
+    /// The ways across the land that walkers have found.
+    pub routes: Routes,
     /// Simulation ticks elapsed.
     pub tick: u64,
     /// The simulation's random numbers.
@@ -329,6 +333,7 @@ impl World {
         // to where she stands and make ready her tribe's reincarnation
         // site, and draws the speed to go about it at.
         let mut tribes = [TribeState::default(); 4];
+        let routes = Routes::new();
         for shaman in shamans {
             let speed = rules.roll_speed(PersonKind::Shaman, &mut random);
             let Some(thing) = things.get_mut(shaman) else {
@@ -373,6 +378,7 @@ impl World {
             rules,
             tribes,
             groups: Default::default(),
+            routes,
             tick: 0,
             random,
         }
