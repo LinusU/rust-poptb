@@ -4489,6 +4489,7 @@ name = "pop-oracle"
 version = "0.1.0"
 dependencies = [
  "pop-assets",
+ "pop-world",
  "serde_json",
 ]
 

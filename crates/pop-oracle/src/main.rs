@@ -36,6 +36,7 @@ use std::path::{Path, PathBuf};
 
 use pop_assets::GameDir;
 use pop_assets::level::{Level, ThingKind};
+use pop_world::{BuildingShapes, ThingClass, ThingId, Tribe, WorldPos};
 use serde_json::{Value, json};
 
 use drydock::{Drydock, Stop, encode_hex};
@@ -359,15 +360,21 @@ fn check(game: &GameDir, options: &Options) -> AnyResult<()> {
         Some(level) => vec![level],
         None => Level::available(game),
     };
+    let shapes = BuildingShapes::load(game)?;
     for number in levels {
-        if let Err(error) = check_level(game, options, number) {
+        if let Err(error) = check_level(game, options, &shapes, number) {
             println!("level {number:2} failed: {error}");
         }
     }
     Ok(())
 }
 
-fn check_level(game: &GameDir, options: &Options, number: u16) -> AnyResult<()> {
+fn check_level(
+    game: &GameDir,
+    options: &Options,
+    shapes: &BuildingShapes,
+    number: u16,
+) -> AnyResult<()> {
     let level = Level::load(game, number)?;
     let mut session = Session::start(game, options, level_maps(game, number)?)?;
     let table = session.things()?;
@@ -386,11 +393,36 @@ fn check_level(game: &GameDir, options: &Options, number: u16) -> AnyResult<()> 
 
     let mut unmatched = Vec::new();
     let mut moved = 0;
+    let mut placed = 0;
     for thing in &level.things {
-        // Buildings and their add-ons are moved to fit their footprint on
-        // load, so their file position is not where they end up.
-        let add_on = thing.kind == ThingKind::General && thing.model == BUILDING_ADD_ON;
-        if thing.kind == ThingKind::Building || add_on {
+        // A building stands where its model and footprint put it. Which
+        // look a hut has is random, so any of them will do here.
+        if thing.kind == ThingKind::Building {
+            let ours = pop_world::Thing::from_level(thing, ThingId(0));
+            let found = ours.and_then(|ours| {
+                let ThingClass::Building(kind) = ours.class else {
+                    return None;
+                };
+                let tribe = ours.tribe.map_or(0, Tribe::index);
+                (0..pop_world::building::HUT_LOOKS as u8).find(|&look| {
+                    let at = WorldPos::new(thing.pos_x, thing.pos_z);
+                    shapes
+                        .position(kind, tribe, look, at, ours.angle)
+                        .is_some_and(|pos| {
+                            let key =
+                                (u8::from(thing.kind), thing.model, thing.owner, pos.x, pos.z);
+                            original.get_mut(&key).and_then(Vec::pop).is_some()
+                        })
+                })
+            });
+            match found {
+                Some(_) => placed += 1,
+                None => unmatched.push(thing),
+            }
+            continue;
+        }
+        // The add-ons of buildings are moved on load; how is not known.
+        if thing.kind == ThingKind::General && thing.model == BUILDING_ADD_ON {
             moved += 1;
             continue;
         }
@@ -408,11 +440,12 @@ fn check_level(game: &GameDir, options: &Options, number: u16) -> AnyResult<()> 
     let left: usize = original.values().map(Vec::len).sum();
     println!(
         "level {number:3} {:24} ours {:4}  original {original_count:4}  seed {:08x}  \
-         same place {:4}  moved on load {moved:3}  not in original {:2}  only in original {:3}",
+         same place {:4}  buildings {placed:3}  moved on load {moved:3}  not in original {:2}  \
+         only in original {:3}",
         level.header.name,
         level.things.len(),
         session.seed()?,
-        level.things.len() - moved - unmatched.len(),
+        level.things.len() - moved - placed - unmatched.len(),
         unmatched.len(),
         left.saturating_sub(moved),
     );
