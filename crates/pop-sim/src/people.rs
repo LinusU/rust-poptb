@@ -36,6 +36,12 @@ pub fn update(world: &mut World, id: ThingId) {
     let ThingClass::Person(kind) = thing.class else {
         return;
     };
+    // Jolted, it forgets what it knew of going round things.
+    if let Some(motion) = thing.motion.as_mut()
+        && motion.jolted()
+    {
+        settle(motion);
+    }
     // A new order has it drop what it was doing.
     if thing.person.is_some_and(|person| person.new_order) {
         if let Some(motion) = thing.motion.as_mut() {
