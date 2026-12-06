@@ -1,0 +1,10 @@
+[package]
+name = "pop-texbake"
+description = "Developer tool: turns generated material photos into seamless PBR texture sets"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+image.workspace = true
