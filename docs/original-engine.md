@@ -16,6 +16,7 @@ community's notes on them and on the names of the constants are on
 export DRYDOCK=/path/to/drydock/target/release/drydock
 cargo run -p pop-oracle -- check                 # every level: original vs. our loader at turn 0
 cargo run -p pop-oracle -- record --level 4 --turns 200 --out level4.jsonl
+cargo run -p pop-oracle -- record --dat my.dat --hdr my.hdr --commands orders.jsonl
 ```
 
 The first run boots the game to the level-select screen of a new game
@@ -28,6 +29,20 @@ deterministic: the same level gives the same seed and the same turns.
 `record` writes JSON lines: a header, then for each turn the turn number,
 the random seed and every thing in use (decoded common fields plus the
 whole record as hex).
+
+A scenario is a level plus orders. `--dat` and `--hdr` run any pair of level
+files; `Level::to_dat` and `LevelHeader::to_hdr` in `pop-assets` write them
+(the original runs a rewritten level 2 exactly like the shipped one).
+`--commands` gives orders by writing command packets, described below, so
+nothing depends on the mouse or the camera.
+
+Things to know when writing a scenario:
+
+* Every level opens with the reincarnation sites being conjured. The
+  shamans stand in state 10 until turn 53 and ignore orders before that.
+* Level 1 opens message boxes that hold the shaman back until dismissed;
+  the multiplayer maps (84 is small) have no script.
+* A spell is only cast once it has charged.
 
 Four of the multiplayer maps (100, 110, 131, 134) do not start this way;
 not looked into.
@@ -64,8 +79,17 @@ of 100 at `0x8979d3 + 0x5e2 × player`.
 | 13 | 1 | ? |
 | 14 | 1 | Low byte of the random seed every 32 turns, otherwise 0: the multiplayer sync check |
 
-The command types are not mapped yet. Writing packets here is how the
-oracle will issue orders without going through the mouse.
+`0x43e8e0(player, packet)` handles one packet. Types run from `0x0c` to
+`0x86` through a jump table at `0x4422c0` (index bytes at `0x4423f0`), to
+67 different handlers. Known so far:
+
+| Type | Arguments | What |
+| --- | --- | --- |
+| `0x6e` | `a` = spell model + `0x80`, `b` = `z << 16 \| x` | Cast a spell at a world position. Seen from a click with Blast (`a` = `0x82`), and injected: the shaman walks into range (state 38), then a `Spell` thing appears on the target's cell centre, followed by its effects. |
+
+`pop-oracle` gives an order by overwriting bytes 4 to 13 of the player's
+packet at `0x4a594b`, between the exchange and the handler, on a pass where
+the exchange returned true.
 
 ### Random numbers
 
