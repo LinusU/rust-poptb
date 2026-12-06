@@ -66,6 +66,13 @@ pub fn play(
             "turn {turn:4}  things ours {ours} original {theirs}, in the same place {same}  seed {}",
             if seed { "same" } else { "differs" }
         );
+        match crate::turns::routes_of(&row)? {
+            Some(theirs) if crate::turns::routes_agree(&world.routes, &theirs) => {
+                report += "  routes same";
+            }
+            Some(_) => report += "  routes differ",
+            None => {}
+        }
         if let Some(slot) = follow {
             let ours = world
                 .thing(ThingId(slot))

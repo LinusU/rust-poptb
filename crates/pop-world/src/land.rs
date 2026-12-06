@@ -109,6 +109,15 @@ impl Land {
         }
     }
 
+    /// This land with other heights and folds, taken as they are.
+    pub fn reshaped(&self, heights: Vec<u16>, folds: Vec<bool>) -> Self {
+        Self {
+            blocked: self.blocked.clone(),
+            mistaken: self.mistaken.clone(),
+            ..Self::from_parts(heights, folds)
+        }
+    }
+
     /// Says whether something stands in a cell that nobody walks through.
     pub fn set_blocked(&mut self, cx: i32, cz: i32, blocked: bool) {
         if self.blocked[index(cx, cz)] != blocked {

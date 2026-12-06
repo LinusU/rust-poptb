@@ -23,9 +23,9 @@ use pop_assets::level::Level;
 use pop_assets::{Constants, GameDir};
 use pop_world::thing::{effect, unseen};
 use pop_world::{
-    Aim, Brings, BuildingShapes, Effect, GROUP_SIZE, Group, Land, Motion, Order, Person, Pools,
-    Rules, SceneryKind, Shot, State, Stone, Thing, ThingClass, ThingId, Things, Tribe, TribeState,
-    World, WorldPos,
+    Aim, Brings, BuildingShapes, DeadEnd, Effect, GROUP_SIZE, Group, Motion, Order, Person, Pools,
+    Quarter, Route, Routes, Rules, SceneryKind, Shot, State, Stone, Thing, ThingClass, ThingId,
+    Things, Tribe, TribeState, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -282,6 +282,81 @@ impl Raw<'_> {
     }
 }
 
+/// The routes of a row of a recording, if it has them.
+pub(crate) fn routes_of(row: &Value) -> AnyResult<Option<Routes>> {
+    let numbers = |value: &Value| -> Vec<u64> {
+        value
+            .as_array()
+            .map(|list| list.iter().filter_map(Value::as_u64).collect())
+            .unwrap_or_default()
+    };
+    let recorded = &row["routes"];
+    if recorded.is_null() {
+        return Ok(None);
+    }
+    let quarter = |raw: &[u8]| Quarter::new(raw[0], raw[1]);
+    let mut routes = Routes::new();
+    for route in recorded["walked"].as_array().into_iter().flatten() {
+        let slot = route["slot"].as_u64().ok_or("route without a slot")? as u16;
+        let raw = decode_hex(route["raw"].as_str().unwrap_or(""))?;
+        let count = raw[layout::ROUTE_SIZE - 1] as usize;
+        routes.set(
+            slot,
+            Route {
+                walkers: i16::from_le_bytes([raw[0], raw[1]]),
+                from: quarter(&raw[4..]),
+                to: quarter(&raw[8..]),
+                places: raw[12..].chunks(4).take(count).map(quarter).collect(),
+            },
+        );
+    }
+    let count = |name: &str| recorded[name].as_u64().unwrap_or(0) as u16;
+    routes.last_made = count("last_made");
+    routes.last_taken = count("last_taken");
+    routes.in_use = count("in_use");
+    for (ours, theirs) in routes
+        .searches
+        .iter_mut()
+        .zip(numbers(&recorded["searches"]))
+    {
+        *ours = theirs as u16;
+    }
+    let dead_ends = decode_hex(recorded["dead_ends"].as_str().unwrap_or(""))?;
+    for (ours, raw) in routes
+        .dead_ends
+        .iter_mut()
+        .zip(dead_ends.chunks_exact(layout::DEAD_END_SIZE))
+    {
+        *ours = DeadEnd {
+            turns_left: u16::from_le_bytes([raw[0], raw[1]]),
+            from: quarter(&raw[2..]),
+            to: quarter(&raw[6..]),
+        };
+    }
+    Ok(Some(routes))
+}
+
+/// What of the routes two games have to agree on: those that are walked,
+/// and what decides the slot of the next and who shares which.
+pub(crate) fn routes_agree(ours: &Routes, theirs: &Routes) -> bool {
+    let walked = |routes: &Routes| -> Vec<(u16, Route)> {
+        routes
+            .walked()
+            .map(|(slot, route)| (slot, route.clone()))
+            .collect()
+    };
+    let counts = |routes: &Routes| {
+        (
+            routes.last_made,
+            routes.last_taken,
+            routes.in_use,
+            routes.searches,
+            routes.dead_ends,
+        )
+    };
+    walked(ours) == walked(theirs) && counts(ours) == counts(theirs)
+}
+
 /// One row of a recording.
 struct Row {
     things: BTreeMap<u32, Vec<u8>>,
@@ -292,7 +367,9 @@ struct Row {
     seed: u32,
     tribes: Vec<Vec<u8>>,
     pools: Pools,
-    land: Option<Land>,
+    /// The heights and folds of the land, if it had changed.
+    land: Option<(Vec<u16>, Vec<bool>)>,
+    routes: Option<Routes>,
 }
 
 impl Row {
@@ -360,10 +437,11 @@ impl Row {
                     .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
                     .collect();
                 let folds = decode_hex(folds)?.iter().map(|&fold| fold != 0).collect();
-                Some(Land::from_parts(heights, folds))
+                Some((heights, folds))
             }
             _ => None,
         };
+        let routes = routes_of(&row)?;
         Ok(Self {
             things,
             orders,
@@ -372,6 +450,7 @@ impl Row {
             tribes,
             pools,
             land,
+            routes,
         })
     }
 
@@ -498,6 +577,7 @@ pub fn turns(
     let mut lands = (0, 0);
     let mut tribes = (0, 0);
     let mut seeds = (0, 0);
+    let mut routes = (0, 0);
     let mut before: Option<Row> = None;
     for (turn, line) in lines.enumerate() {
         let row = Row::read(&line?)?;
@@ -506,10 +586,13 @@ pub fn turns(
         };
         let turn = turn - 1;
         let now = before.as_ref().expect("just put there");
-        if let Some(recorded) = &was.land {
-            land = recorded.clone();
+        if let Some((heights, folds)) = &was.land {
+            land = land.reshaped(heights.clone(), folds.clone());
         }
         world.land = land.clone();
+        if let Some(routes) = &was.routes {
+            world.routes = routes.clone();
+        }
         world.things = was.table();
         world.tribes = was.tribes();
         world.tick = turn as u64;
@@ -537,6 +620,7 @@ pub fn turns(
             .filter(|thing| thing.group.is_some())
             .map(|thing| (thing.id, (10, unseen::GROUP, 1)))
             .collect();
+        pop_sim::routes::begin_turn(&mut world.routes);
         pop_sim::groups::turns(&mut world);
         if let Some(&(_, seed)) = was.turns_taken.first() {
             seeds.0 += 1;
@@ -614,6 +698,28 @@ pub fn turns(
                 }
             }
         }
+        // So are the routes, which only people make and give up.
+        pop_sim::routes::end_turn(&mut world.routes);
+        if let Some(theirs) = &now.routes {
+            let same = routes_agree(&world.routes, theirs);
+            routes.0 += 1;
+            routes.1 += !same as usize;
+            if !same && shown < show {
+                shown += 1;
+                println!("turn {turn}: the routes differ afterwards:");
+                for (whose, routes) in [("ours", &world.routes), ("original", theirs)] {
+                    println!(
+                        "    {whose} last made {}, last taken {}, in use {}, searches {:?}, walked {:?}, dead ends {:?}",
+                        routes.last_made,
+                        routes.last_taken,
+                        routes.in_use,
+                        routes.searches,
+                        routes.walked().collect::<Vec<_>>(),
+                        routes.dead_ends
+                    );
+                }
+            }
+        }
         // So is what is known of the tribes, all of which is changed
         // only by things that are ported.
         {
@@ -633,12 +739,16 @@ pub fn turns(
         // With everything that changes the land ported, ours is the
         // original's at the end of the turn.
         if all_ported || now.land.is_some() {
-            let theirs = now.land.as_ref().unwrap_or(&land);
-            let apart = (0..128 * 128)
-                .filter(|&at| {
-                    let (x, z) = (at % 128, at / 128);
-                    world.land.height(x, z) != theirs.height(x, z)
-                })
+            let theirs = match &now.land {
+                Some((heights, _)) => heights.as_slice(),
+                None => land.heights(),
+            };
+            let apart = world
+                .land
+                .heights()
+                .iter()
+                .zip(theirs)
+                .filter(|(ours, theirs)| ours != theirs)
                 .count();
             lands.0 += 1;
             lands.1 += (apart != 0) as usize;
@@ -668,6 +778,10 @@ pub fn turns(
     println!(
         "the seed before the things' turns: compared on {} turns, different on {}",
         seeds.0, seeds.1
+    );
+    println!(
+        "the routes after a turn: compared on {} turns, different on {}",
+        routes.0, routes.1
     );
     println!(
         "the tribes after a turn: compared on {} turns, different on {}",
