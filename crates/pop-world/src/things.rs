@@ -103,7 +103,15 @@ impl Things {
         }
         table.in_use = turn_order.iter().rev().map(|id| id.0 as u16).collect();
         for cell in cells {
-            let Some(first) = cell.first().and_then(|&id| table.get(id)) else {
+            // A shot is listed where it is to land for as long as it
+            // flies, so the cell is told by another of its things if it
+            // has any.
+            let mut there = cell.iter().filter_map(|&id| table.get(id));
+            let Some(first) = there
+                .clone()
+                .find(|thing| thing.shot.is_none())
+                .or(there.next())
+            else {
                 continue;
             };
             let at = cell_of(first.pos);
@@ -181,6 +189,7 @@ impl Things {
             person: None,
             selected: false,
             effect: None,
+            shot: None,
             stone: None,
         });
         self.slots[slot as usize].as_mut()

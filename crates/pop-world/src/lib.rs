@@ -24,8 +24,8 @@ pub use person::{Gait, Order, Person, State};
 pub use random::Random;
 pub use rules::Rules;
 pub use thing::{
-    Aim, BuildingKind, Effect, Motion, PersonKind, SceneryKind, Stone, Thing, ThingClass, ThingId,
-    Tribe, VehicleKind,
+    Aim, Brings, BuildingKind, Effect, Motion, PersonKind, SceneryKind, Shot, Stone, Thing,
+    ThingClass, ThingId, Tribe, VehicleKind,
 };
 pub use things::{Pools, Things};
 

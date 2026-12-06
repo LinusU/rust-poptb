@@ -23,8 +23,8 @@ use pop_assets::level::Level;
 use pop_assets::{Constants, GameDir};
 use pop_world::thing::effect;
 use pop_world::{
-    Aim, BuildingShapes, Effect, Land, Motion, Order, Person, Pools, Rules, SceneryKind, State,
-    Stone, Thing, ThingClass, ThingId, Things, Tribe, TribeState, World, WorldPos,
+    Aim, Brings, BuildingShapes, Effect, Land, Motion, Order, Person, Pools, Rules, SceneryKind,
+    Shot, State, Stone, Thing, ThingClass, ThingId, Things, Tribe, TribeState, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -205,6 +205,21 @@ impl Raw<'_> {
             }),
             _ => None,
         };
+        let place = |offset: usize| WorldPos::new(self.u16_at(offset), self.u16_at(offset + 2));
+        let shot = (class == ThingClass::Marker(8, pop_world::thing::shot::CALL)).then(|| Shot {
+            from: place(0x70),
+            from_height: self.i16_at(0x74),
+            to: place(0x76),
+            to_height: self.i16_at(0x7a),
+            flying: self.0[0x2d] != 0,
+            trail_life: self.0[0x7f] as i16,
+            // The type and model of what it makes where it lands, and
+            // whether that is told anything.
+            brings: (self.0[0x7c..0x7f] == [7, effect::RAISING, 3]).then(|| Brings::Stone {
+                index: self.0[0x80],
+                at: place(0x82),
+            }),
+        });
         // One that is sinking is not known to the simulation.
         let stone = (class == ThingClass::Scenery(SceneryKind::ReincarnationPillar)
             && self.0[0x2d] < 2)
@@ -230,6 +245,7 @@ impl Raw<'_> {
             // Picked by its player to take orders.
             selected: person.is_some() && self.0[0x7a] & 0x80 != 0,
             effect,
+            shot,
             stone,
         })
     }
@@ -484,7 +500,10 @@ pub fn turns(
                 all_ported = false;
                 continue;
             };
-            let ported = thing.motion.is_some() || thing.effect.is_some() || thing.stone.is_some();
+            let ported = thing.motion.is_some()
+                || thing.effect.is_some()
+                || thing.shot.is_some()
+                || thing.stone.is_some();
             all_ported &= ported;
             if !ported {
                 continue;

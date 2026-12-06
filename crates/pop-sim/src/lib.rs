@@ -17,6 +17,7 @@ pub mod followers;
 pub mod motion;
 pub mod people;
 pub mod rings;
+pub mod shots;
 pub mod site;
 pub mod wild;
 
@@ -120,6 +121,7 @@ pub fn take_turn(world: &mut World, id: ThingId) {
     match thing.class {
         ThingClass::Person(_) => people::update(world, id),
         ThingClass::Marker(7, _) => effects::update(world, id),
+        ThingClass::Marker(8, _) => shots::update(world, id),
         ThingClass::Scenery(SceneryKind::ReincarnationPillar) => site::stone_turn(world, id),
         _ => {}
     }

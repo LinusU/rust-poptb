@@ -308,6 +308,37 @@ pub enum Effect {
     Passing { life: i16 },
 }
 
+/// The models of the shots that the simulation knows how to run.
+pub mod shot {
+    /// What a shaman sends to where a stone of her site is to stand.
+    pub const CALL: u8 = 1;
+}
+
+/// Something sent through the air from one place to another, which does
+/// what it was sent to do where it lands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Shot {
+    /// Where it sets off from, and how high.
+    pub from: WorldPos,
+    pub from_height: i16,
+    /// Where it lands.
+    pub to: WorldPos,
+    pub to_height: i16,
+    /// It has set off. Until its first turn it lies where it is to land.
+    pub flying: bool,
+    /// How long the puffs it trails last before they fade.
+    pub trail_life: i16,
+    pub brings: Option<Brings>,
+}
+
+/// What a shot does where it lands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Brings {
+    /// Raises one of the stones of its tribe's reincarnation site: which
+    /// of them, and where.
+    Stone { index: u8, at: WorldPos },
+}
+
 /// What one of the standing stones of a reincarnation site is doing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Stone {
@@ -349,6 +380,8 @@ pub struct Thing {
     pub selected: bool,
     /// What it is in the middle of, for effects.
     pub effect: Option<Effect>,
+    /// Where it is going and why, for shots.
+    pub shot: Option<Shot>,
     /// How far out of the ground it is, for the stones of a site.
     pub stone: Option<Stone>,
 }
@@ -377,6 +410,7 @@ impl Thing {
             person: None,
             selected: false,
             effect: None,
+            shot: None,
             stone: None,
         })
     }

@@ -116,6 +116,7 @@ impl Recorded {
             age: self.raw[0x2e],
             selected: false,
             effect: None,
+            shot: None,
             stone: None,
             person: None,
             motion: Some(Motion {
