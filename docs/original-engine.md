@@ -247,8 +247,8 @@ of its own, for things that are only shown. The low pool is for:
   level is low, the second high.
 
 Everything else goes high. When more than 1100 high slots are in use,
-effects, shots and spells go low instead while fewer than 593 low ones
-are.
+scenery, effects, shots and spells go low instead while fewer than 593
+low ones are.
 
 The byte at `0x2e` is the thing's age, counted up by one on each of its
 turns. A new thing starts it at the number of things of its type made
