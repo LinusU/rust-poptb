@@ -223,6 +223,63 @@ The three counts sit in what is probably a table of counts per person
 model; at turn 0 the same numbers are 18 bytes earlier and move when the
 opening sequence ends.
 
+## The land
+
+Each of the 128 x 128 cells has a record of 16 bytes at `0x8a03e4`, row by
+row along x. The `i16` at 4 is the height of the cell's own corner (the
+one at its lowest x and z); the others belong to the neighbouring cells,
+and the map wraps.
+
+| Offset | What |
+| --- | --- |
+| `0x00` | Flags (`u32`): 1 the fold, `0x20` every height around is between 1 and 511, `0x200` a building stands on it, `0x1000000` shallows; 4 and `0x80000` also stop walkers, meaning unknown |
+| `0x04` | Height of the corner (`i16`) |
+| `0x08` | Low ten bits: the slot of the building that stands on it |
+| `0x0a` | Steepness: highest minus lowest of the corner and the eight around it, over 8, at least 1 and at most 127; 0 if all nine are at sea level |
+| `0x0c` | Low four bits: the kind of shore |
+
+The land is set up by `0x44df40` for the cells queued with `0x44ddf0`, all
+of them when a level is loaded and those around a change after that. What
+it works out, each checked against the original's memory on map 84:
+
+* **The fold.** A cell is two triangles. Take the average of the four
+  corner heights (rounded down); if the corner furthest from it is the
+  cell's own or the opposite one (ties count), flag 1 is set and the fold
+  runs between the other two corners. Otherwise it runs from the cell's
+  own corner to the opposite one.
+* **Lifted points.** A point at height 0 is raised to 1 if it and all
+  eight points around it each have some point above the sea among
+  themselves and their own eight neighbours. So a hollow inland is never
+  at sea level. This is done after the folds, which are not worked out
+  again for it.
+* **The shore.** Call a point "near land" if it or any of the eight around
+  it is above the sea. A cell with all four corners near land is land, one
+  with none is sea, and so is one with just two opposite corners. Any
+  other is shore, and only part of it can be stood on: a strip a quarter
+  of the cell wide along each side with both ends near land, or the
+  quarter-by-quarter corner if only one corner is. (The original keeps
+  this as sixteen patterns of 8 x 8 bits at `0x5aa328`.)
+* **Shallows.** A shore cell whose four corners are all at sea level, with
+  none of the twelve points around those above 336 and no building on a
+  neighbouring cell, gets flag `0x1000000`.
+
+The height under a position (`0x44e940`) is taken on the triangle the
+position is over, with the place inside the cell counted in 256ths (so in
+steps of two units) and each slope's share rounded down on its own. On
+nearly flat ground that can give -1.
+
+Whether ground is too steep to walk on is kept as a map of bits, one for
+each quarter of a cell, at `0x96aaba` (`0x422a60` fills it). A quarter is
+judged by the three corners of the triangle it lies in, or by all four if
+the fold runs through it: more than 384 between the highest and the lowest
+is too steep. A second map at `0x96caba` with the limit 210 is not
+understood yet.
+
+The land changes as a level starts: on turns 17 to 30 the ground around
+each reincarnation site is levelled to the site's height, a ring further
+out each time. Our rule for the fold agrees with the original's after
+every one of those changes.
+
 ## Walking
 
 Not ported yet. What `scenarios/walk.jsonl` shows of one brave given
