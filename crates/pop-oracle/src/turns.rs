@@ -8,6 +8,9 @@
 //! one the next thing began from. Every thing on every turn is a case,
 //! and a case does not depend on our getting anything else right.
 //!
+//! Given the commands the recording was made with, the players' orders
+//! are played too, each before the turn it was given in.
+//!
 //! The things are compared when the whole turn has been played, since a
 //! thing may be moved by another that comes after it. So a mistake of
 //! ours can show on other things of the same turn, but no further.
@@ -158,6 +161,8 @@ impl Raw<'_> {
 struct Row {
     things: BTreeMap<u32, Vec<u8>>,
     turns_taken: Vec<(u32, u32)>,
+    /// The random seed before the turn.
+    seed: u32,
     tribes: Vec<Vec<u8>>,
     pools: Pools,
     land: Option<Land>,
@@ -230,6 +235,7 @@ impl Row {
         Ok(Self {
             things,
             turns_taken,
+            seed: row["seed"].as_u64().unwrap_or(0) as u32,
             tribes,
             pools,
             land,
@@ -319,7 +325,13 @@ struct Tally {
     seed_differs: usize,
 }
 
-pub fn turns(game: &GameDir, recording: &Path, show: usize, only: Option<u32>) -> AnyResult<()> {
+pub fn turns(
+    game: &GameDir,
+    recording: &Path,
+    commands: &[crate::Command],
+    show: usize,
+    only: Option<u32>,
+) -> AnyResult<()> {
     let mut lines = BufReader::new(std::fs::File::open(recording)?).lines();
     let header: Value = serde_json::from_str(&lines.next().ok_or("empty recording")??)?;
     let number = u16::try_from(
@@ -354,6 +366,19 @@ pub fn turns(game: &GameDir, recording: &Path, show: usize, only: Option<u32>) -
         world.things = was.table();
         world.tribes = was.tribes();
         world.tick = turn as u64;
+
+        // What the players asked for in the turn comes before it.
+        world.random.seed = was.seed;
+        for command in commands
+            .iter()
+            .filter(|command| command.turn as usize == turn)
+        {
+            if let Some(command) = Tribe::ALL.get(command.player as usize).and_then(|&tribe| {
+                pop_sim::Command::from_packet(tribe, command.kind, command.a, command.b)
+            }) {
+                pop_sim::apply(&mut world, &command);
+            }
+        }
 
         let mut all_ported = true;
         let made_before: Vec<ThingId> = world.things().map(|thing| thing.id).collect();

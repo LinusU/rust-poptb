@@ -131,7 +131,9 @@ fn followers(world: &mut World, tribe: Tribe) -> impl Iterator<Item = &mut pop_w
     })
 }
 
-fn apply(world: &mut World, command: &Command) {
+/// Does what a player asked for. In a turn this comes before any thing
+/// takes its own.
+pub fn apply(world: &mut World, command: &Command) {
     match *command {
         Command::Select { tribe, thing, add } => {
             for follower in followers(world, tribe) {
