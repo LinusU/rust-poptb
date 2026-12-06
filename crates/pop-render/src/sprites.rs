@@ -358,9 +358,9 @@ pub fn update_sprites(
         // Which of the eight views of the figure the camera sees.
         let to_camera = camera.translation - foot;
         let to_camera = (to_camera - up * to_camera.dot(up)).normalize_or_zero();
-        // Level files give people no facing; scatter them.
-        let angle = (thing.angle as f32 / FULL_TURN as f32 + scatter(thing.id.0, 1)) * TAU;
-        let facing = upright * Vec3::new(angle.cos(), 0.0, angle.sin());
+        // Angle zero faces along z, a quarter turn along x.
+        let angle = thing.angle as f32 / FULL_TURN as f32 * TAU;
+        let facing = upright * Vec3::new(angle.sin(), 0.0, angle.cos());
         let turn = up.dot(to_camera.cross(facing)).atan2(to_camera.dot(facing));
         let direction = ((turn / (TAU / 8.0)).round() as i32).rem_euclid(8) as usize;
         let frames = &directions[direction];
