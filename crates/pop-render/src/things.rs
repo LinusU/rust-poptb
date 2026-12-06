@@ -60,7 +60,7 @@ pub fn spawn_things(
     cache: &mut ModelMeshes,
     scope: impl Bundle + Clone,
 ) {
-    for thing in world.things() {
+    for thing in world.things().filter(|thing| !thing.dormant) {
         let Some(index) = model_index(thing) else {
             continue;
         };

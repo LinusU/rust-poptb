@@ -344,7 +344,7 @@ pub fn update_sprites(
     let mut indices: Vec<u32> = Vec::new();
     let pixel = UNITS_PER_PIXEL / MODEL_UNITS_PER_CELL;
 
-    for thing in world.0.things() {
+    for thing in world.0.things().filter(|thing| !thing.dormant) {
         let Some(figure) = Figure::of(thing) else {
             continue;
         };
