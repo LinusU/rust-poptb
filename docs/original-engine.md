@@ -64,6 +64,25 @@ second) to it. One pass:
 `pop-oracle` breaks on the call at `0x4a5946` and takes the world as it is
 whenever the game turn has changed there.
 
+The last of those, `0x4ec6f0`, is where the things take their turns. It
+does nothing while bit 1 of `0x89c661` is set (a pause, probably). In
+order, as far as it has been read:
+
+1. Counters and a few functions not looked at; then lists per tribe
+   (at `0x88d` of the tribe's record) and the lists at `0x89035c` and
+   `0x890358`, not looked at either.
+2. Every thing in use whose state is not 0: its age (`0x2e`) goes up by
+   one, then it is updated by its type (`0x4ed700`: people at `0x4d32b0`,
+   buildings at `0x403280`, creatures at `0x446120`, vehicles at
+   `0x463780`). The things in use are a list from `0x890324`, linked
+   through the pointer at 4 of each, and a new thing goes to its head: so
+   the newest is updated first, and one made during the pass waits for
+   the next turn.
+3. The list at `0x890360`, by type; `0x4ef7f0`; `0x4f0460`.
+4. The things that are only for show (list at `0x890330`), the same way.
+5. The things that are gone (list at `0x890328`): see "Things".
+6. A row of functions, the land's (`0x44df40`) among them.
+
 ### Command packets
 
 The game is lockstep even alone: everything a player does reaches the
