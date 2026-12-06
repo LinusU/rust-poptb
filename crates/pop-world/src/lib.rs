@@ -128,6 +128,8 @@ impl World {
         let mut random = Random::new(LEVEL_SEED);
         let mut things: Vec<Option<Thing>> = Vec::new();
         let mut shamans = 0;
+        // Where the thing of each file index ended up in `things`.
+        let mut loaded: Vec<(u16, usize)> = Vec::new();
         for raw in &level.things {
             let mut look = 0;
             let mut add_on = None;
@@ -174,6 +176,7 @@ impl World {
             let Some(mut thing) = Thing::from_level(raw, ThingId(things.len() as u32)) else {
                 continue;
             };
+            loaded.push((raw.index, things.len()));
             let ThingClass::Building(kind) = thing.class else {
                 // A discovery that is there from the start is marked.
                 let marker =
@@ -188,6 +191,7 @@ impl World {
                         pos,
                         angle: 0,
                         look: 0,
+                        dormant: false,
                     }));
                 }
                 continue;
@@ -210,15 +214,16 @@ impl World {
                     pos,
                     angle,
                     look: add_on,
+                    dormant: false,
                 }));
             }
         }
         // What a trigger is linked to stays out of the world until the
         // trigger goes off, and a person put away like that draws once.
-        let mut hidden = std::collections::BTreeSet::new();
+        let mut dormant = std::collections::BTreeSet::new();
         for trigger in &level.things {
             if (trigger.kind, trigger.model) == (ThingKind::General, 6) {
-                hidden.extend(
+                dormant.extend(
                     trigger.extra[6..26]
                         .chunks_exact(2)
                         .filter_map(|link| u16::from_le_bytes([link[0], link[1]]).checked_sub(1)),
@@ -226,8 +231,13 @@ impl World {
             }
         }
         for raw in &level.things {
-            if raw.kind == ThingKind::Person && hidden.contains(&raw.index) {
+            if raw.kind == ThingKind::Person && dormant.contains(&raw.index) {
                 random.next();
+            }
+        }
+        for (index, at) in loaded {
+            if let Some(thing) = things[at].as_mut() {
+                thing.dormant = dormant.contains(&index);
             }
         }
         // Each shaman is given an order once everything is made.

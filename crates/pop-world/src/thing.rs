@@ -109,6 +109,8 @@ pub struct Thing {
     pub angle: i32,
     /// Which of its looks a hut or a hut's add-on has; 0 for everything else.
     pub look: u8,
+    /// Out of the world until the trigger linked to it goes off.
+    pub dormant: bool,
 }
 
 impl Thing {
@@ -172,6 +174,7 @@ impl Thing {
             pos: WorldPos::new(raw.pos_x, raw.pos_z),
             angle: raw.angle().unwrap_or(0),
             look: 0,
+            dormant: false,
         })
     }
 }
