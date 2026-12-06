@@ -31,7 +31,7 @@ const MOST_WALKED: u8 = 100;
 /// [`Motion::blocked`] stops counting here.
 const MOST_BLOCKED: u8 = 48;
 /// Having walked this long unhindered, being blocked counts as the first
-/// time again.
+/// time again, and has the walker ask the way anew.
 const LONG_WALK: u8 = 0x41;
 /// The ways round something are tried this far apart, to either side of
 /// the heading by turns.
@@ -152,6 +152,7 @@ fn step_aside(
     motion.going_round = true;
     if motion.walked >= LONG_WALK {
         motion.blocked = 0;
+        motion.asks_again = true;
     } else if motion.blocked < MOST_BLOCKED {
         motion.blocked += 1;
     }
@@ -275,6 +276,9 @@ pub fn advance(thing: &mut Thing, land: &Land) {
                 motion.walked = 0;
                 motion.going_round = false;
                 motion.re_aim = true;
+            } else if thing.age & 0x1f == 0 && matches!(motion.aim, Aim::Point(_)) {
+                // Every so often on its way round it asks the way anew.
+                motion.asks_again = true;
             }
         }
         let (along_x, along_z) = stride(land, thing.pos, speed, motion.heading);
