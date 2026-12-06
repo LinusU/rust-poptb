@@ -180,6 +180,7 @@ impl Things {
             motion: None,
             selected: false,
             errand: Errand::None,
+            effect: None,
         });
         self.slots[slot as usize].as_mut()
     }

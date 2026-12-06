@@ -239,6 +239,39 @@ impl Motion {
     }
 }
 
+/// The models of the effects that the simulation knows how to run.
+pub mod effect {
+    pub const LEVELLING: u8 = 8;
+    pub const SPARK: u8 = 60;
+    pub const TRAIL: u8 = 61;
+}
+
+/// What an effect is in the middle of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Effect {
+    /// Brings the land round it to its own height, reaching further out
+    /// every turn, with a ring of sparks circling it. A shaman starts one
+    /// where her tribe's reincarnation site is to stand.
+    Levelling {
+        /// Turns it has run.
+        turns: u8,
+        /// How far out the land is levelled, in world units.
+        reach: i16,
+        /// How far out the sparks circle.
+        orbit: i16,
+        /// The first of its sparks; each names the next.
+        sparks: Option<ThingId>,
+    },
+    /// One of the lights circling a levelling.
+    Spark {
+        /// Where on the circle it is.
+        bearing: i32,
+        next: Option<ThingId>,
+    },
+    /// What a spark leaves where it has been, for a few turns.
+    Trail { life: i16, bearing: i32 },
+}
+
 /// What a person has been told to do, and how far it has got.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Errand {
@@ -275,6 +308,8 @@ pub struct Thing {
     /// Picked by its tribe's player to take the next order.
     pub selected: bool,
     pub errand: Errand,
+    /// What it is in the middle of, for effects.
+    pub effect: Option<Effect>,
 }
 
 impl Thing {
@@ -300,6 +335,7 @@ impl Thing {
             motion: None,
             selected: false,
             errand: Errand::None,
+            effect: None,
         })
     }
 }

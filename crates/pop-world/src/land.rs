@@ -110,6 +110,24 @@ impl Land {
         self.revision += 1;
     }
 
+    /// Brings a grid point's height nearer to `target`, by `step` at most.
+    /// Whether it changed.
+    pub fn step_height(&mut self, x: i32, z: i32, target: i16, step: i16) -> bool {
+        let now = self.height(x, z) as i16;
+        if now == target {
+            return false;
+        }
+        let next = if (now - target).abs() <= step {
+            target
+        } else if now < target {
+            now + step
+        } else {
+            now - step
+        };
+        self.set_height(x, z, next as u16);
+        true
+    }
+
     /// Ground height under a position, as the original works it out: on the
     /// triangle of the cell that the position is over, in steps of two
     /// units, rounding each slope down. That rounding can put a spot on

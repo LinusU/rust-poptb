@@ -115,6 +115,7 @@ impl Recorded {
             dormant: false,
             age: self.raw[0x2e],
             selected: false,
+            effect: None,
             errand: pop_world::Errand::None,
             motion: Some(Motion {
                 heading: self.u16_at(0x5d) as i32,

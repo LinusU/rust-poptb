@@ -1,0 +1,45 @@
+//! The cells round a cell, ring by ring.
+//!
+//! Much of what the original does "near" a place goes through the cells
+//! round it in this order: the cell itself, then the ring of cells one
+//! away, then two, and so on, each ring clockwise from the cell straight
+//! along z. Where the first thing found is taken, the order decides which.
+
+use std::sync::LazyLock;
+
+/// The furthest ring that anything asks for.
+const RINGS: usize = 12;
+
+/// The cells of each ring, as steps along x and z from the middle one.
+///
+/// A cell is in the ring of the whole number of cells it is away, and
+/// within a ring they go by direction, clockwise from straight along z.
+static RING: LazyLock<Vec<Vec<(i32, i32)>>> = LazyLock::new(|| {
+    (0..RINGS as i32)
+        .map(|ring| {
+            let reach = ring + 1;
+            let mut cells: Vec<(i32, i32)> = (-reach..=reach)
+                .flat_map(|dx| (-reach..=reach).map(move |dz| (dx, dz)))
+                .filter(|&(dx, dz)| (dx * dx + dz * dz).isqrt() == ring)
+                .collect();
+            // The first half turn is everything towards +x, starting
+            // from +z; within a half turn the sign of the cross product
+            // tells which of two directions comes first.
+            let second_half = |(dx, dz): (i32, i32)| !(dx > 0 || (dx == 0 && dz > 0));
+            cells.sort_by(|&a, &b| {
+                second_half(a)
+                    .cmp(&second_half(b))
+                    .then((b.1 * a.0 - b.0 * a.1).cmp(&0))
+            });
+            cells
+        })
+        .collect()
+});
+
+/// The steps to the cells of rings `first..=last`, in the order the
+/// original goes through them.
+pub fn cells(first: usize, last: usize) -> impl Iterator<Item = (i32, i32)> {
+    RING[first..=last.min(RINGS - 1)]
+        .iter()
+        .flat_map(|ring| ring.iter().copied())
+}

@@ -12,8 +12,10 @@
 //! * Players (local input, AI, network peers) influence the world only
 //!   through commands.
 
+pub mod effects;
 pub mod motion;
 pub mod people;
+pub mod rings;
 
 use pop_world::{Errand, ThingClass, ThingId, Tribe, World, WorldPos};
 
@@ -97,18 +99,28 @@ pub fn step(world: &mut World, commands: &[Command]) {
     }
     // What is made during a turn waits for the next to take its own.
     for id in world.things.turn_order() {
-        let Some(mut thing) = world.things.get(id).cloned() else {
-            continue;
-        };
-        if thing.dormant {
-            continue;
-        }
-        thing.age = thing.age.wrapping_add(1);
-        people::update(&mut thing, &world.land, &mut world.random);
-        world.things.put_back(thing);
+        take_turn(world, id);
     }
     world.things.end_turn();
     world.tick += 1;
+}
+
+/// Gives one thing its turn.
+pub fn take_turn(world: &mut World, id: ThingId) {
+    let Some(mut thing) = world.things.get(id).cloned() else {
+        return;
+    };
+    if thing.dormant {
+        return;
+    }
+    thing.age = thing.age.wrapping_add(1);
+    if thing.effect.is_some() {
+        world.things.put_back(thing);
+        effects::update(world, id);
+    } else {
+        people::update(&mut thing, &world.land, &mut world.random);
+        world.things.put_back(thing);
+    }
 }
 
 /// The people of a tribe that its player can give orders to.

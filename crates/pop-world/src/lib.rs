@@ -20,8 +20,8 @@ pub use building::BuildingShapes;
 pub use land::Land;
 pub use random::Random;
 pub use thing::{
-    Aim, BuildingKind, Errand, Motion, PersonKind, SceneryKind, Thing, ThingClass, ThingId, Tribe,
-    VehicleKind,
+    Aim, BuildingKind, Effect, Errand, Motion, PersonKind, SceneryKind, Thing, ThingClass, ThingId,
+    Tribe, VehicleKind,
 };
 pub use things::{Pools, Things};
 
@@ -100,12 +100,23 @@ pub struct LevelInfo {
     pub tribe_starts: [WorldPos; 4],
 }
 
+/// What a tribe has that is not a thing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct TribeState {
+    /// The land is being levelled for its reincarnation site.
+    pub levelling: bool,
+    /// The height its reincarnation site stands at, once that is settled.
+    pub site_height: i16,
+}
+
 /// The whole mutable state of a game in progress.
 #[derive(Debug, Clone)]
 pub struct World {
     pub info: LevelInfo,
     pub land: Land,
     pub things: Things,
+    /// What is known of each tribe as a whole.
+    pub tribes: [TribeState; 4],
     /// Simulation ticks elapsed.
     pub tick: u64,
     /// The simulation's random numbers.
@@ -277,6 +288,7 @@ impl World {
             },
             land,
             things,
+            tribes: [TribeState::default(); 4],
             tick: 0,
             random,
         }
