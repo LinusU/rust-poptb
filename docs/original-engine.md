@@ -510,7 +510,21 @@ For someone on the ground who is not thrown, held or fallen:
 7. **The route.** Within `0xe0` of the route's point on both axes, the
    next one is taken. The last is the exact place the walk ends.
 
-Being thrown, falling, and getting out from among a building's cells are
+**In the air.** Before any of that, after the turning, the mover looks
+whether the person is above the ground where it stands. If so it does
+not walk. Its velocity along x and z, whatever was last written there,
+loses 2 towards zero on each axis; its velocity upwards loses the row's
+gravity (32); all three are held to the longest step and the fastest
+fall; and the person is moved by them, bouncing off the cells of
+buildings and stone heads (not ported). If that brings it to the ground
+or under, it is put on the ground and re-aims. The velocity is only
+written by a step actually taken, so someone who has stood still for a
+hundred turns still has that of its last step, and when a levelling
+takes the ground from under it, it is carried one step the way it last
+walked. That is why people shuffle about as a reincarnation site is
+made.
+
+Being thrown (flag `0x2000`) and drowning or sliding (flag `0x80000`) are
 other branches of the mover that have not been read closely.
 
 ### How fast
