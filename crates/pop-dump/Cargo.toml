@@ -1,0 +1,11 @@
+[package]
+name = "pop-dump"
+description = "Developer tool: dumps original game data to PNG/text for inspection"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+pop-assets.workspace = true
+image.workspace = true
