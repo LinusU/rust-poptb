@@ -202,6 +202,10 @@ one after another, the oldest first (see "The tribes' lists"). With
 nothing left to do a person goes to state 17 and on to 19; see
 "Followers".
 
+A player's packet is one a turn, so only one person can be picked in a
+turn: of several selection packets put in the same turn the last is all
+that happens.
+
 There are 35 kinds, in a table at `0x5a7dc4` (22 bytes each) that says
 which people may be given each and what its parameters mean. Seen so far:
 
