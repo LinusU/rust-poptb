@@ -69,6 +69,21 @@ impl ViewFocus {
     }
 }
 
+impl ViewFocus {
+    /// The map position (in cells, not wrapped) and height that a point in
+    /// render space is at: [`ViewFocus::place`] backwards.
+    pub fn locate(&self, point: Vec3) -> (Vec2, f32) {
+        let from_centre = point + Vec3::new(0.0, self.radius, 0.0);
+        let distance = from_centre.length();
+        let theta = (from_centre.y / distance).clamp(-1.0, 1.0).acos();
+        let direction = Vec2::new(from_centre.x, from_centre.z).normalize_or_zero();
+        (
+            self.cells + direction * theta * self.radius,
+            distance - self.radius,
+        )
+    }
+}
+
 pub fn cells_of(pos: WorldPos) -> Vec2 {
     Vec2::new(pos.x as f32, pos.z as f32) / CELL_UNITS as f32
 }
