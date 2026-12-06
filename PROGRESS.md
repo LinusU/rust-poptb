@@ -169,7 +169,9 @@ Order of work, each step checked against the oracle:
    "Atlantis set"; the opening reincarnation sequence.
 4. Things table and movement: the original's slots, states, orders,
    walking, pathfinding. `scenarios/walk.jsonl` is the first target: one
-   brave, one order, 30 turns of walking.
+   brave, one order, 30 turns of walking. The engine notes ("Walking")
+   say what the recording shows and where the original's code for it is;
+   nothing of it is ported.
 5. Wood, building, huts, population and mana
    (`scenarios/build-hut.jsonl`).
 6. Combat, training, conversion.
