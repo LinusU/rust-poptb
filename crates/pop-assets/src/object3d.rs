@@ -43,6 +43,14 @@ pub struct Model {
     pub scale: u32,
     pub points: Vec<[i16; 3]>,
     pub faces: Vec<Face>,
+    /// Least x, y and z of the points.
+    pub min: [i16; 3],
+    /// Greatest x, y and z of the points.
+    pub max: [i16; 3],
+    /// For each of the four facings, the footprint in `SHAPES.DAT`.
+    pub footprints: [u8; 4],
+    /// Shifts the model on its footprint; zero for most.
+    pub offset: [i16; 3],
 }
 
 #[derive(Debug, Clone)]
@@ -74,6 +82,10 @@ impl ModelBank {
             let face_end = r.u32() as usize;
             let point_start = r.u32() as usize;
             let point_end = r.u32() as usize;
+            let min = [r.i16(), r.i16(), r.i16()];
+            let max = [r.i16(), r.i16(), r.i16()];
+            let footprints = [r.u8(), r.u8(), r.u8(), r.u8()];
+            let offset = [r.i16(), r.i16(), r.i16()];
             if num_faces == 0 || num_points == 0 || face_start == 0 || point_start == 0 {
                 models.push(None);
                 continue;
@@ -134,6 +146,10 @@ impl ModelBank {
                 scale,
                 points,
                 faces,
+                min,
+                max,
+                footprints,
+                offset,
             }));
         }
         Ok(Self { models })
@@ -141,5 +157,24 @@ impl ModelBank {
 
     pub fn get(&self, index: usize) -> Option<&Model> {
         self.models.get(index).and_then(Option::as_ref)
+    }
+
+    /// The model the game knows by `index`. The game numbers models as the
+    /// 158-model banks (`objs0-2` to `objs0-7`) do; the 194-model bank
+    /// (`objs0-0`) holds the same models with others in between.
+    pub fn game_model(&self, index: usize) -> Option<&Model> {
+        if self.models.len() <= 160 {
+            return self.get(index);
+        }
+        self.get(match index {
+            0..=38 => index,
+            39..=44 => index + 36,
+            45..=50 => index + 37,
+            51 => 90,
+            52 => 89,
+            156 => 94,
+            157 => 19,
+            _ => index + 38,
+        })
     }
 }
