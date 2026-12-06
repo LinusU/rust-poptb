@@ -170,6 +170,11 @@ impl Land {
         ]
     }
 
+    /// Whether a cell is land all over: every corner is near land.
+    pub fn is_all_land(&self, cx: i32, cz: i32) -> bool {
+        self.corners_near_land(cx, cz) == [true; 4]
+    }
+
     /// Whether a cell is part land and part sea: some of its corners are
     /// near land and some are not, other than just two opposite ones.
     pub fn is_shore(&self, cx: i32, cz: i32) -> bool {
