@@ -1,0 +1,85 @@
+//! Command line handling. Deliberately dependency-free.
+
+use std::path::PathBuf;
+
+pub const USAGE: &str = "\
+Usage: poptb [GAME] [options]
+
+GAME is your own copy of Populous: The Beginning, either the GOG offline
+installer (setup_populous_the_beginning_*.exe, needs `innoextract`) or an
+installed game directory. It defaults to ./gamedata, where an installer is
+unpacked the first time.
+
+Options:
+  --level N            level to open (default: the first)
+  --size WxH           window size (default 1600x900)
+  --focus X,Z          look at this cell instead of the level's start
+  --yaw DEG --pitch DEG --distance CELLS
+                       initial camera
+  --screenshot FILE    save a screenshot after --frames frames, then quit
+  --frames N           frames to render before the screenshot (default 90)
+
+Controls: WASD/arrows move, Q/E or right-drag rotate, wheel zooms,
+R/F tilt, PageUp/PageDown switch level.";
+
+#[derive(Debug, Clone)]
+pub struct Args {
+    pub game: PathBuf,
+    pub level: Option<u16>,
+    pub width: u32,
+    pub height: u32,
+    pub focus: Option<(f32, f32)>,
+    pub yaw: Option<f32>,
+    pub pitch: Option<f32>,
+    pub distance: Option<f32>,
+    pub screenshot: Option<PathBuf>,
+    pub frames: u32,
+}
+
+impl Args {
+    pub fn parse() -> Result<Self, String> {
+        let mut args = Args {
+            game: pop_assets::install::default_cache_dir(),
+            level: None,
+            width: 1600,
+            height: 900,
+            focus: None,
+            yaw: None,
+            pitch: None,
+            distance: None,
+            screenshot: None,
+            frames: 90,
+        };
+        let mut it = std::env::args().skip(1);
+        while let Some(arg) = it.next() {
+            let mut value = |name: &str| it.next().ok_or(format!("{name} needs a value"));
+            match arg.as_str() {
+                "-h" | "--help" => return Err(String::new()),
+                "--level" => args.level = Some(num(&value("--level")?)?),
+                "--size" => {
+                    let v = value("--size")?;
+                    let (w, h) = v.split_once('x').ok_or("--size wants WxH")?;
+                    args.width = num(w)?;
+                    args.height = num(h)?;
+                }
+                "--focus" => {
+                    let v = value("--focus")?;
+                    let (x, z) = v.split_once(',').ok_or("--focus wants X,Z")?;
+                    args.focus = Some((num(x)?, num(z)?));
+                }
+                "--yaw" => args.yaw = Some(num(&value("--yaw")?)?),
+                "--pitch" => args.pitch = Some(num(&value("--pitch")?)?),
+                "--distance" => args.distance = Some(num(&value("--distance")?)?),
+                "--screenshot" => args.screenshot = Some(value("--screenshot")?.into()),
+                "--frames" => args.frames = num(&value("--frames")?)?,
+                other if other.starts_with('-') => return Err(format!("unknown option {other}")),
+                other => args.game = other.into(),
+            }
+        }
+        Ok(args)
+    }
+}
+
+fn num<T: std::str::FromStr>(s: &str) -> Result<T, String> {
+    s.parse().map_err(|_| format!("not a valid number: {s}"))
+}

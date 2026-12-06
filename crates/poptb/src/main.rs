@@ -1,0 +1,148 @@
+//! Populous: The Beginning map viewer.
+
+mod camera;
+mod hud;
+mod cli;
+
+use std::path::PathBuf;
+
+use bevy::prelude::*;
+use bevy::render::view::screenshot::{Screenshot, save_to_disk};
+use bevy::window::{PresentMode, WindowResolution};
+use pop_assets::level::Level;
+use pop_render::{GameFiles, GameWorld, PopRenderPlugin};
+use pop_world::World;
+
+use crate::cli::Args;
+
+fn main() {
+    let args = match Args::parse() {
+        Ok(args) => args,
+        Err(message) => {
+            eprintln!("{message}\n\n{}", cli::USAGE);
+            std::process::exit(2);
+        }
+    };
+
+    let game = match pop_assets::install::locate(&args.game, &pop_assets::install::default_cache_dir()) {
+        Ok(game) => game,
+        Err(e) => {
+            eprintln!("Could not find the game files: {e}\n\n{}", cli::USAGE);
+            std::process::exit(1);
+        }
+    };
+    let levels = Level::available(&game);
+    let number = args.level.unwrap_or_else(|| levels.first().copied().unwrap_or(1));
+    let level = match Level::load(&game, number) {
+        Ok(level) => level,
+        Err(e) => {
+            eprintln!("Could not load level {number}: {e}");
+            std::process::exit(1);
+        }
+    };
+
+    let mut app = App::new();
+    app.add_plugins(
+        DefaultPlugins
+            .set(WindowPlugin {
+                primary_window: Some(Window {
+                    title: "Populous: The Beginning".into(),
+                    resolution: WindowResolution::new(args.width, args.height).with_scale_factor_override(1.0),
+                    present_mode: PresentMode::AutoVsync,
+                    ..default()
+                }),
+                ..default()
+            })
+            .set(AssetPlugin {
+                file_path: assets_dir().to_string_lossy().into_owned(),
+                ..default()
+            }),
+    )
+    .add_plugins(PopRenderPlugin { assets_dir: assets_dir() })
+    .add_plugins(camera::CameraPlugin)
+    .add_plugins(hud::HudPlugin)
+    .insert_resource(hud::HudVisible(args.screenshot.is_none()))
+    .insert_resource(GameFiles(game))
+    .insert_resource(GameWorld(World::from_level(&level)))
+    .insert_resource(LevelList { levels, current: number })
+    .insert_resource(camera::OrbitCamera::from_args(&args))
+    .add_systems(Update, switch_level);
+
+    if let Some(path) = args.screenshot.clone() {
+        app.insert_resource(ScreenshotJob {
+            path,
+            after_frames: args.frames,
+        })
+        .add_systems(Update, screenshot_and_exit);
+    }
+    app.run();
+}
+
+/// The `assets` directory: next to the executable when packaged, else the
+/// workspace's.
+fn assets_dir() -> PathBuf {
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+        && dir.join("assets").is_dir()
+    {
+        return dir.join("assets");
+    }
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets")
+}
+
+#[derive(Resource)]
+struct LevelList {
+    levels: Vec<u16>,
+    current: u16,
+}
+
+/// Page Up / Page Down step through the levels.
+fn switch_level(
+    keys: Res<ButtonInput<KeyCode>>,
+    files: Res<GameFiles>,
+    mut list: ResMut<LevelList>,
+    mut world: ResMut<GameWorld>,
+) {
+    let step: i32 = if keys.just_pressed(KeyCode::PageDown) {
+        1
+    } else if keys.just_pressed(KeyCode::PageUp) {
+        -1
+    } else {
+        return;
+    };
+    let Some(index) = list.levels.iter().position(|&n| n == list.current) else {
+        return;
+    };
+    let next = list.levels[(index as i32 + step).rem_euclid(list.levels.len() as i32) as usize];
+    match Level::load(&files.0, next) {
+        Ok(level) => {
+            list.current = next;
+            world.0 = World::from_level(&level);
+        }
+        Err(e) => error!("cannot load level {next}: {e}"),
+    }
+}
+
+#[derive(Resource)]
+struct ScreenshotJob {
+    path: PathBuf,
+    after_frames: u32,
+}
+
+/// For unattended visual checks: render a while, save one frame, quit.
+fn screenshot_and_exit(
+    mut commands: Commands,
+    job: Res<ScreenshotJob>,
+    mut frame: Local<u32>,
+    mut exit: MessageWriter<AppExit>,
+) {
+    *frame += 1;
+    if *frame == job.after_frames {
+        commands
+            .spawn(Screenshot::primary_window())
+            .observe(save_to_disk(job.path.clone()));
+    }
+    if *frame == job.after_frames + 30 {
+        exit.write(AppExit::Success);
+    }
+}

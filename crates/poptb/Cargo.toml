@@ -1,0 +1,13 @@
+[package]
+name = "poptb"
+description = "Populous: The Beginning map viewer"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+pop-assets.workspace = true
+pop-world.workspace = true
+pop-sim.workspace = true
+pop-render.workspace = true
+bevy.workspace = true
