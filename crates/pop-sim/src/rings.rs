@@ -7,8 +7,8 @@
 
 use std::sync::LazyLock;
 
-/// The furthest ring that anything asks for.
-const RINGS: usize = 12;
+/// How many rings there are; the furthest is one less than this away.
+const RINGS: usize = 32;
 
 /// The cells of each ring, as steps along x and z from the middle one.
 ///
@@ -42,4 +42,18 @@ pub fn cells(first: usize, last: usize) -> impl Iterator<Item = (i32, i32)> {
     RING[first..=last.min(RINGS - 1)]
         .iter()
         .flat_map(|ring| ring.iter().copied())
+}
+
+/// The same cells, but each ring begun at the cell that lies in a
+/// direction from the middle and gone round once from there. This is how
+/// someone looks for the nearest of something starting with what is in
+/// front of it.
+pub fn cells_from(heading: i32, first: usize, last: usize) -> impl Iterator<Item = (i32, i32)> {
+    let heading = (heading & (pop_world::FULL_TURN - 1)) as usize;
+    RING[first..=last.min(RINGS - 1)]
+        .iter()
+        .flat_map(move |ring| {
+            let start = (ring.len() * heading) >> 11;
+            ring[start..].iter().chain(&ring[..start]).copied()
+        })
 }
