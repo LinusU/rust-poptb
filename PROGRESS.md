@@ -164,8 +164,9 @@ Order of work, each step checked against the oracle:
    puts them, the loader makes the original's random draws, so the seed at
    turn 0 is the original's, and it makes the huts' add-ons and the marks
    on discoveries. `pop-oracle check` compares all of it on the 38 levels
-   the oracle can start. Left: keep what the draws decide (life, facing,
-   timers) in the things; put away what triggers are linked to; boats
+   the oracle can start. Things a trigger is linked to are kept out of the
+   world (nothing sets a trigger off yet). Left: keep what the draws
+   decide (life, facing, timers) in the things; boats
    (levels 5 and 22); "Atlantis set" (level 10); the opening
    reincarnation sequence.
 4. Things table and movement: the original's slots, states, orders,
