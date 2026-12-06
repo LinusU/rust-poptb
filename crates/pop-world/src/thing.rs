@@ -189,6 +189,19 @@ impl Motion {
     }
 }
 
+/// What a person has been told to do, and how far it has got.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Errand {
+    #[default]
+    None,
+    /// Told to walk somewhere. It sets out on its next turn.
+    Told(WorldPos),
+    /// On its way there.
+    Walking(WorldPos),
+    /// Arrived, and going to the place in the cell where it will stand.
+    Settling(WorldPos),
+}
+
 #[derive(Debug, Clone)]
 pub struct Thing {
     pub id: ThingId,
@@ -207,6 +220,9 @@ pub struct Thing {
     pub age: u8,
     /// How it is moving, for people.
     pub motion: Option<Motion>,
+    /// Picked by its tribe's player to take the next order.
+    pub selected: bool,
+    pub errand: Errand,
 }
 
 impl Thing {
@@ -273,6 +289,8 @@ impl Thing {
             dormant: false,
             age: 0,
             motion: None,
+            selected: false,
+            errand: Errand::None,
         })
     }
 }

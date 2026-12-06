@@ -20,7 +20,7 @@ pub use building::BuildingShapes;
 pub use land::Land;
 pub use random::Random;
 pub use thing::{
-    Aim, BuildingKind, Motion, PersonKind, SceneryKind, Thing, ThingClass, ThingId, Tribe,
+    Aim, BuildingKind, Errand, Motion, PersonKind, SceneryKind, Thing, ThingClass, ThingId, Tribe,
     VehicleKind,
 };
 pub use things::Things;

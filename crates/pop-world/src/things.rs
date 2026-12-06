@@ -6,7 +6,7 @@
 //! in both.
 
 use crate::WorldPos;
-use crate::thing::{SceneryKind, Thing, ThingClass, ThingId, Tribe};
+use crate::thing::{Errand, SceneryKind, Thing, ThingClass, ThingId, Tribe};
 
 /// Slots of the table. Slot 0 is never used, and the last 160 are for
 /// things that are only for show.
@@ -102,6 +102,8 @@ impl Things {
             dormant: false,
             age,
             motion: None,
+            selected: false,
+            errand: Errand::None,
         });
         self.slots[slot as usize].as_mut()
     }

@@ -113,6 +113,8 @@ impl Recorded {
             look: 0,
             dormant: false,
             age: self.raw[0x2e],
+            selected: false,
+            errand: pop_world::Errand::None,
             motion: Some(Motion {
                 height: self.i16_at(0x41) as i16,
                 heading: self.u16_at(0x5d) as i32,
