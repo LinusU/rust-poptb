@@ -559,10 +559,9 @@ deep it can wade at 16, gravity at 18.
 
 ### An order to walk
 
-Read from the code and seen in `scenarios/walk.jsonl`. `pop-sim::people`
-does the walk itself this way but stands in for the states: it has no
-order queue, and one "settling" step for states 17 and 19 that goes to the
-middle of the cell rather than to the person's own spot in it.
+Read from the code and seen in `scenarios/walk.jsonl`. `pop-sim` does it
+this way, but a person holds one order, not a queue of eight, and there
+is no search for a route round things.
 
 * A packet recorded with turn N is acted on in the turn that makes row
   N + 1 out of row N, and the person sets out in that same turn: it
@@ -574,7 +573,7 @@ middle of the cell rather than to the person's own spot in it.
   looked at every fourth turn. Then the place to rest at is set to the
   middle of that cell, and the person goes to state 17 and on to 19.
 * In state 19 it walks to its own spot in the cell, turning at once and
-  slowing to a stop, and is then put exactly on it.
+  slowing to a stop, and is then put exactly on it. See "Followers".
 
 ### How this is checked
 
@@ -600,8 +599,9 @@ recording.
 our whole simulation from the level file with the scenario's packets and
 prints, turn by turn, how many things are where the recording has them
 and whether the seed is the same. It is the measure of how far the
-simulation as a whole has come; for now things drift apart from the
-first turns, since wild men wander on draws we do not make yet.
+simulation as a whole has come; things drift apart once something
+happens that is not ported, which on map 84 is the shaman's opening
+order in the first turns.
 
 ## People
 
@@ -625,7 +625,11 @@ name a state to go into. Going into a state (`0x4d2740`):
 * The flags for holding the shown angle, slowing to a stop, turning at
   once and showing the back are cleared.
 * Unless the state keeps the speed, a new one is drawn.
-* The stage is 0 and just begun, the countdown 0.
+* The stage is 0 and just begun, the countdown 0, and the count of
+  turns stood at ease (`0x87`) 0.
+* A person that has a spot in a cell (see "Followers") gives it up if
+  the state is 4 or 10, and those it shared the cell with close up,
+  except when it goes into state 10 with no order in its queue.
 * Then what the state itself wants, below.
 
 Some code changes the state of the person itself, or of another, in the
@@ -635,6 +639,12 @@ middle of dying, it seems) is never put in another state.
 `pop-oracle turns` plays each person's turn on its own from a recording
 with the seed it began from, so every draw below is checked, as is the
 number of draws.
+
+**States anyone can be in.** State 1 stands for 50 to 99 turns (a draw
+on going in) and then goes to the default state. State 4 walks in a
+drawn direction, a new one every 32 to 95 turns, for good; it has not
+been seen used. State 34 is staring at the thing in `0x72`, as wild men
+do below.
 
 ### Wild men
 
@@ -705,12 +715,102 @@ stands in has the water. The stage is used as a count from 25 down to
 the next splash; at 0 a draw sets it to 8 to 19. State 8 when the
 countdown is used up.
 
-States 1 (stand for 50 to 99 turns, then the default state) and 4 (walk
-in a drawn direction, a new one every 32 to 95 turns, for good) are in
-the same code and have not been seen used.
-
 None of the code that picks animations draws, and sounds draw from a
 generator of their own at `0x89bc72`.
+
+### Followers
+
+A tribe's people are in state 10 by default, which is doing what their
+orders say. Ported so far are that state for an order to walk, and the
+two states of having nothing to do. All 1900 or so turns of braves on
+`scenarios/walk.jsonl` come out the same, seeds included. What a level
+starts them with is under "Loading a level".
+
+**State 10, under orders** (`0x432590`; going in, `0x432260`). Going in
+with no order does nothing and draws nothing. With one, the speed is
+drawn and the order begun: for a walk, slowing to a stop is set and the
+route is asked for. In the state, with no order left the person goes to
+the state it rests in, 17. A walk (`0x4336c0`) is looked at every fourth
+turn; within 440 of the place on both axes it is done: the resting place
+(`0x68`, a position) becomes the middle of the cell the person is in,
+its spot (below) is forgotten, and it goes to 17.
+
+**State 17, to the resting place** (going in, `0x4d6f90`). After the
+draw for the speed, the cells round the resting place's are gone
+through ring by ring (rings 0 to 31, always from the same cell of a
+ring) for the first that can be rested in: all four corners near land,
+not too steep at its middle or half a cell on along x, z or both,
+and no building. Its middle is the new resting place and the person is
+sent there. If it is already in that cell it goes to state 19 in the
+same breath, which draws a second speed. In the state it goes to 19 on
+coming into the cell. Jolted, or every 16th turn while it is going
+round something, it looks whether the resting place can still be rested
+in, and if not gets flag `0x10`, which has the housekeeping at the start
+of its next turn put it in its default state again.
+
+**State 19, at ease** (`0x4d73e0`; going in, `0x4d7330`). Going in marks
+the person as having a spot (bit 0 of `0x76`). Everyone at ease in a
+cell stands on a spot of their own. The byte at `0x82` has which of the
+cell's spots in its low half and how many share the cell in its high
+half; `0x80` has the cell. The spots lie on a circle round the middle of
+the cell, evenly spaced from straight along z, and the circle is wider
+the more share it: radius 0 for one (the middle itself), then 80, 100,
+120, 130, 140 for two to six. A person that does not know how many they
+are (0 in the high half) uses the circle for six.
+
+Every turn the count at `0x87` goes up. Then by stage:
+
+* **0, choosing.** If it has a spot and that still holds (the cell can
+  be stood about in, the spot is on land, and nobody else in the cell
+  has the same one), stage 1. Otherwise it looks for one: the cells of
+  rings 0 to 16 round the resting place, each ring from the cell in
+  front of the person, for the first that can be stood about in (not a
+  cell holding scenery, a building or a stone head; all four corners
+  near land; its corners no more than 384 apart in height; nobody there
+  on order kind 24, and no boat). In it the spots are tried from the
+  first: the spot, on the circle for six, must be on land, and those
+  already in the cell are gone through until one has that spot. The
+  first spot nobody has is taken, and the high half is 1 if nobody else
+  was there and 0 if somebody was. With a spot found it goes to stage 3
+  if it stands within `0x30` of it on both axes, else stage 1. With none
+  it goes to state 1. All this is in the same turn as what follows.
+* **1, setting out.** Stage 2; a draw for the speed; turning at once and
+  slowing to a stop are set, and holding the shown angle if the spot is
+  within `0xd8`; and it is sent to the spot.
+* **2, walking.** If the spot no longer holds, stage 0. If it is within
+  `0x30` of the spot, stage 3. On leaving the stage either way the
+  shown angle is set to the heading and the three flags cleared.
+* **3, arriving.** Stage 4 with 10 on the countdown; it is put exactly
+  on the spot with speed 0. If it knows of two or more in the cell it
+  is turned to face the middle. Goes on into 4 in the same turn.
+* **4, settling.** At the end of the countdown, stage 5, and everyone
+  with a spot in the cell is counted (`0x4d56f0`): if any of them had
+  the number wrong, the spots are numbered through without gaps, all
+  are told the number, and all get bit 1 of `0x76`, which sends them
+  from any of stages 2 to 9 to stage 1 on a turn that is a multiple of
+  four, to walk to where their spot now is.
+* **5, standing.** Every 32nd turn two draws, both always made: 13 in
+  32 that it goes to stage 6, and then 3 in 64 that it goes to stage 10
+  instead.
+* **6, turning to look.** Stage 7; a draw for the countdown, 4 to 31;
+  it turns at once by `0x300`, to a smaller angle if the countdown is
+  even and a greater if odd. Goes on into 7.
+* **7, looking.** At the end of the countdown, stage 5, sent to the
+  middle of its cell, which at speed 0 only turns it that way.
+* **9, watching the shaman.** With 32 on the countdown it turns to her
+  every fourth turn. At the end, if she is within `0x937` on both axes
+  the countdown starts again, else stage 5.
+* **10** plays a longer animation and ends with it. Not ported, since
+  its length comes from the animation tables.
+
+**The shaman is watched.** Every eighth turn of hers (`0x4e0270`, after
+her step and before her state), the nine cells round hers are gone
+through, from the one at -x, +z round by +x with her own last, for the
+first person of her tribe in state 19 at stage 5, 7 or 8. That one is
+put in stage 9, just begun, facing her.
+
+Not ported: the order queue and the routes, stage 10, and whatever
+stage 8 is.
 
 ## Loading a level
 
