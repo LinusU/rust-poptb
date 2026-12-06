@@ -150,7 +150,8 @@ impl Raw<'_> {
             age: self.0[0x2e],
             motion,
             person,
-            selected: false,
+            // Picked by its player to take orders.
+            selected: person.is_some() && self.0[0x7a] & 0x80 != 0,
             errand: pop_world::Errand::None,
             effect,
         })
