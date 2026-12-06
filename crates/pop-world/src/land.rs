@@ -175,6 +175,17 @@ impl Land {
         self.corners_near_land(cx, cz) == [true; 4]
     }
 
+    /// How far the highest corner of a cell is above the lowest.
+    pub fn spread(&self, cx: i32, cz: i32) -> i32 {
+        let corners = [
+            self.height(cx, cz),
+            self.height(cx + 1, cz),
+            self.height(cx, cz + 1),
+            self.height(cx + 1, cz + 1),
+        ];
+        (corners.iter().max().unwrap() - corners.iter().min().unwrap()) as i32
+    }
+
     /// Whether a cell is part land and part sea: some of its corners are
     /// near land and some are not, other than just two opposite ones.
     pub fn is_shore(&self, cx: i32, cz: i32) -> bool {
