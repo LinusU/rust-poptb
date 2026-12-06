@@ -352,6 +352,7 @@ impl World {
                 motion.aim = Aim::Point(thing.pos);
                 motion.waypoint = thing.pos;
                 motion.slows_to_stop = true;
+                motion.finds_way = true;
             }
         }
         let mut tribe_starts = [WorldPos::default(); 4];

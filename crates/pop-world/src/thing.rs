@@ -197,10 +197,21 @@ pub struct Motion {
     /// The next place on the way to where it is going. That is what it
     /// steers by, until something else gives it another aim.
     pub waypoint: WorldPos,
-    /// The waypoint is a place on a route: getting there gives the next.
-    /// A walk across open ground has one, the middle of the cell it ends
-    /// in, and then the place itself.
-    pub on_route: bool,
+    /// It finds its way: sent somewhere, it walks a route there rather
+    /// than straight at the place.
+    pub finds_way: bool,
+    /// The route it is walking, as a slot of [`crate::Routes`], or 0, and
+    /// which of the route's places is its waypoint.
+    pub route: u16,
+    pub route_at: u8,
+    /// It is to ask for a route again at the start of its next turn: the
+    /// one it had ended short of where it is going.
+    pub asks_again: bool,
+    /// No way was found to where it was last sent.
+    pub no_way: bool,
+    /// Where it was sent was on the shore, and it goes to the land beside
+    /// it instead.
+    pub goal_moved: bool,
     /// The heading is to be worked out again. Otherwise that happens every
     /// fourth turn only.
     pub re_aim: bool,
@@ -249,7 +260,12 @@ impl Motion {
             // (One that has not been sent anywhere has the corner of the
             // map for it.)
             waypoint: WorldPos::new(0, 0),
-            on_route: false,
+            finds_way: false,
+            route: 0,
+            route_at: 0,
+            asks_again: false,
+            no_way: false,
+            goal_moved: false,
             re_aim: false,
             slows_to_stop: false,
             turns_at_once: false,

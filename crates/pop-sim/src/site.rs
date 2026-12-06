@@ -102,7 +102,7 @@ pub(crate) fn make(world: &mut World, thing: &mut Thing, place: WorldPos) -> boo
                 person.entered = false;
                 motion.held = false;
                 motion.speed = world.rules.roll_speed(kind, &mut world.random);
-                go_to(thing, place);
+                go_to(world, thing, place);
             }
             if within(thing.pos, place, AT_THE_PLACE)
                 && let Some(person) = thing.person.as_mut()

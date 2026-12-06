@@ -18,6 +18,7 @@ pub mod groups;
 pub mod motion;
 pub mod people;
 pub mod rings;
+pub mod routes;
 pub mod shots;
 pub mod site;
 pub mod wild;
@@ -102,6 +103,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     for command in commands {
         apply(world, command);
     }
+    routes::begin_turn(&mut world.routes);
     groups::turns(world);
     // What is made during a turn waits for the next to take its own.
     for id in world.things.turn_order() {
@@ -109,6 +111,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     }
     groups::muster(world);
     world.things.end_turn();
+    routes::end_turn(&mut world.routes);
     world.tick += 1;
 }
 

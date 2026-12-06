@@ -26,9 +26,6 @@ const SLOWEST: i32 = 3;
 /// Within this of the aim on both axes, a walker that is to stop there
 /// starts shortening its steps.
 const BRAKING_RANGE: i32 = 0x438;
-/// Within this of the aim on both axes, a walker with somewhere to go
-/// after it turns to that.
-const NEAR_ENOUGH: i32 = 0xe0;
 /// [`Motion::walked`] stops counting here.
 const MOST_WALKED: u8 = 100;
 /// [`Motion::blocked`] stops counting here.
@@ -207,9 +204,9 @@ fn fall(thing: &mut Thing, motion: &mut Motion, gait: Gait, land: &Land) {
     thing.height = height.max(ground) as i16;
 }
 
-/// Moves a person through one turn: turns it towards its aim, steps it
-/// forward over the land, and changes its aim once it is near enough.
-/// [`Thing::age`] is to have been counted up for the turn already.
+/// Moves a person through one turn: turns it towards its aim and steps it
+/// forward over the land. [`Thing::age`] is to have been counted up for
+/// the turn already.
 pub fn advance(thing: &mut Thing, land: &Land) {
     let ThingClass::Person(kind) = thing.class else {
         return;
@@ -300,25 +297,4 @@ pub fn advance(thing: &mut Thing, land: &Land) {
     thing.height = land.height_at(thing.pos);
 
     thing.motion = Some(motion);
-    follow_route(thing);
-}
-
-/// Near enough to the place on its route that it is walking to, a person
-/// goes on to the next. (A route has only the one place yet, and after it
-/// comes where the person is going.) It steers by that then, whatever it
-/// steered by before.
-pub(crate) fn follow_route(thing: &mut Thing) {
-    let (Some(person), Some(motion)) = (thing.person, thing.motion.as_mut()) else {
-        return;
-    };
-    if !motion.on_route {
-        return;
-    }
-    let (dx, dz) = thing.pos.delta_to(motion.waypoint);
-    if dx.abs() <= NEAR_ENOUGH && dz.abs() <= NEAR_ENOUGH {
-        motion.on_route = false;
-        motion.waypoint = person.goal;
-        motion.aim = Aim::Point(person.goal);
-        motion.re_aim = true;
-    }
 }

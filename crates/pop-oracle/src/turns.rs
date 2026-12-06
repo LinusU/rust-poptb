@@ -47,6 +47,9 @@ mod flag {
     pub const RE_AIM: u32 = 0x1000;
     pub const FACES_BACKWARDS: u32 = 0x8000;
     pub const TURNS_AT_ONCE: u32 = 0x20_0000;
+    pub const LOST_FOOTING: u32 = 0x8_0000;
+    pub const FINDS_WAY: u32 = 0x200_0000;
+    pub const ASKS_AGAIN: u32 = 0x8000_0000;
     /// The stage of its state has just begun.
     pub const ENTERED: u32 = 0x4000_0000;
 }
@@ -136,7 +139,12 @@ impl Raw<'_> {
                 Aim::Point(WorldPos::new(self.u16_at(0x57), self.u16_at(0x59)))
             },
             waypoint: WorldPos::new(self.u16_at(0x53), self.u16_at(0x55)),
-            on_route: self.u16_at(0x63) != 0,
+            finds_way: has(flag::FINDS_WAY),
+            route: self.u16_at(0x63),
+            route_at: self.0[0x67],
+            asks_again: has(flag::ASKS_AGAIN),
+            no_way: self.u32_at(0x10) & 0x1000_0000 != 0,
+            goal_moved: self.u32_at(0x10) & 0x400_0000 != 0,
             re_aim: has(flag::RE_AIM),
             slows_to_stop: has(flag::SLOWS_TO_STOP),
             turns_at_once: has(flag::TURNS_AT_ONCE),
@@ -146,7 +154,7 @@ impl Raw<'_> {
             going_round: has(flag::GOING_ROUND),
             detour: self.i16_at(0x61) as i32,
             blocked: self.0[0x66],
-            lost_footing: false,
+            lost_footing: has(flag::LOST_FOOTING),
             shaken: has(flag::SHAKEN),
             thrown: has(flag::THROWN),
             held: has(flag::HELD),

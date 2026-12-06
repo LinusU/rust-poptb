@@ -96,7 +96,7 @@ fn roam(world: &mut World, thing: &mut Thing) -> Option<()> {
         }
         if water_due && let Some(spot) = nearest_water(world, thing) {
             enter(world, thing, State::TO_WATER);
-            go_to(thing, spot);
+            go_to(world, thing, spot);
             return Some(());
         }
     }
@@ -271,7 +271,7 @@ fn to_tree(world: &mut World, thing: &mut Thing) -> Option<State> {
     // He looks again where the tree is every eighth turn, and until the
     // first time goes on as he was going.
     if thing.age & 7 == 0 {
-        go_to(thing, tree);
+        go_to(world, thing, tree);
     }
     if apart(tree.x, thing.pos.x) < AT_THE_TREE && apart(tree.z, thing.pos.z) < AT_THE_TREE {
         thing.person.as_mut()?.until_tree = wait(&mut world.random, TREE_WAIT);

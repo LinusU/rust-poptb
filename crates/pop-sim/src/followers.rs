@@ -347,18 +347,10 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             let person = thing.person.as_mut()?;
             person.groups = order.walks_in_groups();
             person.until_group = groups::SETTLING;
+            // Under orders it finds its way.
+            thing.motion.as_mut()?.finds_way = true;
             if let Order::Walk(to) = order {
-                // Across open ground the way there is the middle of the
-                // cell the walk ends in, then the place itself. (There
-                // is no route search yet for when something lies
-                // between.)
-                go_to(thing, to);
-                let motion = thing.motion.as_mut()?;
-                motion.waypoint = cell_middle(to);
-                motion.on_route = true;
-                motion.aim = pop_world::Aim::Point(motion.waypoint);
-                motion.walked = 0;
-                motion::follow_route(thing);
+                go_to(world, thing, to);
             }
             None
         }
@@ -388,7 +380,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                     thing.person.as_mut()?.rest = free;
                 }
                 let rest = thing.person?.rest;
-                go_to(thing, rest);
+                go_to(world, thing, rest);
             }
             // Already in the cell it is going to, it is at ease at once.
             same_cell(thing.pos, thing.person?.goal).then_some(State::AT_EASE)
@@ -519,7 +511,7 @@ fn at_ease(world: &mut World, thing: &mut Thing) -> Option<State> {
         motion.slows_to_stop = true;
         motion.speed = speed;
         motion.facing_held = near(spot, pos, A_FEW_STEPS);
-        go_to(thing, spot);
+        go_to(world, thing, spot);
     }
     if thing.person?.stage == stage::WALKING {
         busy = true;
@@ -556,7 +548,7 @@ fn at_ease(world: &mut World, thing: &mut Thing) -> Option<State> {
                 thing.height = world.land.height_at(spot);
                 thing.motion.as_mut()?.speed = 0;
                 if in_a_ring {
-                    go_to(thing, middle_of(cell));
+                    go_to(world, thing, middle_of(cell));
                     let motion = thing.motion?;
                     thing.angle = shown(motion.heading, motion.faces_backwards);
                 }
@@ -604,7 +596,7 @@ fn at_ease(world: &mut World, thing: &mut Thing) -> Option<State> {
                 person.entered = true;
                 let cell = person.spot_cell;
                 motion.turns_at_once = false;
-                go_to(thing, middle_of(cell));
+                go_to(world, thing, middle_of(cell));
             }
         }
         stage::WATCHING => {

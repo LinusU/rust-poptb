@@ -10,8 +10,7 @@ use pop_world::{
     Aim, Motion, Order, PersonKind, State, Thing, ThingClass, ThingId, World, WorldPos,
 };
 
-use crate::motion;
-use crate::{followers, groups, wild};
+use crate::{followers, groups, motion, routes, wild};
 
 /// The middle of the cell a place is in.
 pub(crate) fn cell_middle(of: WorldPos) -> WorldPos {
@@ -52,7 +51,20 @@ pub fn update(world: &mut World, id: ThingId) {
             person.new_order = false;
         }
     }
-    motion::advance(&mut thing, &world.land);
+    // The route it had ended short of where it is going: it asks for
+    // another from where it is now.
+    if let Some(motion) = thing.motion.as_mut()
+        && motion.asks_again
+    {
+        motion.asks_again = false;
+        if let (Aim::Point(_), Some(person)) = (motion.aim, thing.person) {
+            go_to(world, &mut thing, person.goal);
+        }
+    }
+    if !thing.motion.is_some_and(|motion| motion.held) {
+        motion::advance(&mut thing, &world.land);
+        routes::follow(world, &mut thing);
+    }
     // Whoever looks through the cells this turn finds it where it is.
     world.things.move_to(id, thing.pos);
     if kind == PersonKind::Shaman {
@@ -156,6 +168,7 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     motion.slows_to_stop = false;
     motion.turns_at_once = false;
     motion.faces_backwards = false;
+    motion.finds_way = false;
     if !state.keeps_speed() {
         motion.speed = rules.roll_speed(kind, random);
     }
@@ -226,15 +239,12 @@ pub(crate) fn face(motion: &mut Motion, angle: i32) {
     motion.re_aim = true;
 }
 
-/// Sends a person straight to a place.
-pub(crate) fn go_to(thing: &mut Thing, to: WorldPos) {
-    if let Some(person) = thing.person.as_mut() {
-        person.goal = to;
-    }
+/// Sends a person to a place, and has it steer for there, or for the
+/// first place of its route there if it finds its way.
+pub(crate) fn go_to(world: &mut World, thing: &mut Thing, to: WorldPos) {
+    routes::send(world, thing, to);
     if let Some(motion) = thing.motion.as_mut() {
-        motion.aim = Aim::Point(to);
-        motion.waypoint = to;
-        motion.on_route = false;
+        motion.aim = Aim::Point(motion.waypoint);
         motion.re_aim = true;
     }
 }
