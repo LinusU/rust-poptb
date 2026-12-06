@@ -14,8 +14,66 @@ pub struct Land {
     /// Per cell, whether it is folded along the line between its x+1 and its
     /// z+1 corner rather than between the other two.
     folds: Vec<bool>,
+    /// Per cell, whether something stands there that nobody walks through.
+    blocked: Vec<bool>,
+    /// The quarters of cells that the search for the gentler way takes
+    /// for too steep although they are not. See [`Land::footing`].
+    mistaken: Vec<bool>,
     revision: u64,
 }
+
+/// A quarter of a cell: the map is 256 of them across. Ground is judged
+/// fit to walk on a quarter at a time, and ways across the land go from
+/// one to the next.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub struct Quarter {
+    pub x: u8,
+    pub z: u8,
+}
+
+impl Quarter {
+    pub const fn new(x: u8, z: u8) -> Self {
+        Self { x, z }
+    }
+
+    /// The quarter a position is in.
+    pub fn of(pos: WorldPos) -> Self {
+        Self::new((pos.x >> 8) as u8, (pos.z >> 8) as u8)
+    }
+
+    /// The cell it is a quarter of.
+    pub fn cell(self) -> (i32, i32) {
+        ((self.x >> 1) as i32, (self.z >> 1) as i32)
+    }
+
+    /// The middle of the cell it is a quarter of.
+    pub fn cell_middle(self) -> WorldPos {
+        WorldPos::new(
+            ((self.x & 0xfe) as u16 + 1) << 8,
+            ((self.z & 0xfe) as u16 + 1) << 8,
+        )
+    }
+
+    /// Whether another is a quarter of the same cell.
+    pub fn shares_cell(self, other: Quarter) -> bool {
+        self.cell() == other.cell()
+    }
+}
+
+/// How steep the ground may be for one who looks for a way over it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Slope {
+    /// What a way is first looked for over.
+    Gentle,
+    /// Anything that can be walked on at all.
+    Any,
+}
+
+/// Where the original, starting a level, wipes a stretch of what it knows
+/// of the gentle ground: this many quarters, counted along x from this
+/// quarter on and on into the next rows.
+const MISTAKEN_FROM: usize = 8 * 256 + 192;
+const MISTAKEN: usize = 2048;
 
 impl Land {
     /// The land of a level, set up the way the original does it on loading.
@@ -24,6 +82,8 @@ impl Land {
         let mut land = Self {
             heights,
             folds: vec![false; MAP_SIZE * MAP_SIZE],
+            blocked: vec![false; MAP_SIZE * MAP_SIZE],
+            mistaken: vec![true; MISTAKEN],
             revision: 1,
         };
         for z in 0..MAP_SIZE as i32 {
@@ -43,7 +103,36 @@ impl Land {
         Self {
             heights,
             folds,
+            blocked: vec![false; MAP_SIZE * MAP_SIZE],
+            mistaken: vec![true; MISTAKEN],
             revision: 1,
+        }
+    }
+
+    /// Says whether something stands in a cell that nobody walks through.
+    pub fn set_blocked(&mut self, cx: i32, cz: i32, blocked: bool) {
+        if self.blocked[index(cx, cz)] != blocked {
+            self.blocked[index(cx, cz)] = blocked;
+            self.look_again(cx, cz);
+            self.revision += 1;
+        }
+    }
+
+    /// Has the ground of a cell judged afresh, which puts right what was
+    /// mistaken about it.
+    fn look_again(&mut self, cx: i32, cz: i32) {
+        let (x, z) = (
+            cx.rem_euclid(MAP_SIZE as i32),
+            cz.rem_euclid(MAP_SIZE as i32),
+        );
+        for (dx, dz) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            let at = ((2 * z + dz) * 256 + 2 * x + dx) as usize;
+            if let Some(mistaken) = at
+                .checked_sub(MISTAKEN_FROM)
+                .and_then(|at| self.mistaken.get_mut(at))
+            {
+                *mistaken = false;
+            }
         }
     }
 
@@ -106,6 +195,7 @@ impl Land {
         self.heights[index(x, z)] = height;
         for (cx, cz) in [(x - 1, z - 1), (x, z - 1), (x - 1, z), (x, z)] {
             self.folds[index(cx, cz)] = self.fold_of(cx, cz);
+            self.look_again(cx, cz);
         }
         self.revision += 1;
     }
@@ -274,13 +364,38 @@ impl Land {
             })
     }
 
-    /// Whether the ground at a position is too steep to walk on. A cell is
-    /// judged in quarters: by the triangle the quarter lies in, or by all
-    /// four corners if the fold runs through it.
+    /// Whether the ground at a position is too steep to walk on, or taken
+    /// up by something nobody walks through.
     pub fn is_too_steep(&self, pos: WorldPos) -> bool {
-        const STEEPEST: i32 = 384;
-        let (cx, cz) = ((pos.x >> 9) as i32, (pos.z >> 9) as i32);
-        let (far_x, far_z) = (pos.x & 0x100 != 0, pos.z & 0x100 != 0);
+        !self.footing(Quarter::of(pos), Slope::Any)
+    }
+
+    /// Whether a quarter of a cell is fit to walk on: nothing stands in the
+    /// cell that nobody walks through, and the ground is not too steep. A
+    /// cell's steepness is judged in quarters: by the triangle the quarter
+    /// lies in, or by all four corners if the fold runs through it.
+    ///
+    /// The original keeps the answers, for either steepness, and starting
+    /// a level it wipes a stretch of those for the gentle one by mistake.
+    /// There the gentle ground counts as unfit until the land changes.
+    pub fn footing(&self, at: Quarter, slope: Slope) -> bool {
+        let (cx, cz) = at.cell();
+        if self.blocked[index(cx, cz)] {
+            return false;
+        }
+        let steepest = match slope {
+            Slope::Gentle => 210,
+            Slope::Any => 384,
+        };
+        if slope == Slope::Gentle
+            && (at.z as usize * 256 + at.x as usize)
+                .checked_sub(MISTAKEN_FROM)
+                .and_then(|at| self.mistaken.get(at))
+                .is_some_and(|&mistaken| mistaken)
+        {
+            return false;
+        }
+        let (far_x, far_z) = (at.x & 1 != 0, at.z & 1 != 0);
         let h00 = self.height(cx, cz) as i32;
         let h10 = self.height(cx + 1, cz) as i32;
         let h01 = self.height(cx, cz + 1) as i32;
@@ -295,7 +410,12 @@ impl Land {
         };
         let highest = corners.iter().copied().max().unwrap_or(0).max(0);
         let lowest = corners.iter().copied().min().unwrap_or(0).min(0x400);
-        highest - lowest > STEEPEST
+        highest - lowest <= steepest
+    }
+
+    /// Whether a cell is sea all over: no corner is near land.
+    pub fn is_sea(&self, cx: i32, cz: i32) -> bool {
+        self.corners_near_land(cx, cz) == [false; 4]
     }
 
     /// Whether all four corners of a cell are at sea level.

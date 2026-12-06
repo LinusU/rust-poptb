@@ -19,7 +19,7 @@ pub mod things;
 use pop_assets::level::{Level, ThingKind};
 
 pub use building::BuildingShapes;
-pub use land::{Land, Shore};
+pub use land::{Land, Quarter, Shore, Slope};
 pub use person::{Gait, Order, Person, State};
 pub use random::Random;
 pub use rules::Rules;
