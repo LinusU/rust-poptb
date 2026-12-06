@@ -468,7 +468,7 @@ of the file in file order, and making a thing draws numbers. Level 4 draws
 | --- | --- |
 | Hut | One, modulo 3, for which of its three looks it gets. |
 | Medium or large hut | One more; 10 or above in its low four bits gives the hut an add-on (`General` model 9). The add-on draws its kind (modulo 3, plus 1) and, unless that is 3, which of two places it stands in. |
-| Person | One for the facing it starts to turn to. |
+| Person | One, of which the low 11 bits are the angle it turns to. It starts out facing angle 0 and turns there in its first turns, a quarter turn every two turns. |
 | Wild man | One for how long its first state lasts (any state but 10, 22 and 40 draws this when entered), then two for timers. |
 | Brave to shaman | One for its life: between three and four quarters of the model's. |
 | Person, by the loader | One, kept in a byte at `0x87`. A wild man is then put in its state once more, which draws again. |
