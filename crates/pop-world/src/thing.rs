@@ -99,6 +99,20 @@ pub enum ThingClass {
     Marker(u8, u8),
 }
 
+impl ThingClass {
+    /// The original's number for the type of thing this is.
+    pub fn type_number(self) -> u8 {
+        match self {
+            Self::Person(_) => 1,
+            Self::Building(_) => 2,
+            Self::Creature(_) => 3,
+            Self::Vehicle(_) => 4,
+            Self::Scenery(_) => 5,
+            Self::Marker(kind, _) => kind,
+        }
+    }
+}
+
 /// What a walker is steering by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Aim {

@@ -12,6 +12,7 @@ pub mod building;
 pub mod land;
 pub mod random;
 pub mod thing;
+pub mod things;
 
 use pop_assets::level::{Level, ThingKind};
 
@@ -22,6 +23,7 @@ pub use thing::{
     Aim, BuildingKind, Motion, PersonKind, SceneryKind, Thing, ThingClass, ThingId, Tribe,
     VehicleKind,
 };
+pub use things::Things;
 
 /// Cells along one side of the world.
 pub const MAP_SIZE: usize = 128;
@@ -103,7 +105,7 @@ pub struct LevelInfo {
 pub struct World {
     pub info: LevelInfo,
     pub land: Land,
-    things: Vec<Option<Thing>>,
+    pub things: Things,
     /// Simulation ticks elapsed.
     pub tick: u64,
     /// The simulation's random numbers.
@@ -127,10 +129,10 @@ impl World {
     pub fn from_level(level: &Level, shapes: &BuildingShapes) -> Self {
         let land = Land::from_heights(level.heights.clone());
         let mut random = Random::new(LEVEL_SEED);
-        let mut things: Vec<Option<Thing>> = Vec::new();
+        let mut things = Things::new();
         let mut shamans = 0;
-        // Where the thing of each file index ended up in `things`.
-        let mut loaded: Vec<(u16, usize)> = Vec::new();
+        // The thing made from each file index.
+        let mut loaded: Vec<(u16, ThingId)> = Vec::new();
         for raw in &level.things {
             let mut look = 0;
             let mut add_on = None;
@@ -174,53 +176,34 @@ impl World {
                 (ThingKind::General, building::ADD_ON) => continue,
                 _ => {}
             }
-            let Some(mut thing) = Thing::from_level(raw, ThingId(things.len() as u32)) else {
+            let Some(read) = Thing::from_level(raw, ThingId(0)) else {
                 continue;
             };
-            loaded.push((raw.index, things.len()));
+            let Some(thing) = things.make(read.class, read.tribe, read.pos) else {
+                continue;
+            };
+            thing.angle = read.angle;
+            loaded.push((raw.index, thing.id));
             let ThingClass::Building(kind) = thing.class else {
                 // A discovery that is there from the start is marked.
-                let marker =
-                    (raw.kind, raw.model) == (ThingKind::General, DISCOVERY) && raw.extra[2] == 1;
-                let pos = thing.pos;
-                things.push(Some(thing));
-                if marker {
-                    things.push(Some(Thing {
-                        id: ThingId(things.len() as u32),
-                        class: ThingClass::Marker(6, DISCOVERY_MARKER),
-                        tribe: None,
-                        pos,
-                        angle: 0,
-                        look: 0,
-                        dormant: false,
-                        age: 0,
-                        motion: None,
-                    }));
+                if (raw.kind, raw.model) == (ThingKind::General, DISCOVERY) && raw.extra[2] == 1 {
+                    things.make(ThingClass::Marker(6, DISCOVERY_MARKER), None, read.pos);
                 }
                 continue;
             };
-            let (at, angle) = (thing.pos, thing.angle);
-            let tribe = thing.tribe.map_or(0, Tribe::index);
+            let (at, angle) = (read.pos, read.angle);
+            let tribe = read.tribe.map_or(0, Tribe::index);
             thing.look = look;
             if let Some(pos) = shapes.position(kind, tribe, look, at, angle) {
                 thing.pos = pos;
             }
-            let owner = thing.tribe;
-            things.push(Some(thing));
             if let Some((add_on, place)) = add_on
                 && let Some(pos) = shapes.add_on_position(kind, tribe, look, at, angle, place)
+                && let Some(thing) =
+                    things.make(ThingClass::Marker(6, building::ADD_ON), read.tribe, pos)
             {
-                things.push(Some(Thing {
-                    id: ThingId(things.len() as u32),
-                    class: ThingClass::Marker(6, building::ADD_ON),
-                    tribe: owner,
-                    pos,
-                    angle,
-                    look: add_on,
-                    dormant: false,
-                    age: 0,
-                    motion: None,
-                }));
+                thing.angle = angle;
+                thing.look = add_on;
             }
         }
         // What a trigger is linked to stays out of the world until the
@@ -240,8 +223,8 @@ impl World {
                 random.next();
             }
         }
-        for (index, at) in loaded {
-            if let Some(thing) = things[at].as_mut() {
+        for (index, id) in loaded {
+            if let Some(thing) = things.get_mut(id) {
                 thing.dormant = dormant.contains(&index);
             }
         }
@@ -276,11 +259,11 @@ impl World {
     }
 
     pub fn things(&self) -> impl Iterator<Item = &Thing> {
-        self.things.iter().flatten()
+        self.things.iter()
     }
 
     pub fn thing(&self, id: ThingId) -> Option<&Thing> {
-        self.things.get(id.0 as usize).and_then(Option::as_ref)
+        self.things.get(id)
     }
 
     /// A sensible place to first point the camera: the blue shaman, else the
