@@ -126,8 +126,6 @@ pub enum Aim {
 /// leaves behind. The step itself is in `pop-sim`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Motion {
-    /// Height above the sea; the ground's while walking.
-    pub height: i16,
     /// The direction it moves in, which [`Thing::angle`] follows unless
     /// `facing_held`.
     pub heading: i32,
@@ -166,10 +164,9 @@ pub struct Motion {
 }
 
 impl Motion {
-    /// Standing still at a height, facing a way.
-    pub fn standing(height: i16, heading: i32, at: WorldPos) -> Self {
+    /// Standing still, facing a way.
+    pub fn standing(heading: i32, at: WorldPos) -> Self {
         Self {
-            height,
             heading,
             speed: 0,
             velocity: [0; 3],
@@ -208,6 +205,8 @@ pub struct Thing {
     pub class: ThingClass,
     pub tribe: Option<Tribe>,
     pub pos: WorldPos,
+    /// Height above the sea. For what stands on the ground, the ground's.
+    pub height: i16,
     /// Facing in game angle units ([`crate::FULL_TURN`] to a full turn).
     pub angle: i32,
     /// Which of its looks a hut or a hut's add-on has; 0 for everything else.
@@ -284,6 +283,7 @@ impl Thing {
             class,
             tribe: Tribe::from_owner(raw.owner),
             pos: WorldPos::new(raw.pos_x, raw.pos_z),
+            height: 0,
             angle: raw.angle().unwrap_or(0),
             look: 0,
             dormant: false,

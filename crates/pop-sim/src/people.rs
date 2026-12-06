@@ -77,7 +77,7 @@ pub fn update(thing: &mut Thing, land: &Land, random: &mut Random) {
         }
         Errand::Settling(spot) if within(thing.pos, spot, ON_THE_SPOT) => {
             thing.pos = spot;
-            motion.height = land.height_at(spot);
+            thing.height = land.height_at(spot);
             motion.speed = 0;
             motion.turns_at_once = false;
             thing.errand = Errand::None;

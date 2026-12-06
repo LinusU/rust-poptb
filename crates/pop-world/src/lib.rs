@@ -116,6 +116,8 @@ pub struct World {
 /// in a vault of knowledge or a stone head) and of the mark that shows one.
 const DISCOVERY: u8 = 2;
 pub const DISCOVERY_MARKER: u8 = 10;
+/// How far above the ground a discovery hangs.
+const DISCOVERY_HEIGHT: i16 = 800;
 
 /// The seed the original starts every level from.
 const LEVEL_SEED: u32 = 0x09d7_8afe;
@@ -185,6 +187,13 @@ impl World {
                 continue;
             };
             thing.angle = read.angle;
+            thing.height = land.height_at(read.pos);
+            if (raw.kind, raw.model) == (ThingKind::General, DISCOVERY) {
+                // It hangs in the air. (One in a vault of knowledge hangs
+                // higher still; by how much is not known.)
+                thing.height += DISCOVERY_HEIGHT;
+            }
+            let height = thing.height;
             loaded.push((raw.index, thing.id));
             let ThingClass::Building(kind) = thing.class else {
                 if let ThingClass::Person(_) = thing.class {
@@ -194,12 +203,16 @@ impl World {
                     thing.motion = Some(Motion {
                         aim: Aim::Facing(facing),
                         re_aim: true,
-                        ..Motion::standing(land.height_at(thing.pos), 0, thing.pos)
+                        ..Motion::standing(0, thing.pos)
                     });
                 }
                 // A discovery that is there from the start is marked.
                 if (raw.kind, raw.model) == (ThingKind::General, DISCOVERY) && raw.extra[2] == 1 {
-                    things.make(ThingClass::Marker(6, DISCOVERY_MARKER), None, read.pos);
+                    if let Some(mark) =
+                        things.make(ThingClass::Marker(6, DISCOVERY_MARKER), None, read.pos)
+                    {
+                        mark.height = height;
+                    }
                 }
                 continue;
             };

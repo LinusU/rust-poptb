@@ -109,6 +109,7 @@ impl Recorded {
             class: ThingClass::Person(kind),
             tribe: None,
             pos: self.pos(),
+            height: self.i16_at(0x41) as i16,
             angle: self.u16_at(0x26) as i32,
             look: 0,
             dormant: false,
@@ -116,7 +117,6 @@ impl Recorded {
             selected: false,
             errand: pop_world::Errand::None,
             motion: Some(Motion {
-                height: self.i16_at(0x41) as i16,
                 heading: self.u16_at(0x5d) as i32,
                 speed: self.i16_at(0x5f),
                 velocity: [self.i16_at(0x49), self.i16_at(0x4b), self.i16_at(0x4d)],
@@ -146,7 +146,7 @@ fn outcome_of(thing: &Thing) -> [i32; 11] {
     [
         thing.pos.x as i32,
         thing.pos.z as i32,
-        motion.height as i32,
+        thing.height as i32,
         motion.heading,
         thing.angle,
         motion.velocity[0],
