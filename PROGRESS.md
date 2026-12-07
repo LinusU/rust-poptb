@@ -43,8 +43,8 @@ was checked.
 | Crate | Role | Depends on |
 | --- | --- | --- |
 | `pop-assets` | Reads the original files. No engine types. | – |
-| `pop-world` | World state: land heights and where one can walk, things, the routes walkers have found, integer torus coordinates. | assets |
-| `pop-sim` | Deterministic fixed-tick step driven by commands, which mirror the original's packets. Groups of walkers take their turns, then every thing in the original's order: people by their state (finding their way by routes), effects, shots, the stones of a site. | world |
+| `pop-world` | World state: land heights, where one can walk and which cells a building has taken, things, the routes walkers have found, the searches for wood, each tribe's record, the numbers from the game's balance file (`Rules`), integer torus coordinates. | assets |
+| `pop-sim` | Deterministic fixed-tick step driven by commands, which mirror the original's packets. Groups of walkers take their turns, then the searches for wood, then every thing in the original's order: people by their state (finding their way by routes, building), the shapes of buildings laid out, trees, effects, shots, the stones of a site. | world |
 | `pop-render` | Bevy plugin that *observes* a `World` and draws it. | assets, world |
 | `poptb` | The app: CLI, camera, lighting, level switching, the turn loop (`game.rs`, 12 turns a second), orders with the mouse (`orders.rs`). | all |
 | `pop-dump`, `pop-texbake` | Developer tools. | assets |
@@ -158,16 +158,88 @@ start first (the instruction after the padding before it). Its whole-file
 export only finds a sixth of the code. Keep its output out of the
 repository.
 
-How a piece of the original gets found: record a scenario
-(`crates/pop-oracle/scenarios/`), see which bytes change, put a watchpoint
-on them in Drydock to get the code that writes them, decompile that,
-write down what it does in `docs/original-engine.md`, write our own code
-for it, and compare with a recording. Reading a few functions and
-writing down what they do is work a cheaper helper does well when it is
-told the addresses, the record layout and where a recording is; its
-notes are a lead to check with `pop-oracle turns`, not the truth.
+### How a piece of the original gets ported
 
-Order of work, each step checked against the oracle:
+Everything in the simulation so far was done by this loop, and the next
+pieces can be too:
+
+1. Pick or write a scenario in `crates/pop-oracle/scenarios/` in which
+   the thing happens, on map 84 if it can be (small, no script), and
+   record it. A scenario can give one packet a turn for each player; the
+   packets are in "Command packets" in `docs/original-engine.md`.
+2. Run `pop-oracle turns` on it. Its tally, by type, model and state,
+   says which things' turns come out different, and `--show N` (with
+   `--slot S` for one thing) prints the fields that differ in the first
+   cases.
+3. Find the code. `docs/original-engine.md` names the routines that set a
+   new thing up, enter a state and take a turn for each type, so the
+   routine for a state is a decompile or two from there. For a byte
+   nobody knows the writer of, a watchpoint in Drydock finds it (see
+   "The oracle").
+4. Decompile it with Kuna, into a directory outside the repository, and
+   read it. Where a value seems to come from nowhere, read the
+   instructions themselves (`kuna disassemble`): the decompiler loses
+   things kept on the stack.
+5. Write down what it does in `docs/original-engine.md`, in our own
+   words, with the addresses and offsets. That file is the only lasting
+   record: working notes and decompiles are not kept.
+6. Write it in `pop-sim`, and teach `Raw::thing` in
+   `crates/pop-oracle/src/turns.rs` to read the fields it uses out of a
+   recorded thing. A table the recording lacks (as the searches for wood
+   were) is added in `crates/pop-oracle/src/layout.rs` and `main.rs`, and
+   the scenario recorded again.
+7. Run `turns` until "differ" and "seed differs after" are zero, then
+   `play`.
+
+What has cost time before:
+
+* **`turns` is not enough on its own.** It puts the world together from
+  the recording before every turn, so it never sees a mistake in
+  something the recording is not decoded for, or in what a packet does
+  before the turn. `play` runs on its own from the level file and does;
+  when things drift it names the first that are astray and the first
+  point of the land that differs. Trace back from there.
+* **`constant.dat` replaces numbers in the executable's tables** (wood,
+  speeds and so on). Take them from `pop-world::Rules`, not from a table
+  read out of the executable.
+* **The order of the random draws is part of the behaviour.** A draw too
+  many or too few shows as "seed differs after" on the thing that made
+  it.
+* A cheaper helper reads a few functions and writes down what they do
+  well, when it is told the addresses, the record layout and where a
+  recording is. Its notes are a lead to check with `turns`, not the
+  truth.
+
+Rules for the repository: nothing derived from the executable is
+committed (see above); no tests are written at this stage, the
+comparisons with the oracle are the check; one topic a commit.
+
+```bash
+export DRYDOCK=~/coding/drydock86/target/release/drydock
+./target/debug/pop-oracle record --level 84 --turns 160 --commands crates/pop-oracle/scenarios/walk.jsonl --out target/oracle/walk.jsonl
+./target/debug/pop-oracle turns --recording target/oracle/walk.jsonl --commands crates/pop-oracle/scenarios/walk.jsonl
+./target/debug/pop-oracle play --recording target/oracle/walk.jsonl --commands crates/pop-oracle/scenarios/walk.jsonl
+```
+
+The same three commands with the other scenarios' names, and the turns
+that `scenarios/README.md` gives for each. Recordings are large and live
+in `target/oracle/`; 420 turns take about 45 seconds to record.
+
+### Where it stands
+
+Six scenarios on map 84 (`walk`, `walk-again`, `walk-together`,
+`walk-far`, `round-stone`, `build-hut`) come out the same as the
+original on every turn, both in `turns` (every thing that takes a turn,
+the land, the routes, the searches for wood, the tribes, the seed) and
+in `play` (every thing in the same place, the same seed, the same
+routes). Between them they cover walking alone and in a group, finding
+the way, wild men, the shaman raising her site, and six braves building
+a small hut up to the moment the hut is made. Nothing else of the game
+is simulated yet.
+
+### Order of work
+
+Each step is checked against the oracle.
 
 1. Done: oracle, level writer, command injection.
 2. Done: the command packets are mapped (the ones a game needs are
@@ -182,8 +254,7 @@ Order of work, each step checked against the oracle:
    decide (life, facing, timers) in the things; boats
    (levels 5 and 22); "Atlantis set" (level 10); stones of a site that
    are in a level file (the original raises them as it loads).
-4. Things table and movement. Done, each exact against the recordings
-   of the five scenarios in `crates/pop-oracle/scenarios` on map 84:
+4. Things table and movement. Done:
    * the land as the original sets it up (how each cell is folded, exact
      ground height, the shore, and which quarters of cells can be
      walked on, `Land::footing`, at the two slopes the original keeps a
@@ -219,74 +290,110 @@ Order of work, each step checked against the oracle:
      a stone where it lands, in a burst of debris and dust;
    * what is known of each tribe's record (`TribeState`).
 
-   **The measure is `pop-oracle turns`.** A recording holds, for every
-   turn, which things took a turn, in what order and from what seed, and
-   the pools new things get their slots from. `turns` puts our world
-   together as the original's was before each thing's turn, runs our
-   `take_turn` for that one thing with that seed, and at the end of the
-   turn compares every thing, the land, the routes and the tribes with
-   the next line; `--commands` gives it the scenario's packets too. The tally it
-   prints, by type, model and state, is the list of what is left to
-   port. Porting something means: write it in `pop-sim`, teach
-   `Raw::thing` in `crates/pop-oracle/src/turns.rs` to read the fields
-   it uses out of a recorded thing, and run the tally until "differ" and
-   "seed differs after" are zero for it. On all five recordings they
-   are zero for everything that takes a turn (the same three commands
-   with the other scenarios' names, and the turns that
-   `scenarios/README.md` gives for each):
+   Left of finding the way (see "What is not ported" under "Routes" in
+   `docs/original-engine.md`): the cells of the buildings a level comes
+   with stopping the search (those of a building begun in the game do),
+   and a search from inside a building; what someone does for whom no
+   way is found (state `0x4d9650`); ways over water; the portal that can
+   be walked through. Where the original wipes a stretch of its gentle
+   map by mistake we do the same, but when that stretch heals is a
+   guess. New scenarios are needed for each: walking into water, round a
+   level's buildings, to somewhere there is no way to.
 
-   ```bash
-   export DRYDOCK=~/coding/drydock86/target/release/drydock
-   ./target/debug/pop-oracle record --level 84 --turns 160 --commands crates/pop-oracle/scenarios/walk.jsonl --out target/oracle/walk.jsonl
-   ./target/debug/pop-oracle turns --recording target/oracle/walk.jsonl --commands crates/pop-oracle/scenarios/walk.jsonl
-   ./target/debug/pop-oracle play --recording target/oracle/walk.jsonl --commands crates/pop-oracle/scenarios/walk.jsonl
-   ```
+   Left besides: the queue of eight orders (a person keeps one); being
+   thrown, drowning; an idle follower finding work (only its giving up
+   is ported); reading the lengths of the fidgets from the animation
+   file (`Rules::fidget` has them for the stock files); the turns of
+   scenery other than trees; what the levelling does besides the land
+   (it turns wild men to the tribe and sets trees alight); a stone
+   sinking away. (`pop-oracle steps` is the older check of the walking
+   step alone and can go.)
+5. Wood, building, huts, population and mana. **This is where the work
+   is.** Done, in `pop-sim::build` and `pop-sim::wood`, described under
+   "Building" in `docs/original-engine.md`, and exact over
+   `scenarios/build-hut.jsonl`:
+   * laying a building out: the shape, its footprint and the cells it
+     takes, the height the ground is to be brought to, the order to
+     build given to those picked;
+   * the order to build: joining the shape's workers, walking there as a
+     group, waiting about the site;
+   * the shape's turn, which every sixteenth turn looks at what is
+     wanting and shares the free workers out;
+   * levelling the ground a corner at a time;
+   * finding wood (`pop-world::WoodFinder`): a search for each yard that
+     lists the places with wood ring by ring and measures the way to
+     each, a few a turn;
+   * fetching wood: going to the tree, taking a log, carrying it to the
+     shape; trees losing wood, growing it back, and keeping count of who
+     is coming for it;
+   * beginning the building: everyone steps off the ground, and the
+     building is made, its cells closed to walkers.
 
-   `play` runs our whole simulation from the level file beside the
-   recording, and it too ends every turn of all five with every thing
-   in the same place, the same seed and the same routes. Those
-   scenarios are exhausted; the next things to port need new ones
-   (walking into water, round buildings, to somewhere there is no way
-   to), which is where to start. A scenario can give one packet a turn
-   for each player. (`pop-oracle steps` is the older check of the
-   walking step alone and can go. `build-hut.jsonl` is not one of the
-   five: its recording is from before routes were recorded and has to
-   be made again.)
-
-   Left of finding the way, none of it met on map 84 yet (see "What is
-   not ported" under "Routes" in `docs/original-engine.md`): a
-   building's cells stopping the search, and a search from inside one;
-   what someone does for whom no way is found (state `0x4d9650`); ways
-   over water; the portal that can be walked through. Where the
-   original wipes a stretch of its gentle map by mistake we do the
-   same, but when that stretch heals is a guess.
-
-   Left besides, roughly in this order: the queue of eight orders;
-   being thrown, drowning; an idle
-   follower finding work (only its giving up is ported); reading the
-   lengths of the fidgets from the animation file
-   (`Rules::fidget` has them for the stock files); trees' and other
-   scenery's own turns; what the
-   levelling does besides the land (it turns wild men to the tribe and
-   sets trees alight); a stone sinking away.
-
-   In the app the site is made as the game starts, but the renderer
-   does not draw effects or shots, and draws a stone at its full height
-   while it is still rising.
-5. Wood, building, huts, population and mana
-   (`scenarios/build-hut.jsonl`).
-6. Combat, training, conversion.
+   Left, in the order to take it (the list with addresses is "What is
+   not ported" under "Building" in the doc). The first three want one
+   new scenario, `build-hut` run on until the hut is finished and a
+   brave comes out of it; that is many more turns than 420, so record it
+   once and work forwards through it:
+   1. The building while it is being built: its own turn and states,
+      how far it has come, the shape's turn once it has a building, and
+      the workers' part (stage 2 with a building, more wood fetched and
+      laid down at the yard). In the hut scenario the hut is made on
+      turn 408 and nothing after that is ported.
+   2. The finished hut: people going in, the hut making braves, the
+      tribe's population and its limit. This needs the building's
+      states read first; nothing of it is known yet.
+   3. Mana: where the tribe's record keeps it and what adds to it.
+      Nothing of it is known yet.
+   4. Clearing the ground of scenery and of the tribe's own people
+      (stages 3 and 4), and whether a building may stand where it is
+      laid out. Scenario: a hut laid out over trees, and one where it
+      may not stand.
+   5. Several buildings laid out one after another (the queue of eight
+      orders), a shape given up, a tree cut down to nothing and growing
+      again, wood piles.
+   6. The other buildings. Their numbers are in the tables already
+      (`BuildingKind::plan`, `Rules::wood_for`); each wants a run of the
+      scenario with its model to see what differs (the boat hut stands
+      in water, the tower has people on it).
+6. Combat, training, conversion. Nothing read yet. Wants the training
+   huts of step 5 standing, then: a person's life and the states of
+   fighting, braves becoming warriors, firewarriors, preachers and
+   spies, a preacher's converting, the shaman dying and coming back at
+   her site. `scenarios/spawn-blast.jsonl` shows how to make a person of
+   any kind out of nothing with a packet, which saves training one to
+   get a scenario.
 7. Spells one at a time, with terrain deformation
-   (`scenarios/spawn-blast.jsonl`).
-8. Vehicles, towers, stone heads, vaults, triggers.
-9. The computer players' script interpreter (`cpscr`/`cpatr`),
-   `constant.dat`.
+   (`scenarios/spawn-blast.jsonl` charges the spells and has the shaman
+   cast Blast; it is recorded but nothing of it is ported). The site's
+   levelling in `effects.rs` and its shots in `shots.rs` are effects and
+   shots of the same machinery, and the pattern to follow.
+8. Vehicles, towers, stone heads, vaults, triggers. Triggers come first:
+   the things a trigger is linked to are left out of the world at load
+   until something can set a trigger off.
+9. The computer players' script interpreter (`cpscr`/`cpatr`). Nothing
+   read yet, and the files are not parsed. Every campaign level leans on
+   it: without it the other tribes stand still. Map 84 has no script,
+   which is why the scenarios use it; this step needs scenarios on
+   campaign levels (`pop-oracle record --level N` starts 38 of them).
 10. Win conditions, level progression, saves.
 
+### The front end
+
 In parallel in the Bevy front end, with no reverse engineering needed.
-Done: picking people and sending them places with the mouse. Left:
-dragging a box to pick many, walking and working animations (people
-slide for now), the spell and building panels, minimap, sounds.
+Done: picking people and sending them places with the mouse. A building
+made during the game is drawn (seen with `--commands
+crates/pop-oracle/scenarios/build-hut.jsonl --turns 420`). Left:
+
+* laying out a building with the mouse (`Command::Build` is there);
+* telling the simulation where each player looks (`TribeState::view` and
+  `view_angle`; `poptb/src/game.rs` does not set them, and idle workers
+  turn to face it), which the original takes from the camera;
+* effects and shots are not drawn, a stone is drawn at its full height
+  while it is still rising, a shape (a building laid out and not yet
+  begun) is not drawn at all, and a building is drawn finished from the
+  turn it is made;
+* dragging a box to pick many, walking and working animations (people
+  slide for now), the spell and building panels, minimap, sounds.
 
 ## Viewer: next
 
