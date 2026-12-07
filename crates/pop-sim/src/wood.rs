@@ -476,20 +476,38 @@ pub fn turn(world: &mut World) {
     }
     if forgotten {
         for index in 0..SEARCHES {
-            let finder = &mut world.wood;
-            let search = &mut finder.searches[index];
-            if !(search.used && search.idle >= FORGOTTEN) {
-                continue;
+            let search = &world.wood.searches[index];
+            if search.used && search.idle >= FORGOTTEN {
+                end(&mut world.wood, index);
             }
-            let was_searching = search.searching;
-            finder.unchecked -= search.unchecked as i32;
-            *search = Search::default();
-            if was_searching {
-                finder.searching = (finder.searching - 1).max(0);
-                finder.pace();
-            }
-            finder.live -= 1;
         }
+    }
+}
+
+/// Ends a search, and what it found is forgotten.
+fn end(finder: &mut pop_world::WoodFinder, index: usize) {
+    let search = &mut finder.searches[index];
+    let was_searching = search.searching;
+    finder.unchecked -= search.unchecked as i32;
+    *search = Search::default();
+    if was_searching {
+        finder.searching = (finder.searching - 1).max(0);
+        finder.pace();
+    }
+    finder.live -= 1;
+}
+
+/// Ends the search for the yard in a cell, if there is one
+/// (`0x493770`).
+pub(crate) fn end_search_for(world: &mut World, yard: Quarter) {
+    let cell = Quarter::new(yard.x & 0xfe, yard.z & 0xfe);
+    if let Some(index) = world
+        .wood
+        .searches
+        .iter()
+        .position(|search| search.used && search.cell == cell)
+    {
+        end(&mut world.wood, index);
     }
 }
 

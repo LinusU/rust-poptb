@@ -1158,6 +1158,10 @@ fn finish(world: &mut World, id: ThingId) {
     for (cx, cz, _) in cells(world, &shape, cell::COVERED) {
         world.land.set_built(cx, cz, Some(built));
     }
+    // No more wood is wanted at its yard.
+    if let Some(yard) = building_yard(world, id) {
+        wood::end_search_for(world, Quarter::of(yard));
+    }
 }
 
 /// What one beginning the building is at.

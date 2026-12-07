@@ -1900,7 +1900,8 @@ half cell of the footprint's origin.
 Wood brought to a shape (`0x4ba2c0`) is added to what it has at `0x96`.
 If it has a building, that is told how far it has come: with all the
 wood the model takes in all (300 for a small hut) or more, `0x78` is 4
-and the building goes into state 2, finished (`0x4049d0`); else `0x78`
+and the building goes into state 2, finished (`0x4049d0`), which drops
+the search for wood at its yard (`0x493770`); else `0x78`
 is the wood times four, less one, over the wood in all less one, held
 to 0 to 3.
 
