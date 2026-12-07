@@ -195,7 +195,7 @@ fn order_now(world: &mut World, id: ThingId, order: Order, from_player: bool) {
     let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) else {
         return;
     };
-    person.order = Some(order);
+    person.give(order);
     settle(motion);
     enter(world, &mut thing, default_state(kind));
     if from_player && let Some(person) = thing.person.as_mut() {

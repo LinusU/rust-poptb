@@ -463,7 +463,7 @@ pub(crate) fn seek(world: &mut World, me: &mut Thing) {
             if thing.class != me.class
                 || thing.tribe != me.tribe
                 || person.state != State::UNDER_ORDERS
-                || person.order.is_none()
+                || person.order().is_none()
                 || person.in_group
                 || !person.groups
                 || turn_between(way(thing.pos, motion.waypoint), my_way) > SAME_WAY

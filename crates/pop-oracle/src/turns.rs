@@ -101,29 +101,32 @@ impl Raw<'_> {
         let Some(person) = thing.person.as_mut() else {
             return Some(thing);
         };
-        // The order it is at in its queue, unless one overrides them.
-        let at = match self.u16_at(0x9b) {
-            0 => self.u16_at(0x8b + 2 * self.0[0xa6] as usize),
-            overriding => overriding,
+        // Its queue of orders; one that overrides the queue (`0x9b`) is
+        // taken for the one it is at.
+        let decode = |slot: u16| {
+            let record = Some(slot as usize)
+                .filter(|&slot| slot != 0)
+                .and_then(&order)?;
+            let place = WorldPos::new(
+                u16::from_le_bytes([record[6], record[7]]),
+                u16::from_le_bytes([record[8], record[9]]),
+            );
+            let thing = ThingId(u16::from_le_bytes([record[6], record[7]]) as u32);
+            match record[0] {
+                3 => Some(Order::Walk(place)),
+                18 => Some(Order::MakeSite(place)),
+                6 => Some(Order::Build(thing)),
+                8 => Some(Order::Enter(thing)),
+                _ => None,
+            }
         };
-        let Some(record) = Some(at as usize).filter(|&at| at != 0).and_then(order) else {
-            return Some(thing);
-        };
-        let place = WorldPos::new(
-            u16::from_le_bytes([record[6], record[7]]),
-            u16::from_le_bytes([record[8], record[9]]),
-        );
-        person.order = match record[0] {
-            3 => Some(Order::Walk(place)),
-            18 => Some(Order::MakeSite(place)),
-            6 => Some(Order::Build(ThingId(
-                u16::from_le_bytes([record[6], record[7]]) as u32,
-            ))),
-            8 => Some(Order::Enter(ThingId(
-                u16::from_le_bytes([record[6], record[7]]) as u32,
-            ))),
-            _ => None,
-        };
+        for (index, slot) in person.orders.iter_mut().enumerate() {
+            *slot = decode(self.u16_at(0x8b + 2 * index));
+        }
+        let overriding = self.u16_at(0x9b);
+        if overriding != 0 {
+            person.orders[person.at as usize % pop_world::person::ORDERS] = decode(overriding);
+        }
         Some(thing)
     }
 
@@ -184,7 +187,8 @@ impl Raw<'_> {
             target: self.id_at(0x72),
             work: self.id_at(0x89),
             goal: WorldPos::new(self.u16_at(0x4f), self.u16_at(0x51)),
-            order: None,
+            orders: [None; pop_world::person::ORDERS],
+            at: self.0[0xa6],
             new_order: has(flag::NEW_ORDER),
             rest: WorldPos::new(self.u16_at(0x68), self.u16_at(0x6a)),
             spot_cell: (self.0[0x80] >> 1, self.0[0x81] >> 1),
@@ -769,7 +773,7 @@ fn but_for_show(mut thing: Thing) -> Thing {
 fn but_for_leftovers(mut thing: Thing) -> Thing {
     if let Some(person) = thing.person.as_mut()
         && person.state == State::UNDER_ORDERS
-        && person.order.is_none()
+        && person.order().is_none()
     {
         person.activity = 0;
         person.fresh = false;

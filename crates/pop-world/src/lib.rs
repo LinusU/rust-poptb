@@ -432,7 +432,7 @@ impl World {
             }
             if let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) {
                 person.came_from = person.state;
-                person.order = Some(Order::MakeSite(thing.pos));
+                person.give(Order::MakeSite(thing.pos));
                 person.idle = 0;
                 person.until_group = 8;
                 motion.speed = speed;

@@ -85,8 +85,10 @@ pub struct Person {
     /// Where it is going in the end. The walking step steers by
     /// [`crate::Motion::aim`], which is this or a place on the way.
     pub goal: WorldPos,
-    /// What it has been told to do.
-    pub order: Option<Order>,
+    /// What it has been told to do: a queue of orders (`0x8b`), carried
+    /// out one after another from the place it is at (`0xa6`).
+    pub orders: [Option<Order>; ORDERS],
+    pub at: u8,
     /// The order is new: on its next turn the person drops what it is
     /// doing for it.
     pub new_order: bool,
@@ -132,6 +134,45 @@ pub struct Person {
     pub until_tree: u8,
     /// The same for going to the water.
     pub until_water: u8,
+}
+
+/// How many orders a person's queue holds.
+pub const ORDERS: usize = 8;
+
+impl Person {
+    /// The order it is carrying out.
+    pub fn order(&self) -> Option<Order> {
+        self.orders[self.at as usize % ORDERS]
+    }
+
+    /// Takes its orders away and gives it a new one, first in its queue.
+    pub fn give(&mut self, order: Order) {
+        self.orders = [None; ORDERS];
+        self.orders[0] = Some(order);
+        self.at = 0;
+    }
+
+    /// Lets the order it has carried out go, and goes on to the next in
+    /// its queue, if there is one: the first after it, going round.
+    /// Whether there was. With none, the queue is empty and it is at its
+    /// start.
+    pub fn next_order(&mut self) -> bool {
+        let at = self.at as usize % ORDERS;
+        self.orders[at] = None;
+        match (1..=ORDERS)
+            .map(|step| (at + step) % ORDERS)
+            .find(|&at| self.orders[at].is_some())
+        {
+            Some(next) => {
+                self.at = next as u8;
+                true
+            }
+            None => {
+                self.at = 0;
+                false
+            }
+        }
+    }
 }
 
 /// Something a person can be told to do.

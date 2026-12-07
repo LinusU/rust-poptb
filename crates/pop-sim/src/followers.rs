@@ -15,7 +15,7 @@ use pop_world::{
 };
 
 use crate::motion::{self, cosine, sine};
-use crate::people::{cell_middle, face, go_to};
+use crate::people::{cell_middle, face, go_to, settle};
 use crate::{build, groups, huts, rings, site, wood};
 
 /// Within this of where it means to rest, on both axes, one who stands
@@ -273,7 +273,7 @@ pub(crate) fn leave_spot(world: &mut World, thing: &mut Thing, state: State) {
     }
     person.has_spot = false;
     let cell = person.spot_cell;
-    if state != State::UNDER_ORDERS || person.order.is_some() {
+    if state != State::UNDER_ORDERS || person.order().is_some() {
         count_sharers(world, thing, cell);
     }
 }
@@ -336,7 +336,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
     };
     match state {
         State::UNDER_ORDERS => {
-            let order = thing.person?.order?;
+            let order = thing.person?.order()?;
             let speed = world.rules.roll_speed(kind, &mut world.random);
             let motion = thing.motion.as_mut()?;
             motion.speed = speed;
@@ -464,7 +464,7 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
     };
     // With nothing to do it goes to rest in the cell it is in, or by the
     // building it stands in.
-    let Some(order) = thing.person?.order else {
+    let Some(order) = thing.person?.order() else {
         let rest = cell_middle(huts::rest_after(world, thing));
         let person = thing.person.as_mut()?;
         person.rest = rest;
@@ -495,14 +495,27 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         return None;
     }
     // With the order done it is in no group any more, and it rests in
-    // the cell it was sent to.
+    // the cell it was sent to (`0x432590`, `0x4366b0`).
     groups::leave(thing, &world.rules, &mut world.random);
     let person = thing.person.as_mut()?;
-    person.order = None;
+    let more = person.next_order();
     if let Some(rest) = place {
         person.rest = cell_middle(rest);
         person.spot_slot = 0;
         person.spot_sharers = 0;
+    }
+    // With another order in its queue it begins that there and then,
+    // and stays under orders.
+    // It forgets what it knew of going round things, and its work, and
+    // the order's first stage is just begun (`0x432df0`).
+    if more {
+        person.stage = 0;
+        person.entered = true;
+        person.work = None;
+        if let Some(motion) = thing.motion.as_mut() {
+            settle(motion);
+        }
+        return begin(world, thing, State::UNDER_ORDERS);
     }
     Some(State::TO_REST)
 }
@@ -761,7 +774,7 @@ pub(crate) fn look_for_work(world: &mut World, thing: &mut Thing) {
     {
         groups::leave(thing, &world.rules, &mut world.random);
         if let Some(person) = thing.person.as_mut() {
-            person.order = Some(Order::Build(site));
+            person.give(Order::Build(site));
             person.new_order = true;
         }
         return;

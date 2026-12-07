@@ -569,9 +569,9 @@ pub fn lay_out(world: &mut World, tribe: Tribe, kind: BuildingKind, facing: u8, 
 }
 
 /// Tells those of a tribe that its player has picked to build a shape,
-/// the oldest first. Up to eight buildings can be laid out one after
-/// another for the same people; only the first is kept here, as a
-/// person has one order.
+/// the oldest first (`0x4ba9b0`). Up to eight buildings can be laid
+/// out one after another for the same people: each goes at its place in
+/// their queues of orders, the first replacing what they had.
 fn tell(world: &mut World, tribe: Tribe, shape: ThingId) {
     let laid_out = world.tribes[tribe.index()].laid_out;
     if laid_out > 7 {
@@ -590,18 +590,21 @@ fn tell(world: &mut World, tribe: Tribe, shape: ThingId) {
     if told.is_empty() {
         return;
     }
-    if laid_out == 0 {
-        for id in told {
-            let Some(thing) = world.things.get_mut(id) else {
-                continue;
-            };
+    for id in told {
+        let Some(thing) = world.things.get_mut(id) else {
+            continue;
+        };
+        if laid_out == 0 {
             // What it was told before is taken away, and it turns to
             // the new order when its turn comes.
             groups::leave(thing, &world.rules, &mut world.random);
             if let Some(person) = thing.person.as_mut() {
-                person.order = Some(Order::Build(shape));
+                person.give(Order::Build(shape));
                 person.new_order = true;
             }
+        } else if let Some(person) = thing.person.as_mut() {
+            // Else it is told to build this one after those before.
+            person.orders[laid_out as usize] = Some(Order::Build(shape));
         }
     }
     world.tribes[tribe.index()].laid_out += 1;

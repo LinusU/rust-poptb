@@ -62,7 +62,7 @@ fn bring(world: &mut World) {
         // `0x4df0e0`.)
         let busy = thing
             .person
-            .is_some_and(|person| person.inside || person.order.is_some())
+            .is_some_and(|person| person.inside || person.order().is_some())
             as usize;
         brought[tribe.index()] += match kind {
             PersonKind::Brave => world.rules.brave_mana[busy],

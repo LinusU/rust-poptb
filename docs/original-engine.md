@@ -827,7 +827,7 @@ deep it can wade at 16, gravity at 18.
 ### An order to walk
 
 Read from the code and seen in `scenarios/walk.jsonl`. `pop-sim` does it
-this way, but a person holds one order, not a queue of eight.
+this way.
 
 * A packet recorded with turn N is acted on in the turn that makes row
   N + 1 out of row N, and the person sets out in that same turn: it
@@ -1343,8 +1343,24 @@ turn; when the person is near enough to the place (see "Orders") it is
 done. Then, done or not, a person whose order is walked in groups looks
 for company (see "Walking in a group"). With an order done, the resting place (`0x68`, a position) becomes
 the middle of a cell, the one the person is in or the one the order was
-for by the kind of order, its spot (below) is forgotten, and it goes to
-17.
+for by the kind of order (unless the kind has flag `0x100`, as building
+does), and its spot (below) is forgotten. The order is let go
+(`0x4364d0`) and the next in the queue looked for (`0x4366b0`): the
+first place after the one it was at, going round, that holds an order
+not cancelled (bit 1 of its flags; one that is is let go too). With one,
+it is at that place, begins it there and then as on going into the
+state (`0x432df0`: it forgets what it knew of going round things, the
+stage is 0 and just begun, and so on) and draws a speed (`0x4d4f40`),
+and it stays in state 10. With none, every order is let go, it is at
+place 0, and it goes to 17. (Order kinds with bit `0x80` at 7 of their
+row go round their queue instead, and with none left two more searches
+are made, `0x43d2f0` and `0x43d0e0`; none of the kinds seen does,
+and those searches are not ported.)
+
+Checked with `pop-oracle turns` on `build-two`, two small huts laid out
+one after the other: everyone goes on to the second once the first's
+shape is gone, and all 1000 turns come out the same (in `play` too,
+until the first hut's smoke).
 
 **State 17, to the resting place** (going in, `0x4d6f90`). After the
 draw for the speed, the cells round the resting place's are gone
@@ -1484,7 +1500,7 @@ through, from the one at -x, +z round by +x with her own last, for the
 first person of her tribe in state 19 at stage 5, 7 or 8. That one is
 put in stage 9, just begun, facing her.
 
-Not ported: the order queue and the search for a route.
+Not ported: the search for a route.
 
 ## The reincarnation site
 
@@ -1639,8 +1655,7 @@ and a cell in half cells. `0x4b9a20` looks whether it may stand there
   and gets flag `0x10` at `0x0c`, which has it drop what it is doing on
   its next turn. Each then gets an order of kind 6 at the count's place
   in its queue, with the shape's slot and the cell of the shape's front
-  for parameters. `pop-sim` keeps one order a person, so only the first
-  of several buildings is built.
+  for parameters; at 0 that is the first place, in a queue emptied.
 * Then (`0x4e3300`, handed the shape's position and 4) everyone in the
   cells from four before the shape's cell to three after it, on both
   axes, row by row along x, whose state has flag 8 (states 1, 13, 17,
@@ -2540,8 +2555,6 @@ None of this has been read closely; the addresses are where to start.
   finder (`0x494490`).
 * A shape being given up (`0x4b9190` with mode 3), which also drops its
   search for wood (`0x493770`).
-* Several buildings laid out one after another for the same people: the
-  queue of eight orders.
 * Of trees: a new one growing where one was cut down, and a tree's
   size at `0x68`. A pile of wood rots (its counter
   at `0x99` reaching `0x2a30`).

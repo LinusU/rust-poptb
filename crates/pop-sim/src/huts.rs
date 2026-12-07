@@ -251,7 +251,7 @@ fn call(world: &mut World, brave: ThingId, hut: ThingId) {
     };
     groups::leave(thing, &world.rules, &mut world.random);
     if let Some(person) = thing.person.as_mut() {
-        person.order = Some(Order::Enter(hut));
+        person.give(Order::Enter(hut));
         person.new_order = true;
     }
 }
