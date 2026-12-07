@@ -804,10 +804,22 @@ fn but_for_leftovers(mut thing: Thing) -> Thing {
 /// The lines of two things' descriptions that are not the same.
 fn differences(ours: &Thing, theirs: &Thing) -> Vec<String> {
     let (ours, theirs) = (format!("{ours:#?}"), format!("{theirs:#?}"));
-    ours.lines()
-        .zip(theirs.lines())
-        .filter(|(ours, theirs)| ours != theirs)
-        .map(|(ours, theirs)| format!("ours {} | original {}", ours.trim(), theirs.trim()))
+    let lines: Vec<(&str, &str)> = ours.lines().zip(theirs.lines()).collect();
+    lines
+        .iter()
+        .enumerate()
+        .filter(|(_, (ours, theirs))| ours != theirs)
+        .map(|(at, (ours, theirs))| {
+            // A line without a name of its own is named by those above it.
+            let named = lines[..at]
+                .iter()
+                .rev()
+                .map(|(line, _)| line.trim())
+                .find(|line| line.contains(": "))
+                .filter(|_| !ours.contains(": "))
+                .map_or(String::new(), |line| format!("(in {line}) "));
+            format!("{named}ours {} | original {}", ours.trim(), theirs.trim())
+        })
         .collect()
 }
 
