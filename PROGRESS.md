@@ -227,16 +227,16 @@ in `target/oracle/`; 420 turns take about 45 seconds to record.
 
 ### Where it stands
 
-Six scenarios on map 84 (`walk`, `walk-again`, `walk-together`,
-`walk-far`, `round-stone`, `build-hut`) come out the same as the
+Seven scenarios on map 84 (`walk`, `walk-again`, `walk-together`,
+`walk-far`, `round-stone`, `build-hut`, `build-send-off`) come out the same as the
 original on every turn (and so does `build-hut` run on to 2000 turns,
 which the original stops taking turns in after turn 1443), both in
 `turns` (every thing that takes a turn, the land, the routes, the
 searches for wood, the tribes and their mana, the seed) and in `play` (every thing in the same place, the same seed, the same
 routes). Between them they cover walking alone and in a group, finding
 the way, wild men, the shaman raising her site, and six braves building
-a small hut until it is finished, and the hut calling braves in and
-making more. Nothing else of the game
+a small hut until it is finished, a brave in the way being sent off
+the ground, and the hut calling braves in and making more. Nothing else of the game
 is simulated yet.
 
 ### Order of work
@@ -350,6 +350,10 @@ Each step is checked against the oracle.
      taken or next to what is, not too steep, land all round), near a
      building of the tribe or its site, and a yard to bring wood to.
      The cells about a reincarnation site are marked as the tribe's.
+   * sending the tribe's own people off the ground (stage 4): a worker
+     goes to one standing there and sends everyone of the tribe in that
+     cell to the first free cell ahead of it; and those standing about
+     near a building as it is laid out stopping to look up (state 35).
 
    `build-hut` run on for 2000 turns (`target/oracle/build-hut-long.jsonl`,
    see `scenarios/README.md`) comes out the same in `turns` on all its
@@ -359,12 +363,12 @@ Each step is checked against the oracle.
 
    Left, in the order to take it (the list with addresses is "What is
    not ported" under "Building" in the doc):
-   1. Sending the tribe's own people off the ground (stage 4,
-      `0x496220`), and people standing about there being sent off as it
-      is laid out (state 35). Scenario: a hut laid out where braves who
-      were not picked stand. Then plants pulled up (stage 3, scenery
-      state 5). `build-on-tree`, `build-refused`, `build-steep` and
-      `build-far` come out the same on every turn.
+   1. Plants pulled up (stage 3, activities 20 and 13, scenery state
+      5, `0x4a7bd0`), and an idle brave joining a building site by
+      itself (`0x4d9bd0`: braves left standing on a site for 256 turns,
+      because no worker was free to send them off, join it).
+      `build-on-tree`, `build-refused`, `build-steep`, `build-far` and
+      `build-send-off` come out the same on every turn.
    2. Several buildings laid out one after another (the queue of eight
       orders), a shape given up, a tree cut down to nothing and growing
       again, wood piles.
