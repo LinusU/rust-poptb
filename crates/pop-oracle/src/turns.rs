@@ -23,9 +23,9 @@ use pop_assets::level::Level;
 use pop_assets::{Constants, GameDir};
 use pop_world::thing::{effect, unseen};
 use pop_world::{
-    Aim, Brings, BuildingShapes, DeadEnd, Effect, GROUP_SIZE, Group, Motion, Order, Person, Pools,
-    Quarter, Route, Routes, Rules, SceneryKind, Shot, State, Stone, Thing, ThingClass, ThingId,
-    Things, Tribe, TribeState, World, WorldPos,
+    Aim, Brings, BuildingKind, BuildingShapes, DeadEnd, Effect, GROUP_SIZE, Group, MOST_WORKERS,
+    Motion, Order, Person, Pools, Quarter, Route, Routes, Rules, SceneryKind, Shape, Shot, State,
+    Stone, Thing, ThingClass, ThingId, Things, Tribe, TribeState, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -113,6 +113,9 @@ impl Raw<'_> {
         person.order = match record[0] {
             3 => Some(Order::Walk(place)),
             18 => Some(Order::MakeSite(place)),
+            6 => Some(Order::Build(ThingId(
+                u16::from_le_bytes([record[6], record[7]]) as u32,
+            ))),
             _ => None,
         };
         Some(thing)
@@ -264,7 +267,28 @@ impl Raw<'_> {
             }
             _ => None,
         };
-        Some(Thing {
+        let shape = match class {
+            ThingClass::Shape => BuildingKind::from_number(self.0[0x9e]).map(|kind| {
+                let mut workers = [None; MOST_WORKERS];
+                for (index, worker) in workers.iter_mut().enumerate() {
+                    *worker = self.id_at(0x6a + 2 * index);
+                }
+                Shape {
+                    kind,
+                    facing: self.0[0x9f],
+                    footprint: self.0[0x9b],
+                    origin: (self.0[0x68], self.0[0x69]),
+                    workers,
+                    worker_count: self.0[0x9a],
+                    stirred: self.0[0x9c] & 1 != 0,
+                    wood: self.i16_at(0x96),
+                    building: self.id_at(0x92),
+                    deserted: self.0[0x9d],
+                }
+            }),
+            _ => None,
+        };
+        Some(but_for_show(Thing {
             id: ThingId(slot),
             class,
             tribe: Tribe::from_owner(self.0[0x2f] as i8),
@@ -282,8 +306,8 @@ impl Raw<'_> {
             shot,
             stone,
             group,
-            shape: None,
-        })
+            shape,
+        }))
     }
 }
 
@@ -529,9 +553,26 @@ impl Row {
             for (index, stone) in state.stones.iter_mut().enumerate() {
                 *stone = raw.id_at(0xa0d + 2 * index);
             }
+            state.laid_out = raw.0[0xc5c];
+            state.view = WorldPos::new(raw.u16_at(0x24), raw.u16_at(0x26));
+            state.view_angle = raw.i16_at(0x32) as i32;
         }
         tribes
     }
+}
+
+/// A thing without what only shows: out of orders, how far a person is
+/// into what it does goes by how it is drawn, and by random numbers of
+/// their own.
+fn but_for_show(mut thing: Thing) -> Thing {
+    if let Some(person) = thing.person.as_mut()
+        && person.state != State::UNDER_ORDERS
+    {
+        person.activity = 0;
+        person.fresh = false;
+        person.settling = 0;
+    }
+    thing
 }
 
 /// The lines of two things' descriptions that are not the same.
@@ -601,6 +642,7 @@ pub fn turns(
         world.things = was.table();
         world.tribes = was.tribes();
         world.tick = turn as u64;
+        pop_sim::build::take_cells(&mut world);
         pop_sim::groups::muster(&mut world);
 
         // What the players asked for in the turn comes before it.
@@ -647,7 +689,8 @@ pub fn turns(
                 || thing.group.is_some()
                 || thing.effect.is_some()
                 || thing.shot.is_some()
-                || thing.stone.is_some();
+                || thing.stone.is_some()
+                || thing.shape.is_some();
             all_ported &= ported;
             if !ported {
                 continue;
@@ -678,7 +721,7 @@ pub fn turns(
         let compared: Vec<_> = took_turn.iter().copied().chain(made).collect();
         for (id, key) in compared {
             let theirs = now.thing(id.0);
-            let ours = world.things.get(id).cloned();
+            let ours = world.things.get(id).cloned().map(but_for_show);
             let entry = tally.entry(key).or_default();
             if ours == theirs {
                 entry.same += 1;
@@ -726,9 +769,14 @@ pub fn turns(
             }
         }
         // So is what is known of the tribes, all of which is changed
-        // only by things that are ported.
+        // only by things that are ported. Where the players look is not
+        // the game's doing.
         {
             let theirs = now.tribes();
+            for (ours, theirs) in world.tribes.iter_mut().zip(&theirs) {
+                ours.view = theirs.view;
+                ours.view_angle = theirs.view_angle;
+            }
             tribes.0 += 1;
             tribes.1 += (world.tribes != theirs) as usize;
             if world.tribes != theirs && shown < show {
