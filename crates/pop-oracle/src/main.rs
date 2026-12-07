@@ -359,6 +359,54 @@ impl Session {
         }))
     }
 
+    /// The searches for wood that are in use, each with the places on
+    /// its list in order: five bytes a place, its block, how far it is,
+    /// and its flags.
+    fn wood(&mut self) -> AnyResult<Value> {
+        let counts = self.drydock.read(layout::WOOD_COUNTS, 12 * 4)?;
+        let counts: Vec<i32> = counts
+            .chunks_exact(4)
+            .map(|raw| i32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]))
+            .collect();
+        let searches = self.drydock.read(
+            layout::WOOD_SEARCHES,
+            layout::WOOD_SEARCH_SIZE * layout::WOOD_SEARCH_COUNT,
+        )?;
+        let in_use: Vec<(usize, &[u8])> = searches
+            .chunks_exact(layout::WOOD_SEARCH_SIZE)
+            .enumerate()
+            .filter(|(_, raw)| raw[3] & 1 != 0)
+            .collect();
+        let places = if in_use.is_empty() {
+            Vec::new()
+        } else {
+            self.drydock.read(
+                layout::WOOD_PLACES,
+                layout::WOOD_PLACE_SIZE * layout::WOOD_PLACE_COUNT,
+            )?
+        };
+        let mut recorded = Vec::new();
+        for (slot, raw) in in_use {
+            let mut list = Vec::new();
+            let mut next = u32::from_le_bytes([raw[0x14], raw[0x15], raw[0x16], raw[0x17]]);
+            // (The count is only so that a broken list ends.)
+            for _ in 0..layout::WOOD_PLACE_COUNT {
+                let Some(at) = next.checked_sub(layout::WOOD_PLACES).map(|at| at as usize) else {
+                    break;
+                };
+                let Some(place) = places.get(at..at + layout::WOOD_PLACE_SIZE) else {
+                    break;
+                };
+                list.extend_from_slice(&place[..5]);
+                next = u32::from_le_bytes([place[10], place[11], place[12], place[13]]);
+            }
+            recorded.push(json!({
+                "slot": slot, "raw": encode_hex(raw), "places": encode_hex(&list),
+            }));
+        }
+        Ok(json!({"counts": counts, "searches": recorded}))
+    }
+
     /// The height of every grid point (`u16` each) and how every cell is
     /// folded (a byte each).
     fn land(&mut self) -> AnyResult<(Vec<u8>, Vec<u8>)> {
@@ -481,6 +529,7 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
         let mut row = json!({
             "turn": session.turn, "seed": session.seed()?, "tribes": tribes, "orders": orders,
             "things": things, "pools": session.pools(&table)?, "routes": session.routes()?,
+            "wood": session.wood()?,
         });
         // The land is big and seldom changes, so it is only written when it has.
         let land = session.land()?;

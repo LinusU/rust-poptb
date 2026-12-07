@@ -93,6 +93,17 @@ pub struct Thing<'a> {
     pub raw: &'a [u8],
 }
 
+/// The searches for wood: twelve `i32` of counts, then, a little after,
+/// the searches themselves.
+pub const WOOD_COUNTS: u32 = 0x93a770;
+pub const WOOD_SEARCHES: u32 = 0x93a7a0;
+pub const WOOD_SEARCH_SIZE: usize = 0x18;
+pub const WOOD_SEARCH_COUNT: usize = 120;
+/// And the places on their lists, each list linked through pointers.
+pub const WOOD_PLACES: u32 = 0x93b2e0;
+pub const WOOD_PLACE_SIZE: usize = 0xe;
+pub const WOOD_PLACE_COUNT: usize = 0x1e00;
+
 impl<'a> Thing<'a> {
     /// The things in use among the bytes of the whole table.
     pub fn in_table(table: &'a [u8]) -> impl Iterator<Item = Thing<'a>> {
