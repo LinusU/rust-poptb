@@ -668,9 +668,12 @@ impl Row {
         let mut cells = Vec::new();
         for (&slot, raw) in &self.things {
             let raw = Raw(raw);
-            // (Some things lie in no cell.)
+            // (Some things lie in no cell: one that has nothing before
+            // or after it there and is not flagged as in a cell, `0x20000`
+            // at `0x0c`, is in none.)
             if raw.u16_at(0x22) != 0
                 || raw.state() == 0
+                || (raw.u32_at(0x0c) & 0x2_0000 == 0 && raw.u16_at(0x20) == 0)
                 || !known
                     .get(&ThingId(slot))
                     .is_some_and(|thing| thing.class.lies_in_a_cell())

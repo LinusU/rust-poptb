@@ -2126,7 +2126,9 @@ that is being levelled for a building comes down with the ground.
 The thing left behind is made before the tree is removed, with the
 tree's type and model and the time as what its set-up is handed: it
 keeps them at `0x68`, `0x6a` and `0x6c` and is in state 9, where
-(`0x4a8370`) the time is counted down by one a turn. At 0 a tree of the
+(`0x4a8370`) the time is counted down by one a turn. It is not put
+among the things of its cell, so nothing looking through the cell
+finds it (flag `0x20000` at `0x0c` says a thing is in its cell's list). At 0 a tree of the
 model grows there if `0x4a8440` lets it, with no wood to begin with and
 a log added; else it tries again 256 turns later. The growing is not
 ported.

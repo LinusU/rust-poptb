@@ -191,9 +191,13 @@ impl ThingClass {
     }
 
     /// Whether a thing of this class is among the things of the cell it
-    /// is in. What nobody sees or meets is not.
+    /// is in. What nobody sees or meets is not, nor what a tree that is
+    /// cut down leaves behind.
     pub fn lies_in_a_cell(self) -> bool {
-        self != Self::Marker(10, unseen::GROUP)
+        !matches!(
+            self,
+            Self::Marker(10, unseen::GROUP) | Self::Scenery(SceneryKind::Stump)
+        )
     }
 
     /// The original's number for the type of thing this is.
