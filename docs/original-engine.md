@@ -151,7 +151,7 @@ injecting the packet and watching the result:
 | `0x76` | | Cheat: every spell fully charged. |
 | `0x7a` | | Sent when a building is picked in the panel; restarts the count that lets several placements queue up. |
 | `0x7b` | `b` = thing slot, `a` ≠ 0 to add to the selection | Select a thing. Sent by a click on a person. |
-| `0x86` | `a` = type `<< 16 \|` model, `b` = point | Debug: make any thing there, owned by the sender. Handy for scenarios. |
+| `0x86` | `a` = type `<< 16 \|` model, `b` = point | Debug: make any thing there, owned by the sender. Handy for scenarios. A tree or a plant is set up (`0x4a67d0`) in the middle of its cell, owned by nobody, and full grown; `pop-sim` understands only those. |
 
 Read from the handler with Kuna but not tried yet:
 

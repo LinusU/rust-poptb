@@ -46,6 +46,8 @@ pub mod packet {
     pub const SELECT_ALL: u8 = 0x48;
     pub const ORDER: u8 = 0x57;
     pub const SELECT: u8 = 0x7b;
+    /// A debug packet the original still handles: makes a thing.
+    pub const MAKE: u8 = 0x86;
     /// The kind of order that a click on the ground gives.
     pub const WALK: u32 = 3;
 }
@@ -78,6 +80,13 @@ pub enum Command {
         kind: BuildingKind,
         facing: u8,
         at: (u8, u8),
+    },
+    /// Makes a thing at a place, as the original's debug packet does. Only
+    /// trees and plants are understood.
+    Make {
+        tribe: Tribe,
+        class: ThingClass,
+        at: WorldPos,
     },
     /// Raise or lower the land around a point. Placeholder for the land
     /// altering spells; lets the renderer's reaction to deformation be
@@ -118,8 +127,31 @@ impl Command {
                     ((b >> 8 & 0xff) << 8 | 0x80) as u16,
                 ),
             }),
+            packet::MAKE => Some(Self::Make {
+                tribe,
+                class: ThingClass::from_numbers((a >> 16) as u8, a as u8)?,
+                at: WorldPos::new(b as u16, (b >> 16) as u16),
+            }),
             _ => None,
         }
+    }
+}
+
+/// Makes a tree or a plant (`0x4a67d0`): in the middle of its cell, on
+/// the ground, owned by nobody and full grown.
+fn make(world: &mut World, class: ThingClass, at: WorldPos) {
+    if !matches!(
+        class,
+        ThingClass::Scenery(SceneryKind::Tree(_) | SceneryKind::Plant(_))
+    ) {
+        return;
+    }
+    let at = WorldPos::new((at.x & 0xfe00) + 0x100, (at.z & 0xfe00) + 0x100);
+    let height = world.land.height_at(at);
+    let timber = world.rules.timber(class);
+    if let Some(thing) = world.things.make(class, None, at) {
+        thing.height = height;
+        thing.timber = timber;
     }
 }
 
@@ -236,6 +268,7 @@ pub fn apply(world: &mut World, command: &Command) {
             facing,
             at,
         } => build::lay_out(world, tribe, kind, facing, at),
+        Command::Make { class, at, .. } => make(world, class, at),
         Command::AdjustLand {
             at,
             radius_cells,
