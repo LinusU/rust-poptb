@@ -410,7 +410,11 @@ fn free_to_rest(world: &World, at: WorldPos) -> bool {
     world.land.is_all_land(cx as i32, cz as i32)
         && [(0, 0), (256, 0), (0, 256), (256, 256)]
             .iter()
-            .all(|&(dx, dz)| !world.land.is_too_steep(at.offset(dx, dz), Pass::NONE))
+            .all(|&(dx, dz)| !world.land.is_too_steep(at.offset(dx, dz), Pass::ANY))
+        // Not where a building stands, or one is being built. (The
+        // buildings a level begins with do not mark their cells yet,
+        // so for them it is the building itself that is looked for.)
+        && world.land.built(cx as i32, cz as i32).is_none()
         && !world
             .things
             .in_cell(cx, cz)

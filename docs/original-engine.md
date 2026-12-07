@@ -224,7 +224,8 @@ which people may be given each and what its parameters mean. Seen so far:
 
 The flags of a kind (four bytes at 6 of its row) say among other things
 where a person rests when the order is done: with `0x20` in the cell of
-the order's place, without it in the cell the person is in. Kinds 3 and
+the order's place, without it in the cell the person is in, and with
+`0x100`, which kind 6 has, where the order itself said (`0x432590`). Kinds 3 and
 18 both have it. With `0x10` the order is one that people walk in
 groups for (see "Walking in a group"); kind 3 has it and kind 18 does
 not. How near counts as there (`0x43bb60`) goes by
@@ -1253,9 +1254,10 @@ for by the kind of order, its spot (below) is forgotten, and it goes to
 **State 17, to the resting place** (going in, `0x4d6f90`). After the
 draw for the speed, the cells round the resting place's are gone
 through ring by ring (rings 0 to 31, always from the same cell of a
-ring) for the first that can be rested in: all four corners near land,
-not too steep at its middle or half a cell on along x, z or both,
-and no building. Its middle is the new resting place and the person is
+ring) for the first that can be rested in (`0x518200`): all four
+corners near land, not too steep at its middle or half a cell on along
+x, z or both, and no building (flag `0x200` of the cell itself; the
+steepness is the ground's, whatever stands on it). Its middle is the new resting place and the person is
 sent there. If it is already in that cell it goes to state 19 in the
 same breath, which draws a second speed. In the state it goes to 19 on
 coming into the cell. Jolted, or every 16th turn while it is going

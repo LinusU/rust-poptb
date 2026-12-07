@@ -117,6 +117,12 @@ impl Pass {
         among: false,
     };
 
+    /// For asking of the ground alone, as though no building stood on it.
+    pub const ANY: Self = Self {
+        among: true,
+        ..Self::NONE
+    };
+
     pub fn lets_in(&self, built: Built) -> bool {
         if self.among {
             return true;
