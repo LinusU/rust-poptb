@@ -675,8 +675,9 @@ building already (flag `0x20000000` at `0x0c`), in which case it may:
 | 4 | the building it works at |
 | `0x10000` | the building in whose cell the thing at `0x72` stands (not ported) |
 
-A building is *being built* while it is in state 1. Of the order to
-build, every stage clears the flags as it begins (`0x495520`); going
+A building is *being built* while it is in state 1. Every change of a
+person's state clears the flags (`0x4d2740`), and of the order to
+build, so does every stage as it begins (`0x495520`); going
 to the yard of a building that is begun (stage 1), setting up stage 2
 on a cell that is taken, and going to the front (`0x438db0`, in stages
 2, 7 and 9) set flag 1. So builders walk over the hut they are building

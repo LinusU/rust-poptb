@@ -7,7 +7,7 @@
 //! `docs/original-engine.md`.
 
 use pop_world::{
-    Aim, Motion, Order, Pass, PersonKind, State, Thing, ThingClass, ThingId, World, WorldPos,
+    Aim, Entering, Motion, Order, Pass, PersonKind, State, Thing, ThingClass, ThingId, World, WorldPos,
 };
 
 use crate::{build, followers, groups, motion, routes, wild, wood};
@@ -172,6 +172,8 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     motion.turns_at_once = false;
     motion.faces_backwards = false;
     motion.finds_way = false;
+    // It may go into no building until something says otherwise.
+    motion.entering = Entering::No;
     if !state.keeps_speed() {
         motion.speed = rules.roll_speed(kind, random);
     }
