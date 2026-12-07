@@ -23,7 +23,7 @@ pub mod shots;
 pub mod site;
 pub mod wild;
 
-use pop_world::{Order, SceneryKind, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::{Order, PersonKind, SceneryKind, ThingClass, ThingId, Tribe, World, WorldPos};
 
 /// Simulation rate. The original game logic ran at 12 turns per second.
 pub const TICKS_PER_SECOND: u32 = 12;
@@ -151,8 +151,11 @@ pub fn apply(world: &mut World, command: &Command) {
                 follower.selected = follower.id == thing || (add && follower.selected);
             }
         }
+        // Everyone but the shaman.
         Command::SelectAll { tribe } => {
-            followers(world, tribe).for_each(|follower| follower.selected = true);
+            followers(world, tribe)
+                .filter(|follower| follower.class != ThingClass::Person(PersonKind::Shaman))
+                .for_each(|follower| follower.selected = true);
         }
         Command::Deselect { tribe } => {
             followers(world, tribe).for_each(|follower| follower.selected = false);
