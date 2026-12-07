@@ -889,6 +889,13 @@ Then a place is put in the middle of every stretch that is 128 quarters
 or more long on an axis, and the first 23 places are the route. A way
 with more ends short of where the person is going.
 
+**Measuring.** With the byte at `0x9557aa` set, the search makes no
+route but says how long the way it found is (`0x422df0`): the steps
+along x and z, from quarter to quarter, of the straight lines between
+the corners of the straightened way, in the `i32` at `0x9557a4`. The
+searches for wood use it (see "Finding wood"). It counts among the
+tribe's searches like any other.
+
 ### Walking a route
 
 At the end of every step of the mover (`0x4eadc0`), a person on a route
@@ -1667,6 +1674,117 @@ has, the taker has room for, and `most` allows. A person has room up to
 what its kind carries (`P3CONST_WOOD_BRAVE`, 100; the other kinds 0),
 kept at `0x78`. A shape has room up to the wood its building takes in
 all, kept at `0x96`.
+
+### Finding wood
+
+A builder does not look about for a tree. For every yard that wood is
+fetched to there is a *search*: a list of the places with wood near it,
+the nearest first. The list is put together over several turns, and a
+way is looked for to one place a turn or so. Which tree a builder goes
+to, and when, hangs on every step of this.
+
+There are 120 searches, of 24 bytes each, at `0x93a7a0`:
+
+| Offset | Size | What |
+| --- | --- | --- |
+| `0x00` | 1 | How many goes at the rings round the yard it has had |
+| `0x01` | 1 | How many it gets: 5 |
+| `0x02` | 1 | The tribe of whoever asked last, `0xff` for none |
+| `0x03` | 1 | Flags: 1 in use, 2 still going through the rings, 8 to be dropped, `0x10` some place on the list can be got to, `0x20` and one of them is not the yard's own cell |
+| `0x04` | 2 | The yard's cell, in half cells masked with `0xfefe`, x in the low byte |
+| `0x06` | 2 | The angle of the shape |
+| `0x08` | 2 | How many places are on its list |
+| `0x0a` | 2 | How many of them no way has been looked for to yet |
+| `0x0c` | 2 | Turns since a place was last asked for (nothing reads it) |
+| `0x0e` | 2 | Turns since anything was asked of it; at 321 it is dropped |
+| `0x10` | 2 | The slot of the person who asked last, 0 once that one is gone |
+| `0x14` | 4 | Pointer to the first place on its list |
+
+The places are records of 14 bytes, 7680 of them at `0x93b2e0`, shared
+by all the searches; a new one is the first that is free. A place is a
+*block* of two cells by two: the `u16` at 0 has the half-cell
+coordinates of its first cell masked with `0xfcfc`, the `i16` at 2 how
+far it is, the byte at 4 flags (1 in use, 2 a way has been looked for,
+4 none was found, 8 to be put in order again), and pointers to the
+place before and after it on its list are at 6 and 10. A list is kept
+with the nearest first: a new place goes in behind the last one that is
+nearer.
+
+Twelve `i32` at `0x93a770` are the book-keeping: how many searches are
+in use, how many of them are still going through their rings, how many
+places on all the lists have not been checked, every how many turns the
+rings are worked on (1), every how many turns places are checked (3),
+how many goes at the rings there are a time (2), how many places are
+checked a time (1), the two countdowns for those, and the search whose
+turn is next for either. Whenever a search is begun, finishes its rings
+or is dropped the four rates are set again, and with 300 or more places
+unchecked, places are checked every turn; with 500 or more, two a turn;
+with 1000 or more, three.
+
+**Asking for a search** (`0x4935c0`) with the shape's byte at `0x66`,
+which remembers the search it was last time: that one if it is still in
+use for this yard's cell, else any that is, else the first free one,
+which is begun: zeroed, 5 goes to come, the cell and the shape's angle.
+The asker's tribe and slot go in each time.
+
+**The searches' turn** (`0x493af0`) comes once a turn, before the
+things take theirs (called from `0x4ec6f0`). When the first countdown
+runs out, the searches still going through their rings get the goes
+there are between them, a search at a time from the one whose turn it
+is. When the second runs out, places are checked. Then every search in
+use counts a turn at `0x0c` and at `0x0e`, forgets an asker that is
+gone, and at 321 turns of nothing being asked is dropped with all its
+places.
+
+**A go at the rings** (`0x493fa0`) takes the next few rings of cells
+round the yard (see "Rings of cells"; each ring is begun in the
+direction of the shape's angle): rings 0 to 6 the first time, then 7 to
+10, 11 to 13, 14 and 15, and 16. Every cell with wood in it (scenery
+whose model has flag 4: the trees, models 1 to 6, and the pile of wood,
+model 11) gives its block, each block once and no more than 128 a go.
+A block is as far away as the longer of the distances along x and z
+between its first cell and the yard's cell, in half cells and the short
+way round the map, plus half the shorter. The blocks not yet on the
+list are put on it. After the fifth go the search is done with rings.
+
+**Checking** (`0x494a20`) takes the searches in turn, from where it
+left off, until it has done as many places as there are a time. A
+search with nobody asking uses one up without doing anything. Of one
+with an asker, the first place that has not been checked is (`0x494d10`):
+the block's four cells are taken nearest the yard first (in the order
+x and z, z + 1, both + 1, x + 1 where they are as near), and the first
+that the asker could stand in the middle of (`0x5178d0`) and that has
+wood is searched for a way to, from the yard's cell, as a route for the
+asker would be (see "Routes") but without making one. The search counts
+among the tribe's. If a way is found, how far the place is becomes the
+length of that way; a place with no cell that a way is found to is
+marked as not to be got to. (So is one whose way leads over cells that
+some mask of tribes at byte `0xf` of the cell record marks, with tribes
+passing `0x419480` left out; what that is has not been read, and it is
+not ported.) A place whose distance changed is taken off the list and
+put back where it belongs. Flags `0x10` and `0x20` of the search are
+worked out anew each time (`0x495390`).
+
+**Asking where to go** (`0x493910`) notes the asker and sets the turns
+of nothing asked to 0. While the search is still going through its
+rings there is no answer. Otherwise the places whose blocks have no
+wood left are struck off, and the list is gone through twice, leaving
+out the places not to be got to: the answer is the first thing with
+wood, in a place's cells taken nearest first, that is not spoken for
+(see "Trees"). The first time through, a cell is passed over if its
+wood is wanted where it lies (`0x494490`): if the cell is the yard of a
+shape or building standing on one of the four cells next to it, and
+that still wants at least as much wood as lies there.
+
+Not read to the end, and not ported: a new tree or pile being put on
+the lists of the searches within 16 cells (`0x494f50`); the places
+round a change to the land being checked again (`0x4951b0`, from
+`0x44f2f0` for changes two cells across or more, so not for a
+builder's digging); a search being given up by its shape (`0x493770`).
+Everywhere a cell is looked at for wood there is also a test that
+leaves it out when the tribe is the player's own in a game for one,
+bit 4 of `0x895da8` is set and the cell lacks flag 8: fog, it seems.
+It is taken to be off.
 
 `scenarios/build-hut.jsonl` has six braves lay out a small hut on map
 84. Up to here every turn of the shape and of the five who level comes
