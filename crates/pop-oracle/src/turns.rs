@@ -22,6 +22,7 @@ use std::path::Path;
 use pop_assets::level::Level;
 use pop_assets::{Constants, GameDir};
 use pop_world::thing::{effect, unseen};
+use pop_world::wood::{Place, Search};
 use pop_world::{
     Aim, Brings, BuildingKind, BuildingShapes, DeadEnd, Effect, GROUP_SIZE, Group, MOST_WORKERS,
     Motion, Order, Person, Pools, Quarter, Route, Routes, Rules, SceneryKind, Shape, Shot, State,
@@ -379,6 +380,77 @@ pub(crate) fn routes_of(row: &Value) -> AnyResult<Option<Routes>> {
     Ok(Some(routes))
 }
 
+/// The searches for wood of a row of a recording, if it has them.
+fn wood_of(row: &Value) -> AnyResult<Option<WoodFinder>> {
+    let recorded = &row["wood"];
+    if recorded.is_null() {
+        return Ok(None);
+    }
+    let counts: Vec<i32> = recorded["counts"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_i64)
+        .map(|count| count as i32)
+        .collect();
+    let count = |at: usize| counts.get(at).copied().unwrap_or(0);
+    let mut finder = WoodFinder {
+        live: count(0),
+        searching: count(1),
+        unchecked: count(2),
+        search_every: count(3),
+        check_every: count(4),
+        goes: count(5),
+        checks: count(6),
+        until_search: count(7),
+        until_check: count(8),
+        next_search: count(9),
+        next_check: count(10),
+        ..WoodFinder::default()
+    };
+    for search in recorded["searches"].as_array().into_iter().flatten() {
+        let slot = search["slot"].as_u64().ok_or("search without a slot")? as usize;
+        let raw = decode_hex(search["raw"].as_str().unwrap_or(""))?;
+        let raw = Raw(&raw);
+        let places = decode_hex(search["places"].as_str().unwrap_or(""))?
+            .chunks_exact(5)
+            .map(|place| Place {
+                block: Quarter::new(place[0], place[1]),
+                distance: i16::from_le_bytes([place[2], place[3]]),
+                checked: place[4] & 2 != 0,
+                unreachable: place[4] & 4 != 0,
+            })
+            .collect();
+        let flags = raw.0[3];
+        finder.searches[slot] = Search {
+            used: true,
+            searching: flags & 2 != 0,
+            step: raw.0[0],
+            steps: raw.0[1],
+            tribe: Tribe::from_owner(raw.0[2] as i8),
+            cell: Quarter::new(raw.0[4], raw.0[5]),
+            angle: raw.u16_at(6) as i32,
+            unchecked: raw.i16_at(0xa),
+            age: raw.i16_at(0xc),
+            idle: raw.i16_at(0xe),
+            asker: raw.id_at(0x10),
+            reachable: flags & 0x10 != 0,
+            elsewhere: flags & 0x20 != 0,
+            places,
+        };
+    }
+    Ok(Some(finder))
+}
+
+/// The searches for wood without what is left in those out of use,
+/// which nothing reads.
+fn in_use(mut finder: WoodFinder) -> WoodFinder {
+    for search in finder.searches.iter_mut().filter(|search| !search.used) {
+        *search = Search::default();
+    }
+    finder
+}
+
 /// What of the routes two games have to agree on: those that are walked,
 /// and what decides the slot of the next and who shares which.
 pub(crate) fn routes_agree(ours: &Routes, theirs: &Routes) -> bool {
@@ -413,6 +485,7 @@ struct Row {
     /// The heights and folds of the land, if it had changed.
     land: Option<(Vec<u16>, Vec<bool>)>,
     routes: Option<Routes>,
+    wood: Option<WoodFinder>,
 }
 
 impl Row {
@@ -485,6 +558,7 @@ impl Row {
             _ => None,
         };
         let routes = routes_of(&row)?;
+        let wood = wood_of(&row)?;
         Ok(Self {
             things,
             orders,
@@ -494,6 +568,7 @@ impl Row {
             pools,
             land,
             routes,
+            wood,
         })
     }
 
@@ -638,6 +713,7 @@ pub fn turns(
     let mut tribes = (0, 0);
     let mut seeds = (0, 0);
     let mut routes = (0, 0);
+    let mut woods = (0, 0);
     let mut before: Option<Row> = None;
     for (turn, line) in lines.enumerate() {
         let row = Row::read(&line?)?;
@@ -652,6 +728,9 @@ pub fn turns(
         world.land = land.clone();
         if let Some(routes) = &was.routes {
             world.routes = routes.clone();
+        }
+        if let Some(wood) = &was.wood {
+            world.wood = wood.clone();
         }
         world.things = was.table();
         world.tribes = was.tribes();
@@ -683,6 +762,7 @@ pub fn turns(
             .collect();
         pop_sim::routes::begin_turn(&mut world.routes);
         pop_sim::groups::turns(&mut world);
+        pop_sim::wood::turn(&mut world);
         if let Some(&(_, seed)) = was.turns_taken.first() {
             seeds.0 += 1;
             seeds.1 += (seed != world.random.seed) as usize;
@@ -704,7 +784,8 @@ pub fn turns(
                 || thing.effect.is_some()
                 || thing.shot.is_some()
                 || thing.stone.is_some()
-                || thing.shape.is_some();
+                || thing.shape.is_some()
+                || thing.timber.is_some();
             all_ported &= ported;
             if !ported {
                 continue;
@@ -782,6 +863,39 @@ pub fn turns(
                 }
             }
         }
+        // So are the searches for wood.
+        if let Some(theirs) = &now.wood {
+            let ours = in_use(world.wood.clone());
+            let same = ours == *theirs;
+            woods.0 += 1;
+            woods.1 += !same as usize;
+            if !same && shown < show {
+                shown += 1;
+                println!("turn {turn}: the searches for wood differ afterwards:");
+                for (whose, finder) in [("ours", &ours), ("original", theirs)] {
+                    let used: Vec<_> = finder
+                        .searches
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, search)| search.used)
+                        .collect();
+                    println!(
+                        "    {whose} live {} searching {} unchecked {} every {}/{} goes {} checks {} until {}/{} next {}/{} {used:?}",
+                        finder.live,
+                        finder.searching,
+                        finder.unchecked,
+                        finder.search_every,
+                        finder.check_every,
+                        finder.goes,
+                        finder.checks,
+                        finder.until_search,
+                        finder.until_check,
+                        finder.next_search,
+                        finder.next_check,
+                    );
+                }
+            }
+        }
         // So is what is known of the tribes, all of which is changed
         // only by things that are ported. Where the players look is not
         // the game's doing.
@@ -849,6 +963,10 @@ pub fn turns(
     println!(
         "the routes after a turn: compared on {} turns, different on {}",
         routes.0, routes.1
+    );
+    println!(
+        "the searches for wood after a turn: compared on {} turns, different on {}",
+        woods.0, woods.1
     );
     println!(
         "the tribes after a turn: compared on {} turns, different on {}",
