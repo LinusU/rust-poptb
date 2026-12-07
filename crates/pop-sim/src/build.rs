@@ -6,7 +6,7 @@
 //! out among them. See "Building" in `docs/original-engine.md`.
 
 use pop_world::{
-    Aim, BuildingKind, MOST_WORKERS, Order, PersonKind, Quarter, SceneryKind, Shape, State, Thing,
+    Aim, Built, BuildingKind, Entering, MOST_WORKERS, Order, PersonKind, Quarter, SceneryKind, Shape, State, Thing,
     ThingClass, ThingId, Tribe, World, WorldPos,
 };
 
@@ -151,12 +151,18 @@ pub fn take_cells(world: &mut World) {
         .filter_map(|thing| Some((thing.id, thing.shape?)))
         .collect();
     for (id, shape) in shapes {
+        // Once the building is begun, the cells are its.
+        let built = shape.building.and_then(|building| {
+            let building = world.things.get(building)?;
+            Some(Built {
+                building: building.id,
+                tribe: building.tribe,
+                under_way: true,
+            })
+        });
         for (cx, cz, _) in cells(world, &shape, cell::COVERED) {
             world.land.take(cx, cz, Some(id));
-            // Nobody walks through a building that has been begun.
-            if shape.building.is_some() {
-                world.land.set_blocked(cx, cz, true);
-            }
+            world.land.set_built(cx, cz, built);
         }
     }
 }
@@ -412,6 +418,13 @@ pub(crate) fn work(world: &mut World, thing: &mut Thing, shape: ThingId) -> bool
     else {
         return true;
     };
+    // Beginning a stage, it may go into no building, until the stage
+    // says otherwise.
+    if thing.person.is_some_and(|person| person.entered)
+        && let Some(motion) = thing.motion.as_mut()
+    {
+        motion.entering = Entering::No;
+    }
     let next = match thing.person.map(|person| person.stage) {
         Some(stage::TO_SITE) => to_site(world, thing, &site, facing),
         Some(stage::WAITING) => waiting(world, thing, &site),
@@ -447,7 +460,14 @@ fn to_site(world: &mut World, thing: &mut Thing, site: &Shape, facing: i32) -> O
         // building's door.)
         let yard = yard(world, site)?;
         rest_by(thing, along(yard, (facing + BEFORE) & 0x7ff, BEFORE));
-        let to = if thing.person?.wood != 0 || site.building.is_some() {
+        // (For a building whose model has bit 1 at `0x5a7271`, one that
+        // stands on it goes to its front instead of its yard; no hut is
+        // such a building, and it is not ported.)
+        let to = if thing.person?.wood != 0 {
+            yard
+        } else if site.building.is_some() {
+            // It may go into the building to get there.
+            thing.motion.as_mut()?.entering = Entering::Building;
             yard
         } else {
             about(world, site)?
@@ -553,11 +573,15 @@ fn to_yard(world: &mut World, thing: &mut Thing, site: &Shape, reach: i32) -> bo
 }
 
 /// Going to the front of the shape: round it from off the yard, straight
-/// from the yard. Whether it has got there.
+/// from the yard. Whether it has got there. On the way it may go into
+/// the building.
 fn to_front(world: &mut World, thing: &mut Thing, site: &Shape) -> bool {
     if thing.person.is_some_and(|person| person.fresh) {
         if let Some(person) = thing.person.as_mut() {
             person.fresh = false;
+        }
+        if let Some(motion) = thing.motion.as_mut() {
+            motion.entering = Entering::Building;
         }
         if let (Some(front), Some(yard)) = (front(world, site), yard(world, site)) {
             if near(yard, thing.pos, ROUND_THE_SHAPE) {
@@ -582,6 +606,10 @@ fn waiting(world: &mut World, thing: &mut Thing, site: &Shape) -> Option<u8> {
     if thing.person?.entered {
         let (cx, cz) = thing.pos.cell();
         let on_it = seen(world.land.taken_by(cx as i32, cz as i32));
+        if on_it {
+            // It may walk out over what is taken.
+            thing.motion.as_mut()?.entering = Entering::Building;
+        }
         let person = thing.person.as_mut()?;
         person.entered = false;
         person.settling = 1;
@@ -968,9 +996,15 @@ fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
     building.angle = shape.angle;
     building.height = shape.height;
     let id = building.id;
-    // Nobody walks through it from now on.
+    // From now on the cells are the building's, and only those who may
+    // go into it walk there.
+    let built = Built {
+        building: id,
+        tribe: shape.tribe,
+        under_way: true,
+    };
     for (cx, cz, _) in cells(world, site, cell::COVERED) {
-        world.land.set_blocked(cx, cz, true);
+        world.land.set_built(cx, cz, Some(built));
     }
     Some(id)
 }

@@ -11,7 +11,7 @@
 
 use pop_world::person::{reach, stands_alone};
 use pop_world::{
-    Order, PersonKind, SceneryKind, State, Thing, ThingClass, ThingId, World, WorldPos,
+    Order, Pass, PersonKind, SceneryKind, State, Thing, ThingClass, ThingId, World, WorldPos,
 };
 
 use crate::motion::{self, cosine, sine};
@@ -410,7 +410,7 @@ fn free_to_rest(world: &World, at: WorldPos) -> bool {
     world.land.is_all_land(cx as i32, cz as i32)
         && [(0, 0), (256, 0), (0, 256), (256, 256)]
             .iter()
-            .all(|&(dx, dz)| !world.land.is_too_steep(at.offset(dx, dz)))
+            .all(|&(dx, dz)| !world.land.is_too_steep(at.offset(dx, dz), Pass::NONE))
         && !world
             .things
             .in_cell(cx, cz)

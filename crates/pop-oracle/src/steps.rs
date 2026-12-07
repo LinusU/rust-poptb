@@ -151,6 +151,7 @@ impl Recorded {
                 shaken: false,
                 thrown: false,
                 held: false,
+                entering: pop_world::Entering::No,
             }),
         }
     }
@@ -265,7 +266,7 @@ pub fn steps(game: &GameDir, recording: &Path, show: usize) -> AnyResult<()> {
             }
             let mut thing = was.thing(kind);
             thing.age = is.raw[0x2e];
-            motion::advance(&mut thing, &land);
+            motion::advance(&mut thing, &land, pop_world::Pass::NONE);
             let (ours, theirs) = (outcome_of(&thing), is.outcome());
             let tally = by_state.entry(was.state()).or_default();
             if was.pos() != is.pos() {

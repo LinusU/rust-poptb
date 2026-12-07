@@ -21,7 +21,7 @@ pub mod wood;
 use pop_assets::level::{Level, ThingKind};
 
 pub use building::{BuildingShapes, Plan};
-pub use land::{Land, Quarter, Shore, Slope};
+pub use land::{Built, Entering, Land, Pass, Quarter, Shore, Slope};
 pub use person::{Gait, Order, Person, State};
 pub use random::Random;
 pub use route::{DeadEnd, Route, Routes};

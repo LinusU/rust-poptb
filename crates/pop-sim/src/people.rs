@@ -7,7 +7,7 @@
 //! `docs/original-engine.md`.
 
 use pop_world::{
-    Aim, Motion, Order, PersonKind, State, Thing, ThingClass, ThingId, World, WorldPos,
+    Aim, Motion, Order, Pass, PersonKind, State, Thing, ThingClass, ThingId, World, WorldPos,
 };
 
 use crate::{followers, groups, motion, routes, wild, wood};
@@ -62,7 +62,8 @@ pub fn update(world: &mut World, id: ThingId) {
         }
     }
     if !thing.motion.is_some_and(|motion| motion.held) {
-        motion::advance(&mut thing, &world.land);
+        let pass = pass(world, &thing);
+        motion::advance(&mut thing, &world.land, pass);
         routes::follow(world, &mut thing);
     }
     // Whoever looks through the cells this turn finds it where it is.
@@ -265,4 +266,18 @@ pub(crate) fn settle(motion: &mut Motion) {
 /// Whether a kind of person takes orders from its tribe's player.
 pub fn takes_orders(kind: PersonKind) -> bool {
     !matches!(kind, PersonKind::Wild | PersonKind::AngelOfDeath)
+}
+
+/// Which buildings a person may walk into as it is: its own flags, and
+/// what it works at.
+pub(crate) fn pass(world: &World, thing: &Thing) -> Pass {
+    let work = thing.person.and_then(|person| person.work);
+    Pass {
+        entering: thing.motion.map(|motion| motion.entering).unwrap_or_default(),
+        tribe: thing.tribe,
+        work,
+        work_building: work
+            .and_then(|work| world.things.get(work))
+            .and_then(|work| work.shape?.building),
+    }
 }

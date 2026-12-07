@@ -12,10 +12,11 @@
 
 use pop_world::route::{DEAD_ENDS, LONGEST_ROUTE};
 use pop_world::{
-    Aim, DeadEnd, FULL_TURN, Land, Quarter, Route, Routes, Slope, Thing, World, WorldPos,
+    Aim, DeadEnd, FULL_TURN, Land, Pass, Quarter, Route, Routes, Slope, Thing, World, WorldPos,
 };
 
 use crate::motion::{cosine, sine};
+use crate::people;
 
 /// Within this of a place on its route on both axes, a walker goes on to
 /// the next.
@@ -136,6 +137,7 @@ struct Tracer {
 
 struct Search<'a> {
     land: &'a Land,
+    pass: Pass,
     slope: Slope,
     to: Spot,
     /// The way so far: the spots where it turns.
@@ -148,7 +150,7 @@ impl Search<'_> {
     fn open(&self, from: Spot, way: i32) -> bool {
         let at = from.step(way).quarter();
         let (cx, cz) = at.cell();
-        self.land.footing(at, self.slope) && self.land.is_all_land(cx, cz)
+        self.land.footing_for(at, self.slope, self.pass) && self.land.is_all_land(cx, cz)
     }
 
     /// Whether one can walk the straight line between two spots.
@@ -403,7 +405,13 @@ fn ways_round(from: Spot, to: Spot) -> Vec<Spot> {
 /// spots where it turns, the last of them the one to get to; none if the
 /// two are the same. `None` if there is no way. `searches` counts the
 /// tries.
-fn way(land: &Land, from: Quarter, to: Quarter, searches: &mut u16) -> Option<(Spot, Vec<Spot>)> {
+fn way(
+    land: &Land,
+    pass: Pass,
+    from: Quarter,
+    to: Quarter,
+    searches: &mut u16,
+) -> Option<(Spot, Vec<Spot>)> {
     let from_spot = Spot::of(from);
     if from == to {
         return Some((from_spot, Vec::new()));
@@ -417,6 +425,7 @@ fn way(land: &Land, from: Quarter, to: Quarter, searches: &mut u16) -> Option<(S
         for slope in [Slope::Gentle, Slope::Any] {
             let mut search = Search {
                 land,
+                pass,
                 slope,
                 to,
                 path: Vec::new(),
@@ -436,8 +445,14 @@ fn way(land: &Land, from: Quarter, to: Quarter, searches: &mut u16) -> Option<(S
 
 /// Looks for a way between two quarters of cells, and gives the places
 /// to walk to in turn.
-fn find(land: &Land, from: Quarter, to: Quarter, searches: &mut u16) -> Option<Vec<Quarter>> {
-    let (from, path) = way(land, from, to, searches)?;
+fn find(
+    land: &Land,
+    pass: Pass,
+    from: Quarter,
+    to: Quarter,
+    searches: &mut u16,
+) -> Option<Vec<Quarter>> {
+    let (from, path) = way(land, pass, from, to, searches)?;
     // A long stretch gets a place in its middle.
     let mut places = Vec::new();
     let mut last = from;
@@ -471,7 +486,7 @@ pub(crate) fn measure(
     let searches = tribe.map_or(&mut unowned, |tribe| {
         &mut world.routes.searches[tribe.index()]
     });
-    let (from, path) = way(&world.land, from, to, searches)?;
+    let (from, path) = way(&world.land, Pass::NONE, from, to, searches)?;
     let mut last = from;
     let mut steps = 0;
     for spot in path {
@@ -515,6 +530,7 @@ fn shared(routes: &Routes, held: u16, from: Quarter, to: Quarter) -> Option<u16>
 /// finds none is remembered for a while, and not made again meanwhile.
 fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Option<u16> {
     let cells = |quarter: Quarter| Quarter::new(quarter.x & 0xfe, quarter.z & 0xfe);
+    let pass = people::pass(world, thing);
     let motion = thing.motion.as_mut()?;
     let routes = &mut world.routes;
     motion.no_way = false;
@@ -531,7 +547,7 @@ fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Opt
     let searches = thing
         .tribe
         .map_or(&mut unowned, |tribe| &mut routes.searches[tribe.index()]);
-    match find(&world.land, from, to, searches) {
+    match find(&world.land, pass, from, to, searches) {
         Some(places) => {
             routes.set(
                 slot,

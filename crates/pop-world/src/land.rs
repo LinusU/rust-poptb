@@ -1,6 +1,6 @@
 //! The deformable landscape.
 
-use crate::{MAP_SIZE, ThingId, WorldPos};
+use crate::{MAP_SIZE, ThingId, Tribe, WorldPos};
 
 /// Ground heights on the wrapping 128x128 grid. Height zero is sea level;
 /// there is no terrain below it.
@@ -14,8 +14,11 @@ pub struct Land {
     /// Per cell, whether it is folded along the line between its x+1 and its
     /// z+1 corner rather than between the other two.
     folds: Vec<bool>,
-    /// Per cell, whether something stands there that nobody walks through.
+    /// Per cell, whether something stands there that nobody walks
+    /// through: a stone head or a portal (flag `0x80000`).
     blocked: Vec<bool>,
+    /// Per cell, the building that stands there, if one does.
+    built: Vec<Option<Built>>,
     /// Per cell, the slot of the building, or of the shape of one being
     /// built, that has taken it; 0 for none.
     taken: Vec<u16>,
@@ -63,6 +66,66 @@ impl Quarter {
     }
 }
 
+/// A building standing in a cell: what one who walks there needs to know
+/// of it. The original marks such a cell with flag `0x200`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Built {
+    pub building: ThingId,
+    pub tribe: Option<Tribe>,
+    /// It is still being built.
+    pub under_way: bool,
+}
+
+/// Which buildings someone may go into, as a person's flags at `0x10`
+/// in the original say. See "One step" in `docs/original-engine.md`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Entering {
+    /// None: a building's cells stop it.
+    #[default]
+    No,
+    /// The building it works on while that is being built, and any
+    /// finished one of its tribe (bit 1).
+    Building,
+    /// A finished building that it works at (bit 2).
+    Finished,
+    /// The building that it works at (bit 4).
+    Its,
+}
+
+/// What decides whether a walker may step into a building's cells.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Pass {
+    pub entering: Entering,
+    pub tribe: Option<Tribe>,
+    /// What it works at (`0x89` of a person): a building, or the shape of
+    /// one being built.
+    pub work: Option<ThingId>,
+    /// The building that the shape it works on has begun, if any.
+    pub work_building: Option<ThingId>,
+}
+
+impl Pass {
+    /// For one who goes into no building.
+    pub const NONE: Self = Self {
+        entering: Entering::No,
+        tribe: None,
+        work: None,
+        work_building: None,
+    };
+
+    pub fn lets_in(&self, built: Built) -> bool {
+        match self.entering {
+            Entering::No => false,
+            Entering::Building if built.under_way => {
+                self.work.is_none() || self.work_building == Some(built.building)
+            }
+            Entering::Building => built.tribe == self.tribe,
+            Entering::Finished => !built.under_way && self.work == Some(built.building),
+            Entering::Its => self.work == Some(built.building),
+        }
+    }
+}
+
 /// How steep the ground may be for one who looks for a way over it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Slope {
@@ -86,6 +149,7 @@ impl Land {
             heights,
             folds: vec![false; MAP_SIZE * MAP_SIZE],
             blocked: vec![false; MAP_SIZE * MAP_SIZE],
+            built: vec![None; MAP_SIZE * MAP_SIZE],
             taken: vec![0; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
             revision: 1,
@@ -108,6 +172,7 @@ impl Land {
             heights,
             folds,
             blocked: vec![false; MAP_SIZE * MAP_SIZE],
+            built: vec![None; MAP_SIZE * MAP_SIZE],
             taken: vec![0; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
             revision: 1,
@@ -118,6 +183,7 @@ impl Land {
     pub fn reshaped(&self, heights: Vec<u16>, folds: Vec<bool>) -> Self {
         Self {
             blocked: self.blocked.clone(),
+            built: self.built.clone(),
             taken: self.taken.clone(),
             mistaken: self.mistaken.clone(),
             ..Self::from_parts(heights, folds)
@@ -131,6 +197,24 @@ impl Land {
             self.look_again(cx, cz);
             self.revision += 1;
         }
+    }
+
+    /// Says which building stands in a cell, if any. It also takes the
+    /// cell (see [`Land::take`]).
+    pub fn set_built(&mut self, cx: i32, cz: i32, built: Option<Built>) {
+        if let Some(built) = built {
+            self.take(cx, cz, Some(built.building));
+        }
+        if self.built[index(cx, cz)] != built {
+            self.built[index(cx, cz)] = built;
+            self.look_again(cx, cz);
+            self.revision += 1;
+        }
+    }
+
+    /// The building that stands in a cell.
+    pub fn built(&self, cx: i32, cz: i32) -> Option<Built> {
+        self.built[index(cx, cz)]
     }
 
     /// Gives a cell to a building or to the shape of one being built, or
@@ -147,9 +231,11 @@ impl Land {
         }
     }
 
-    /// Frees every cell that a building or a shape has taken.
+    /// Frees every cell that a building or a shape has taken, and has
+    /// no building stand anywhere.
     pub fn free_all(&mut self) {
         self.taken.fill(0);
+        self.built.fill(None);
     }
 
     /// Has the ground of a cell judged afresh, which puts right what was
@@ -399,9 +485,9 @@ impl Land {
     }
 
     /// Whether the ground at a position is too steep to walk on, or taken
-    /// up by something nobody walks through.
-    pub fn is_too_steep(&self, pos: WorldPos) -> bool {
-        !self.footing(Quarter::of(pos), Slope::Any)
+    /// up by a building one may not go into.
+    pub fn is_too_steep(&self, pos: WorldPos, pass: Pass) -> bool {
+        !self.footing_for(Quarter::of(pos), Slope::Any, pass)
     }
 
     /// Whether a quarter of a cell is fit to walk on: nothing stands in the
@@ -413,8 +499,15 @@ impl Land {
     /// a level it wipes a stretch of those for the gentle one by mistake.
     /// There the gentle ground counts as unfit until the land changes.
     pub fn footing(&self, at: Quarter, slope: Slope) -> bool {
+        self.footing_for(at, slope, Pass::NONE)
+    }
+
+    /// The same, for one who may go into some buildings.
+    pub fn footing_for(&self, at: Quarter, slope: Slope, pass: Pass) -> bool {
         let (cx, cz) = at.cell();
-        if self.blocked[index(cx, cz)] {
+        if self.blocked[index(cx, cz)]
+            || self.built[index(cx, cz)].is_some_and(|built| !pass.lets_in(built))
+        {
             return false;
         }
         let steepest = match slope {

@@ -3,6 +3,7 @@
 use pop_assets::level::Thing as RawThing;
 
 use crate::WorldPos;
+use crate::land::Entering;
 use crate::person::Person;
 use crate::wood::Timber;
 
@@ -275,6 +276,8 @@ pub struct Motion {
     pub thrown: bool,
     /// It is kept where it stands: the walking step passes it by.
     pub held: bool,
+    /// Which buildings it may walk into.
+    pub entering: Entering,
 }
 
 impl Motion {
@@ -312,6 +315,7 @@ impl Motion {
             shaken: false,
             thrown: false,
             held: false,
+            entering: Entering::No,
         }
     }
 }

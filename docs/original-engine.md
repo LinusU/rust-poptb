@@ -641,7 +641,8 @@ For someone on the ground who is not thrown, held or fallen:
    least 3. The step is that far along the heading, each axis rounded
    down (53 and -54 at 45 degrees), and no more than 192 on an axis.
 5. **Something in the way.** The step is not taken if where it leads is
-   too steep, is not ground (see the shore above), is a building's cell,
+   too steep, is not ground (see the shore above), is a building's cell
+   that the person may not go into (below),
    or for a wild man is shore that is not shallows. Then, if the person
    was still turning, it stays where it is. Otherwise it tries steps to
    the sides: 170 off the heading to one side, then the other, then 340,
@@ -657,6 +658,28 @@ For someone on the ground who is not thrown, held or fallen:
 6. **Height** is the ground's at the new place.
 7. **The route.** Within `0xe0` of the route's place on both axes, the
    next one is taken (see "Routes").
+
+**Into a building.** A cell with flag `0x200` has a building standing
+on it, whose slot is in the low ten bits at `0x08` of the cell (see
+"The land"). Whether a person may step into it (`0x5178d0`, and the
+same in the search for a route, `0x422020`) goes by the low bits of its
+flags at `0x10` (`0x517f10`), unless it is among the cells of a
+building already (flag `0x20000000` at `0x0c`), in which case it may:
+
+| Flag | May go into |
+| --- | --- |
+| none | no building |
+| 1 | the building its shape has begun (`0x92` of the shape it works on, `0x89`) while that is being built, or any building of its tribe that is finished; with no shape, any building being built |
+| 2 | the building it works at, once that is finished |
+| 4 | the building it works at |
+| `0x10000` | the building in whose cell the thing at `0x72` stands (not ported) |
+
+A building is *being built* while it is in state 1. Of the order to
+build, every stage clears the flags as it begins (`0x495520`); going
+to the yard of a building that is begun (stage 1), setting up stage 2
+on a cell that is taken, and going to the front (`0x438db0`, in stages
+2, 7 and 9) set flag 1. So builders walk over the hut they are building
+to get round it, and others go round.
 
 **In the air.** Before any of that, after the turning, the mover looks
 whether the person is above the ground where it stands. If so it does
@@ -920,7 +943,8 @@ from where that left it.
 
 ### What is not ported
 
-Buildings: their cells stop the search, a search from inside one starts
+Buildings: their cells stop the search unless the searcher may go
+into them (see "One step"), a search from inside one starts
 at its door, and nothing is searched between two cells of the same
 building. (Only the cells of a building begun during the game stop the
 search in `pop-sim`; those of the buildings a level comes with do not
@@ -1850,8 +1874,10 @@ shape, whose state becomes 2. Every worker is put back to stage 2, just
 begun, with activity 21. Setting the building up (`0x402ec0`, not read)
 draws once for a small hut: the look, it seems, as when a level is
 loaded, and it comes to stand where a level's would (see "Where a
-building stands"). From then on a search for a way does not go through
-the cells the footprint covers.
+building stands"). Its setting up gives it the cells the footprint
+covers (`0x403a00`: flag `0x200` and its slot), and from then on only
+those who may go into it walk there or find a way through them (see
+"Into a building" under "One step").
 
 What is made is a building under way, which is built up as wood is
 brought to it. None of that is read or ported: `pop-sim` makes the

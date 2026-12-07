@@ -24,7 +24,7 @@ use pop_assets::{Constants, GameDir};
 use pop_world::thing::{effect, unseen};
 use pop_world::wood::{Place, Search};
 use pop_world::{
-    Aim, Brings, BuildingKind, BuildingShapes, DeadEnd, Effect, GROUP_SIZE, Group, MOST_WORKERS,
+    Aim, Brings, BuildingKind, Entering, BuildingShapes, DeadEnd, Effect, GROUP_SIZE, Group, MOST_WORKERS,
     Motion, Order, Person, Pools, Quarter, Route, Routes, Rules, SceneryKind, Shape, Shot, State,
     Stone, Thing, ThingClass, ThingId, Things, Timber, Tribe, TribeState, WoodFinder, World,
     WorldPos,
@@ -150,6 +150,12 @@ impl Raw<'_> {
             asks_again: has(flag::ASKS_AGAIN),
             no_way: self.u32_at(0x10) & 0x1000_0000 != 0,
             goal_moved: self.u32_at(0x10) & 0x400_0000 != 0,
+            entering: match self.u32_at(0x10) & 7 {
+                0 => Entering::No,
+                1 => Entering::Building,
+                2 => Entering::Finished,
+                _ => Entering::Its,
+            },
             re_aim: has(flag::RE_AIM),
             slows_to_stop: has(flag::SLOWS_TO_STOP),
             turns_at_once: has(flag::TURNS_AT_ONCE),
