@@ -73,6 +73,19 @@ pub fn play(
             Some(_) => report += "  routes differ",
             None => {}
         }
+        // The first few that are somewhere else.
+        let astray: Vec<u32> = world
+            .things()
+            .filter(|thing| {
+                recorded(&row, thing.id.0 as u64)
+                    != Some((thing.class.type_number(), thing.pos.x, thing.pos.z))
+            })
+            .map(|thing| thing.id.0)
+            .take(4)
+            .collect();
+        if !astray.is_empty() {
+            report += &format!("  astray {astray:?}");
+        }
         if let Some(slot) = follow {
             let ours = world
                 .thing(ThingId(slot))
