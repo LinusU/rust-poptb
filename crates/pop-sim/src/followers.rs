@@ -384,6 +384,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 person.activity = 0;
                 person.fresh = true;
                 person.work = None;
+                huts::leave_for_order(world, thing);
                 return None;
             }
             let motion = thing.motion.as_mut()?;
@@ -407,6 +408,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 }
                 Order::MakeSite(_) => {}
             }
+            huts::leave_for_order(world, thing);
             None
         }
         State::TO_REST => {

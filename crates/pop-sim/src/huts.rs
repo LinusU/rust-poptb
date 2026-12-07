@@ -520,6 +520,79 @@ pub(crate) fn rest_at(world: &World, at: WorldPos) -> WorldPos {
         .unwrap_or(at)
 }
 
+/// One inside a building that begins an order comes out of it, unless
+/// the order is to go into that building (`0x43d510`).
+pub(crate) fn leave_for_order(world: &mut World, thing: &mut Thing) {
+    let Some(person) = thing.person else {
+        return;
+    };
+    if !person.inside {
+        return;
+    }
+    let building = world
+        .things
+        .iter()
+        .find(|other| {
+            other
+                .building
+                .is_some_and(|record| record.inside.contains(&Some(thing.id)))
+        })
+        .map(|other| other.id);
+    let Some(building) = building else {
+        return;
+    };
+    if person.order() == Some(Order::Enter(building)) {
+        return;
+    }
+    leave(world, thing, building);
+    if let Some(person) = thing.person.as_mut() {
+        person.new_order = false;
+    }
+}
+
+/// A person comes out of a building (`0x407490`): it is back on the map
+/// where it stood, and is to rest beyond the building's yard, where the
+/// hut calls its braves in from, facing there.
+fn leave(world: &mut World, thing: &mut Thing, building: ThingId) {
+    let Some(record) = world
+        .things
+        .get_mut(building)
+        .and_then(|target| target.building.as_mut())
+    else {
+        return;
+    };
+    let Some(place) = record
+        .inside
+        .iter_mut()
+        .find(|place| **place == Some(thing.id))
+    else {
+        return;
+    };
+    *place = None;
+    // A hut that is to grow looks for wood again.
+    record.no_wood = false;
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.held = false;
+    }
+    if let Some(person) = thing.person.as_mut() {
+        person.inside = false;
+    }
+    thing.height = world.land.height_at(thing.pos);
+    world.things.enter_cell(thing.id);
+    let Some(yard) = building_yard(world, building) else {
+        return;
+    };
+    let beyond = beyond_the_yard(world, building, yard);
+    if let Some(person) = thing.person.as_mut() {
+        person.rest = cell_middle(beyond);
+        person.spot_slot = 0;
+        person.spot_sharers = 0;
+        person.new_order = true;
+    }
+    // It faces the place itself, not the middle of its cell.
+    turn_to(thing, beyond);
+}
+
 /// A person goes into a building (`0x407150`): it takes the first free
 /// place there, its orders are taken away, it stands still and is off
 /// the map.

@@ -320,6 +320,18 @@ impl Things {
         self.cells[cell].retain(|&there| there != slot);
     }
 
+    /// Puts a thing that left its cell's list back on it, as one that
+    /// comes out of a building.
+    pub fn enter_cell(&mut self, id: ThingId) {
+        let Some(thing) = self.slots.get(id.0 as usize).and_then(Option::as_ref) else {
+            return;
+        };
+        let (cell, slot) = (cell_of(thing.pos), id.0 as u16);
+        if !self.cells[cell].contains(&slot) {
+            self.cells[cell].push(slot);
+        }
+    }
+
     /// The things in a cell, the one that came last first.
     pub fn in_cell(&self, cx: usize, cz: usize) -> impl Iterator<Item = ThingId> + '_ {
         self.cells[(cz % MAP_SIZE) * MAP_SIZE + cx % MAP_SIZE]
