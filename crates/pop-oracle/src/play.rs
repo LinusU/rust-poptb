@@ -73,6 +73,49 @@ pub fn play(
             Some(_) => report += "  routes differ",
             None => {}
         }
+        // The land, on the turns the recording has it.
+        if let (Some(heights), Some(folds)) = (
+            row["land"]["heights"].as_str(),
+            row["land"]["folds"].as_str(),
+        ) {
+            let heights = crate::drydock::decode_hex(heights)?;
+            let apart = world
+                .land
+                .heights()
+                .iter()
+                .zip(heights.chunks_exact(2))
+                .filter(|(ours, theirs)| **ours != u16::from_le_bytes([theirs[0], theirs[1]]))
+                .count();
+            let folds = crate::drydock::decode_hex(folds)?;
+            let folded = folds
+                .iter()
+                .enumerate()
+                .filter(|&(cell, &fold)| {
+                    world.land.fold((cell % 128) as i32, (cell / 128) as i32) != (fold != 0)
+                })
+                .count();
+            if apart != 0 || folded != 0 {
+                report += &format!("  land differs at {apart} points, {folded} folds");
+                // The first of them: where, ours, the original's.
+                let first = world
+                    .land
+                    .heights()
+                    .iter()
+                    .zip(heights.chunks_exact(2))
+                    .enumerate()
+                    .map(|(at, (ours, theirs))| {
+                        (at, *ours, u16::from_le_bytes([theirs[0], theirs[1]]))
+                    })
+                    .find(|&(_, ours, theirs)| ours != theirs);
+                if let Some((at, ours, theirs)) = first {
+                    report += &format!(
+                        " (point {},{}: ours {ours} original {theirs})",
+                        at % 128,
+                        at / 128
+                    );
+                }
+            }
+        }
         // The first few that are somewhere else.
         let astray: Vec<u32> = world
             .things()
