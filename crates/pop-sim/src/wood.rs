@@ -585,15 +585,7 @@ pub(crate) fn give(world: &mut World, thing: &mut Thing, to: ThingId) {
         return;
     }
     person.wood -= given;
-    // (Once the building is begun it shows how much of its wood is
-    // there; not ported.)
-    if let Some(shape) = world
-        .things
-        .get_mut(to)
-        .and_then(|site| site.shape.as_mut())
-    {
-        shape.wood += given;
-    }
+    build::add_wood(world, to, given);
 }
 
 /// A tree's turn: it grows, and it forgets those who set out for it

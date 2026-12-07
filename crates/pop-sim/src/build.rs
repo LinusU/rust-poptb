@@ -766,22 +766,15 @@ fn put_to(world: &mut World, worker: ThingId, stage: u8) {
     }
 }
 
-/// A turn of the shape of a building that has not been begun: it sees to
-/// who works on it still, and every so often shares the work out among
-/// those waiting for some.
-pub(crate) fn shape_turn(world: &mut World, id: ThingId) {
-    let Some(thing) = world.things.get(id).cloned() else {
-        return;
-    };
-    let Some(mut site) = thing.shape else {
-        return;
-    };
-    // (What a shape does once its building is begun is not ported.)
-    if site.building.is_some() {
-        return;
-    }
-
-    // Whoever has gone, or turned to something else, works on it no more.
+/// Strikes off the shape's workers whoever has gone, or turned to
+/// something else. Gives those left, how many are at each stage, and
+/// the free ones: of those waiting, the ones who have only just begun to
+/// are counted apart (as at stage 0), and the rest are free.
+fn roll_call(
+    world: &World,
+    thing: &Thing,
+    site: &mut Shape,
+) -> (Vec<ThingId>, [usize; 10], Vec<ThingId>) {
     for place in site.workers.iter_mut() {
         let Some(worker) = *place else {
             continue;
@@ -790,7 +783,7 @@ pub(crate) fn shape_turn(world: &mut World, id: ThingId) {
             !worker.dormant
                 && worker.tribe == thing.tribe
                 && worker.person.is_some_and(|person| {
-                    person.state == State::UNDER_ORDERS && person.work == Some(id)
+                    person.state == State::UNDER_ORDERS && person.work == Some(thing.id)
                 })
         });
         if !works {
@@ -799,9 +792,6 @@ pub(crate) fn shape_turn(world: &mut World, id: ThingId) {
         }
     }
     let workers: Vec<ThingId> = site.workers.iter().flatten().copied().collect();
-
-    // How many are at each stage. Of those waiting, the ones who have
-    // only just begun to are counted apart, and the rest are free.
     let mut at = [0usize; 10];
     let mut free = Vec::new();
     for &worker in &workers {
@@ -819,6 +809,81 @@ pub(crate) fn shape_turn(world: &mut World, id: ThingId) {
             free.push(worker);
         }
     }
+    (workers, at, free)
+}
+
+/// A turn of the shape of a building that has been begun. Every 16th
+/// turn it sends free workers for the wood still wanting, up to half of
+/// them fetching at once; when none is wanting, it has everyone get off
+/// the building, and once all stand ready it is done with: the shape
+/// goes, and the building is left to itself.
+///
+/// (The original also counts down at `0x94`, and has the workers flee
+/// a building in state 4; neither is ported. Nor is what it does with
+/// fewer workers than the model's fewest, which is one for every
+/// building.)
+fn building_shape_turn(world: &mut World, thing: &Thing, mut site: Shape) {
+    let (workers, at, free) = roll_call(world, thing, &mut site);
+    let wanting = world.rules.wood_for(site.kind) as i32 - site.wood as i32;
+    let mut done = workers.is_empty();
+    if !workers.is_empty() && thing.age % SHARING == 0 {
+        if wanting >= 1 {
+            let half = (workers.len() / 2).max(1) as i32;
+            let sent = (half - at[stage::FETCHING as usize] as i32).min(wanting);
+            for &worker in free.iter().take(sent.max(0) as usize) {
+                put_to(world, worker, stage::FETCHING);
+            }
+        } else {
+            done = true;
+        }
+    }
+    if done && wanting <= 0 {
+        let mut all_ready = true;
+        for &worker in &workers {
+            let Some(person) = world.things.get(worker).and_then(|worker| worker.person) else {
+                continue;
+            };
+            if person.stage == stage::TO_SITE {
+                continue;
+            }
+            if person.stage != stage::BEGINNING {
+                put_to(world, worker, stage::BEGINNING);
+                all_ready = false;
+            } else if person.activity != begin::READY {
+                all_ready = false;
+            }
+        }
+        if all_ready {
+            if let Some(record) = site
+                .building
+                .and_then(|building| world.things.get_mut(building))
+                .and_then(|building| building.building.as_mut())
+            {
+                record.shape = None;
+            }
+            world.things.remove(thing.id);
+            return;
+        }
+    }
+    if let Some(shape) = world.things.get_mut(thing.id) {
+        shape.shape = Some(site);
+    }
+}
+
+/// A turn of the shape of a building that has not been begun: it sees to
+/// who works on it still, and every so often shares the work out among
+/// those waiting for some.
+pub(crate) fn shape_turn(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id).cloned() else {
+        return;
+    };
+    let Some(mut site) = thing.shape else {
+        return;
+    };
+    if site.building.is_some() {
+        return building_shape_turn(world, &thing, site);
+    }
+    let (workers, mut at, free) = roll_call(world, &thing, &mut site);
 
     let beginning = at[stage::BEGINNING as usize];
     if !workers.is_empty()
@@ -1013,6 +1078,68 @@ fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
         world.land.set_built(cx, cz, Some(built));
     }
     Some(id)
+}
+
+/// Adds wood to a shape, and has its building, if it has one, show
+/// how much of its wood is there: a quarter at a time, and finished
+/// once it has all it takes.
+pub(crate) fn add_wood(world: &mut World, at: ThingId, wood: i16) {
+    let Some(shape) = world
+        .things
+        .get_mut(at)
+        .and_then(|site| site.shape.as_mut())
+    else {
+        return;
+    };
+    shape.wood += wood;
+    let (kind, so_far, building) = (shape.kind, shape.wood, shape.building);
+    let Some(building) = building else {
+        return;
+    };
+    let all = world.rules.wood_for(kind) as i32;
+    let so_far = so_far as i32;
+    if so_far >= all {
+        finish(world, building);
+    } else if let Some(record) = world
+        .things
+        .get_mut(building)
+        .and_then(|building| building.building.as_mut())
+    {
+        record.progress = if so_far >= 1 {
+            ((so_far * 4 - 1) / (all - 1).max(1)).clamp(0, 3) as u8
+        } else {
+            0
+        };
+    }
+}
+
+/// A building has all it takes: it is finished, and none but those who
+/// may go into a finished building walk into it.
+fn finish(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    let Some(record) = thing.building.as_mut() else {
+        return;
+    };
+    record.under_way = false;
+    record.progress = 4;
+    let tribe = thing.tribe;
+    let Some(shape) = record
+        .shape
+        .and_then(|shape| world.things.get(shape))
+        .and_then(|shape| shape.shape)
+    else {
+        return;
+    };
+    let built = Built {
+        building: id,
+        tribe,
+        under_way: false,
+    };
+    for (cx, cz, _) in cells(world, &shape, cell::COVERED) {
+        world.land.set_built(cx, cz, Some(built));
+    }
 }
 
 /// What one beginning the building is at.

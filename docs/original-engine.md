@@ -1884,6 +1884,24 @@ of the cell it was placed by at `0x7a` (x, z: the shape's position
 masked with `0xfe00`), the slot of its shape at `0x82`, and how much of
 it stands at `0x78`, 0 to begin with.
 
+### Finishing the building
+
+Wood brought to a shape (`0x4ba2c0`) is added to what it has at `0x96`.
+If it has a building, that is told how far it has come: with all the
+wood the model takes in all (300 for a small hut) or more, `0x78` is 4
+and the building goes into state 2, finished (`0x4049d0`); else `0x78`
+is the wood times four, less one, over the wood in all less one, held
+to 0 to 3.
+
+The shape's turn once there is a building (`0x4b8bb0`, with the row of
+the model at `0x5a7228`) sees to its workers as before. Every 16th turn
+of its age, if wood is still wanting, it puts free workers to stage 7,
+as many as are wanting, but no more than half of the workers (at least
+one) less those fetching already. When none is wanting it puts everyone
+not at stage 1 or 9 to stage 9, and once all are at stage 9 with
+activity 6 it clears `0x82` of the building and is removed. The workers
+find their shape gone and their order done (see "The order to build").
+
 ### What is not ported
 
 None of this has been read closely; the addresses are where to start.
@@ -1896,11 +1914,11 @@ None of this has been read closely; the addresses are where to start.
   the tribe's own (`0x496220`). Stages 5 and 6, for others' people and
   for creatures, do nothing in the original but send the worker back to
   stage 2.
-* The building while it is being built. A thing of type 2 is set up by
-  `0x402ec0`, enters its states by `0x4030c0` and takes its turn in
-  `0x403280`; how far it has come is the byte at `0x78`, worked out by
-  `0x4ba2c0`. The shape, in state 2 from then on, takes its turn in
-  `0x4b8bb0`.
+* The building's own turn (`0x403280`) and how it is set up
+  (`0x402ec0`). Of the shape's turn once there is a building: the
+  countdown at `0x94`, the workers fleeing a building in state 4, and
+  what is done with fewer workers than the model's fewest (`0x12` of
+  its row: one for every building).
 * More wood for a building that is begun: the paths of stage 7 for a
   shape with a building (`0x438f20`, `0x439030`), wood laid down at the
   yard on arrival (`0x4d58c0`), and buildings asking for wood in the
