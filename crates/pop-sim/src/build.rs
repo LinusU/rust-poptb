@@ -407,17 +407,16 @@ pub fn may_stand(
 /// (`0x44fa50`): scenery whose model says so, if the cell is filled by
 /// scenery.
 fn unbuildable_in(world: &World, (cx, cz): (i32, i32)) -> bool {
-    let scenery = || {
-        world
+    world.filled(cx, cz)
+        && world
             .things
             .in_cell(cx.rem_euclid(128) as usize, cz.rem_euclid(128) as usize)
-            .filter_map(|id| match world.things.get(id)?.class {
-                ThingClass::Scenery(kind) => Some(kind.flags()),
-                _ => None,
+            .any(|id| {
+                world.things.get(id).is_some_and(|thing| {
+                    matches!(thing.class, ThingClass::Scenery(kind)
+                        if kind.flags() & scenery::UNBUILDABLE != 0)
+                })
             })
-    };
-    scenery().any(|flags| flags & scenery::FILLS != 0)
-        && scenery().any(|flags| flags & scenery::UNBUILDABLE != 0)
 }
 
 /// Whether a cell may be covered by a building of a kind (`0x44ee50`).
@@ -2194,12 +2193,7 @@ fn free_to_send_to(world: &World, (cx, cz): (i32, i32)) -> bool {
     world.land.taken_by(cx, cz).is_none()
         && world.land.built(cx, cz).is_none()
         && world.land.is_all_land(cx, cz)
-        && !world.things.in_cell(cx as usize, cz as usize).any(|id| {
-            world.things.get(id).is_some_and(|other| {
-                matches!(other.class, ThingClass::Scenery(kind)
-                        if kind.flags() & scenery::FILLS != 0)
-            })
-        })
+        && !world.filled(cx, cz)
 }
 
 /// Sending the tribe's own people off the ground (stage 4, `0x496220`):

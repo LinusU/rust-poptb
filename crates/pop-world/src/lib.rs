@@ -232,6 +232,23 @@ const DISCOVERY_HEIGHT: i16 = 800;
 const LEVEL_SEED: u32 = 0x09d7_8afe;
 
 impl World {
+    /// Whether scenery fills a cell (flag 2 of the cell): a tree, a
+    /// stone head or the like stands in it. What looks for scenery in
+    /// cells often looks only in those. Kept here by what stands there.
+    pub fn filled(&self, cx: i32, cz: i32) -> bool {
+        self.things
+            .in_cell(
+                cx.rem_euclid(MAP_SIZE as i32) as usize,
+                cz.rem_euclid(MAP_SIZE as i32) as usize,
+            )
+            .any(|id| {
+                self.things.get(id).is_some_and(|thing| {
+                    matches!(thing.class, ThingClass::Scenery(kind)
+                        if kind.flags() & thing::scenery::FILLS != 0)
+                })
+            })
+    }
+
     /// Builds the starting state of a level.
     ///
     /// The original draws random numbers while it makes the things, and
