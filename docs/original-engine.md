@@ -1257,10 +1257,14 @@ state 8 and at no other time.
 
 **State 8, roaming.** First the waits count down. Every sixteenth turn,
 if the wait for a tree is over, he looks for the nearest tree or bush
-(scenery models 1 to 8): through the rings of cells out to 12 away, each
-ring begun at the cell in the direction he is heading
+(`0x4d48e0`; scenery with flag 1 in its model's row at `0x5a79c4`,
+models 1 to 8): through the rings of cells out to 12 away, each ring
+begun at the cell in the direction he is heading
 (`cells x heading / 2048` into the ring), and through each cell's things
-from the last to come. The first found sends him to state 5 with it as
+from the last to come. Only cells that scenery fills (cell flag 2, set
+by the scenery whose row has flag `0x80000`: the trees, but not the
+plants) are looked in, so a plant is found only where a tree stands
+too. The first found sends him to state 5 with it as
 the target. Otherwise, if the wait for water is over, he looks the same
 way for the nearest shore cell that is shallows and has places to stand;
 one draw picks which of its two, and he goes to state 6 with that as the

@@ -11,6 +11,7 @@
 //! himself in the sea, drowning, and what his visit does to the tree.
 
 use pop_world::person::{TREE_WAIT, WATER_WAIT, wait};
+use pop_world::thing::scenery;
 use pop_world::{PersonKind, SceneryKind, State, Thing, ThingClass, ThingId, VehicleKind, World};
 
 use crate::people::{default_state, enter, face, go_to};
@@ -213,23 +214,22 @@ fn catches_eye(world: &mut World, thing: &mut Thing) -> bool {
     true
 }
 
-/// The nearest tree or bush within sight: the cells are gone through
-/// ring by ring, each ring from the cell in front of him, and the first
-/// found is it.
+/// The nearest tree or bush within sight (`0x4d48e0`): the cells are
+/// gone through ring by ring, each ring from the cell in front of him,
+/// and the first found is it. Only cells that scenery fills are looked
+/// in, so a bush is found only where a tree stands too.
 fn nearest_tree(world: &World, thing: &Thing) -> Option<ThingId> {
     let (cx, cz) = thing.pos.cell();
     rings::cells_from(thing.motion?.heading, 0, SIGHT).find_map(|(dx, dz)| {
-        world
-            .things
-            .in_cell(wrapped(cx, dx), wrapped(cz, dz))
-            .find(|&id| {
-                world.things.get(id).is_some_and(|other| {
-                    matches!(
-                        other.class,
-                        ThingClass::Scenery(SceneryKind::Tree(_) | SceneryKind::Plant(_))
-                    )
-                })
+        let (x, z) = (wrapped(cx, dx), wrapped(cz, dz));
+        if !world.filled(x as i32, z as i32) {
+            return None;
+        }
+        world.things.in_cell(x, z).find(|&id| {
+            world.things.get(id).is_some_and(|other| {
+                matches!(other.class, ThingClass::Scenery(kind) if kind.flags() & scenery::TREE_OR_BUSH != 0)
             })
+        })
     })
 }
 
