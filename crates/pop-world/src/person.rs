@@ -36,6 +36,8 @@ impl State {
     pub const TO_REST: State = State(17);
     /// A follower with nothing to do, on its own spot in its cell.
     pub const AT_EASE: State = State(19);
+    /// Inside a building.
+    pub const INSIDE: State = State(21);
     /// Turned to something that caught its eye.
     pub const STARING: State = State(34);
 
@@ -110,6 +112,9 @@ pub struct Person {
     pub settling: u8,
     /// The wood it carries, a hundred to the log.
     pub wood: i16,
+    /// It has gone into a building (bit `0x800000` of `0x0c`). It still
+    /// takes its turns, but is off the map.
+    pub inside: bool,
     /// For a wild man: how long until he next looks for a tree, counted
     /// down every fourth turn he is roaming.
     pub until_tree: u8,
@@ -127,6 +132,9 @@ pub enum Order {
     MakeSite(WorldPos),
     /// Work on a building that is being built, by its shape.
     Build(ThingId),
+    /// Go into a building. A hut gives its own braves this order to call
+    /// them in.
+    Enter(ThingId),
 }
 
 impl Order {

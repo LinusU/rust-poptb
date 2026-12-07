@@ -230,7 +230,7 @@ in `target/oracle/`; 420 turns take about 45 seconds to record.
 Six scenarios on map 84 (`walk`, `walk-again`, `walk-together`,
 `walk-far`, `round-stone`, `build-hut`) come out the same as the
 original on every turn (and `build-hut` run on to 2000 turns does up to
-turn 648), both in `turns` (every thing that takes a turn,
+turn 664), both in `turns` (every thing that takes a turn,
 the land, the routes, the searches for wood, the tribes, the seed) and
 in `play` (every thing in the same place, the same seed, the same
 routes). Between them they cover walking alone and in a group, finding
@@ -337,15 +337,15 @@ Each step is checked against the oracle.
 
    `build-hut` run on for 2000 turns (`target/oracle/build-hut-long.jsonl`,
    see `scenarios/README.md`) comes out the same in `turns` up to turn
-   648, where the finished hut first calls a brave in.
+   664, where the hut first makes a brave.
 
    Left, in the order to take it (the list with addresses is "What is
    not ported" under "Building" in the doc):
    1. The finished hut: people going in, the hut making braves, the
-      tribe's population and its limit. In the long run the hut calls
-      brave 1780 in on turn 649 (an order of kind 8, every sixteenth
-      turn of the hut, `0x4055f0`) and makes braves on turns 665 and
-      1285; the way in is `0x519f10` and `0x51a2a0`.
+      tribe's population and its limit. The hut calling braves in and
+      their going in are done (`pop-sim::huts`); in the long run it
+      makes braves on turns 665 and 1285 (`0xa4` of the hut counts
+      towards it).
    2. Mana: where the tribe's record keeps it and what adds to it.
       Nothing of it is known yet.
    3. Clearing the ground of scenery and of the tribe's own people

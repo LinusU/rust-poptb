@@ -119,6 +119,9 @@ impl Raw<'_> {
             6 => Some(Order::Build(ThingId(
                 u16::from_le_bytes([record[6], record[7]]) as u32,
             ))),
+            8 => Some(Order::Enter(ThingId(
+                u16::from_le_bytes([record[6], record[7]]) as u32,
+            ))),
             _ => None,
         };
         Some(thing)
@@ -197,6 +200,7 @@ impl Raw<'_> {
             fresh: self.0[0x76] & 0x10 != 0,
             settling: self.0[0xaa],
             wood: self.i16_at(0x78),
+            inside: self.0[0xe] & 0x80 != 0,
             until_tree: self.0[0x7b],
             until_water: self.0[0x7c],
         });
@@ -305,6 +309,10 @@ impl Raw<'_> {
             progress: self.0[0x78],
             shape: self.id_at(0x82),
             corner: WorldPos::new(self.u16_at(0x7a), self.u16_at(0x7c)),
+            inside: std::array::from_fn(|place| self.id_at(0x86 + 2 * place)),
+            coming: self.0[0xad] as i8,
+            coming_for: self.0[0xae],
+            crowded: self.u32_at(0x14) & 0x40 != 0,
         });
         let timber = matches!(
             class,

@@ -16,7 +16,7 @@ use pop_world::{
 
 use crate::motion::{self, cosine, sine};
 use crate::people::{cell_middle, face, go_to};
-use crate::{build, groups, rings, site, wood};
+use crate::{build, groups, huts, rings, site, wood};
 
 /// Within this of where it means to rest, on both axes, one who stands
 /// alone stays where it is.
@@ -354,7 +354,9 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             thing.motion.as_mut()?.finds_way = true;
             match order {
                 Order::Walk(to) => go_to(world, thing, to),
-                Order::Build(shape) => thing.person.as_mut()?.target = Some(shape),
+                Order::Build(shape) | Order::Enter(shape) => {
+                    thing.person.as_mut()?.target = Some(shape)
+                }
                 Order::MakeSite(_) => {}
             }
             None
@@ -387,8 +389,16 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 let rest = thing.person?.rest;
                 go_to(world, thing, rest);
             }
+            // One that has gone into a building is inside it instead.
+            if thing.person?.inside {
+                return Some(State::INSIDE);
+            }
             // Already in the cell it is going to, it is at ease at once.
             same_cell(thing.pos, thing.person?.goal).then_some(State::AT_EASE)
+        }
+        State::INSIDE => {
+            huts::begin_inside(world, thing);
+            None
         }
         State::AT_EASE => {
             let person = thing.person.as_mut()?;
@@ -439,6 +449,10 @@ pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
             same_cell(thing.pos, person.goal).then_some(State::AT_EASE)
         }
         State::AT_EASE => at_ease(world, thing),
+        State::INSIDE => {
+            huts::inside(thing);
+            None
+        }
         _ => None,
     }
 }
@@ -462,6 +476,11 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         Order::MakeSite(at) => (Some(at), site::make(world, thing, at)),
         // Where a builder rests afterwards is settled as it builds.
         Order::Build(shape) => (None, build::work(world, thing, shape)),
+        // Done, it rests where it stands, or by the building it is in.
+        Order::Enter(building) => {
+            let done = huts::go_in(world, thing, building);
+            (done.then(|| huts::rest_after(world, thing)), done)
+        }
     };
     if thing.person?.groups {
         groups::seek(world, thing);

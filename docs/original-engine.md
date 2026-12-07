@@ -1748,6 +1748,85 @@ wood, and its block is put on the list of every search whose yard's
 middle is within 16 cells of it as the crow flies (`0x494f50`), as far
 away as a search's ring puts a block.
 
+### The finished hut
+
+A building's turn is `0x403280`; in state 2, finished, it goes by the
+flags at `0x48` of its row in the building table (`0x5a7228`, `0x4c`
+bytes a model): the huts, with `0x20`, take `0x4055f0`.
+
+Every sixteenth turn of a hut (its counter at `0x2e`, counted before the
+turn, a multiple of 16) it writes the game's turn into `0x7e` and, if
+those in it (`0xa6`) and those coming (`0xad`) are fewer than it holds
+(the byte at `0x20` of its row: 3, 4 and 5 for the three sizes), looks
+for a brave to call in. It looks in the nine cells round the one its
+yard is in once moved `0x200` at a quarter turn on from the way it faces
+(`0x4e6a70` with the angle plus `0x200`): first the eight round it, as
+(x, z) from it (−1, 1), (0, 1), (1, 1), (1, 0), (1, −1), (0, −1),
+(−1, −1), (−1, 0), then that cell itself, and in each the things on its
+list in order. The first that will do is called in: a person of the hut's tribe,
+a brave, in one of the states of having nothing to do (flag 8 of its
+row of the states table at `0x5a6f79`: 1, 13, 17, 18, 19, 21 and 30),
+standing still (speed 0), that has stood at ease for more than 16 turns
+(`0x87`), and with none of a few things set that `pop-sim` does not
+keep (`0x9f`, `0xaf`, bit `0x80` of `0x0e`). Calling it in (`0x43b180`)
+makes an order of kind 8 for the hut and gives it in place of what it
+had, the way the player's orders are given, and the brave turns to it at
+the start of its next turn: in the long hut run the hut calls brave 1780
+on turn 649 and it is in state 10 that same turn, later in the order of
+turns. Order kind 8 sets nothing up as it begins but the target at
+`0x72`, the hut.
+
+State 10 hands order kind 8 to `0x434610` (its switch at `0x432590` is
+on the kind less 3, through the table at `0x432d18`; `0x519f10`, which
+reads like a way into a building, is kind 11's). Its stage is `0x2d`.
+Every turn it first clears the bit of looking for company (8 of `0x76`)
+and gives up, with the order done, if the hut is gone or not finished.
+
+* Stage 0, in the same turn the order begins: the hut goes into `0x89`,
+  the countdown `0x70` is set to `0x100` (nothing counts it), and the
+  stage becomes 1. If the person stands in a cell of the hut it goes on
+  to stage 4 at once; otherwise it is sent to the hut's yard with a
+  route (`0x4e9d80`) and draws a speed (`0x4d4f40`), so that turn has
+  two draws, the first from going into state 10. It goes on into stage 1
+  in the same call.
+* Stage 1, to the yard: it sets the bit of looking for company again, so
+  that it looks for company at the end of the turn, and on a turn its
+  counter (counted already) is even and it is, after the turn's step,
+  within `0x70` of the yard on both axes, goes to stage 4 (laying down
+  any wood it carries, `0x4d58c0`).
+* Stage 4, the next turn: stage 5, a speed is drawn, it turns at once to
+  the hut's front (the middle of the hut's own cell for the small hut),
+  may now go into finished buildings it works at (bit 2 of `0x10`), and
+  is sent straight there, its route dropped (`0x4e9dd0`). If as many
+  have come as the hut holds (`0xad`) it gives up; otherwise, unless the
+  hut is crowded (bit `0x40` of `0x14`), `0xae` is set to 16 and `0xad`
+  counted up (to `0x78` at most), the hut becoming crowded with more
+  than it holds.
+* Stage 5, to the front: on an even turn within `0x70` of it, the
+  person goes in (`0x407150`): into the first free of six places at
+  `0x86` of the hut, counted at `0xa6`. Its orders are taken away
+  (`0x4d80e0`), it is held still and inside (bits `0x4000` and
+  `0x800000` of `0x0c`), and it is taken off its cell's list of things
+  (`0x4ee4f0`), though it keeps its slot and takes its turns.
+* In stages 4 and 5 it gives up if the hut is full (`0xa6`).
+
+Done, in or not, it rests in the middle of the cell it stands in, or of
+the yard's if a building stands there, and goes to state 17. One inside
+is turned from there to state 21 at once (`0x4d6f90`), with another draw
+for each of the two states. In state 21 it stands, `0x70` set to the
+length of its walking animation (6 for a brave) and counted down to 0.
+
+A building's turn, finished or not, forgets those come to its door: if
+it is crowded, one every eighth turn of its own until none are left,
+then it is not crowded; otherwise when `0xae` counts down to 0, `0xad`
+goes to 0. The hut counts neither down when someone goes in.
+
+In the long hut run 1780 comes to the yard on turn 663, to the front on
+664, and is in on turn 681; 1778 is called on 665 and in on 699, 1777 in
+on 716. The hut also puts up a puff of smoke (`0x40c4e0`, an effect at
+`0x92` of the hut) for the human player's own tribe, which `pop-sim`
+does not.
+
 ### Finding wood
 
 A builder does not look about for a tree. For every yard that wood is
@@ -1971,8 +2050,10 @@ None of this has been read closely; the addresses are where to start.
   the tribe's own (`0x496220`). Stages 5 and 6, for others' people and
   for creatures, do nothing in the original but send the worker back to
   stage 2.
-* The building's own turn (`0x403280`) and how it is set up
-  (`0x402ec0`). Of the shape's turn once there is a building: the
+* The building's own turn (`0x403280`) but for a hut calling braves in,
+  and how it is set up (`0x402ec0`). The hut making braves
+  (`0xa4`, turn 665 of the long run), and a wild man far off that turns
+  into a thing of type 10, model 12 on the same turn. Of the shape's turn once there is a building: the
   countdown at `0x94`, the workers fleeing a building in state 4, and
   what is done with fewer workers than the model's fewest (`0x12` of
   its row: one for every building).

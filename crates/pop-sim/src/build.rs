@@ -18,7 +18,7 @@ const STEP: i32 = 0x40;
 /// How far before a shape, along the way it faces, its builders rest.
 const BEFORE: i32 = 0x200;
 /// Within this of where it was going, on both axes, a builder is there.
-const THERE: i32 = 0x70;
+pub(crate) const THERE: i32 = 0x70;
 /// One sent to a shape from further off than this, on either axis, walks
 /// there in a group.
 const A_WALK: i32 = 0x670;
@@ -123,7 +123,7 @@ pub(crate) fn yard(world: &World, shape: &Shape) -> Option<WorldPos> {
 
 /// Where the builders of a building gather, and where its wood is laid
 /// down.
-fn building_front_and_yard(world: &World, id: ThingId) -> Option<(WorldPos, WorldPos)> {
+pub(crate) fn building_front_and_yard(world: &World, id: ThingId) -> Option<(WorldPos, WorldPos)> {
     let thing = world.things.get(id)?;
     let ThingClass::Building(kind) = thing.class else {
         return None;
@@ -265,7 +265,7 @@ fn along(from: WorldPos, angle: i32, far: i32) -> WorldPos {
 
 /// Whether two places are within a reach of each other on both axes,
 /// without regard for the map going round, as the original has it.
-fn near(a: WorldPos, b: WorldPos, reach: i32) -> bool {
+pub(crate) fn near(a: WorldPos, b: WorldPos, reach: i32) -> bool {
     let apart = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs();
     apart(a.x, b.x) < reach && apart(a.z, b.z) < reach
 }
@@ -431,13 +431,13 @@ fn turn_at_once(thing: &mut Thing, angle: i32) {
 }
 
 /// Turns a person to a place there and then.
-fn turn_to(thing: &mut Thing, place: WorldPos) {
+pub(crate) fn turn_to(thing: &mut Thing, place: WorldPos) {
     let (dx, dz) = thing.pos.delta_to(place);
     turn_at_once(thing, bearing(dx, dz) & 0x7ff);
 }
 
 /// Sets a person walking at a newly drawn speed. One draw.
-fn set_off(world: &mut World, thing: &mut Thing) {
+pub(crate) fn set_off(world: &mut World, thing: &mut Thing) {
     let ThingClass::Person(kind) = thing.class else {
         return;
     };
@@ -593,7 +593,7 @@ fn about(world: &mut World, site: &Shape) -> Option<WorldPos> {
 }
 
 /// Sends a person straight to a place, whether or not it finds its way.
-fn go_straight(world: &mut World, thing: &mut Thing, to: WorldPos) {
+pub(crate) fn go_straight(world: &mut World, thing: &mut Thing, to: WorldPos) {
     routes::give_up(&mut world.routes, thing);
     if let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) {
         person.goal = to;
@@ -1160,6 +1160,10 @@ fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
         progress: 0,
         shape: Some(shape.id),
         corner: WorldPos::new(placed.x & 0xfe00, placed.z & 0xfe00),
+        inside: [None; 6],
+        coming: 0,
+        coming_for: 0,
+        crowded: false,
     });
     let id = building.id;
     // From now on the cells are the building's, and only those who may

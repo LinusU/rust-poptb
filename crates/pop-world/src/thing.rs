@@ -519,6 +519,21 @@ pub struct Building {
     pub shape: Option<ThingId>,
     /// The corner of the cell it was placed by (`0x7a`).
     pub corner: WorldPos,
+    /// Those inside it, each in the first free place (`0x86`).
+    pub inside: [Option<ThingId>; 6],
+    /// How many have lately come up to its door to go in (`0xad`).
+    pub coming: i8,
+    /// Turns until those coming are forgotten (`0xae`).
+    pub coming_for: u8,
+    /// More came than it holds (bit `0x40` of `0x14`).
+    pub crowded: bool,
+}
+
+impl Building {
+    /// How many are inside it.
+    pub fn people_inside(&self) -> usize {
+        self.inside.iter().flatten().count()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
