@@ -817,15 +817,28 @@ fn to_site(world: &mut World, thing: &mut Thing, site: &Shape, facing: i32) -> O
         // building's door.)
         let yard = yard(world, site)?;
         rest_by(thing, along(yard, (facing + BEFORE) & 0x7ff, BEFORE));
-        // (For a building whose model has bit 1 at `0x5a7271`, one that
-        // stands on it goes to its front instead of its yard; no hut is
-        // such a building, and it is not ported.)
         let to = if thing.person?.wood != 0 {
             yard
-        } else if site.building.is_some() {
-            // It may go into the building to get there.
-            thing.motion.as_mut()?.entering = Entering::Building;
-            yard
+        } else if let Some(building) = site.building {
+            // It may go into the building to get there. One that stands
+            // on a medium or large hut (bit 1 at `0x49` of the building's
+            // row) goes to the front instead, and is no longer taken to
+            // be among its cells.
+            let (cx, cz) = thing.pos.cell();
+            let on_it = world
+                .land
+                .built(cx as i32, cz as i32)
+                .is_some_and(|built| built.building == building);
+            let by_front = matches!(site.kind, BuildingKind::MediumHut | BuildingKind::LargeHut);
+            let motion = thing.motion.as_mut()?;
+            motion.entering = Entering::Building;
+            if by_front && on_it {
+                motion.among = false;
+                people::settle(motion);
+                front(world, site)?
+            } else {
+                yard
+            }
         } else {
             about(world, site)?
         };
