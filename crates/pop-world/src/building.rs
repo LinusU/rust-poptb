@@ -59,7 +59,7 @@ impl BuildingKind {
 
     /// The model the building is placed by. Only the vault is placed by
     /// another model than the one that shows it.
-    fn placing_model(self, tribe: usize, look: u8) -> usize {
+    pub fn placing_model(self, tribe: usize, look: u8) -> usize {
         match self {
             Self::VaultOfKnowledge => 152,
             _ => self.model(tribe, look),

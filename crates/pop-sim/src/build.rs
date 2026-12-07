@@ -1533,6 +1533,7 @@ fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
         growth: 0,
         wood_search: 0,
         no_wood: false,
+        add_on: None,
     });
     let id = building.id;
     // From now on the cells are the building's, and only those who may
@@ -2605,4 +2606,226 @@ fn close(thing: &Thing, reach: i32) -> bool {
         let (dx, dz) = thing.pos.delta_to(person.goal);
         dx.abs() < reach && dz.abs() < reach
     })
+}
+
+/// The shape a building of a kind would have, standing by a corner and
+/// facing a way: its footprint and first cell, as `0x498140` works them
+/// out from the building.
+fn shape_of(
+    world: &World,
+    kind: BuildingKind,
+    tribe: Option<Tribe>,
+    look: u8,
+    corner: WorldPos,
+    angle: i32,
+) -> Option<Shape> {
+    let index = tribe.map_or(0, Tribe::index);
+    let facing = ((angle.rem_euclid(0x800)) >> 9) as u8;
+    let model = world
+        .shapes
+        .models
+        .game_model(kind.placing_model(index, look))?;
+    let footprint = model.footprints[facing as usize & 3];
+    let print = world.shapes.footprints.get(footprint as usize)?;
+    let origin = (
+        ((corner.x >> 8) as u8 & 0xfe).wrapping_sub(print.origin.0),
+        ((corner.z >> 8) as u8 & 0xfe).wrapping_sub(print.origin.1),
+    );
+    Some(Shape {
+        kind,
+        facing,
+        footprint,
+        origin,
+        workers: [None; MOST_WORKERS],
+        worker_count: 0,
+        stirred: false,
+        wood: 0,
+        building: None,
+        deserted: 0,
+        wood_search: 0,
+        no_wood: false,
+    })
+}
+
+/// How much wood a hut that grows begins its next size with: a log.
+const GROWN_WITH: i16 = 100;
+
+/// A hut grows into the next size (`0x4050c0`): a building of that size
+/// is made where it stood, to be built, and the hut is gone. Those who
+/// were inside come out, and the braves among them are told to build
+/// it; the shape of it has a log to begin with.
+pub(crate) fn grow_hut(world: &mut World, id: ThingId, next: BuildingKind) {
+    let Some(old) = world.things.get(id).cloned() else {
+        return;
+    };
+    let Some(record) = old.building else {
+        return;
+    };
+    let ThingClass::Building(kind) = old.class else {
+        return;
+    };
+    let (tribe, look, angle, corner) = (old.tribe, old.look, old.angle, record.corner);
+    let index = tribe.map_or(0, Tribe::index);
+    // The new building draws a look, but keeps the hut's (`0x40b170`).
+    world.random.next();
+    let pos = world
+        .shapes
+        .position(next, index, look, corner, angle)
+        .unwrap_or(corner);
+    let height = world.land.height_at(pos);
+    let Some(building) = world.things.make(ThingClass::Building(next), tribe, corner) else {
+        return;
+    };
+    building.look = look;
+    building.angle = angle;
+    building.height = height;
+    building.building = Some(Building {
+        under_way: true,
+        progress: 0,
+        shape: None,
+        corner,
+        inside: [None; 6],
+        coming: 0,
+        coming_for: 0,
+        crowded: false,
+        sprog: 0,
+        growth: 0,
+        wood_search: 0,
+        no_wood: false,
+        add_on: None,
+    });
+    let new = building.id;
+    world.things.move_to(new, pos);
+    // It is made finished, as a hut is a little short of its first
+    // brave, and no more wood is wanted at its yard; only then is it
+    // made to be built.
+    head_start(world, new);
+    let ended = building_yard(world, new)
+        .is_some_and(|yard| wood::end_search_for(world, Quarter::of(yard)));
+    if ended
+        && let Some(record) = world
+            .things
+            .get_mut(new)
+            .and_then(|thing| thing.building.as_mut())
+    {
+        record.wood_search = pop_world::wood::NO_SEARCH;
+    }
+    let built = Built {
+        building: new,
+        tribe,
+        under_way: true,
+    };
+    if let Some(site) = shape_of(world, next, tribe, look, corner, angle) {
+        for (cx, cz, _) in cells(world, &site, cell::COVERED) {
+            world.land.set_built(cx, cz, Some(built));
+        }
+    }
+    // The new building keeps the add-on the hut had. A medium or large
+    // hut without one gets one six times in sixteen.
+    if let Some(add_on) = record.add_on {
+        if let Some(record) = world
+            .things
+            .get_mut(new)
+            .and_then(|thing| thing.building.as_mut())
+        {
+            record.add_on = Some(add_on);
+        }
+    } else if world.random.next() & 0xf >= 10 {
+        let kind = (world.random.next() % 3) as u8;
+        let place = if kind == 2 {
+            2
+        } else {
+            world.random.next() as usize & 1
+        };
+        if let Some(at) = world
+            .shapes
+            .add_on_position(next, index, look, corner, angle, place)
+            && let Some(add_on) = world.things.make(
+                ThingClass::Marker(6, pop_world::building::ADD_ON),
+                tribe,
+                at,
+            )
+        {
+            add_on.angle = angle;
+            add_on.look = kind;
+            add_on.height = height;
+            let add_on = add_on.id;
+            if let Some(record) = world
+                .things
+                .get_mut(new)
+                .and_then(|thing| thing.building.as_mut())
+            {
+                record.add_on = Some(add_on);
+            }
+        }
+    }
+    // The hut goes. Unless more came to it than it holds, those inside
+    // come out first, and its cells are free again (`0x403860`, which
+    // would take its add-on away too, had it not been handed on).
+    if !record.crowded {
+        for person in record.inside.into_iter().flatten() {
+            let Some(mut thing) = world.things.get(person).cloned() else {
+                continue;
+            };
+            huts::leave(world, &mut thing, id);
+            world.things.put_back(thing);
+        }
+        if let Some(site) = shape_of(world, kind, tribe, look, corner, angle) {
+            for (cx, cz, _) in cells(world, &site, cell::COVERED) {
+                world.land.set_built(cx, cz, None);
+                world.land.take(cx, cz, None);
+            }
+        }
+    }
+    world.things.remove(id);
+    // The shape of the new building (`0x498140`).
+    let Some(mut site) = shape_of(world, next, tribe, look, corner, angle) else {
+        return;
+    };
+    site.building = Some(new);
+    site.stirred = true;
+    let Some(print) = world.shapes.footprints.get(site.footprint as usize) else {
+        return;
+    };
+    let middle = WorldPos::new(
+        (((site.origin.0 & 0xfe) as u16) << 8).wrapping_add((print.width as u16) << 8),
+        (((site.origin.1 & 0xfe) as u16) << 8).wrapping_add((print.depth as u16) << 8),
+    );
+    let height = level(world, &site);
+    let Some(shape) = world.things.make(ThingClass::Shape, tribe, middle) else {
+        return;
+    };
+    shape.angle = angle;
+    shape.height = height;
+    shape.shape = Some(site);
+    let shape = shape.id;
+    mark_yard(world, &site, true);
+    if let Some(record) = world
+        .things
+        .get_mut(new)
+        .and_then(|building| building.building.as_mut())
+    {
+        record.shape = Some(shape);
+    }
+    // Going under way, the building has its cells again, those the hut
+    // had too.
+    if let Some(site) = world.things.get(shape).and_then(|shape| shape.shape) {
+        for (cx, cz, _) in cells(world, &site, cell::COVERED) {
+            world.land.set_built(cx, cz, Some(built));
+        }
+    }
+    add_wood(world, shape, GROWN_WITH);
+    // Those that were inside are told to build it.
+    for person in record.inside.into_iter().flatten() {
+        let Some(thing) = world.things.get_mut(person) else {
+            continue;
+        };
+        if thing.class != ThingClass::Person(PersonKind::Brave) {
+            continue;
+        }
+        if let Some(person) = thing.person.as_mut() {
+            person.give(Order::Build(shape));
+            person.new_order = true;
+        }
+    }
 }

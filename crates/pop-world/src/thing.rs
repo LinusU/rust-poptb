@@ -614,6 +614,8 @@ pub struct Building {
     /// It found no wood to grow with when it last looked (bit `0x1000`
     /// of `0x14`).
     pub no_wood: bool,
+    /// The add-on that stands with it, if it has one (`0x94`).
+    pub add_on: Option<ThingId>,
 }
 
 impl Building {

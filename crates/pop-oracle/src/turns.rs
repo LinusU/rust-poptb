@@ -341,6 +341,7 @@ impl Raw<'_> {
             growth: self.i16_at(0xa0),
             wood_search: self.0[0x66],
             no_wood: self.u32_at(0x14) & 0x1000 != 0,
+            add_on: self.id_at(0x94),
         });
         let timber = matches!(
             class,

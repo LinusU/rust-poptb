@@ -13,7 +13,7 @@ use crate::build::{
 };
 use crate::motion::{cosine, sine};
 use crate::people::{self, cell_middle, go_to};
-use crate::{census, effects, groups, routes, wood};
+use crate::{build, census, effects, groups, routes, wood};
 
 /// A hut looks for braves to call in every this many turns of its own.
 const CALLS_EVERY: u8 = 16;
@@ -128,7 +128,7 @@ fn grow(world: &mut World, id: ThingId, kind: BuildingKind) {
         grown = wood_wanted(world, id, next) == 0;
     }
     if grown {
-        // (Growing into the next size is not ported.)
+        build::grow_hut(world, id, next);
         return;
     }
     if age % SENDS_EVERY != 0 {
@@ -573,7 +573,7 @@ pub(crate) fn leave_for_order(world: &mut World, thing: &mut Thing) {
 /// A person comes out of a building (`0x407490`): it is back on the map
 /// where it stood, and is to rest beyond the building's yard, where the
 /// hut calls its braves in from, facing there.
-fn leave(world: &mut World, thing: &mut Thing, building: ThingId) {
+pub(crate) fn leave(world: &mut World, thing: &mut Thing, building: ThingId) {
     let Some(record) = world
         .things
         .get_mut(building)
