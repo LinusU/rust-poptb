@@ -721,25 +721,96 @@ fn at_ease(world: &mut World, thing: &mut Thing) -> Option<State> {
 /// what its count of idle turns is put back to when it finds nothing.
 const BORED: u16 = 0x100;
 const STILL_BORED: u16 = 0x80;
+/// How far, in cells, a building site may be for a brave standing idle
+/// to join it of its own accord: for a human player's tribe, and for the
+/// computer's.
+const JOINS_WITHIN: i32 = 0x10;
+const COMPUTER_JOINS_WITHIN: i32 = 0x30;
+/// Who plays a tribe: the computer.
+const COMPUTER: u8 = 1;
 
-/// At the end of its turn, a follower who has stood idle long enough
-/// looks for something to do. (What it would find is not in the
-/// simulation yet: a building site to work on, a building to go into.)
-/// A shaman does not.
-pub(crate) fn look_for_work(thing: &mut Thing) {
-    let ThingClass::Person(kind) = thing.class else {
-        return;
-    };
-    let Some(person) = thing.person.as_mut() else {
+/// At the end of its turn, a follower of a tribe who has stood idle long
+/// enough looks for something to do (`0x4d9bd0`): a brave for a building
+/// site of its tribe's to work on, which it is then sent to as if its
+/// player had sent it. Finding nothing, it looks again 128 turns on. A
+/// shaman does not look, nor a spy of a human player's tribe.
+///
+/// (A computer player's people would then look for a building of theirs
+/// to go into, `0x43b180`, and anyone with flag `0x40000` at `0x10` first
+/// for something else, `0x4d9f00`; neither is ported, nothing seen setting
+/// that flag.)
+pub(crate) fn look_for_work(world: &mut World, thing: &mut Thing) {
+    let (ThingClass::Person(kind), Some(tribe), Some(person)) =
+        (thing.class, thing.tribe, thing.person)
+    else {
         return;
     };
     let unoccupied = matches!(
         person.state,
         State::WAITING | State::STROLLING | State(13) | State::TO_REST | State(18) | State::AT_EASE
     );
-    if kind != PersonKind::Shaman && thing.tribe.is_some() && unoccupied && person.idle >= BORED {
+    if kind == PersonKind::Shaman || !unoccupied || person.idle < BORED {
+        return;
+    }
+    let computer = world.tribes[tribe.index()].player == COMPUTER;
+    if kind == PersonKind::Spy && !computer {
+        return;
+    }
+    if kind == PersonKind::Brave
+        && let Some(site) = site_to_join(world, thing, tribe, computer)
+    {
+        groups::leave(thing, &world.rules, &mut world.random);
+        if let Some(person) = thing.person.as_mut() {
+            person.order = Some(Order::Build(site));
+            person.new_order = true;
+        }
+        return;
+    }
+    if let Some(person) = thing.person.as_mut() {
         person.idle = STILL_BORED;
     }
+}
+
+/// The building site of a tribe's that one of its braves standing idle
+/// would join: the newest within reach that has fewer workers than its
+/// kind lets one join, and whose building, if it has one, is still
+/// under way. Those on their way to it are not counted as its workers.
+fn site_to_join(
+    world: &World,
+    thing: &Thing,
+    tribe: pop_world::Tribe,
+    computer: bool,
+) -> Option<ThingId> {
+    let reach = if computer {
+        COMPUTER_JOINS_WITHIN
+    } else {
+        JOINS_WITHIN
+    };
+    let (cx, cz) = thing.pos.cell();
+    let apart = |a: usize, b: usize| {
+        let d = a.abs_diff(b) as i32;
+        d.min(128 - d)
+    };
+    world.things.turn_order().into_iter().find(|&id| {
+        let Some(site) = world.things.get(id) else {
+            return false;
+        };
+        let Some(shape) = site.shape else {
+            return false;
+        };
+        if site.tribe != Some(tribe)
+            || shape.worker_count >= shape.kind.plan().joined_below
+            || shape
+                .building
+                .and_then(|building| world.things.get(building)?.building)
+                .is_some_and(|building| !building.under_way)
+        {
+            return false;
+        }
+        let (x, z) = site.pos.cell();
+        let (dx, dz) = (apart(cx, x), apart(cz, z));
+        dx * dx + dz * dz <= reach * reach
+    })
 }
 
 /// The angle a person is shown at for a heading.

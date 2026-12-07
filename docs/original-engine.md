@@ -1444,11 +1444,39 @@ spot now is.
 **Looking for something to do** (`0x4d9bd0`, at the end of the turn of
 every person that belongs to a tribe). A person other than a shaman, in
 state 1, 4, 13, 17, 18 or 19, with nothing at `0x9f` (not understood),
-whose count at `0x87` has reached 256, looks for a building site to
-work on (a brave) or a building to go into (in a player's tribe).
+whose count at `0x87` has reached 256, looks for something to do; a spy
+only in a computer player's tribe (`0xc1f` 1 in the tribe's record).
+
+* With flag `0x40000` at `0x10` it first clears the flag and looks for
+  something else (`0x4d9f00`, `0x43b2a0`). Nothing is seen to set it;
+  not ported.
+* A brave then looks for a building site to work on. It goes through
+  the things in use (the list at `0x890324`, the newest first) for the
+  first shape of its tribe with fewer workers (`0x9a`) than `0x16` of
+  its model's row in the building table (4 for the small hut, 6 and 8
+  for the medium and large, 9 for the tower, 14 for the temple and 12
+  for the rest), whose building, if it has one, is still under way
+  (state 1), and that is near enough: the distance in whole cells
+  (`0x49c720`, each axis the shorter way round the map) no more than
+  16, or 48 in a computer player's tribe. Found, it is given an order
+  of kind 6 for it (`0x43b3c0`) as its player's build packet would:
+  its orders are taken away and the new one goes first in its queue,
+  flag `0x10` at `0x0c` set so that it turns to it at the start of its
+  next turn. Bit 1 of `0x14` is set too, for what is not known.
+* Then, in a computer player's tribe, anyone looks for a finished
+  building of its tribe that people go into (flag `0x20` at `0x48` of
+  its row), not a tower, with room (`0xa6` below `0x20` of its row),
+  within 16 cells, and goes into it (`0x43b180`). Not ported.
+
 Finding nothing, the count is put back to 128, so it looks again 128
-turns on. Only that last part is ported, there being nothing to find
-yet.
+turns on. The workers a shape counts are only those that have taken up
+its order, so braves that look in the same turn all join it whatever
+its count.
+
+Checked with `pop-oracle turns` and `play` on `build-joined`: one brave
+lays out a small hut, and the other five, standing idle at the site
+eight cells off, join it on turn 258; everything comes out the same on
+all 700 turns.
 
 **The shaman is watched.** Every eighth turn of hers (`0x4e0270`, after
 her step and before her state), the nine cells round hers are gone
@@ -1643,6 +1671,7 @@ for each model of building:
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `0x12` | 2 | The fewest workers that get any work | 1 | 1 | 1 | 1 | 1 |
 | `0x14` | 2 | The most workers | 6, 8, 10 | 12 | 20 | 16 | 16 |
+| `0x16` | 2 | Fewer workers than this, and one standing idle near may join | 4, 6, 8 | 9 | 14 | 12 | 12 |
 | `0x18` | 2 | The wood to have before it is begun | 100 | 100 | 100 | 100 | 100 |
 | `0x1a` | 2 | The wood it takes in all | 300 | 500 | 800 | 800 | 500, 800 |
 | `0x1f` | 1 | How many level the ground at once | 6, 8, 10 | 8 | 16 | 11 | 8 |
@@ -2495,6 +2524,8 @@ None of this has been read closely; the addresses are where to start.
   of kinds 11, 24 and 25 and the vehicles that it looks at. The order
   given is kept as a walk, without its flags `0x20`; a person who stops
   to look up turns to the first player, as the player at this machine.
+* A computer player's people going into a building of their own
+  accord (`0x43b180`, see "Followers").
 * The building's own turn (`0x403280`) but for a hut calling braves in
   and making them, and how it is set up (`0x402ec0`). Of a hut: growing
   bigger at 2400 of `0xa0`, its smoke (`0x40c4e0`), a few checks before

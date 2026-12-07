@@ -94,7 +94,7 @@ pub fn update(world: &mut World, id: ThingId) {
     if let Some(state) = next {
         enter(world, &mut thing, state);
     }
-    followers::look_for_work(&mut thing);
+    followers::look_for_work(world, &mut thing);
     if let Some(motion) = thing.motion.as_mut() {
         motion.shaken = false;
         motion.thrown = false;

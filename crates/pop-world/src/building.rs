@@ -62,6 +62,9 @@ impl BuildingKind {
 pub struct Plan {
     /// How many can work on it at once.
     pub most_workers: u8,
+    /// While it has fewer workers than this, one standing idle nearby
+    /// may join it of its own accord (`0x16` of its row).
+    pub joined_below: u8,
     /// The wood that has to be there before it is begun, a hundred to
     /// the log.
     pub wood_to_begin: i16,
@@ -77,18 +80,19 @@ pub struct Plan {
 impl BuildingKind {
     /// What building one takes. (The vault and the prison are not built.)
     pub fn plan(self) -> Plan {
-        let (most_workers, levellers, spread) = match self {
-            Self::SmallHut => (6, 6, 256),
-            Self::MediumHut => (8, 8, 256),
-            Self::LargeHut => (10, 10, 256),
-            Self::GuardTower => (12, 8, 32),
-            Self::Temple => (20, 16, 512),
-            Self::SpyTrainer | Self::WarriorTrainer | Self::FirewarriorTrainer => (16, 11, 512),
-            Self::BoatHut | Self::BalloonHut => (16, 8, 256),
-            Self::VaultOfKnowledge | Self::Prison => (0, 0, 0),
+        let (most_workers, joined_below, levellers, spread) = match self {
+            Self::SmallHut => (6, 4, 6, 256),
+            Self::MediumHut => (8, 6, 8, 256),
+            Self::LargeHut => (10, 8, 10, 256),
+            Self::GuardTower => (12, 9, 8, 32),
+            Self::Temple => (20, 14, 16, 512),
+            Self::SpyTrainer | Self::WarriorTrainer | Self::FirewarriorTrainer => (16, 12, 11, 512),
+            Self::BoatHut | Self::BalloonHut => (16, 12, 8, 256),
+            Self::VaultOfKnowledge | Self::Prison => (0, 0, 0, 0),
         };
         Plan {
             most_workers,
+            joined_below,
             wood_to_begin: 100,
             levellers,
             spread,
