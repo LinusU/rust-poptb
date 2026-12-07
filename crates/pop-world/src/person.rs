@@ -224,6 +224,9 @@ pub enum Order {
     /// Go into a building. A hut gives its own braves this order to call
     /// them in.
     Enter(ThingId),
+    /// Fetch wood from near a place. A hut that is to grow gives one of
+    /// those inside it this order, before going back in.
+    Fetch(WorldPos),
 }
 
 impl Order {
@@ -232,13 +235,14 @@ impl Order {
     pub fn about(self) -> Option<ThingId> {
         match self {
             Self::Build(thing) | Self::Enter(thing) => Some(thing),
-            Self::Walk(_) | Self::MakeSite(_) => None,
+            Self::Walk(_) | Self::MakeSite(_) | Self::Fetch(_) => None,
         }
     }
 
-    /// Whether those told to do it walk there in groups.
+    /// Whether those told to do it walk there in groups (flag `0x10` of
+    /// the kind's row).
     pub fn walks_in_groups(self) -> bool {
-        matches!(self, Self::Walk(_))
+        matches!(self, Self::Walk(_) | Self::Fetch(_))
     }
 }
 

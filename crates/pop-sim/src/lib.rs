@@ -15,6 +15,7 @@
 pub mod build;
 pub mod census;
 pub mod effects;
+pub mod fetch;
 pub mod fire;
 pub mod followers;
 pub mod groups;

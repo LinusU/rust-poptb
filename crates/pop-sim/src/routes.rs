@@ -580,6 +580,34 @@ fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Opt
     }
 }
 
+/// Has a route made for a person from where it is to a place, if there
+/// is a way, as though it were to go there, but does not send it
+/// (`0x4ea6b0`, `0x4ea970`). From a building's cell the way is looked
+/// for from its yard, and to one it may not go into, to its yard; from
+/// and to the shore, the land beside it. With no way found it is not
+/// marked as having none.
+pub(crate) fn try_way(world: &mut World, thing: &mut Thing, to: WorldPos) {
+    let (cx, cz) = thing.pos.cell();
+    let (gx, gz) = to.cell();
+    let pass = people::pass(world, thing);
+    let yard_of = |built: Option<pop_world::Built>| {
+        built.and_then(|built| build::building_yard(world, built.building))
+    };
+    let from = yard_of(world.land.built(cx as i32, cz as i32)).unwrap_or(thing.pos);
+    let barred = world
+        .land
+        .built(gx as i32, gz as i32)
+        .filter(|&built| !pass.lets_in(built));
+    let to = yard_of(barred).unwrap_or(to);
+    let from = inland(&world.land, from).unwrap_or(from);
+    let to = inland(&world.land, to).unwrap_or(to);
+    if make(world, thing, Quarter::of(from), Quarter::of(to)).is_none()
+        && let Some(motion) = thing.motion.as_mut()
+    {
+        motion.no_way = false;
+    }
+}
+
 /// Has a person give up the route it is walking.
 pub(crate) fn give_up(routes: &mut Routes, thing: &mut Thing) {
     if let Some(motion) = thing.motion.as_mut()

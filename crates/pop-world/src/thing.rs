@@ -126,6 +126,8 @@ const SCENERY_FLAGS: [u32; 26] = [
 pub mod scenery {
     /// It is a tree or a bush, which wild men go to.
     pub const TREE_OR_BUSH: u32 = 0x1;
+    /// It is wood lying about.
+    pub const LYING_WOOD: u32 = 0x4;
     /// It is a tree, which grows.
     pub const GROWS: u32 = 0x10;
     /// It is in the way of a building, and builders clear it.

@@ -48,7 +48,7 @@ const BY_CORNER: i32 = 0x80;
 /// Turns a leveller rests between corners.
 const A_REST: i16 = 8;
 /// Turns a leveller takes to get ready to dig.
-const A_BREATH: i16 = 3;
+pub(crate) const A_BREATH: i16 = 3;
 /// Turns a brave takes over a dig: as long as it is shown digging.
 const A_DIG: i16 = 4;
 /// One who rests looks another way on every so many of its turns.
@@ -1765,7 +1765,7 @@ mod fetch {
 /// How long one looks for wood that is going to be there, in turns.
 const A_LONG_WALK: i16 = 0x400;
 /// How long a brave takes to get wood off a tree.
-const A_FELLING: i16 = 20;
+pub(crate) const A_FELLING: i16 = 20;
 /// With wood, one this near the yard goes round to the front.
 const BY_THE_YARD: i32 = 0xf8;
 /// One at a loss further than this from the yard turns to it.

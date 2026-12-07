@@ -16,7 +16,7 @@ use pop_world::{
 
 use crate::motion::{self, cosine, sine};
 use crate::people::{cell_middle, face, go_to, settle};
-use crate::{build, groups, huts, rings, site, wood};
+use crate::{build, fetch, groups, huts, rings, site, wood};
 
 /// Within this of where it means to rest, on both axes, one who stands
 /// alone stays where it is.
@@ -402,7 +402,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             // Under orders it finds its way.
             thing.motion.as_mut()?.finds_way = true;
             match order {
-                Order::Walk(to) => go_to(world, thing, to),
+                Order::Walk(to) | Order::Fetch(to) => go_to(world, thing, to),
                 Order::Build(shape) | Order::Enter(shape) => {
                     thing.person.as_mut()?.target = Some(shape)
                 }
@@ -537,6 +537,12 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         Order::MakeSite(at) => (Some(at), site::make(world, thing, at)),
         // Where a builder rests afterwards is settled as it builds.
         Order::Build(shape) => (None, build::work(world, thing, shape)),
+        // Done, it rests where it stands, or by the building it stands
+        // in.
+        Order::Fetch(at) => {
+            let done = fetch::turn(world, thing, at);
+            (done.then(|| huts::rest_after(world, thing)), done)
+        }
         // Done, it rests where it stands, or by the building it is in.
         Order::Enter(building) => {
             let done = huts::go_in(world, thing, building);

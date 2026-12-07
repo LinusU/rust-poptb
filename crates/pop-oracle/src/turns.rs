@@ -117,6 +117,7 @@ impl Raw<'_> {
                 18 => Some(Order::MakeSite(place)),
                 6 => Some(Order::Build(thing)),
                 8 => Some(Order::Enter(thing)),
+                7 => Some(Order::Fetch(place)),
                 _ => None,
             }
         };
