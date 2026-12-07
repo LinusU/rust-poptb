@@ -120,12 +120,27 @@ impl Raw<'_> {
                 _ => None,
             }
         };
-        for (index, slot) in person.orders.iter_mut().enumerate() {
-            *slot = decode(self.u16_at(0x8b + 2 * index));
+        let cancelled = |slot: u16| {
+            Some(slot as usize)
+                .filter(|&slot| slot != 0)
+                .and_then(&order)
+                .is_some_and(|record| record[1] & 1 != 0)
+        };
+        for index in 0..pop_world::person::ORDERS {
+            let slot = self.u16_at(0x8b + 2 * index);
+            person.orders[index] = decode(slot);
+            if cancelled(slot) {
+                person.cancelled |= 1 << index;
+            }
         }
         let overriding = self.u16_at(0x9b);
         if overriding != 0 {
-            person.orders[person.at as usize % pop_world::person::ORDERS] = decode(overriding);
+            let at = person.at as usize % pop_world::person::ORDERS;
+            person.orders[at] = decode(overriding);
+            person.cancelled &= !(1 << at);
+            if cancelled(overriding) {
+                person.cancelled |= 1 << at;
+            }
         }
         Some(thing)
     }
@@ -189,6 +204,7 @@ impl Raw<'_> {
             goal: WorldPos::new(self.u16_at(0x4f), self.u16_at(0x51)),
             orders: [None; pop_world::person::ORDERS],
             at: self.0[0xa6],
+            cancelled: 0,
             new_order: has(flag::NEW_ORDER),
             rest: WorldPos::new(self.u16_at(0x68), self.u16_at(0x6a)),
             spot_cell: (self.0[0x80] >> 1, self.0[0x81] >> 1),
@@ -884,6 +900,7 @@ pub fn turns(
             .collect();
         pop_sim::census::count(&mut world);
         pop_sim::routes::begin_turn(&mut world.routes);
+        pop_sim::followers::cancel_orders(&mut world);
         pop_sim::groups::turns(&mut world);
         pop_sim::wood::turn(&mut world);
         if let Some(&(_, seed)) = was.turns_taken.first() {

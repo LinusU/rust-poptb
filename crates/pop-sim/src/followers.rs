@@ -329,6 +329,34 @@ pub fn draw_a_look(world: &mut World, shaman: &Thing) {
     }
 }
 
+/// Cancels every order about a thing that is gone (`0x436db0`), early in
+/// each turn: building a shape, say, that has been given up.
+pub fn cancel_orders(world: &mut World) {
+    let gone: Vec<(ThingId, ThingId)> = world
+        .things
+        .iter()
+        .filter_map(|thing| Some((thing.id, thing.person?)))
+        .flat_map(|(id, person)| {
+            person
+                .orders
+                .into_iter()
+                .flatten()
+                .map(move |order| (id, order))
+        })
+        .filter_map(|(id, order)| Some((id, order.about()?)))
+        .filter(|&(_, about)| world.things.get(about).is_none())
+        .collect();
+    for (id, about) in gone {
+        if let Some(person) = world
+            .things
+            .get_mut(id)
+            .and_then(|thing| thing.person.as_mut())
+        {
+            person.cancel_about(about);
+        }
+    }
+}
+
 /// What going into a state sets up, for the states of followers.
 pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {
@@ -338,6 +366,23 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
         State::UNDER_ORDERS => {
             let order = thing.person?.order()?;
             let speed = world.rules.roll_speed(kind, &mut world.random);
+            // A cancelled order is not begun: it forgets what it knew of
+            // going round things, its work and its task, and is let go on
+            // its next turn (`0x432df0`).
+            if thing.person?.order_cancelled() {
+                let motion = thing.motion.as_mut()?;
+                motion.speed = speed;
+                motion.slows_to_stop = true;
+                settle(motion);
+                let person = thing.person.as_mut()?;
+                person.settling = 0;
+                person.stage = 0;
+                person.entered = true;
+                person.activity = 0;
+                person.fresh = true;
+                person.work = None;
+                return None;
+            }
             let motion = thing.motion.as_mut()?;
             motion.speed = speed;
             motion.slows_to_stop = true;
@@ -473,6 +518,11 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         return Some(State::TO_REST);
     };
     let (place, done) = match order {
+        // A cancelled one is done with. A builder rests where it was to
+        // anyway (flag `0x100` of the kind); one sent into a building
+        // rests where it stands, or by the building it stands in.
+        Order::Build(_) if thing.person?.order_cancelled() => (None, true),
+        _ if thing.person?.order_cancelled() => (Some(huts::rest_after(world, thing)), true),
         // Whether it is there yet is only looked at every fourth turn.
         Order::Walk(to) => {
             let (dx, dz) = thing.pos.delta_to(to);

@@ -89,6 +89,9 @@ pub struct Person {
     /// out one after another from the place it is at (`0xa6`).
     pub orders: [Option<Order>; ORDERS],
     pub at: u8,
+    /// Which places of the queue hold an order that is cancelled (bit 1
+    /// of the order's flags), one bit a place: what it was about is gone.
+    pub cancelled: u8,
     /// The order is new: on its next turn the person drops what it is
     /// doing for it.
     pub new_order: bool,
@@ -150,6 +153,27 @@ impl Person {
         self.orders = [None; ORDERS];
         self.orders[0] = Some(order);
         self.at = 0;
+        self.cancelled = 0;
+    }
+
+    /// Puts an order at a place of its queue.
+    pub fn queue(&mut self, at: usize, order: Order) {
+        self.orders[at % ORDERS] = Some(order);
+        self.cancelled &= !(1 << (at % ORDERS));
+    }
+
+    /// Whether the order it is carrying out is cancelled.
+    pub fn order_cancelled(&self) -> bool {
+        self.cancelled & 1 << (self.at as usize % ORDERS) != 0
+    }
+
+    /// Cancels the orders in its queue that are about a thing.
+    pub fn cancel_about(&mut self, thing: ThingId) {
+        for (at, order) in self.orders.iter().enumerate() {
+            if order.is_some_and(|order| order.about() == Some(thing)) {
+                self.cancelled |= 1 << at;
+            }
+        }
     }
 
     /// Lets the order it has carried out go, and goes on to the next in
@@ -159,10 +183,16 @@ impl Person {
     pub fn next_order(&mut self) -> bool {
         let at = self.at as usize % ORDERS;
         self.orders[at] = None;
-        match (1..=ORDERS)
-            .map(|step| (at + step) % ORDERS)
-            .find(|&at| self.orders[at].is_some())
-        {
+        self.cancelled &= !(1 << at);
+        // A cancelled one on the way is let go too.
+        let next = (1..=ORDERS).map(|step| (at + step) % ORDERS).find(|&at| {
+            if self.cancelled & 1 << at != 0 {
+                self.orders[at] = None;
+                self.cancelled &= !(1 << at);
+            }
+            self.orders[at].is_some()
+        });
+        match next {
             Some(next) => {
                 self.at = next as u8;
                 true
@@ -191,6 +221,15 @@ pub enum Order {
 }
 
 impl Order {
+    /// The thing it is about, for the kinds that are cancelled when that
+    /// thing is gone (flags `0x246` of the kind's row at `0x5a7dc4`).
+    pub fn about(self) -> Option<ThingId> {
+        match self {
+            Self::Build(thing) | Self::Enter(thing) => Some(thing),
+            Self::Walk(_) | Self::MakeSite(_) => None,
+        }
+    }
+
     /// Whether those told to do it walk there in groups.
     pub fn walks_in_groups(self) -> bool {
         matches!(self, Self::Walk(_))

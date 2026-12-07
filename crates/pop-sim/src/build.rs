@@ -604,7 +604,7 @@ fn tell(world: &mut World, tribe: Tribe, shape: ThingId) {
             }
         } else if let Some(person) = thing.person.as_mut() {
             // Else it is told to build this one after those before.
-            person.orders[laid_out as usize] = Some(Order::Build(shape));
+            person.queue(laid_out as usize, Order::Build(shape));
         }
     }
     world.tribes[tribe.index()].laid_out += 1;
