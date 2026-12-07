@@ -227,9 +227,9 @@ in `target/oracle/`; 420 turns take about 45 seconds to record.
 
 ### Where it stands
 
-Eight scenarios on map 84 (`walk`, `walk-again`, `walk-together`,
+Nine scenarios on map 84 (`walk`, `walk-again`, `walk-together`,
 `walk-far`, `round-stone`, `build-hut`, `build-send-off`,
-`build-on-plant`) come out the same as the
+`build-on-plant`, `build-joined`) come out the same as the
 original on every turn (and so does `build-hut` run on to 2000 turns,
 which the original stops taking turns in after turn 1443), both in
 `turns` (every thing that takes a turn, the land, the routes, the
@@ -237,8 +237,9 @@ searches for wood, the tribes and their mana, the seed) and in `play` (every thi
 routes). Between them they cover walking alone and in a group, finding
 the way, wild men, the shaman raising her site, and six braves building
 a small hut until it is finished, a brave in the way being sent off
-the ground, a plant in the way pulled up and burning, and the hut
-calling braves in and making more. Nothing else of the game
+the ground, a plant in the way pulled up and burning, idle braves
+joining a building site by themselves, and the hut calling braves in
+and making more. Nothing else of the game
 is simulated yet.
 
 ### Order of work
@@ -359,6 +360,11 @@ Each step is checked against the oracle.
      goes to one standing there and sends everyone of the tribe in that
      cell to the first free cell ahead of it; and those standing about
      near a building as it is laid out stopping to look up (state 35).
+   * braves standing idle for 256 turns joining a building site of
+     their tribe's within 16 cells by themselves (`0x4d9bd0`, "Looking
+     for something to do" under "Followers" in the doc). A computer
+     player's people going into its buildings the same way is not
+     ported.
 
    `build-hut` run on for 2000 turns (`target/oracle/build-hut-long.jsonl`,
    see `scenarios/README.md`) comes out the same in `turns` on all its
@@ -366,17 +372,16 @@ Each step is checked against the oracle.
    takes no more turns, but for the hut's smoke, which is not
    simulated.
 
+   `build-on-tree`, `build-refused`, `build-steep`, `build-far`,
+   `build-send-off`, `build-on-plant` and `build-joined` come out the
+   same on every turn.
+
    Left, in the order to take it (the list with addresses is "What is
    not ported" under "Building" in the doc):
-   1. An idle brave joining a building site by itself (`0x4d9bd0`:
-      braves left standing on a site for 256 turns, because no worker
-      was free to send them off, join it). `build-on-tree`,
-      `build-refused`, `build-steep`, `build-far`, `build-send-off` and
-      `build-on-plant` come out the same on every turn.
-   2. Several buildings laid out one after another (the queue of eight
+   1. Several buildings laid out one after another (the queue of eight
       orders), a shape given up, a tree cut down to nothing and growing
       again, wood piles.
-   3. The other buildings. Their numbers are in the tables already
+   2. The other buildings. Their numbers are in the tables already
       (`BuildingKind::plan`, `Rules::wood_for`); each wants a run of the
       scenario with its model to see what differs (the boat hut stands
       in water, the tower has people on it).
