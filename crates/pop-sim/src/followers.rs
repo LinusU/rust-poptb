@@ -522,12 +522,13 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         person.spot_sharers = 0;
         return Some(State::TO_REST);
     };
+    let cancelled = thing.person?.order_cancelled();
     let (place, done) = match order {
         // A cancelled one is done with. A builder rests where it was to
         // anyway (flag `0x100` of the kind); one sent into a building
         // rests where it stands, or by the building it stands in.
-        Order::Build(_) if thing.person?.order_cancelled() => (None, true),
-        _ if thing.person?.order_cancelled() => (Some(huts::rest_after(world, thing)), true),
+        Order::Build(_) if cancelled => (None, true),
+        _ if cancelled => (Some(huts::rest_after(world, thing)), true),
         // Whether it is there yet is only looked at every fourth turn.
         Order::Walk(to) => {
             let (dx, dz) = thing.pos.delta_to(to);
@@ -549,7 +550,8 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
             (done.then(|| huts::rest_after(world, thing)), done)
         }
     };
-    if thing.person?.groups {
+    // One whose order was cancelled does not look for company first.
+    if thing.person?.groups && !cancelled {
         groups::seek(world, thing);
     }
     if !done {
