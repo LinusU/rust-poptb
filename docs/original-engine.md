@@ -1475,13 +1475,17 @@ for each model of building:
 | `0x12` | 2 | The fewest workers that get any work | 1 | 1 | 1 | 1 | 1 |
 | `0x14` | 2 | The most workers | 6, 8, 10 | 12 | 20 | 16 | 16 |
 | `0x18` | 2 | The wood to have before it is begun | 100 | 100 | 100 | 100 | 100 |
-| `0x1a` | 2 | The wood it takes in all | 300 | 900 | 900 | 1100, 800, 1100 | 1100 |
+| `0x1a` | 2 | The wood it takes in all | 300 | 500 | 800 | 800 | 500, 800 |
 | `0x1f` | 1 | How many level the ground at once | 6, 8, 10 | 8 | 16 | 11 | 8 |
 | `0x22` | 2 | How far from the front the workers spread out | 256 | 32 | 512 | 512 | 256 |
 | `0x42` | 2 | How much a corner is dug at a go | 40, 24, 24 | 24 | 24 | 24 | 24 |
 
 (The trainers are the spy's, the warrior's and the firewarrior's, in the
-order of their models.)
+order of their models.) The wood a building takes in all is not what the
+executable has in the table: starting up, the game puts the numbers of
+its balance file, `constant.dat`, in their place (`P3CONST_WOOD_HUT_1`
+and so on), and those are the ones given here. The same goes for the
+wood of trees and what a person carries, below.
 
 ### The order to build
 
