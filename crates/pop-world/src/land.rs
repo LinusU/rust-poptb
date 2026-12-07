@@ -25,6 +25,8 @@ pub struct Land {
     /// Per cell, the tribe whose reincarnation site it is about (flag
     /// `0x10000`, and the tribe plus one in the low four bits of `0x0b`).
     sites: Vec<Option<Tribe>>,
+    /// Per cell, whether it is the yard of a shape (flag `0x4000`).
+    yards: Vec<bool>,
     /// The quarters of cells that the search for the gentler way takes
     /// for too steep although they are not. See [`Land::footing`].
     mistaken: Vec<bool>,
@@ -168,6 +170,7 @@ impl Land {
             built: vec![None; MAP_SIZE * MAP_SIZE],
             taken: vec![0; MAP_SIZE * MAP_SIZE],
             sites: vec![None; MAP_SIZE * MAP_SIZE],
+            yards: vec![false; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
             revision: 1,
         };
@@ -192,6 +195,7 @@ impl Land {
             built: vec![None; MAP_SIZE * MAP_SIZE],
             taken: vec![0; MAP_SIZE * MAP_SIZE],
             sites: vec![None; MAP_SIZE * MAP_SIZE],
+            yards: vec![false; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
             revision: 1,
         }
@@ -266,6 +270,19 @@ impl Land {
     pub fn free_all(&mut self) {
         self.taken.fill(0);
         self.built.fill(None);
+        self.yards.fill(false);
+    }
+
+    /// Marks a cell as the yard of a shape, or as no longer one. A shape
+    /// marks its yard when it is made, and frees it when it goes, whether
+    /// or not another shape has its yard there too.
+    pub fn mark_yard(&mut self, cx: i32, cz: i32, yard: bool) {
+        self.yards[index(cx, cz)] = yard;
+    }
+
+    /// Whether a cell is the yard of a shape.
+    pub fn is_yard(&self, cx: i32, cz: i32) -> bool {
+        self.yards[index(cx, cz)]
     }
 
     /// Has the ground of a cell judged afresh, which puts right what was

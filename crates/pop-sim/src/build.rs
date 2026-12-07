@@ -141,6 +141,15 @@ pub(crate) fn building_front_and_yard(world: &World, id: ThingId) -> Option<(Wor
         .front_and_yard(kind, tribe, thing.look, thing.building?.corner, thing.angle)
 }
 
+/// Marks the cell of a shape's yard as one, or frees it: nobody is sent
+/// to stand about there while it is (cell flag `0x4000`).
+fn mark_yard(world: &mut World, site: &Shape, marked: bool) {
+    if let Some(yard) = yard(world, site) {
+        let (cx, cz) = yard.cell();
+        world.land.mark_yard(cx as i32, cz as i32, marked);
+    }
+}
+
 /// Where the wood for a building is laid down.
 pub(crate) fn building_yard(world: &World, id: ThingId) -> Option<WorldPos> {
     building_front_and_yard(world, id).map(|(_, yard)| yard)
@@ -209,6 +218,7 @@ pub fn take_cells(world: &mut World) {
             world.land.take(cx, cz, Some(id));
             world.land.set_built(cx, cz, built);
         }
+        mark_yard(world, &shape, true);
     }
     // A building whose shape is gone has its cells by its own record.
     let buildings: Vec<(ThingId, Option<Tribe>, Building)> = world
@@ -558,6 +568,7 @@ pub fn lay_out(world: &mut World, tribe: Tribe, kind: BuildingKind, facing: u8, 
         for (cx, cz, _) in cells(world, &site, cell::COVERED) {
             world.land.take(cx, cz, Some(shape));
         }
+        mark_yard(world, &site, true);
         let height = level(world, &site);
         if let Some(thing) = world.things.get_mut(shape) {
             thing.height = height;
@@ -1274,10 +1285,12 @@ fn building_shape_turn(world: &mut World, thing: &Thing, mut site: Shape) {
             {
                 record.shape = None;
             }
-            // A shape that goes drops the search for wood at its yard.
+            // A shape that goes drops the search for wood at its yard,
+            // and the yard is free (`0x4ba410`).
             if let Some(yard) = yard(world, &site) {
                 wood::end_search_for(world, Quarter::of(yard));
             }
+            mark_yard(world, &site, false);
             world.things.remove(thing.id);
             return;
         }
@@ -2300,13 +2313,15 @@ fn in_the_way_of(thing: &Thing, tribe: Option<Tribe>) -> bool {
 }
 
 /// Whether people may be sent to a cell (`0x4d55a0`): it is not taken by
-/// a building or a shape, nothing fills it, it is land all over, and
-/// nobody stands there under an order of kind 24 (not ported).
+/// a building or a shape, nor the yard of a shape, nothing fills it, it is
+/// land all over, and nobody stands there under an order of kind 24 (not
+/// ported).
 ///
-/// (The original also passes over cells with flags 4 and `0x4000`, and
-/// cells with a vehicle of some models; none of these is kept.)
+/// (The original also passes over cells with flag 4, and cells with a
+/// vehicle of some models; neither is kept.)
 fn free_to_send_to(world: &World, (cx, cz): (i32, i32)) -> bool {
     world.land.taken_by(cx, cz).is_none()
+        && !world.land.is_yard(cx, cz)
         && world.land.built(cx, cz).is_none()
         && world.land.is_all_land(cx, cz)
         && !world.filled(cx, cz)

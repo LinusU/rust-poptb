@@ -97,11 +97,12 @@ fn own_spot(thing: &Thing) -> Option<WorldPos> {
     ))
 }
 
-/// Whether a cell is one to stand about in: all land, with no scenery
-/// or building on it. (The original also keeps off cells with a boat or
-/// with someone at a certain task.)
+/// Whether a cell is one to stand about in: all land, not the yard of a
+/// shape, with no scenery or building on it. (The original also keeps off
+/// cells with a boat or with someone at a certain task.)
 fn cell_to_stand_in(world: &World, cell: (u8, u8)) -> bool {
     world.land.is_all_land(cell.0 as i32, cell.1 as i32)
+        && !world.land.is_yard(cell.0 as i32, cell.1 as i32)
         && !world
             .things
             .in_cell(cell.0 as usize, cell.1 as usize)
