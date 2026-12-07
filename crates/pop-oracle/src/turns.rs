@@ -278,6 +278,7 @@ impl Raw<'_> {
             shot,
             stone,
             group,
+            shape: None,
         })
     }
 }

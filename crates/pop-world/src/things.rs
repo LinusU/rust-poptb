@@ -150,7 +150,7 @@ impl Things {
     ) -> Option<&mut Thing> {
         let kind = class.type_number();
         let low = match class {
-            ThingClass::Building(_) => true,
+            ThingClass::Building(_) | ThingClass::Shape => true,
             ThingClass::Scenery(SceneryKind::WoodPile) => true,
             ThingClass::Scenery(SceneryKind::Tree(_)) => {
                 self.trees = self.trees.wrapping_add(1);
@@ -197,6 +197,7 @@ impl Things {
             shot: None,
             stone: None,
             group: None,
+            shape: None,
         });
         self.slots[slot as usize].as_mut()
     }

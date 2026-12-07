@@ -63,6 +63,34 @@ pub enum BuildingKind {
     Prison,
 }
 
+impl BuildingKind {
+    /// The original's number for the model of building, for those a
+    /// tribe can build.
+    pub fn from_number(model: u8) -> Option<Self> {
+        match ThingClass::from_numbers(2, model)? {
+            ThingClass::Building(kind) => Some(kind),
+            _ => None,
+        }
+    }
+
+    pub fn number(self) -> u8 {
+        match self {
+            Self::SmallHut => 1,
+            Self::MediumHut => 2,
+            Self::LargeHut => 3,
+            Self::GuardTower => 4,
+            Self::Temple => 5,
+            Self::SpyTrainer => 6,
+            Self::WarriorTrainer => 7,
+            Self::FirewarriorTrainer => 8,
+            Self::BoatHut => 13,
+            Self::BalloonHut => 15,
+            Self::VaultOfKnowledge => 18,
+            Self::Prison => 19,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SceneryKind {
     /// Tree species 0..6.
@@ -96,6 +124,8 @@ pub enum ThingClass {
     Scenery(SceneryKind),
     Vehicle(VehicleKind),
     Creature(u8),
+    /// A building that is being built, laid out on the ground.
+    Shape,
     /// General/effect/spell/shot things: `(raw kind, model)`.
     Marker(u8, u8),
 }
@@ -150,6 +180,7 @@ impl ThingClass {
                 m => SceneryKind::Other(m),
             }),
             6 | 7 | 8 | 10 | 11 => Self::Marker(kind, model),
+            9 if model == 1 => Self::Shape,
             _ => return None,
         })
     }
@@ -168,6 +199,7 @@ impl ThingClass {
             Self::Creature(_) => 3,
             Self::Vehicle(_) => 4,
             Self::Scenery(_) => 5,
+            Self::Shape => 9,
             Self::Marker(kind, _) => kind,
         }
     }
@@ -430,6 +462,34 @@ pub struct Stone {
     pub shaken: bool,
 }
 
+/// How many can work on one building.
+pub const MOST_WORKERS: usize = 20;
+
+/// A building that is being built: where it is to stand, who works on
+/// it, and how far they have come.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Shape {
+    pub kind: BuildingKind,
+    /// Which of the four ways it faces.
+    pub facing: u8,
+    /// Its footprint, by its index in the game's file.
+    pub footprint: u8,
+    /// The first cell of its footprint, in half cells.
+    pub origin: (u8, u8),
+    /// Those who work on it, each in the place it took.
+    pub workers: [Option<ThingId>; MOST_WORKERS],
+    pub worker_count: u8,
+    /// One of them has gone from one task to another since the work was
+    /// last shared out.
+    pub stirred: bool,
+    /// The wood brought for it, a hundred to the log.
+    pub wood: i16,
+    /// The building, once it has been begun.
+    pub building: Option<ThingId>,
+    /// How many times it has been found with nobody working on it.
+    pub deserted: u8,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Thing {
     pub id: ThingId,
@@ -462,6 +522,8 @@ pub struct Thing {
     pub stone: Option<Stone>,
     /// Who walks in it, for groups.
     pub group: Option<Group>,
+    /// What is being built, for shapes.
+    pub shape: Option<Shape>,
 }
 
 impl Thing {
@@ -491,6 +553,7 @@ impl Thing {
             shot: None,
             stone: None,
             group: None,
+            shape: None,
         })
     }
 }
