@@ -1,0 +1,212 @@
+//! Mana: what a tribe's people bring it every fourth turn, and how it is
+//! shared out among the tribe's spells, each of which stores its share
+//! towards its next charge. See "Mana" under "Tribes" in
+//! `docs/original-engine.md`.
+
+use pop_world::rules::SPELLS;
+use pop_world::{PersonKind, Rules, ThingClass, Tribe, TribeState, World};
+
+/// The players a tribe can have (`0xc1f`).
+const COMPUTER: u8 = 1;
+const HUMAN: u8 = 2;
+
+/// The mana is counted on the turns that are a multiple of this
+/// (`0x5aa44c`, less one), as the tribes are counted at the end of the
+/// turn before.
+const EVERY: u64 = 4;
+
+/// How long mana owed is spread over: a part for each of so many turns,
+/// but no more than so much a turn while the debt is small, and never
+/// fewer than one.
+const OWED_OVER: i32 = 24;
+const OWED_MOST: i32 = 1500;
+const OWED_OVER_WHEN_BIG: i32 = 240;
+const BIG: i32 = 241;
+
+/// As the level begins, once the tribes are counted, their people bring
+/// their mana.
+pub fn start(world: &mut World) {
+    bring(world);
+}
+
+/// At the end of a turn, after the tribes are counted: the people bring
+/// their mana if it is time, and every tribe in the game shares out what
+/// it has come by (`0x41a550`).
+pub fn end_turn(world: &mut World) {
+    if (world.tick + 1).is_multiple_of(EVERY) {
+        bring(world);
+    }
+    for tribe in Tribe::ALL {
+        let rules = &world.rules;
+        let state = &mut world.tribes[tribe.index()];
+        if state.in_play {
+            share(state, rules);
+        }
+    }
+}
+
+/// What every tribe's people bring (`0x4ecac0`, `0x41af80`), taken at
+/// what it is taken at for the tribe's player.
+fn bring(world: &mut World) {
+    let mut brought = [0i32; 4];
+    for thing in world.things() {
+        let (ThingClass::Person(kind), Some(tribe)) = (thing.class, thing.tribe) else {
+            continue;
+        };
+        if thing.dormant {
+            continue;
+        }
+        // One inside a building (bit `0x80` of `0x0e`) or with something
+        // to do (`0xa7`, the kind of order it is carrying out) is busy. (A
+        // preacher's preaching, which makes him idle again, is not ported:
+        // `0x4df0e0`.)
+        let busy = thing
+            .person
+            .is_some_and(|person| person.inside || person.order.is_some())
+            as usize;
+        brought[tribe.index()] += match kind {
+            PersonKind::Brave => world.rules.brave_mana[busy],
+            PersonKind::Warrior
+            | PersonKind::Preacher
+            | PersonKind::Spy
+            | PersonKind::Firewarrior => world.rules.special_mana[busy],
+            PersonKind::Shaman => world.rules.shaman_mana,
+            PersonKind::Wild | PersonKind::AngelOfDeath => 0,
+        };
+    }
+    for (state, brought) in world.tribes.iter_mut().zip(brought) {
+        let taken_at = world.rules.mana_taken_at[if state.player == HUMAN { 0 } else { 1 }];
+        let mana = brought * taken_at / 0x100;
+        state.mana_in += mana;
+        state.mana_brought = mana;
+    }
+}
+
+/// Whether a spell is one the tribe has, by its sort and the tribe's
+/// spells.
+fn has(state: &TribeState, sort: u8, model: usize) -> bool {
+    sort != 0 && state.spells & 1 << model != 0
+}
+
+/// Shares out the mana a tribe has come by (`0x41a590`): first what it is
+/// owed, a part a turn, then all of it among its spells that charge and
+/// are not full, alike, each buying charges as it has enough. A spell that
+/// fills up gives back what it has left, and that is shared again. What
+/// cannot be shared out alike is lost. Mana taken away is taken from the
+/// spells that have some, alike. A computer player's tribe keeps all its
+/// mana together instead.
+fn share(state: &mut TribeState, rules: &Rules) {
+    let spells = &rules.spells;
+    if state.owed_wait != 0 {
+        state.owed_wait -= 1;
+    } else if state.mana_owed != 0 {
+        let owed = state.mana_owed;
+        if state.owed_a_turn == 0 {
+            state.owed_a_turn = if owed / OWED_MOST >= OWED_OVER {
+                OWED_MOST as i16
+            } else {
+                ((owed / OWED_OVER) as i16).max(1)
+            };
+            if owed / OWED_MOST >= BIG {
+                state.owed_a_turn = (owed / OWED_OVER_WHEN_BIG) as i16;
+            }
+        }
+        let part = (state.owed_a_turn as i32).min(owed);
+        state.mana_in += part;
+        state.mana_owed = owed - part;
+        if state.mana_owed == 0 {
+            state.owed_a_turn = 0;
+        }
+    }
+    if state.mana_in == 0 {
+        return;
+    }
+    // (The training buildings come first, taking what they still want and
+    // giving back what one being emptied has; and a tribe the computer
+    // does not play is told how its spells are coming on. Neither is
+    // ported.)
+    if state.player == COMPUTER {
+        state.mana_pool = (state.mana_pool + state.mana_in).clamp(0, rules.most_mana);
+        state.mana_in = 0;
+        return;
+    }
+    let charges = |state: &TribeState, model: usize| (state.charges[model] & 0xf) as u32;
+    let charging = |state: &TribeState, model: usize| state.not_charging & 1 << (model - 1) == 0;
+    if state.mana_in >= 1 {
+        loop {
+            let mut again = false;
+            let wanting = (1..SPELLS)
+                .filter(|&model| {
+                    let spell = spells[model];
+                    spell.sort == 1
+                        && has(state, spell.sort, model)
+                        && charges(state, model) < spell.most as u32
+                        && charging(state, model)
+                })
+                .count() as i32;
+            if wanting == 0 {
+                state.mana_in = 0;
+            } else if wanting < state.mana_in {
+                let part = state.mana_in / wanting;
+                for (model, spell) in spells.iter().enumerate().skip(1) {
+                    if spell.sort != 1 || !has(state, spell.sort, model) || !charging(state, model)
+                    {
+                        continue;
+                    }
+                    let most = spell.most as u32;
+                    if charges(state, model) < most {
+                        state.spell_mana[model] += part;
+                        state.mana_in -= part;
+                    }
+                    let mut bought = false;
+                    while charges(state, model) < most && state.spell_mana[model] >= spell.cost {
+                        let more = (charges(state, model) + 1).min(0xf) as u8;
+                        state.charges[model] = state.charges[model] & 0xf0 | more;
+                        bought = true;
+                        state.spell_mana[model] -= spell.cost;
+                    }
+                    if bought && charges(state, model) >= most {
+                        again = true;
+                        state.mana_in += state.spell_mana[model];
+                        state.spell_mana[model] = 0;
+                    }
+                }
+            }
+            if !again {
+                break;
+            }
+        }
+    } else {
+        state.mana_in = -state.mana_in;
+        loop {
+            let mut again = false;
+            let having = (1..SPELLS)
+                .filter(|&model| {
+                    has(state, spells[model].sort, model) && state.spell_mana[model] >= 1
+                })
+                .collect::<Vec<_>>();
+            if having.is_empty() {
+                state.mana_in = 0;
+            } else if (having.len() as i32) < state.mana_in {
+                let part = state.mana_in / having.len() as i32;
+                for model in having {
+                    state.spell_mana[model] -= part;
+                    state.mana_in -= part;
+                    if state.spell_mana[model] <= -1 {
+                        again = true;
+                        state.mana_in -= state.spell_mana[model];
+                        state.spell_mana[model] = 0;
+                    }
+                }
+            }
+            if !again {
+                break;
+            }
+        }
+    }
+    state.mana = (1..SPELLS)
+        .filter(|&model| has(state, spells[model].sort, model))
+        .map(|model| state.spell_mana[model])
+        .sum();
+    state.mana_in = 0;
+}

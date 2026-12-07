@@ -47,6 +47,7 @@ pub fn play(
         &BuildingShapes::load(game)?,
         Rules::from_constants(&Constants::load(game)?),
     );
+    pop_sim::begin(&mut world);
 
     for line in lines {
         let row: Value = serde_json::from_str(&line?)?;

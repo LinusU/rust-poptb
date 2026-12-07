@@ -230,9 +230,9 @@ in `target/oracle/`; 420 turns take about 45 seconds to record.
 Six scenarios on map 84 (`walk`, `walk-again`, `walk-together`,
 `walk-far`, `round-stone`, `build-hut`) come out the same as the
 original on every turn (and so does `build-hut` run on to 2000 turns,
-which the original stops taking turns in after turn 1443), both in `turns` (every thing that takes a turn,
-the land, the routes, the searches for wood, the tribes, the seed) and
-in `play` (every thing in the same place, the same seed, the same
+which the original stops taking turns in after turn 1443), both in
+`turns` (every thing that takes a turn, the land, the routes, the
+searches for wood, the tribes and their mana, the seed) and in `play` (every thing in the same place, the same seed, the same
 routes). Between them they cover walking alone and in a group, finding
 the way, wild men, the shaman raising her site, and six braves building
 a small hut until it is finished, and the hut calling braves in and
@@ -338,6 +338,10 @@ Each step is checked against the oracle.
    * the finished hut: calling braves in, their going in, the tribe's
      numbers counted every turn, the hut making braves while the tribe
      has room, and a wild man dying for each, his soul rising.
+   * mana: what the people bring every fourth turn, busy or idle, and
+     how it is shared out among the tribe's spells, which buy charges
+     with it (`pop-sim::mana`, "Mana" under "Tribes" in the doc). The
+     training buildings' part in it and the advisor are not ported.
 
    `build-hut` run on for 2000 turns (`target/oracle/build-hut-long.jsonl`,
    see `scenarios/README.md`) comes out the same in `turns` on all its
@@ -347,16 +351,14 @@ Each step is checked against the oracle.
 
    Left, in the order to take it (the list with addresses is "What is
    not ported" under "Building" in the doc):
-   1. Mana: where the tribe's record keeps it and what adds to it.
-      Nothing of it is known yet.
-   2. Clearing the ground of scenery and of the tribe's own people
+   1. Clearing the ground of scenery and of the tribe's own people
       (stages 3 and 4), and whether a building may stand where it is
       laid out. Scenario: a hut laid out over trees, and one where it
       may not stand.
-   3. Several buildings laid out one after another (the queue of eight
+   2. Several buildings laid out one after another (the queue of eight
       orders), a shape given up, a tree cut down to nothing and growing
       again, wood piles.
-   4. The other buildings. Their numbers are in the tables already
+   3. The other buildings. Their numbers are in the tables already
       (`BuildingKind::plan`, `Rules::wood_for`); each wants a run of the
       scenario with its model to see what differs (the boat hut stands
       in water, the tower has people on it).

@@ -42,6 +42,41 @@ pub struct Rules {
     /// What each kind of person counts for in its tribe's numbers, by
     /// [`PersonKind`] (`0x1b` of the people table's row).
     pub head_count: [i16; 8],
+    /// The mana a brave brings its tribe when the mana is counted, with
+    /// nothing to do and with something (`0x5aa5bc`, `0x5aa5c4`).
+    pub brave_mana: [i32; 2],
+    /// The same for the other kinds but the shaman (`0x5aa5c0`,
+    /// `0x5aa5c8`).
+    pub special_mana: [i32; 2],
+    /// The mana the shaman brings (`0x5a71cc`).
+    pub shaman_mana: i32,
+    /// What the mana a tribe's people bring is taken at, in 256ths, for a
+    /// human player and for a computer (`0x5aa41c`, `0x5aa420`).
+    pub mana_taken_at: [i32; 2],
+    /// The mana every tribe has to begin with (`0x5aa40c`).
+    pub start_mana: i32,
+    /// The most mana a computer player's tribe can have (`0x5aa408`).
+    pub most_mana: i32,
+    /// The spells, by model (the table at `0x5a80d0`, `0x3e` bytes a
+    /// model); model 0 is none.
+    pub spells: [Spell; SPELLS],
+}
+
+/// How many spell models there are, with the 0 that is none.
+pub const SPELLS: usize = 22;
+
+/// What a spell is in the rules.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Spell {
+    /// What sort it is (the `u16` at 0 of its row): 0 for none, 1 for one
+    /// a tribe may have, 2 for one that may be had only by some means
+    /// not ported (bit 1 of `0x89d17d`).
+    pub sort: u8,
+    /// The mana that buys a charge of it (at 4).
+    pub cost: i32,
+    /// The most charges it can have (the byte at `0x2d`, or at `0x2e`
+    /// when bit `0x20` of `0x89d17c` is set, which is not ported).
+    pub most: u8,
 }
 
 impl Default for Rules {
@@ -61,6 +96,33 @@ impl Default for Rules {
             sprog_bands: [0x100; 20],
             hut_room: [0, 3, 5, 7],
             head_count: [0, 1, 3, 3, 3, 6, 0, 0],
+            brave_mana: [4, 15],
+            special_mana: [4, 5],
+            shaman_mana: 32,
+            mana_taken_at: [0x200, 0x40],
+            start_mana: 42000,
+            most_mana: 1_000_000,
+            spells: {
+                // Built in, the guardian army (9) is a spell a tribe may
+                // have, but where only one plays it is made none of
+                // (`0x4c3200`), and that is all `pop-sim` plays.
+                let costs = [
+                    0, 12000, 18000, 27000, 41000, 61000, 67000, 92000, 150000, 205000, 308000,
+                    461000, 600000, 680000, 760000, 840000, 920000, 12000, 999999, 18100, 999999,
+                    999999,
+                ];
+                let mut spells = [Spell::default(); SPELLS];
+                for (model, spell) in spells.iter_mut().enumerate().skip(1) {
+                    spell.cost = costs[model];
+                    spell.most = if matches!(model, 17 | 18) { 1 } else { 4 };
+                    spell.sort = match model {
+                        1 | 9 => 0,
+                        18 | 20 | 21 => 2,
+                        _ => 1,
+                    };
+                }
+                spells
+            },
         }
     }
 }
@@ -126,6 +188,72 @@ impl Rules {
             }
             if let Some(room) = constants.get(&format!("MAX_POP_VALUE__HUT_{hut}")) {
                 rules.hut_room[hut] = room as i16;
+            }
+        }
+        for (index, name) in ["MANA_IDLE_BRAVES", "MANA_BUSY_BRAVES"].iter().enumerate() {
+            if let Some(mana) = constants.get(name) {
+                rules.brave_mana[index] = mana as i32;
+            }
+        }
+        for (index, name) in ["MANA_IDLE_SPECIALS", "MANA_BUSY_SPECIALS"]
+            .iter()
+            .enumerate()
+        {
+            if let Some(mana) = constants.get(name) {
+                rules.special_mana[index] = mana as i32;
+            }
+        }
+        if let Some(mana) = constants.get("MANA_F_SHAMEN") {
+            rules.shaman_mana = mana as i32;
+        }
+        if let Some(mana) = constants.get("START_MANA") {
+            rules.start_mana = mana as i32;
+        }
+        if let Some(mana) = constants.get("MAX_MANA") {
+            rules.most_mana = mana as i32;
+        }
+        for (index, name) in ["HUMAN_MANA_ADJUST", "COMPUTER_MANA_ADJUST"]
+            .iter()
+            .enumerate()
+        {
+            if let Some(percent) = constants.get(name) {
+                rules.mana_taken_at[index] = (percent * 0x100 / 100) as i32;
+            }
+        }
+        // Each spell by the names the file gives its cost and its most
+        // charges.
+        for (model, (cost, most)) in [
+            ("BURN", "BURN"),
+            ("BLAST", "BLAST"),
+            ("BOLT", "BOLT"),
+            ("WWIND", "WWIND"),
+            ("PLAGUE", "PLAGUE"),
+            ("INVIS", "INVIS"),
+            ("HYPNO", "HYPNO"),
+            ("FIREST", "FIREST"),
+            ("GARMY", "GARMY"),
+            ("EROSION", "EROSION"),
+            ("SWAMP", "SWAMP"),
+            ("LBRIDGE", "LBRIDGE"),
+            ("AOD", "AOD"),
+            ("QUAKE", "QUAKE"),
+            ("FLATTEN", "FLATTEN"),
+            ("VOLCANO", "VOLCANO"),
+            ("CONVERT_WILD", "CONVERT"),
+            ("ARMAGEDDON", "ARMA"),
+            ("SHIELD", "SHIELD"),
+            ("BLOODLUST", "BLOODLUST"),
+            ("TELEPORT", "TELEPORT"),
+        ]
+        .iter()
+        .enumerate()
+        {
+            let spell = &mut rules.spells[model + 1];
+            if let Some(cost) = constants.get(&format!("SPELL_{cost}")) {
+                spell.cost = cost as i32;
+            }
+            if let Some(most) = constants.get(&format!("SP_1_OFF_MAX_{most}")) {
+                spell.most = most as u8;
             }
         }
         // The file has them as percentages.

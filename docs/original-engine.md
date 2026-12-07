@@ -473,8 +473,10 @@ command packets, in the order blue, red, yellow, green. Found by recording
 | `0x911` | 2 × 2 | The reincarnation site: where the shaman stands, to begin with |
 | `0x915` | 2 | The height the site stands at: the ground's to begin with |
 | `0x93d` | 4 | Flags: 1 a levelling is going on, 2 the shaman has made the site |
-| `0x959` | 4 | Mana: about 16.5 a turn with six braves and a shaman |
-| `0x96d + 4 × spell` | 4 | Charge of each spell the tribe has: 1.5 a turn each in the same recording |
+| `0x94d` | 4 | A computer player's mana (see "Mana") |
+| `0x955` | 4 | Mana come in, yet to be shared out (see "Mana") |
+| `0x959` | 4 | Mana: what its spells have stored between them |
+| `0x969 + 4 × model` | 4 | Mana each spell has stored towards its next charge |
 | `0xa0b` | 2 | How high the land lay round the site when the shaman began on it, plus 10 |
 | `0xa0d` | 2 × 8 | The slots of the stones round the site |
 | `0xa71` | 4 | People: 7 |
@@ -487,6 +489,81 @@ command packets, in the order blue, red, yellow, green. Found by recording
 The three counts sit in what is probably a table of counts per person
 model; at turn 0 the same numbers are 18 bytes earlier and move when the
 opening sequence ends.
+
+### Mana
+
+A tribe's mana is not kept in one place: each spell it has stores its
+own, at `0x969 + 4 × model`. What the player sees, `0x959`, is the sum of
+these over the spells it has.
+
+**What spells a tribe has** is not in its record but in a table at
+`0x96070a`, `0x38` bytes a tribe, laid out as the start of the level
+header:
+
+| Offset | Size | What |
+| --- | --- | --- |
+| `0x00` | 4 | The spells it has, a bit for each model |
+| `0x04` | 4 | The buildings it may build |
+| `0x10` | 4 | Spells it has that do not charge, a bit for each model less one |
+| `0x14` | 32 | The charges of each spell, by model, in the low four bits |
+
+As the level begins (`0x485e60`, `0x42ca00`) the human player's tribe,
+the first, gets the header's (the `.hdr` file's first `0x38` bytes, with
+no charges); each computer player's tribe gets the bytes from `0x50` of
+its record of `0x90` in `levels/cpatrNNN.dat`, in order. Then every
+spell whose sort is 0 or 2 is taken from every tribe in the game
+(`0x4c2c60`). The sort is the `u16` at the start of the spell's row in
+the table at `0x5a80d0` (`0x3e` bytes a model): 0 none, 1 a spell, 2 a
+spell had only when bit 1 of `0x89d17d` is set. Model 9, the guardian
+army, has a 1 two bytes on; in a game for one, the sort of such a
+spell is set to 0 (`0x4c3200`), so on map 84 blue does not have it. A
+spell's row also has, at 4, the mana a charge costs (`SPELL_*` in the
+balance file), and at `0x2d` the most charges it can have (4, but 1 for
+models 17 and 18).
+
+Every tribe in the game gets `START_MANA` (30000) as the level begins
+(`0x42b428`, into `0x955`, mana come in).
+
+**What the people bring.** When the tribes are counted (`0x4ecac0`) on a
+turn that is a multiple of four (`0x5aa44c` is 3; the counting at the end
+of a turn is for the next, and the level's start counts too), each
+person of a tribe brings (`0x41af80`): a brave 15 if busy and 4 if not
+(`MANA_BUSY_BRAVES`, `MANA_IDLE_BRAVES`), a warrior, preacher, spy or
+firewarrior 5 or 4 (`MANA_BUSY_SPECIALS`, `MANA_IDLE_SPECIALS`), the
+shaman 30 (`MANA_F_SHAMEN`). Busy is having an order to carry out
+(`0xa7`), or being inside a building (bit `0x80` of `0x0e`); a preacher who is preaching (in state
+10 or 33 with an order of kind `0x11`, `0x1f` or `0x20`, `0x4df0e0`) is
+idle unless bit `0x40` of `0x76` is set. The sum for the tribe is taken
+at `HUMAN_MANA_ADJUST` (125%) for a human player and
+`COMPUTER_MANA_ADJUST` (50%) for the computer (`0xc1f`: 2 human, 1
+computer, 0 nobody), in 256ths, and added to `0x955`; `0x95d` keeps it.
+With six idle braves and the shaman blue brings 67, red 27.
+
+**Sharing it out** (`0x41a550`, later in the same turn than the count)
+is done for every tribe in the game with nothing at `0x949`
+(`0x41a590`):
+
+* Mana owed (`0x951`, added to by `0x41a500`) comes in a part a turn,
+  once `0xa05` has counted down: a 24th of it, at least 1 and at most
+  1500, or a 240th of it when it is 241 × 1500 or more.
+* The training buildings come first, and a tribe the computer does not
+  play has its spells' progress worked out for the advisor (`0x961`).
+  Neither is ported.
+* A computer player's tribe (`0xc1f` 1) keeps all its mana in one pool
+  at `0x94d` instead: what has come in is added to it, held between 0
+  and `MAX_MANA` (1000000). On map 84 red's 30027 goes there.
+* If mana has come in, it is shared out alike among the spells the
+  tribe has, of sort 1, that charge and are not full. If there are no
+  more of them than mana, each gets an equal part and buys what charges
+  it can with what it has stored. One that is full after buying gives
+  back what it has stored, and the sharing goes round again. What is
+  left over is lost.
+* Mana taken away (less than 0) is taken alike from the spells that have
+  some, any that go below 0 giving back the difference to be taken again.
+* `0x959` is summed anew, and `0x955` is 0.
+
+So on map 84 blue's 30067 is shared among its 11 spells as 2733 each,
+the 4 over lost, and every fourth turn it gets 6 more each.
 
 ## The land
 

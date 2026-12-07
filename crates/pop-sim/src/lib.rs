@@ -18,6 +18,7 @@ pub mod effects;
 pub mod followers;
 pub mod groups;
 pub mod huts;
+pub mod mana;
 pub mod motion;
 pub mod people;
 pub mod rings;
@@ -121,6 +122,13 @@ impl Command {
     }
 }
 
+/// What the original does as a level begins, before the first turn: the
+/// tribes are counted, and their people bring their mana.
+pub fn begin(world: &mut World) {
+    census::count(world);
+    mana::start(world);
+}
+
 /// Advances the world by exactly one tick.
 pub fn step(world: &mut World, commands: &[Command]) {
     for command in commands {
@@ -138,6 +146,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     }
     groups::muster(world);
     census::count(world);
+    mana::end_turn(world);
     world.things.end_turn();
     routes::end_turn(&mut world.routes);
     world.tick += 1;

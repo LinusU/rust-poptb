@@ -148,6 +148,36 @@ pub struct TribeState {
     /// It takes part in the game (`0xc20`): it had people when the level
     /// began.
     pub in_play: bool,
+    /// Who plays it (`0xc1f`): 0 nobody, 1 the computer, 2 a human.
+    pub player: u8,
+    /// Mana come in that is yet to be shared out among its spells
+    /// (`0x955`).
+    pub mana_in: i32,
+    /// A computer player's mana, which is not shared out (`0x94d`).
+    pub mana_pool: i32,
+    /// Mana owed it, which comes in a little at a time (`0x951`): so much
+    /// a turn (`0xa07`), once there are no turns left to wait (`0xa05`).
+    pub mana_owed: i32,
+    pub owed_a_turn: i16,
+    pub owed_wait: i16,
+    /// The mana its people brought when it was last counted (`0x95d`).
+    pub mana_brought: i32,
+    /// Its mana: what the spells it has have stored between them
+    /// (`0x959`).
+    pub mana: i32,
+    /// What each spell has stored towards its next charge, by model
+    /// (`0x969` and on).
+    pub spell_mana: [i32; rules::SPELLS],
+    /// The spells it has, by model, a bit each (not in its record but at
+    /// `0x96070a`, `0x38` bytes a tribe, laid out as the start of the
+    /// level header).
+    pub spells: u32,
+    /// Those of them that do not charge, a bit each by model less one
+    /// (`0x10` there).
+    pub not_charging: u32,
+    /// The charges of each spell, by model, in the low four bits (`0x14`
+    /// there).
+    pub charges: [u8; 32],
 }
 
 /// The room every tribe has for people before it builds any huts.
@@ -413,6 +443,30 @@ impl World {
                 (ThingClass::Person(PersonKind::Wild), _) => wild_men_at_start += 1,
                 (ThingClass::Person(_), Some(tribe)) => tribes[tribe.index()].in_play = true,
                 _ => {}
+            }
+        }
+        // The first tribe is the human player's and has the spells the
+        // level's header gives (`0x42ca00`); the computer players' have
+        // theirs from their own records (`0x485e60`). None has a spell
+        // that is none in the rules, and every one in the game starts
+        // with the same mana (`0x42b75a`).
+        for (index, tribe) in tribes.iter_mut().enumerate() {
+            if index == 0 {
+                tribe.spells = level.header.spells_available;
+                tribe.not_charging = level.header.spells_not_charging;
+            } else if let Some(computer) = level.computers.get(index - 1) {
+                tribe.spells = computer.spells_available;
+                tribe.not_charging = computer.spells_not_charging;
+                tribe.charges = computer.spells_once;
+            }
+            for (model, spell) in rules.spells.iter().enumerate() {
+                if spell.sort != 1 {
+                    tribe.spells &= !(1 << model);
+                }
+            }
+            if tribe.in_play {
+                tribe.player = if index == 0 { 2 } else { 1 };
+                tribe.mana_in = rules.start_mana;
             }
         }
         let mut tribe_starts = [WorldPos::default(); 4];

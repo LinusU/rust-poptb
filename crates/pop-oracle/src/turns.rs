@@ -530,6 +530,8 @@ struct Row {
     /// The random seed before the turn.
     seed: u32,
     tribes: Vec<Vec<u8>>,
+    /// What spells and buildings each tribe has, if it was recorded.
+    spells: Vec<Vec<u8>>,
     pools: Pools,
     /// The heights and folds of the land, if it had changed.
     land: Option<(Vec<u16>, Vec<bool>)>,
@@ -566,6 +568,12 @@ impl Row {
             })
             .collect();
         let tribes = row["tribes"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .map(|tribe| decode_hex(tribe.as_str().unwrap_or("")))
+            .collect::<Result<_, _>>()?;
+        let spells = row["spells"]
             .as_array()
             .into_iter()
             .flatten()
@@ -614,6 +622,7 @@ impl Row {
             turns_taken,
             seed: row["seed"].as_u64().unwrap_or(0) as u32,
             tribes,
+            spells,
             pools,
             land,
             routes,
@@ -702,6 +711,23 @@ impl Row {
             }
             state.room = raw.u32_at(0x921) as i32;
             state.in_play = raw.0[0xc20] != 0;
+            state.player = raw.0[0xc1f];
+            state.mana_pool = raw.u32_at(0x94d) as i32;
+            state.mana_owed = raw.u32_at(0x951) as i32;
+            state.mana_in = raw.u32_at(0x955) as i32;
+            state.mana = raw.u32_at(0x959) as i32;
+            state.mana_brought = raw.u32_at(0x95d) as i32;
+            for (model, mana) in state.spell_mana.iter_mut().enumerate() {
+                *mana = raw.u32_at(0x969 + 4 * model) as i32;
+            }
+            state.owed_wait = raw.i16_at(0xa05);
+            state.owed_a_turn = raw.i16_at(0xa07);
+        }
+        for (state, raw) in tribes.iter_mut().zip(&self.spells) {
+            let raw = Raw(raw);
+            state.spells = raw.u32_at(0);
+            state.not_charging = raw.u32_at(0x10);
+            state.charges.copy_from_slice(&raw.0[0x14..0x34]);
         }
         tribes
     }
@@ -907,6 +933,7 @@ pub fn turns(
         }
         // So are the routes, which only people make and give up.
         pop_sim::census::count(&mut world);
+        pop_sim::mana::end_turn(&mut world);
         pop_sim::routes::end_turn(&mut world.routes);
         if let Some(theirs) = &now.routes {
             let same = routes_agree(&world.routes, theirs);

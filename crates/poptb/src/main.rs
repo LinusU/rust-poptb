@@ -71,6 +71,7 @@ fn main() {
         }
     };
     let mut world = World::from_level(&level, &shapes, rules);
+    pop_sim::begin(&mut world);
     for _ in 0..args.turns {
         script.play_turn(&mut world, &mut Vec::new());
     }
@@ -173,6 +174,7 @@ fn switch_level(
             list.current = next;
             let rules = world.0.rules.clone();
             world.0 = World::from_level(&level, &shapes.0, rules);
+            pop_sim::begin(&mut world.0);
         }
         Err(e) => error!("cannot load level {next}: {e}"),
     }
