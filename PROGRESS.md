@@ -336,8 +336,9 @@ Each step is checked against the oracle.
    * the building while it is being built: how far it has come, the
      shape's turn once it has a building, more wood fetched for it, the
      building finished once its wood is in and its shape dropped;
-   * trees cut down to stumps, and people at ease laying the wood they
-     carry down as piles;
+   * trees cut down to stumps, and a tree growing again from a stump
+     4000 turns later; people at ease laying the wood they carry down as
+     piles;
    * the finished hut: calling braves in, their going in, the tribe's
      numbers counted every turn, the hut making braves while the tribe
      has room, and a wild man dying for each, his soul rising.
@@ -379,8 +380,9 @@ Each step is checked against the oracle.
    `build-hut` run on for 2000 turns (`target/oracle/build-hut-long.jsonl`,
    see `scenarios/README.md`) comes out the same in `turns` and `play`
    to the end, but for the hut's smoke, which is not simulated (`play`
-   loses its way from turn 681, where the first puff is made). Run on for 5000 (`build-hut-grow`), `turns` comes out
-   the same up to turn 4504, where a stump grows into a tree again. (Recordings used to stop at
+   loses its way from turn 681, where the first puff is made). Run on for 5000 (`build-hut-grow`), in which the hut
+   grows and a stump grows into a tree again, `turns` comes out the
+   same to the end. (Recordings used to stop at
    turn 1443, where a hint paused the game; the oracle now marks every
    hint shown.)
 
@@ -390,7 +392,7 @@ Each step is checked against the oracle.
 
    Left, in the order to take it (the list with addresses is "What is
    not ported" under "Building" in the doc):
-   1. A tree cut down to nothing and growing again, wood piles.
+   1. Wood piles rotting (their counter at `0x99` reaching `0x2a30`).
    2. The other buildings. Their numbers are in the tables already
       (`BuildingKind::plan`, `Rules::wood_for`); each wants a run of the
       scenario with its model to see what differs (the boat hut stands

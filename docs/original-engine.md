@@ -2407,10 +2407,20 @@ tree's type and model and the time as what its set-up is handed: it
 keeps them at `0x68`, `0x6a` and `0x6c` and is in state 9, where
 (`0x4a8370`) the time is counted down by one a turn. It is not put
 among the things of its cell, so nothing looking through the cell
-finds it (flag `0x20000` at `0x0c` says a thing is in its cell's list). At 0 a tree of the
-model grows there if `0x4a8440` lets it, with no wood to begin with and
-a log added; else it tries again 256 turns later. The growing is not
-ported.
+finds it (flag `0x20000` at `0x0c` says a thing is in its cell's list).
+When the count, taken down first, is below 1, `0x4a8440` looks for a
+cell for the tree: rings 0 to 16 round the stump's cell (`0x49a2f0` in
+mode 2 with angle 0), the first cell whose kind is land (bit 1 of its
+row at `0x5aa328`), with none of the flags `0x10606`, nothing in its
+list that is scenery (a stump would not count, but none is in a list)
+or of type 10 and model 16 (unless bit 8 of `0x89c661` is set), and
+that `0x518200` passes: no building (`0x200`) nor flag 4, land, and all
+four quarters fit to stand on. With such a cell a tree of the stump's
+model (`0x6a`) is made there (`0x4ed8a0`, owned as the stump is at
+`0x2f`), which puts it in the middle of the cell; its growth (`0x86`)
+is that of its row (`0x5a79b6`), its wood 0, and a log is added
+(`0x4a79f0`). The stump is then removed. With no cell, or no free slot,
+the count is set to 256 and it tries again then.
 
 One who sets out for a tree tells it (`0x4a8e20`): the byte at `0x32`
 is set to 64 and the byte at `0x31`, how many are coming, goes up by
@@ -2706,8 +2716,8 @@ None of this has been read closely; the addresses are where to start.
 * On giving a shape up: `0x42cfc0`, called when `0x9e` is 10, the bits of the
   tribe's record at `0x89db05` that `0x4b9190` clears, and workers with
   flag `0x10` at `0x0e`, which are left alone.
-* Of trees: a new one growing where one was cut down, and a tree's
-  size at `0x68`. A pile of wood rots (its counter
+* Of trees: a tree's size at `0x68`; of where a new one grows from a
+  stump, cell flag `0x10000` and things of type 10, model 16. A pile of wood rots (its counter
   at `0x99` reaching `0x2a30`).
 * Of the finder: the hook `0x4951b0`, the test for fog,
   the mask of ways that are not safe (byte `0xf` of a cell, `0x419480`),

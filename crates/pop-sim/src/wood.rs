@@ -15,7 +15,9 @@
 //! that grows again being told to the searches near it.
 
 use pop_world::wood::{MOST_PLACES, Place, SEARCHES, Search};
-use pop_world::{Pass, Quarter, SceneryKind, Slope, Stump, Thing, ThingClass, ThingId, World, WorldPos};
+use pop_world::{
+    Pass, Quarter, SceneryKind, Slope, Stump, Thing, ThingClass, ThingId, Timber, World, WorldPos,
+};
 
 use crate::{build, people, rings, routes};
 
@@ -637,17 +639,81 @@ fn leave_stump(world: &mut World, species: u8, at: WorldPos) {
     });
 }
 
-/// A stump's turn: it counts down to when a tree grows from it. (The
-/// growing is not ported.)
+/// A stump's turn (state 9, `0x4a8370`): it counts down, and at 0 a
+/// tree of the model it was grows in the first cell round it where one
+/// may, with a log of wood. With nowhere to grow it tries again later.
 pub(crate) fn stump_turn(world: &mut World, id: ThingId) {
-    if let Some(stump) = world
-        .things
-        .get_mut(id)
-        .and_then(|thing| thing.stump.as_mut())
-        && stump.left > 0
-    {
-        stump.left -= 1;
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    let at = thing.pos;
+    let Some(stump) = thing.stump.as_mut() else {
+        return;
+    };
+    stump.left -= 1;
+    if stump.left >= 1 {
+        return;
     }
+    let tree = stump.tree;
+    let grown = room_to_grow(world, at).and_then(|cell| {
+        let class = ThingClass::Scenery(SceneryKind::Tree(tree.checked_sub(1)?));
+        let middle = WorldPos::new(cell.x + 0x100, cell.z + 0x100);
+        let height = world.land.height_at(middle);
+        let thing = world.things.make(class, None, middle)?;
+        thing.height = height;
+        thing.timber = Some(Timber::new(0));
+        Some(thing.id)
+    });
+    match grown {
+        Some(tree) => {
+            change(world, tree, A_LOG);
+            world.things.remove(id);
+        }
+        None => {
+            if let Some(stump) = world
+                .things
+                .get_mut(id)
+                .and_then(|thing| thing.stump.as_mut())
+            {
+                stump.left = TRIES_AGAIN_IN;
+            }
+        }
+    }
+}
+
+/// How long a stump with no room for a tree waits to try again.
+const TRIES_AGAIN_IN: i32 = 0x100;
+
+/// The first cell where a tree may grow, of rings 0 to 16 round a place
+/// (`0x4a8440`): land, with no building, shape or scenery (flags `0x606`;
+/// 4 and `0x10000` are not kept), no scenery standing in its list, and
+/// all four quarters fit to stand on (`0x518200`). Gives its corner.
+fn room_to_grow(world: &World, at: WorldPos) -> Option<WorldPos> {
+    let (cx, cz) = at.cell();
+    let land = &world.land;
+    rings::cells_from(0, 0, 16).find_map(|(dx, dz)| {
+        let size = pop_world::MAP_SIZE as i32;
+        let (x, z) = (
+            (cx as i32 + dx).rem_euclid(size),
+            (cz as i32 + dz).rem_euclid(size),
+        );
+        let (qx, qz) = ((x * 2) as u8, (z * 2) as u8);
+        let fits = land.is_all_land(x, z)
+            && land.built(x, z).is_none()
+            && land.taken_by(x, z).is_none()
+            && !world
+                .things
+                .in_cell(x as usize, z as usize)
+                .filter_map(|id| world.things.get(id))
+                .any(|thing| matches!(thing.class, ThingClass::Scenery(kind) if kind != SceneryKind::Stump))
+            && [(0, 0), (1, 0), (0, 1), (1, 1)].iter().all(|&(dx, dz)| {
+                land.footing(
+                    Quarter::new(qx.wrapping_add(dx), qz.wrapping_add(dz)),
+                    Slope::Any,
+                )
+            });
+        fits.then(|| WorldPos::new((x as u16) << 9, (z as u16) << 9))
+    })
 }
 
 /// Has a person take what wood it can carry from a tree or a pile.
