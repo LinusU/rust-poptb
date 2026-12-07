@@ -72,6 +72,12 @@ pub struct Rules {
 /// How many spell models there are, with the 0 that is none.
 pub const SPELLS: usize = 22;
 
+/// The most wood in a plant, models 7 and 8 alike (the table of scenery
+/// at `0x5a79b4`; constant.dat does not change it), and how much it grows
+/// by (at `0x5a79b6`).
+pub const PLANT_WOOD: i16 = 100;
+pub const PLANT_GROWTH: i16 = 20;
+
 /// What a spell is in the rules.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Spell {
@@ -297,7 +303,7 @@ impl Rules {
     }
 
     /// The wood in a new thing of a class, if it is of a class that has
-    /// any: a tree is full grown. (How much is in a new pile of wood
+    /// any: a tree is full grown, and so is a plant. (How much is in a new pile of wood
     /// depends on what was left there.)
     pub fn timber(&self, class: ThingClass) -> Option<Timber> {
         match class {
@@ -305,6 +311,7 @@ impl Rules {
                 self.tree_wood.get(species as usize).copied().unwrap_or(0),
             )),
             ThingClass::Scenery(SceneryKind::WoodPile) => Some(Timber::default()),
+            ThingClass::Scenery(SceneryKind::Plant(_)) => Some(Timber::new(PLANT_WOOD)),
             _ => None,
         }
     }

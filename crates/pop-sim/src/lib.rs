@@ -15,6 +15,7 @@
 pub mod build;
 pub mod census;
 pub mod effects;
+pub mod fire;
 pub mod followers;
 pub mod groups;
 pub mod huts;
@@ -168,9 +169,11 @@ pub fn take_turn(world: &mut World, id: ThingId) {
         ThingClass::Scenery(SceneryKind::ReincarnationPillar) => site::stone_turn(world, id),
         ThingClass::Shape => build::shape_turn(world, id),
         ThingClass::Building(_) => huts::turn(world, id),
-        ThingClass::Scenery(SceneryKind::Tree(_) | SceneryKind::WoodPile) => {
-            wood::tree_turn(world, id)
-        }
+        ThingClass::Scenery(_) if fire::burning(thing) => fire::burn(world, id),
+        ThingClass::Scenery(
+            SceneryKind::Tree(_) | SceneryKind::Plant(_) | SceneryKind::WoodPile,
+        ) => wood::tree_turn(world, id),
+        ThingClass::Scenery(SceneryKind::Fire) => fire::flame_turn(world, id),
         ThingClass::Scenery(SceneryKind::Stump) => wood::stump_turn(world, id),
         ThingClass::Marker(10, unseen::SOUL) => souls::turn(world, id),
         _ => {}

@@ -544,6 +544,7 @@ fn most(world: &World, class: ThingClass) -> i16 {
             .get(species as usize)
             .copied()
             .unwrap_or(0),
+        ThingClass::Scenery(SceneryKind::Plant(_)) => pop_world::rules::PLANT_WOOD,
         // (What a pile can hold has not been read.)
         _ => i16::MAX,
     }
@@ -645,8 +646,8 @@ pub(crate) fn give(world: &mut World, thing: &mut Thing, to: ThingId) {
     build::add_wood(world, to, given);
 }
 
-/// A tree's turn (`0x4a6f40`): it is put back on the ground if that has
-/// changed under it, it grows, and it forgets those who set out for it
+/// A tree's turn, or a plant's (`0x4a6f40`): it is put back on the
+/// ground if that has changed under it, it grows, and it forgets those who set out for it
 /// and did not come. One at height 0 is taken to have been shaken.
 /// (What is then not on land sinks, `0x44f980`; not ported.)
 pub(crate) fn tree_turn(world: &mut World, id: ThingId) {
@@ -661,18 +662,22 @@ pub(crate) fn tree_turn(world: &mut World, id: ThingId) {
         return;
     };
     let (class, age) = (thing.class, thing.age);
-    if let ThingClass::Scenery(SceneryKind::Tree(species)) = class
+    let growth = match class {
+        ThingClass::Scenery(SceneryKind::Tree(species)) => world
+            .rules
+            .tree_growth
+            .get(species as usize)
+            .copied()
+            .unwrap_or(0),
+        ThingClass::Scenery(SceneryKind::Plant(_)) => pop_world::rules::PLANT_GROWTH,
+        _ => 0,
+    };
+    if growth != 0
         && age % GROWS_EVERY == 0
         && thing
             .timber
             .is_some_and(|timber| timber.wood < most(world, class))
     {
-        let growth = world
-            .rules
-            .tree_growth
-            .get(species as usize)
-            .copied()
-            .unwrap_or(0);
         change(world, id, growth);
     }
     let Some(timber) = world

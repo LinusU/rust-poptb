@@ -32,7 +32,7 @@ pub use thing::{
     VehicleKind,
 };
 pub use things::{Pools, Things};
-pub use wood::{Stump, Timber, WoodFinder};
+pub use wood::{Burning, Flame, Stump, Timber, WoodFinder};
 
 /// Cells along one side of the world.
 pub const MAP_SIZE: usize = 128;

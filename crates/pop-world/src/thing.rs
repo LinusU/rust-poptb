@@ -5,7 +5,7 @@ use pop_assets::level::Thing as RawThing;
 use crate::WorldPos;
 use crate::land::Entering;
 use crate::person::Person;
-use crate::wood::{Stump, Timber};
+use crate::wood::{Flame, Stump, Timber};
 
 /// Stable handle to a thing for the lifetime of a game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -392,6 +392,8 @@ pub mod effect {
     pub const LEVELLING: u8 = 8;
     pub const BURST: u8 = 9;
     pub const DUST: u8 = 51;
+    /// The mark a fire leaves on the ground.
+    pub const MARK: u8 = 76;
     pub const SPARK: u8 = 60;
     pub const TRAIL: u8 = 61;
 }
@@ -656,6 +658,8 @@ pub struct Thing {
     pub stump: Option<Stump>,
     /// For what rises from one who has died.
     pub soul: Option<Soul>,
+    /// For a fire.
+    pub flame: Option<Flame>,
 }
 
 impl Thing {
@@ -690,6 +694,7 @@ impl Thing {
             timber: None,
             stump: None,
             soul: None,
+            flame: None,
         })
     }
 }

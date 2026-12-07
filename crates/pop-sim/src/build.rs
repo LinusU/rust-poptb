@@ -13,7 +13,7 @@ use pop_world::{
 use pop_world::thing::scenery;
 
 use crate::motion::{WayOut, bearing, cosine, sine};
-use crate::{census, effects, groups, huts, people, rings, routes, wood};
+use crate::{census, effects, fire, groups, huts, people, rings, routes, wood};
 
 /// A step of the places a footprint names, a cell being eight of them.
 const STEP: i32 = 0x40;
@@ -849,6 +849,42 @@ pub(crate) fn go_straight(world: &mut World, thing: &mut Thing, to: WorldPos) {
         motion.aim = Aim::Point(to);
         motion.re_aim = true;
     }
+}
+
+/// Has a person step back the way it came (`0x4393d0`), for as many
+/// turns as its countdown says: on the first it sets off at a newly
+/// drawn speed, drops its route and aims the other way, and all along it
+/// faces backwards, so that it walks back still facing as it did. At the
+/// end it stands, and turns there and then to its heading. Whether it
+/// is done.
+fn stepped_back(world: &mut World, thing: &mut Thing) -> bool {
+    if thing.person.is_some_and(|person| person.fresh) {
+        if let Some(person) = thing.person.as_mut() {
+            person.fresh = false;
+        }
+        set_off(world, thing);
+        routes::give_up(&mut world.routes, thing);
+        if let Some(motion) = thing.motion.as_mut() {
+            motion.aim = Aim::Facing((motion.heading + 0x400) & 0x7ff);
+            motion.re_aim = true;
+        }
+    }
+    let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) else {
+        return false;
+    };
+    motion.faces_backwards = true;
+    person.countdown -= 1;
+    if person.countdown != 0 {
+        return false;
+    }
+    motion.speed = 0;
+    motion.faces_backwards = false;
+    let heading = motion.heading;
+    if let Aim::Facing(_) = motion.aim {
+        motion.aim = Aim::Facing(heading);
+    }
+    thing.angle = heading;
+    true
 }
 
 /// Has a person stand where it is.
@@ -1961,6 +1997,8 @@ mod clear {
     pub const STANDING: u8 = 4;
     /// Looking over the ground for what is in the way.
     pub const LOOKING: u8 = 10;
+    /// Stepping back from what it set alight.
+    pub const STEPPING_BACK: u8 = 13;
     /// Going to it.
     pub const TO_IT: u8 = 11;
     /// Pulling it up.
@@ -1975,6 +2013,8 @@ mod clear {
 
 /// Turns one who clears the ground stands before it looks it over.
 const LOOKS_OVER_AFTER: i16 = 0x10;
+/// Turns one who has pulled up a plant steps back from it for.
+const STEPPING_BACK: i16 = 5;
 /// Turns one who clears the ground gets ready for.
 const READYING: i16 = 6;
 /// One who clears the ground looks it over on every so many turns.
@@ -2070,14 +2110,22 @@ fn clearing(world: &mut World, thing: &mut Thing, site: &Shape) -> Option<u8> {
         clear::PULLING => {
             if !close(thing, THERE) {
                 clear::LOOKING
-            } else if target.is_some() {
-                // The plant is pulled up, which sets it alight (scenery
-                // state 5, `0x4a7b60`, `0x4a7bd0`), and the puller steps
-                // back from it (activity 13, `0x4393d0`): not ported.
-                return None;
+            } else if let Some(target) = target {
+                // Pulled up, it is set alight.
+                fire::set_alight(world, target);
+                clear::STEPPING_BACK
             } else {
                 clear::STANDING
             }
+        }
+        clear::STEPPING_BACK => {
+            if fresh {
+                thing.person.as_mut()?.countdown = STEPPING_BACK;
+            }
+            if !stepped_back(world, thing) {
+                return None;
+            }
+            clear::STANDING
         }
         clear::BREATH => {
             if fresh {

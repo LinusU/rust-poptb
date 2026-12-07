@@ -24,10 +24,10 @@ use pop_assets::{Constants, GameDir};
 use pop_world::thing::{effect, unseen};
 use pop_world::wood::{Place, Search};
 use pop_world::{
-    Aim, Brings, Building, BuildingKind, BuildingShapes, DeadEnd, Effect, Entering, GROUP_SIZE,
-    Group, MOST_WORKERS, Motion, Order, Person, Pools, Quarter, Route, Routes, Rules, SceneryKind,
-    Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass, ThingId, Things, Timber, Tribe,
-    TribeState, WoodFinder, World, WorldPos,
+    Aim, Brings, Building, BuildingKind, BuildingShapes, Burning, DeadEnd, Effect, Entering, Flame,
+    GROUP_SIZE, Group, MOST_WORKERS, Motion, Order, Person, Pools, Quarter, Route, Routes, Rules,
+    SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass, ThingId, Things,
+    Timber, Tribe, TribeState, WoodFinder, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -229,7 +229,7 @@ impl Raw<'_> {
                 bearing: self.u16_at(0x57) as i32,
                 next: self.id_at(0x6e),
             }),
-            (7, effect::BURST | effect::DUST) => Some(Effect::Passing {
+            (7, effect::BURST | effect::DUST | effect::MARK) => Some(Effect::Passing {
                 life: self.i16_at(0x6c),
             }),
             _ => None,
@@ -321,7 +321,9 @@ impl Raw<'_> {
         });
         let timber = matches!(
             class,
-            ThingClass::Scenery(SceneryKind::Tree(_) | SceneryKind::WoodPile)
+            ThingClass::Scenery(
+                SceneryKind::Tree(_) | SceneryKind::Plant(_) | SceneryKind::WoodPile
+            )
         )
         .then(|| Timber {
             wood: self.i16_at(0x84),
@@ -329,6 +331,14 @@ impl Raw<'_> {
             cooling: self.0[0x32],
             spoken_for: self.u32_at(0x10) & 0x10_0000 != 0,
             shaken: has(flag::SHAKEN),
+            burning: (self.state() == 5).then(|| Burning {
+                left: self.i16_at(0x7c),
+                lit: self.0[0x2d] != 0,
+            }),
+        });
+        let flame = (class == ThingClass::Scenery(SceneryKind::Fire)).then(|| Flame {
+            left: self.i16_at(0x7c),
+            marks: self.0[0x90] & 0x10 != 0,
         });
         let stump = (class == ThingClass::Scenery(SceneryKind::Stump)).then(|| Stump {
             tree: self.0[0x6a],
@@ -372,6 +382,7 @@ impl Raw<'_> {
             timber,
             stump,
             soul,
+            flame,
         }))
     }
 }
@@ -896,7 +907,8 @@ pub fn turns(
                 || thing.building.is_some()
                 || thing.timber.is_some()
                 || thing.stump.is_some()
-                || thing.soul.is_some();
+                || thing.soul.is_some()
+                || thing.flame.is_some();
             all_ported &= ported;
             if !ported {
                 continue;

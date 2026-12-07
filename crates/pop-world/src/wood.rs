@@ -140,6 +140,28 @@ pub struct Timber {
     pub spoken_for: bool,
     /// The ground under it has just changed.
     pub shaken: bool,
+    /// It is on fire, having been pulled up (scenery state 5).
+    pub burning: Option<Burning>,
+}
+
+/// Scenery on fire (state 5): it makes a fire where it stands, and then
+/// burns away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Burning {
+    /// Turns left until it is gone (`0x7c`).
+    pub left: i16,
+    /// It has made its fire (stage 1).
+    pub lit: bool,
+}
+
+/// What a fire (scenery model 10, state 3) is in the middle of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Flame {
+    /// Turns left until it goes out (`0x7c`).
+    pub left: i16,
+    /// It leaves a mark on the ground as it goes out (bit `0x10` of
+    /// `0x90`).
+    pub marks: bool,
 }
 
 impl Timber {

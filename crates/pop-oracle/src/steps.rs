@@ -124,6 +124,7 @@ impl Recorded {
             timber: None,
             stump: None,
             soul: None,
+            flame: None,
             person: None,
             motion: Some(Motion {
                 heading: self.u16_at(0x5d) as i32,

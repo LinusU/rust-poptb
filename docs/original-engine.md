@@ -1883,9 +1883,14 @@ to go on to, that one is new.
   (`0x4d58c0`, as a follower at ease does; see "Laying wood down") and
   goes on to 4.
 * 20, pulling up: not within `0x70`, 10; with it gone, 4. Else it sets
-  the plant going to its end (`0x4a7b60`: scenery state 5, which sets
-  it alight) and goes on to 13, stepping back the way it faces for 5
-  turns, shown back to front (`0x4393d0`), and then 4. Not ported.
+  the plant alight (`0x4a7b60`, see "Fire") and goes on to 13.
+* 13, stepping back (`0x4393d0`): new, a count of 5, a speed drawn
+  (`0x4d4f40`), its route given up (`0x4ea460`) and its aim the way
+  opposite its heading (flags `0x80` and `0x1000`). Every turn it is
+  shown back to front (flag `0x8000`), so that it walks away still
+  facing the plant, and the count goes down. At 0 it stands
+  (`0x4d4ee0`), is shown the right way round, its aim, heading and
+  angle all its heading, and goes on to 4.
 
 A tree takes a few fellings, a brave carrying 100. With 99 or less
 left it is gone, and what it leaves behind is not in the cell's list,
@@ -1895,7 +1900,10 @@ Checked with `pop-oracle turns` on `build-on-tree`, a small hut laid
 out over a tree: the tree comes down with the levelling, three braves
 fell it and take the wood to the yard, and the building is begun on the
 same turn as in the original. Every thing, the land, the routes and the
-searches for wood come out the same on all 700 turns.
+searches for wood come out the same on all 700 turns. `build-on-plant`
+does the same over a plant, which a brave pulls up on turn 416; it
+burns, and everything, the fire and its smoke too, comes out the same
+on all 500 turns in `turns` and in `play`.
 
 ### Sending people off
 
@@ -2343,6 +2351,67 @@ turn until there are none, when it goes to 0.
 
 A wild man's blow (see "Wild men") takes 1.
 
+A plant (models 7 and 8) has wood too, 100 at most, and grows by 20,
+from the same table (`0x5a79b4` and `0x5a79b6` of its row); constant.dat
+changes neither. Plants take the same turn as trees, and leave nothing
+behind when they are gone (the time at `0x5a79b8` of their row is 0).
+
+### Fire
+
+What a builder pulls up is set alight (`0x4a7b60(thing, keep, time)`):
+anything but a fire (model 10) that is not burning already (bit 4 of
+`0x90`) goes into scenery state 5 (set up at `0x4a6210`): bits 2 and 4
+of `0x90` cleared and 4 set, 76 on its count (`0x7c`), and its height
+the ground's. (With `keep` set, bit 2 is set again, and a `time` of 1 or
+more goes on the count; pulling passes 0 for both.)
+
+In state 5 (`0x4a7bd0`), the first turn (stage `0x2d` 0) it goes to
+stage 1 and makes a fire where it stands (type 5, model 10, owned by
+nobody), handing its set-up `1, 0, 0x20, 1` (see below), and sets the
+fire's count to 76 (`0x4a8c60`). From then on the count goes down every
+turn. While it is 0 or more, a thing whose row has flags 1 or 4 and that
+has 8 or more wood loses 4 (`0x4a79f0`, see "Trees"), so that a plant,
+with 100, is gone on the turn after it made its fire; and a jolted one
+is put back on the ground (one that is then not on land, unless its row
+says it may be, sinks: state 2, not ported). Below 0 it is removed
+(`0x4ef180`), unless bit 2 of `0x90` keeps it, when it goes back to the
+state its row names (`0x5a79c1`) with 5 wood: not ported.
+
+A fire (set up at `0x4a6b20`) is in state 3 and owned by nobody. Its
+set-up may be handed four numbers by whatever makes it; without, they
+are 1, 1, 16 and 0. The first plays a sound. The second moves it to the
+middle of its cell. The third is how big it grows, in sixteenths of its
+picture's size: that and a tenth of it, how fast it grows, go in `0x7e`
+and `0x82`, and its size (`0x68`) starts at 1. The fourth sets bit
+`0x10` of `0x90`, that it leaves a mark. One draw from the other seed
+(`0x89bc72`) picks its first frame.
+
+Its turn (`0x4a7170`):
+
+* A jolted fire is put back on the ground, and one that is then not on
+  land gets 10 on its count (not ported).
+* On every 8th turn of its age it turns to the player at this machine:
+  its angle (`0x26`) is the bearing (`0x4eebc0`) from it to the place
+  `0x4000` behind what that player looks at, as for state 35 (see
+  "People").
+* While the count is not 0 it goes down by one, and bit 4 of `0x90` is
+  set. From 28 on, the fire shrinks (`0x82` the size by -28); at 4 it
+  leaves its mark (below), and at 0 it goes out.
+* Its size grows or shrinks by `0x82`, between 1 and `0x7e`. Only seen.
+* Unless bit 1 of `0x90` is set, smoke: two draws, `x + (r & 0x3f) - 32`
+  and `z + (r & 0x3f) - 32`, give where a particle of model 3 (owned by
+  nobody) is made, `0x6e` above the fire; if there was room for it, one
+  more draw gives its speed, `(r & 0x1f) + 4`. It rises straight up,
+  as debris does (see "Particles"), for 4 turns, and fades. (On the last
+  turn of the fire the particle also gets flag `0x20000` at `0x10`,
+  which only the drawing reads.)
+* The mark is an effect of model 76 at the fire, with the fire's owner.
+  Its set-up (`0x5119d0`) puts it in state 62 and draws its time,
+  `(r & 0x3f) + 96`; each turn (`0x50be00`) the time goes down, and it
+  is removed at 0. Its size grows by 16 a turn up to 256, and shrinks
+  over its last 16 turns: only seen.
+* Gone out, it is removed (`0x4a6e20`).
+
 ### Beginning the building
 
 Stage 9 (`0x497690`) is for getting everyone off the ground. Set up:
@@ -2416,10 +2485,11 @@ None of this has been read closely; the addresses are where to start.
   stand there"): the reasons told the player, cell flags `0x4000000`,
   `0x400` and 8, a boat hut's cells in the water (`0x44ebe0`), and the
   shape's turn looking at every cell again when flag 4 at `0x0c` is set.
-* Of clearing the ground: plants being pulled up (stage 3, activities 20
-  and 13; scenery state 5, `0x4a7bd0`). Stages 5 and 6, for others'
-  people and for creatures, do nothing in the original but send the
-  worker back to stage 2.
+* Of clearing the ground: stages 5 and 6, for others' people and for
+  creatures, which do nothing in the original but send the worker back
+  to stage 2. Of fire: what sinks or goes out sooner off the land, what
+  burns and is kept (bit 2 of `0x90`), and the sizes of a fire and its
+  mark.
 * Of sending people off (stage 4): flag `0x4000` on the worker's cell
   (cleared when the shape goes), flags 4 and `0x1000000`, and the orders
   of kinds 11, 24 and 25 and the vehicles that it looks at. The order
