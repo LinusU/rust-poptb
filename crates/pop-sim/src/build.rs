@@ -6,8 +6,8 @@
 //! out among them. See "Building" in `docs/original-engine.md`.
 
 use pop_world::{
-    Aim, Building, Built, BuildingKind, Entering, MOST_WORKERS, Pass, Order, PersonKind, Quarter, SceneryKind, Shape, State, Thing,
-    ThingClass, ThingId, Tribe, World, WorldPos,
+    Aim, Building, BuildingKind, Built, Entering, MOST_WORKERS, Order, Pass, PersonKind, Quarter,
+    SceneryKind, Shape, Slope, State, Thing, ThingClass, ThingId, Tribe, World, WorldPos,
 };
 
 use pop_world::thing::scenery;
@@ -55,6 +55,8 @@ const LOOKS_ABOUT: u8 = 0x20;
 mod cell {
     /// The building covers the cell.
     pub const COVERED: u8 = 1;
+    /// The cell has to be clear of what nothing is built over.
+    pub const CLEAR_OF_TREES: u8 = 4;
     /// The cell's first corner is brought level.
     pub const LEVELLED: u8 = 2;
     /// The cell is under water, for a building that stands in it.
@@ -302,12 +304,219 @@ fn level(world: &World, site: &Shape) -> i16 {
     step.clamp(0x40, 0x400) as i16
 }
 
-/// Lays out a building for a tribe on a cell, given in half cells, and
-/// tells the people its player has picked to build it.
+/// How many buildings and shapes of buildings a tribe may have.
+const MOST_BUILDINGS: usize = 80;
+
+/// The player of a tribe that the computer plays (`0xc1f`).
+const COMPUTER: u8 = 1;
+
+/// Whether a building of a kind may be laid out for a tribe, facing a way
+/// on a cell given in half cells (`0x4b9a20`). The tribe may not have too
+/// many already; every cell the building covers has to be fit for it
+/// (see [`cell_fit`]); the cells it has to have clear of trees must have
+/// nothing on them that nothing is built over; and, but for a guard
+/// tower, it has to be near enough to another building of the tribe, or
+/// to its reincarnation site, and its yard has to be fit to bring wood
+/// to.
 ///
-/// (The original first looks whether the building can stand there, and
-/// sends off whoever is standing about on the spot. Neither is ported.)
+/// (The original also says why it is refused, in bits at `0x93d` of the
+/// tribe's record, for the player to be told. Not ported.)
+pub fn may_stand(
+    world: &World,
+    tribe: Tribe,
+    kind: BuildingKind,
+    facing: u8,
+    at: (u8, u8),
+) -> bool {
+    let buildings = world
+        .things()
+        .filter(|thing| {
+            thing.tribe == Some(tribe)
+                && matches!(thing.class, ThingClass::Building(_) | ThingClass::Shape)
+        })
+        .count();
+    if buildings >= MOST_BUILDINGS {
+        return false;
+    }
+    let Some(print) = world
+        .shapes
+        .models
+        .game_model(kind.model(0, 0))
+        .and_then(|model| {
+            world
+                .shapes
+                .footprints
+                .get(model.footprints[facing as usize & 3] as usize)
+        })
+    else {
+        return false;
+    };
+    let origin = (
+        at.0.wrapping_sub(print.origin.0),
+        at.1.wrapping_sub(print.origin.1),
+    );
+    let computer = world.tribes[tribe.index()].player == COMPUTER;
+    let reach = world.rules.near_buildings + 1;
+    let mut near = kind == BuildingKind::GuardTower;
+    for row in 0..print.depth {
+        for column in 0..print.width {
+            let says = print.cells[row as usize * print.width as usize + column as usize];
+            let x = (origin.0.wrapping_add(2 * column) >> 1) as i32;
+            let z = (origin.1.wrapping_add(2 * row) >> 1) as i32;
+            if says & cell::COVERED != 0 {
+                if !cell_fit(world, tribe, kind, (x, z), says & !7, computer) {
+                    return false;
+                }
+                if !near {
+                    near = near_own(world, tribe, (x, z), reach)
+                        || (kind == BuildingKind::BoatHut
+                            && near_own(world, tribe, (x, z), reach + 2));
+                }
+            }
+            if says & cell::CLEAR_OF_TREES != 0 && unbuildable_in(world, (x, z)) {
+                return false;
+            }
+        }
+    }
+    if !near {
+        return false;
+    }
+    // Its yard: the cell has to be land with no building on it, and all
+    // of it fit to walk on.
+    let corner = |half_cells: u8| ((half_cells & 0xfe) as u16) << 8;
+    let yard = WorldPos::new(corner(origin.0), corner(origin.1)).offset(
+        print.yard.0 as i8 as i32 * STEP,
+        print.yard.1 as i8 as i32 * STEP,
+    );
+    let at = Quarter::new((yard.x >> 8) as u8 & 0xfe, (yard.z >> 8) as u8 & 0xfe);
+    let (cx, cz) = at.cell();
+    world.land.built(cx, cz).is_none()
+        && world.land.is_all_land(cx, cz)
+        && [(0, 0), (1, 0), (0, 1), (1, 1)].iter().all(|&(dx, dz)| {
+            world.land.footing(
+                Quarter::new(at.x.wrapping_add(dx), at.z.wrapping_add(dz)),
+                Slope::Any,
+            )
+        })
+}
+
+/// Whether something stands in a cell that nothing is built over
+/// (`0x44fa50`): scenery whose model says so, if the cell is filled by
+/// scenery.
+fn unbuildable_in(world: &World, (cx, cz): (i32, i32)) -> bool {
+    let scenery = || {
+        world
+            .things
+            .in_cell(cx.rem_euclid(128) as usize, cz.rem_euclid(128) as usize)
+            .filter_map(|id| match world.things.get(id)?.class {
+                ThingClass::Scenery(kind) => Some(kind.flags()),
+                _ => None,
+            })
+    };
+    scenery().any(|flags| flags & scenery::FILLS != 0)
+        && scenery().any(|flags| flags & scenery::UNBUILDABLE != 0)
+}
+
+/// Whether a cell may be covered by a building of a kind (`0x44ee50`).
+/// Nothing may stand there that nothing is built over; it may not be
+/// about a reincarnation site; no building or shape may have taken it;
+/// its corners may not differ in height by more than the rules allow
+/// (for the computer, nor those of the cells round it); no building or
+/// shape may have taken a cell next to it, but for the shape of another
+/// tribe's guard tower, which has not been begun; and it and the cells
+/// round it have to be land all over. `says` is what the footprint says
+/// of the cell, but for its lowest three bits.
+///
+/// (The original also refuses cells with flag `0x4000000`, with what is
+/// not known; cells a player cannot see for the fog, which is taken to
+/// be off; and, for a boat hut, cells of the footprint in the water that
+/// are not as it wants them, `0x44ebe0`. None of that is ported.)
+fn cell_fit(
+    world: &World,
+    tribe: Tribe,
+    kind: BuildingKind,
+    (cx, cz): (i32, i32),
+    says: u8,
+    computer: bool,
+) -> bool {
+    let land = &world.land;
+    if unbuildable_in(world, (cx, cz)) || land.site(cx, cz).is_some() {
+        return false;
+    }
+    if land.taken_by(cx, cz).is_some() {
+        return false;
+    }
+    let slope = world.rules.building_slope[(kind == BuildingKind::BoatHut) as usize];
+    let round = |reach: i32| {
+        (-reach..=reach).flat_map(move |dz| (-reach..=reach).map(move |dx| (cx + dx, cz + dz)))
+    };
+    let steep = if computer {
+        round(1).any(|(x, z)| land.spread(x, z) > slope)
+    } else {
+        land.spread(cx, cz) > slope
+    };
+    if steep {
+        return false;
+    }
+    let crowded = round(1).any(|(x, z)| {
+        land.taken_by(x, z).is_some_and(|by| {
+            land.built(x, z).is_some()
+                || !world.things.get(by).is_some_and(|by| {
+                    by.tribe != Some(tribe)
+                        && by
+                            .shape
+                            .is_some_and(|shape| shape.kind == BuildingKind::GuardTower)
+                })
+        })
+    });
+    if crowded {
+        return false;
+    }
+    if says & 0xf8 != 0 {
+        return true;
+    }
+    round(1).all(|(x, z)| land.is_all_land(x, z))
+}
+
+/// Whether there is a building of a tribe, or the tribe's reincarnation
+/// site, on the square ring of cells so many cells round a cell
+/// (`0x44eca0`, `0x44edb0`). A building still being built counts only if
+/// it is a medium or a large hut.
+fn near_own(world: &World, tribe: Tribe, (cx, cz): (i32, i32), reach: i32) -> bool {
+    let ring = (-reach..reach)
+        .map(|step| (step + 1, -reach))
+        .chain((-reach..reach).map(|step| (reach, step + 1)))
+        .chain((-reach..reach).map(|step| (-step - 1, reach)))
+        .chain((-reach..reach).map(|step| (-reach, -step - 1)));
+    ring.map(|(dx, dz)| (cx + dx, cz + dz))
+        .any(|(x, z)| match world.land.taken_by(x, z) {
+            Some(by) => world.things.get(by).is_some_and(|by| {
+                by.tribe == Some(tribe)
+                    && matches!(by.class, ThingClass::Building(_))
+                    && by.building.is_some_and(|building| {
+                        !building.under_way
+                            || matches!(
+                                by.class,
+                                ThingClass::Building(
+                                    BuildingKind::MediumHut | BuildingKind::LargeHut
+                                )
+                            )
+                    })
+            }),
+            None => world.land.site(x, z) == Some(tribe),
+        })
+}
+
+/// Lays out a building for a tribe on a cell, given in half cells, and
+/// tells the people its player has picked to build it, if it may stand
+/// there.
+///
+/// (The original also sends off whoever is standing about on the spot.
+/// Not ported.)
 pub fn lay_out(world: &mut World, tribe: Tribe, kind: BuildingKind, facing: u8, at: (u8, u8)) {
+    if !may_stand(world, tribe, kind, facing, at) {
+        return;
+    }
     let shapes = world.shapes.clone();
     let Some(model) = shapes.models.game_model(kind.model(0, 0)) else {
         return;

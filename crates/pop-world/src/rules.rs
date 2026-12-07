@@ -60,6 +60,13 @@ pub struct Rules {
     /// The spells, by model (the table at `0x5a80d0`, `0x3e` bytes a
     /// model); model 0 is none.
     pub spells: [Spell; SPELLS],
+    /// How far, in cells, from where a building is laid out another of
+    /// its tribe's has to be, less one (`NEAR_BLDG_CELLS`).
+    pub near_buildings: i32,
+    /// The most the corners of a cell a building is to cover may differ
+    /// in height (`BUILD_ALT_DIFF2`), and for a boat hut
+    /// (`BOAT_HUT_ALT_DIFF2`).
+    pub building_slope: [i32; 2],
 }
 
 /// How many spell models there are, with the 0 that is none.
@@ -123,6 +130,8 @@ impl Default for Rules {
                 }
                 spells
             },
+            near_buildings: 3,
+            building_slope: [160, 160],
         }
     }
 }
@@ -254,6 +263,14 @@ impl Rules {
             }
             if let Some(most) = constants.get(&format!("SP_1_OFF_MAX_{most}")) {
                 spell.most = most as u8;
+            }
+        }
+        if let Some(cells) = constants.get("NEAR_BLDG_CELLS") {
+            rules.near_buildings = cells as i32;
+        }
+        for (index, name) in ["BUILD_ALT_DIFF2", "BOAT_HUT_ALT_DIFF2"].iter().enumerate() {
+            if let Some(slope) = constants.get(name) {
+                rules.building_slope[index] = slope as i32;
             }
         }
         // The file has them as percentages.

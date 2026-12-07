@@ -1488,7 +1488,8 @@ plus one in the low four bits of `0x0b` of their record, and flag
 `0x10000` set if `on` is 1, else cleared. Taking the mark away is done
 with tribe -1, which leaves 0 there. A building may not cover such a
 cell, and the tribe's own mark counts as a building of the tribe for
-whether a new one is near enough. Not recorded: `pop-oracle` marks the cells again for every tribe whose site
+whether a new one is near enough (see "May it stand there"). Not
+recorded: `pop-oracle` marks the cells again for every tribe whose site
 is made when it puts a turn together.
 
 **Raising a stone** (effect model 7, made by the shot as it lands, with
@@ -1566,7 +1567,7 @@ levelled.
 
 Packet `0x0e` (see "Command packets") gives the model, the way it faces
 and a cell in half cells. `0x4b9a20` looks whether it may stand there
-(not ported), and `0x4b9190` makes the shape:
+(see "May it stand there" below), and `0x4b9190` makes the shape:
 
 * Its footprint is the one its model (the first tribe's, the first look)
   names for the way it faces, and the first cell of the footprint is the
@@ -1635,6 +1636,74 @@ executable has in the table: starting up, the game puts the numbers of
 its balance file, `constant.dat`, in their place (`P3CONST_WOOD_HUT_1`
 and so on), and those are the ones given here. The same goes for the
 wood of trees and what a person carries, below.
+
+### May it stand there
+
+`0x4b9a20(cell, model, facing, tribe)` says whether a building may be
+laid out. The tribe's buildings and shapes (counted at `0x925` and
+`0x929` of its record) have to be fewer than 80. Then the cells of the
+footprint are gone through row by row, and it stops at the first cell
+that will not do:
+
+* A cell the building covers (bit 1) has to be fit for it
+  (`0x44ee50`, below), handed what the footprint says of it but for the
+  lowest three bits.
+* A cell with bit 4 may not have anything on it that nothing is built
+  over (`0x44fa50`): scenery whose model has flag `0x200000`, looked for
+  only if the cell has flag 2 (scenery that fills it). That is the stone
+  head, the stones of a site, the portal and models 15, 16, 18 and 19.
+* Unless the model is 4 (the guard tower), 10 or 11, some covered cell
+  has to be *near* the tribe (`0x44eca0`): on the square ring of cells
+  `NEAR_BLDG_CELLS` + 1 round it (3 + 1 in the balance file; 1 built in)
+  there is a cell that a building of the tribe has taken, which is not
+  model 10 and is finished or of a model with bit 1 of its byte at
+  `0x5a7271` (the medium and large huts), or a cell about the tribe's
+  reincarnation site (flag `0x10000` and the tribe plus one in the low
+  bits of `0x0b`; see "The reincarnation site"). Only that ring counts,
+  not the cells within it. For model 13 the ring `NEAR_BLDG_CELLS` + 3
+  is tried as well.
+
+With every cell done and the building near, its yard (the footprint's,
+from its first cell made even) is looked at (`0x518200`): it is refused
+if a building stands in the cell, if the cell has flag 4, if it is not
+land all over, or if any of its four quarters cannot be walked on.
+For model 10 neither the yard nor whether a cell failed is looked at
+here, but as read the cell test itself never passes it, so it is never
+laid out; that part may be misread.
+
+A cell is fit (`0x44ee50`) unless:
+
+* scenery that nothing is built over stands on it (as above);
+* it has flag `0x10000` (it is about a reincarnation site, anyone's) or
+  `0x4000000` (not known);
+* a player who is not the computer has bit 4 of `0x895da8` set and the
+  cell lacks flag 8: the fog, it seems, taken to be off;
+* a building or a shape has taken it, unless the cell has flag `0x400`
+  and what took it is the shape of another tribe's guard tower;
+* but for model 10: the highest of its corners is more than
+  `BUILD_ALT_DIFF2` (160) above the lowest (`BOAT_HUT_ALT_DIFF2`, 160,
+  for models with bit 2 at `0x5a7271`, the boat huts); for the computer
+  that goes for the eight cells round it too;
+* a building or a shape has taken one of the eight cells round it,
+  unless that cell has no building standing on it (flag `0x200`) and
+  what took it is the shape of another tribe's guard tower;
+* the footprint says no more of it than that it is covered, and it or
+  one of the eight round it is not land all over. (For a cell of a boat
+  hut that is in the water, `0x44ebe0` decides instead; not ported.)
+
+Each refusal sets a bit at `0x93d` of the tribe's record, which is what
+the player is told: `0x20000000` something stands there, `0x4000000`
+and `0x8000000` by the cell's flags, `0x800000` taken, `0x10000000` too
+steep, `0x1000000` not land, `0x40000000` unseen. Those bits are not
+ported, nor are flags `0x4000000`, `0x400` and 8 of the cell.
+
+Checked with `pop-oracle turns` and `play` on three scenarios where a
+small hut is refused, each for its own reason, as the bits the original
+sets show: `build-refused`, by the shore, for the land (`0x1000000`);
+`build-steep`, on a slope, for the steepness (`0x10000000`); and
+`build-far`, on flat land twelve cells from the site, for not being near
+(no bit). Every turn comes out the same, and no shape is made. In
+`build-hut` and `build-on-tree` the hut is let stand.
 
 ### The order to build
 
