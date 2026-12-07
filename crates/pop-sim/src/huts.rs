@@ -196,12 +196,32 @@ fn send_for_wood(world: &mut World, id: ThingId) {
         return;
     }
     match wood::ask(world, index, brave, true) {
-        wood::Found::Wood(_) => {
-            // (Sending the brave for it is not ported yet.)
+        wood::Found::Wood(found) => {
+            let Some(at) = world.things.get(found).map(|wood| wood.pos) else {
+                return;
+            };
+            send(world, brave, id, at);
         }
         wood::Found::Nothing => set_no_wood(world, id),
         _ => {}
     }
+}
+
+/// Sends a brave out of a hut for the wood near a place: it is to fetch
+/// it, bring it in, and see to the hut. What it was told before is
+/// taken away.
+fn send(world: &mut World, brave: ThingId, hut: ThingId, at: WorldPos) {
+    let Some(person) = world
+        .things
+        .get_mut(brave)
+        .and_then(|thing| thing.person.as_mut())
+    else {
+        return;
+    };
+    person.give(Order::Fetch(at));
+    person.queue(1, Order::Enter(hut));
+    person.queue(2, Order::Build(hut));
+    person.new_order = true;
 }
 
 fn set_no_wood(world: &mut World, id: ThingId) {
