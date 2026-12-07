@@ -10,7 +10,7 @@ use std::path::Path;
 use pop_assets::level::Level;
 use pop_assets::{Constants, GameDir};
 use pop_sim::Command;
-use pop_world::{BuildingShapes, Rules, ThingId, Tribe, World};
+use pop_world::{BuildingShapes, Rules, ThingId, Tribe, World, WorldPos};
 use serde_json::Value;
 
 use crate::AnyResult;
@@ -90,6 +90,20 @@ pub fn play(
                 Command::from_packet(tribe, command.kind, command.a, command.b)
             })
             .collect();
+        // Where the players look is not the game's doing, and those who
+        // turn to their player go by it.
+        for (tribe, raw) in world
+            .tribes
+            .iter_mut()
+            .zip(row["tribes"].as_array().into_iter().flatten())
+        {
+            let raw = crate::drydock::decode_hex(raw.as_str().unwrap_or(""))?;
+            let word = |at: usize| u16::from_le_bytes([raw[at], raw[at + 1]]);
+            if raw.len() > 0x33 {
+                tribe.view = WorldPos::new(word(0x24), word(0x26));
+                tribe.view_angle = word(0x32) as i16 as i32;
+            }
+        }
         pop_sim::step(&mut world, &now);
     }
     Ok(())
