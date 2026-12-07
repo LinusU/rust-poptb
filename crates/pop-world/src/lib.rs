@@ -137,6 +137,8 @@ pub struct World {
     pub things: Things,
     /// The numbers the game is balanced by.
     pub rules: Rules,
+    /// Where buildings stand, from the game's files.
+    pub shapes: std::sync::Arc<BuildingShapes>,
     /// What is known of each tribe as a whole.
     pub tribes: [TribeState; 4],
     /// Each tribe's groups of people walking together, in the order they
@@ -383,6 +385,7 @@ impl World {
             land,
             things,
             rules,
+            shapes: std::sync::Arc::new(shapes.clone()),
             tribes,
             groups: Default::default(),
             routes,
