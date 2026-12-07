@@ -180,6 +180,10 @@ impl Raw<'_> {
             groups: self.0[0x76] & 8 != 0,
             in_group: self.0[0x76] & 0x20 != 0,
             until_group: self.0[0xab],
+            activity: self.0[0xa8],
+            fresh: self.0[0x76] & 0x10 != 0,
+            settling: self.0[0xaa],
+            wood: self.i16_at(0x78),
             until_tree: self.0[0x7b],
             until_water: self.0[0x7c],
         });

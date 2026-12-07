@@ -347,6 +347,9 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             let person = thing.person.as_mut()?;
             person.groups = order.walks_in_groups();
             person.until_group = groups::SETTLING;
+            person.activity = 0;
+            person.fresh = true;
+            person.settling = 0;
             // Under orders it finds its way.
             thing.motion.as_mut()?.finds_way = true;
             if let Order::Walk(to) = order {

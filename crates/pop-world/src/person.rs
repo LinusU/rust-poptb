@@ -99,6 +99,17 @@ pub struct Person {
     pub in_group: bool,
     /// Turns until it next looks for others to walk with.
     pub until_group: u8,
+    /// Which part of its task it is at, by the original's number. The
+    /// tasks number their parts each in their own way.
+    pub activity: u8,
+    /// The activity is new and has yet to be set about.
+    pub fresh: bool,
+    /// Turns of standing about before it counts as free for a new task.
+    /// While it levels the ground for a building, which of the corners
+    /// it is at: the original keeps both in one place.
+    pub settling: u8,
+    /// The wood it carries, a hundred to the log.
+    pub wood: i16,
     /// For a wild man: how long until he next looks for a tree, counted
     /// down every fourth turn he is roaming.
     pub until_tree: u8,
