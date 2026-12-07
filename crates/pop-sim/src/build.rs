@@ -519,6 +519,7 @@ pub(crate) fn work(world: &mut World, thing: &mut Thing, shape: ThingId) -> bool
     let next = match thing.person.map(|person| person.stage) {
         Some(stage::TO_SITE) => to_site(world, thing, &site, facing),
         Some(stage::WAITING) => waiting(world, thing, &site),
+        Some(stage::CLEARING) => clearing(world, thing, &site),
         Some(stage::FETCHING) => fetching(world, thing, &site, at, facing),
         Some(stage::LEVELLING) => levelling(world, thing, &site, at),
         Some(stage::BEGINNING) => beginning(world, thing, &site),
@@ -1696,6 +1697,182 @@ fn fetching(
     if let Some(next) = next {
         turn_to_part(thing, next);
     }
+    None
+}
+
+/// The parts of clearing the ground, by the original's numbers.
+mod clear {
+    /// Taking what it has got to the yard.
+    pub const TO_YARD: u8 = 1;
+    /// Standing a while.
+    pub const STANDING: u8 = 4;
+    /// Looking over the ground for what is in the way.
+    pub const LOOKING: u8 = 10;
+    /// Going to it.
+    pub const TO_IT: u8 = 11;
+    /// Pulling it up.
+    pub const PULLING: u8 = 20;
+    /// Getting ready.
+    pub const BREATH: u8 = 21;
+    /// Taking up a pile of wood.
+    pub const TAKING: u8 = 29;
+    /// Felling a tree.
+    pub const FELLING: u8 = 51;
+}
+
+/// Turns one who clears the ground stands before it looks it over.
+const LOOKS_OVER_AFTER: i16 = 0x10;
+/// Turns one who clears the ground gets ready for.
+const READYING: i16 = 6;
+/// One who clears the ground looks it over on every so many turns.
+const LOOKS_OVER_EVERY: u8 = 8;
+
+/// What scenery says of itself to one clearing the ground (flags of its
+/// model's row, `0x5a79c4`): whether it is in the way, and how it is got
+/// rid of: pulled up, felled, or, for a pile of wood, taken.
+fn in_the_way(kind: SceneryKind) -> Option<u8> {
+    match kind {
+        SceneryKind::Tree(_) => Some(clear::FELLING),
+        SceneryKind::Plant(_) => Some(clear::PULLING),
+        SceneryKind::WoodPile => Some(clear::TAKING),
+        _ => None,
+    }
+}
+
+/// Clearing the ground (stage 3, `0x495d70`): looking over the cells the
+/// building covers for scenery in the way, going to it, and getting rid
+/// of it: a tree is felled and a pile taken up, and what wood that gives
+/// is laid down by the yard. With nothing in the way it waits for its
+/// next task.
+fn clearing(world: &mut World, thing: &mut Thing, site: &Shape) -> Option<u8> {
+    if thing.person?.entered {
+        let person = thing.person.as_mut()?;
+        person.entered = false;
+        person.activity = clear::STANDING;
+        person.fresh = true;
+        person.settling = 0;
+    }
+    let fresh = thing.person?.fresh;
+    let target = thing
+        .person?
+        .target
+        .filter(|&target| world.things.get(target).is_some());
+    let next = match thing.person?.activity {
+        clear::TO_YARD => {
+            if !to_yard(world, thing, site, 0x38) {
+                return None;
+            }
+            wood::lay_down(world, thing);
+            clear::STANDING
+        }
+        clear::STANDING => {
+            if fresh {
+                let person = thing.person.as_mut()?;
+                person.countdown = LOOKS_OVER_AFTER;
+                person.target = None;
+            }
+            if !rested(world, thing) {
+                return None;
+            }
+            clear::LOOKING
+        }
+        clear::LOOKING => {
+            if !thing.age.is_multiple_of(LOOKS_OVER_EVERY) {
+                return None;
+            }
+            // (The original also passes over everything if a flag of
+            // the clearer's own is set, `0x90` bit 4, which a person is
+            // not seen to have.)
+            let found = cells(world, site, cell::COVERED)
+                .into_iter()
+                .find_map(|(cx, cz, _)| {
+                    world.things.in_cell(cx as usize, cz as usize).find(|&id| {
+                        world.things.get(id).is_some_and(|other| {
+                            matches!(other.class, ThingClass::Scenery(kind) if in_the_way(kind).is_some())
+                        })
+                    })
+                });
+            let Some(found) = found else {
+                return Some(stage::WAITING);
+            };
+            thing.person.as_mut()?.target = Some(found);
+            clear::TO_IT
+        }
+        clear::TO_IT => match go_for(world, thing) {
+            1 => clear::BREATH,
+            2 => clear::STANDING,
+            _ => return None,
+        },
+        clear::PULLING => {
+            if !close(thing, THERE) {
+                clear::LOOKING
+            } else if target.is_some() {
+                // The plant is pulled up, which sets it alight (scenery
+                // state 5, `0x4a7b60`, `0x4a7bd0`), and the puller steps
+                // back from it (activity 13, `0x4393d0`): not ported.
+                return None;
+            } else {
+                clear::STANDING
+            }
+        }
+        clear::BREATH => {
+            if fresh {
+                thing.person.as_mut()?.countdown = READYING;
+            }
+            let Some(target) = target else {
+                turn_to_part(thing, clear::STANDING);
+                return None;
+            };
+            if !waited(thing) {
+                return None;
+            }
+            let kind = match world.things.get(target)?.class {
+                ThingClass::Scenery(kind) => kind,
+                _ => return None,
+            };
+            in_the_way(kind)?
+        }
+        clear::TAKING => {
+            if !close(thing, THERE) {
+                clear::LOOKING
+            } else if let Some(target) = target {
+                wood::take(world, thing, target);
+                clear::TO_YARD
+            } else {
+                clear::STANDING
+            }
+        }
+        clear::FELLING => {
+            if fresh {
+                thing.person.as_mut()?.fresh = false;
+                stand(thing);
+                thing.person.as_mut()?.countdown = A_FELLING;
+            }
+            let ThingClass::Person(kind) = thing.class else {
+                return None;
+            };
+            let load = world.rules.carries[kind as usize];
+            if !close(thing, THERE) {
+                clear::LOOKING
+            } else if let Some(target) = target {
+                if thing.person?.wood >= load {
+                    clear::TO_YARD
+                } else {
+                    let person = thing.person.as_mut()?;
+                    person.countdown -= 1;
+                    if person.countdown != 0 {
+                        return None;
+                    }
+                    wood::take(world, thing, target);
+                    clear::TO_YARD
+                }
+            } else {
+                clear::STANDING
+            }
+        }
+        _ => return None,
+    };
+    turn_to_part(thing, next);
     None
 }
 

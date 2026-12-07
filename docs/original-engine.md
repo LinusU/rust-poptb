@@ -1751,6 +1751,54 @@ turning at once are cleared first. Set up: activity 4.
   again. If the ground has carried it off, it is sent back with
   activity 7.
 
+### Clearing the ground
+
+Stage 3 (`0x495d70`) takes away the scenery that stands where the
+building is to stand. Which scenery, and how, the flags of its model's
+row (`0x5a79c4`) say: flag `0x40` that it is in the way; then `0x80`
+that it is pulled up (the plants, and model 24), `0x10` that it is
+felled (the trees), and model 11 that it is taken up (a pile of wood).
+Set up: activity 4 and 0 at `0xaa`. Wherever an activity names another
+to go on to, that one is new.
+
+* 4, standing: new, a count of 16 and nothing it is after (`0x72`); it
+  rests as a leveller does, and then goes on to 10.
+* 10, looking: on every 8th turn of its age it goes through the cells
+  the building covers, in order, and the things in each for the first
+  scenery that is in the way. Found, that is what it is after, and on
+  to 11. Else it goes back to stage 2. (A person with bit 4 of `0x90`
+  set would pass over all of it, which looks like a slip for the
+  scenery's own byte; no person is seen with it.)
+* 11: by route to what it is after, as stage 7 goes to wood; there
+  (within `0x70`, every other turn), 21. With that gone, 4.
+* 21, getting ready: with what it is after gone, 4. Else a count of 6,
+  standing; then 20, 51 or 29 by what it is after. (Other scenery would
+  leave it here.)
+* 51, felling: new, it stands with a count of 20 for a brave (the byte
+  at `0x5a707d` of its model's 50 bytes). Each turn: not within `0x70`
+  of where it went, 10; with the tree gone, 4; carrying all it can, 1.
+  Else the count goes down, and at 0 it takes what it can carry from
+  the tree (`0x4a7860`, see "Fetching wood") and goes on to 1.
+* 29, taking up a pile: not within `0x70`, 10; with the pile gone, 4.
+  Else, if it has room, it takes what it can carry from it; then 1.
+* 1: to the yard, as in stage 2; there, it lays down what it carries
+  (`0x4d58c0`, as a follower at ease does; see "Laying wood down") and
+  goes on to 4.
+* 20, pulling up: not within `0x70`, 10; with it gone, 4. Else it sets
+  the plant going to its end (`0x4a7b60`: scenery state 5, which sets
+  it alight) and goes on to 13, stepping back the way it faces for 5
+  turns, shown back to front (`0x4393d0`), and then 4. Not ported.
+
+A tree takes a few fellings, a brave carrying 100. With 99 or less
+left it is gone, and what it leaves behind is not in the cell's list,
+so the shape no longer finds scenery there.
+
+Checked with `pop-oracle turns` on `build-on-tree`, a small hut laid
+out over a tree: the tree comes down with the levelling, three braves
+fell it and take the wood to the yard, and the building is begun on the
+same turn as in the original. Every thing, the land, the routes and the
+searches for wood come out the same on all 700 turns.
+
 ### Fetching wood
 
 Stage 7 (`0x496750`). Whenever the stage or an activity of it is new,
