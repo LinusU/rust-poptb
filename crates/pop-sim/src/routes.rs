@@ -16,7 +16,7 @@ use pop_world::{
 };
 
 use crate::motion::{cosine, sine};
-use crate::people;
+use crate::{build, people};
 
 /// Within this of a place on its route on both axes, a walker goes on to
 /// the next.
@@ -605,16 +605,34 @@ fn inland(land: &Land, at: WorldPos) -> Option<WorldPos> {
 /// the place itself for waypoint.
 ///
 /// A place on the shore is not walked to but the land beside it, and if
-/// that is where the person was sent, there is where it goes.
+/// that is where the person was sent, there is where it goes. So is the
+/// yard of a building that the person may not go into. One in a building
+/// looks for its way from the building's yard, and one going from a cell
+/// of a building or shape to another of the same looks for none.
 pub(crate) fn send(world: &mut World, thing: &mut Thing, to: WorldPos) {
+    let (cx, cz) = thing.pos.cell();
+    let (gx, gz) = to.cell();
+    let here = world.land.taken_by(cx as i32, cz as i32);
+    let within = here.is_some() && here == world.land.taken_by(gx as i32, gz as i32);
+    let pass = people::pass(world, thing);
+    let yard_of = |built: Option<pop_world::Built>| {
+        built.and_then(|built| build::building_yard(world, built.building))
+    };
+    let start = yard_of(world.land.built(cx as i32, cz as i32)).unwrap_or(thing.pos);
+    let barred = world
+        .land
+        .built(gx as i32, gz as i32)
+        .filter(|&built| !pass.lets_in(built));
+    let barred = yard_of(barred);
     let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) else {
         return;
     };
     person.goal = to;
     motion.no_way = false;
-    if motion.finds_way {
-        let from = inland(&world.land, thing.pos).unwrap_or(thing.pos);
-        let moved = inland(&world.land, to);
+    if motion.finds_way && !within {
+        let from = inland(&world.land, start).unwrap_or(start);
+        let goal = barred.unwrap_or(to);
+        let moved = inland(&world.land, goal).or(barred);
         if let Some(moved) = moved {
             person.goal = moved;
         }

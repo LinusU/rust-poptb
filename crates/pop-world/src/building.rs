@@ -145,6 +145,40 @@ impl BuildingShapes {
         Some(corner.offset(dx + half_cells_x * cell / 2, dz + half_cells_z * cell / 2))
     }
 
+    /// The footprint of a building as it faces.
+    pub fn footprint(
+        &self,
+        kind: BuildingKind,
+        tribe: usize,
+        look: u8,
+        angle: i32,
+    ) -> Option<&pop_assets::footprint::Footprint> {
+        let model = self.models.game_model(kind.placing_model(tribe, look))?;
+        let quarter = (angle.rem_euclid(FULL_TURN) / (FULL_TURN / 4)) as usize;
+        self.footprints.get(model.footprints[quarter] as usize)
+    }
+
+    /// Where the builders of a building gather (`0x404420`) and where
+    /// its wood is laid down (`0x4044b0`), from the corner of the cell it
+    /// was placed by.
+    pub fn front_and_yard(
+        &self,
+        kind: BuildingKind,
+        tribe: usize,
+        look: u8,
+        corner: WorldPos,
+        angle: i32,
+    ) -> Option<(WorldPos, WorldPos)> {
+        let print = self.footprint(kind, tribe, look, angle)?;
+        let place = |at: (u8, u8)| {
+            corner.offset(
+                at.0 as i8 as i32 * 64 - print.origin.0 as i32 * 256,
+                at.1 as i8 as i32 * 64 - print.origin.1 as i32 * 256,
+            )
+        };
+        Some((place(print.front), place(print.yard)))
+    }
+
     /// Where the add-on of a hut stands; the arguments are those of
     /// [`Self::position`], and `place` is which of its three places.
     pub fn add_on_position(

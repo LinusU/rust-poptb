@@ -809,6 +809,14 @@ the shamans have it from the start.
   already is looked at there and then (below). If no way is found, it is
   as without the flag, and flag `0x10000000` at `0x10` is set.
 
+Buildings have their say first (see "Into a building" under "One
+step"). Between two cells whose slots at `0x08` are the same, and not 0,
+no way is looked for: one goes straight from one cell of a building or
+shape to another. One standing in a cell of a building looks for its
+way from the building's yard. And if the place is in a building the
+person may not go into, it is sent to the building's yard instead, and
+flag `0x4000000` says so.
+
 A place of a route is a quarter of a cell, and the person walks to the
 middle of its cell. One who has never been sent anywhere has 0, 0 at
 `0x53`.
@@ -1882,7 +1890,10 @@ those who may go into it walk there or find a way through them (see
 What is made is a building under way: state 1. It keeps the corner
 of the cell it was placed by at `0x7a` (x, z: the shape's position
 masked with `0xfe00`), the slot of its shape at `0x82`, and how much of
-it stands at `0x78`, 0 to begin with.
+it stands at `0x78`, 0 to begin with. Its front (`0x404420`) and yard
+(`0x4044b0`) are those of its footprint as it faces, from that corner:
+the corner plus 64 for each step the footprint names, less 256 for each
+half cell of the footprint's origin.
 
 ### Finishing the building
 

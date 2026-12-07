@@ -121,6 +121,24 @@ pub(crate) fn yard(world: &World, shape: &Shape) -> Option<WorldPos> {
     Some(place(shape, print.yard))
 }
 
+/// Where the builders of a building gather, and where its wood is laid
+/// down.
+fn building_front_and_yard(world: &World, id: ThingId) -> Option<(WorldPos, WorldPos)> {
+    let thing = world.things.get(id)?;
+    let ThingClass::Building(kind) = thing.class else {
+        return None;
+    };
+    let tribe = thing.tribe.map_or(0, Tribe::index);
+    world
+        .shapes
+        .front_and_yard(kind, tribe, thing.look, thing.building?.corner, thing.angle)
+}
+
+/// Where the wood for a building is laid down.
+pub(crate) fn building_yard(world: &World, id: ThingId) -> Option<WorldPos> {
+    building_front_and_yard(world, id).map(|(_, yard)| yard)
+}
+
 /// The cells of a shape's footprint that say a thing, each with all that
 /// its footprint says of it.
 fn cells(world: &World, shape: &Shape, saying: u8) -> Vec<(i32, i32, u8)> {
