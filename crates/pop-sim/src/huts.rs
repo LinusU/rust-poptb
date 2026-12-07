@@ -452,7 +452,11 @@ pub(crate) fn go_in(world: &mut World, thing: &mut Thing, building: ThingId) -> 
         }
         return false;
     }
-    let full = record.people_inside() >= room(kind);
+    // With the building full it gives up, at the yard or on the way to
+    // the door.
+    if record.people_inside() >= room(kind) {
+        return matches!(at, stage::AT_YARD | stage::TO_DOOR);
+    }
     match at {
         stage::AT_YARD => {
             thing.person.as_mut().unwrap().stage = stage::TO_DOOR;
@@ -484,12 +488,9 @@ pub(crate) fn go_in(world: &mut World, thing: &mut Thing, building: ThingId) -> 
                     record.crowded = true;
                 }
             }
-            full
+            false
         }
         stage::TO_DOOR => {
-            if full {
-                return true;
-            }
             let goal = thing.person.map_or(thing.pos, |person| person.goal);
             if thing.age & 1 == 0 && near(goal, thing.pos, THERE) {
                 take_in(world, thing, building);
