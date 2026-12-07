@@ -342,6 +342,14 @@ Each step is checked against the oracle.
      how it is shared out among the tribe's spells, which buy charges
      with it (`pop-sim::mana`, "Mana" under "Tribes" in the doc). The
      training buildings' part in it and the advisor are not ported.
+   * clearing the ground of trees and piles of wood (stage 3): felled,
+     the wood taken to the yard; a tree on ground being levelled comes
+     down with it; what a felled tree leaves is in no cell's list.
+   * whether a building may stand where it is laid out: not too many,
+     every covered cell fit (nothing unbuildable, not about a site, not
+     taken or next to what is, not too steep, land all round), near a
+     building of the tribe or its site, and a yard to bring wood to.
+     The cells about a reincarnation site are marked as the tribe's.
 
    `build-hut` run on for 2000 turns (`target/oracle/build-hut-long.jsonl`,
    see `scenarios/README.md`) comes out the same in `turns` on all its
@@ -351,10 +359,12 @@ Each step is checked against the oracle.
 
    Left, in the order to take it (the list with addresses is "What is
    not ported" under "Building" in the doc):
-   1. Clearing the ground of scenery and of the tribe's own people
-      (stages 3 and 4), and whether a building may stand where it is
-      laid out. Scenario: a hut laid out over trees, and one where it
-      may not stand.
+   1. Sending the tribe's own people off the ground (stage 4,
+      `0x496220`), and people standing about there being sent off as it
+      is laid out (state 35). Scenario: a hut laid out where braves who
+      were not picked stand. Then plants pulled up (stage 3, scenery
+      state 5). `build-on-tree`, `build-refused`, `build-steep` and
+      `build-far` come out the same on every turn.
    2. Several buildings laid out one after another (the queue of eight
       orders), a shape given up, a tree cut down to nothing and growing
       again, wood piles.

@@ -2339,14 +2339,18 @@ find their shape gone and their order done (see "The order to build").
 
 None of this has been read closely; the addresses are where to start.
 
-* Whether a building may stand where it is laid out (`0x4b9a20`, and the
-  check of every cell, `0x44ee50`, that the shape's turn repeats when
-  flag 4 at `0x0c` is set), and people standing about there being sent
-  off (state 35, `0x4e3300`).
-* The stages that clear the ground: 3 for scenery (`0x495d70`) and 4 for
-  the tribe's own (`0x496220`). Stages 5 and 6, for others' people and
-  for creatures, do nothing in the original but send the worker back to
-  stage 2.
+* Of whether a building may stand where it is laid out (see "May it
+  stand there"): the reasons told the player, cell flags `0x4000000`,
+  `0x400` and 8, a boat hut's cells in the water (`0x44ebe0`), and the
+  shape's turn looking at every cell again when flag 4 at `0x0c` is set.
+  People standing about there being sent off (state 35, `0x4e3300`).
+* Of clearing the ground: plants being pulled up (stage 3, activities 20
+  and 13; scenery state 5, `0x4a7bd0`), and stage 4, which sends the
+  tribe's own people off (`0x496220`): it looks for a free cell in up to
+  16 rings ahead of the worker and gives those standing there an order
+  to walk to it (`0x436c20`, `0x438730`). Stages 5 and 6, for others'
+  people and for creatures, do nothing in the original but send the
+  worker back to stage 2.
 * The building's own turn (`0x403280`) but for a hut calling braves in
   and making them, and how it is set up (`0x402ec0`). Of a hut: growing
   bigger at 2400 of `0xa0`, its smoke (`0x40c4e0`), a few checks before
