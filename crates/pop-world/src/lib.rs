@@ -124,6 +124,11 @@ pub struct TribeState {
     pub lie_of_land: i16,
     /// The stones standing round the site.
     pub stones: [Option<ThingId>; SITE_STONES],
+    /// The place its player is looking at. Builders with nothing to do
+    /// turn to face the player.
+    pub view: WorldPos,
+    /// The way its player is looking.
+    pub view_angle: i32,
 }
 
 /// How many stones stand round a reincarnation site.
