@@ -1983,6 +1983,10 @@ and so do the land on each of the 54 turns that change it, the routes,
 the searches for wood and their book-keeping, and the random seed. The
 recording ends before more wood is fetched for the hut.
 
+`pop-oracle turns` gives each building of the recording the cells its
+footprint covers, from its corner and the way it faces, as the land of
+the recording does not say which cells are whose.
+
 That is `pop-oracle turns`, which starts every turn from the recording
 and so cannot see what a packet does before the turn: the shape being
 laid out, with its height. `pop-oracle play`, which runs on its own from

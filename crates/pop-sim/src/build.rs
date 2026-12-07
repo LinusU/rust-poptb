@@ -195,6 +195,59 @@ pub fn take_cells(world: &mut World) {
             world.land.set_built(cx, cz, built);
         }
     }
+    // A building whose shape is gone has its cells by its own record.
+    let buildings: Vec<(ThingId, Option<Tribe>, Building)> = world
+        .things
+        .iter()
+        .filter_map(|thing| Some((thing.id, thing.tribe, thing.building?)))
+        .filter(|(_, _, building)| {
+            building
+                .shape
+                .is_none_or(|shape| world.things.get(shape).is_none())
+        })
+        .collect();
+    for (id, tribe, building) in buildings {
+        let built = Built {
+            building: id,
+            tribe,
+            under_way: building.under_way,
+        };
+        for (cx, cz) in building_cells(world, id) {
+            world.land.set_built(cx, cz, Some(built));
+        }
+    }
+}
+
+/// The cells a building covers, by its footprint from the corner of the
+/// cell it was placed by.
+fn building_cells(world: &World, id: ThingId) -> Vec<(i32, i32)> {
+    let Some(thing) = world.things.get(id) else {
+        return Vec::new();
+    };
+    let (ThingClass::Building(kind), Some(building)) = (thing.class, thing.building) else {
+        return Vec::new();
+    };
+    let tribe = thing.tribe.map_or(0, Tribe::index);
+    let Some(print) = world.shapes.footprint(kind, tribe, thing.look, thing.angle) else {
+        return Vec::new();
+    };
+    // Where the footprint begins, in half cells.
+    let origin = (
+        ((building.corner.x >> 8) as u8).wrapping_sub(print.origin.0),
+        ((building.corner.z >> 8) as u8).wrapping_sub(print.origin.1),
+    );
+    let mut cells = Vec::new();
+    for row in 0..print.depth {
+        for column in 0..print.width {
+            let says = print.cells[row as usize * print.width as usize + column as usize];
+            if says & cell::COVERED != 0 {
+                let x = origin.0.wrapping_add(2 * column) >> 1;
+                let z = origin.1.wrapping_add(2 * row) >> 1;
+                cells.push((x as i32, z as i32));
+            }
+        }
+    }
+    cells
 }
 
 /// A place moved a way along an angle.
