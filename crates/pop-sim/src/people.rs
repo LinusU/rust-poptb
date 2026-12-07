@@ -13,6 +13,10 @@ use pop_world::{
 
 use crate::{build, census, followers, groups, huts, motion, routes, souls, wild, wood};
 
+/// Turns one who stopped to look up at a building laid out stands
+/// looking.
+const LOOKING_UP: i16 = 24;
+
 /// The middle of the cell a place is in.
 pub(crate) fn cell_middle(of: WorldPos) -> WorldPos {
     WorldPos::new((of.x & 0xfe00) | 0x100, (of.z & 0xfe00) | 0x100)
@@ -81,7 +85,9 @@ pub fn update(world: &mut World, id: ThingId) {
             }
             None
         }
-        Some(State::WAITING | State::STROLLING | State::STARING) => anyones(world, &mut thing),
+        Some(State::WAITING | State::STROLLING | State::STARING | State::LOOKING_UP) => {
+            anyones(world, &mut thing)
+        }
         _ if kind == PersonKind::Wild => wild::turn(world, &mut thing),
         _ => followers::turn(world, &mut thing),
     };
@@ -221,6 +227,11 @@ fn anyones(world: &mut World, thing: &mut Thing) -> Option<State> {
             person.countdown -= 1;
             (person.countdown <= 0 || jolted).then_some(home)
         }
+        State::LOOKING_UP => {
+            let person = thing.person.as_mut()?;
+            person.countdown -= 1;
+            (person.countdown <= 0).then_some(home)
+        }
         _ => None,
     }
 }
@@ -304,10 +315,19 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
             motion.speed = 0;
             person.target = None;
         }
+        State::LOOKING_UP => {
+            motion.speed = 0;
+            person.countdown = LOOKING_UP;
+        }
         _ => {}
     }
     thing.person = Some(person);
     thing.motion = Some(motion);
+    // It turns there and then to the player at this machine.
+    if state == State::LOOKING_UP {
+        let player = build::the_player(world, Tribe::Blue);
+        build::turn_to(thing, player);
+    }
     // The tree takes a blow, which costs it a little of its wood.
     if state == State::AT_TREE
         && let Some(tree) = person.target
@@ -355,7 +375,10 @@ pub fn takes_orders(kind: PersonKind) -> bool {
 pub(crate) fn pass(world: &World, thing: &Thing) -> Pass {
     let work = thing.person.and_then(|person| person.work);
     Pass {
-        entering: thing.motion.map(|motion| motion.entering).unwrap_or_default(),
+        entering: thing
+            .motion
+            .map(|motion| motion.entering)
+            .unwrap_or_default(),
         tribe: thing.tribe,
         work,
         work_building: work

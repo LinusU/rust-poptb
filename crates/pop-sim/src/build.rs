@@ -32,6 +32,9 @@ const ROUND_THE_SHAPE: i32 = 0x138;
 const TO_THE_PLAYER: i32 = 0x4000;
 /// A shape shares the work out on every so many of its turns.
 const SHARING: u8 = 0x10;
+/// Those standing about within this many cells of a building laid out
+/// stop to look up.
+const LOOKING_UP: i32 = 4;
 /// A shape looks for whether it is deserted on every so many of its turns.
 const LOOKING: u8 = 0x80;
 /// A shape found deserted this many times is given up.
@@ -562,9 +565,15 @@ pub fn lay_out(world: &mut World, tribe: Tribe, kind: BuildingKind, facing: u8, 
         }
     }
 
-    // Those picked are told, the oldest first. Up to eight buildings
-    // can be laid out one after another for the same people; only the
-    // first is kept here, as a person has one order.
+    tell(world, tribe, shape);
+    look_up(world, pos, LOOKING_UP);
+}
+
+/// Tells those of a tribe that its player has picked to build a shape,
+/// the oldest first. Up to eight buildings can be laid out one after
+/// another for the same people; only the first is kept here, as a
+/// person has one order.
+fn tell(world: &mut World, tribe: Tribe, shape: ThingId) {
     let laid_out = world.tribes[tribe.index()].laid_out;
     if laid_out > 7 {
         return;
@@ -597,6 +606,33 @@ pub fn lay_out(world: &mut World, tribe: Tribe, kind: BuildingKind, facing: u8, 
         }
     }
     world.tribes[tribe.index()].laid_out += 1;
+}
+
+/// Has everyone standing about within a reach of cells of a place, of
+/// any tribe, stop to look up (`0x4e3300`): the cells from `reach`
+/// before the place's cell to `reach - 1` after it, row by row along x.
+fn look_up(world: &mut World, at: WorldPos, reach: i32) {
+    let (cx, cz) = ((at.x >> 9) as i32, (at.z >> 9) as i32);
+    for dz in -reach..reach {
+        for dx in -reach..reach {
+            let cell = (
+                (cx + dx).rem_euclid(128) as usize,
+                (cz + dz).rem_euclid(128) as usize,
+            );
+            let there: Vec<ThingId> = world.things.in_cell(cell.0, cell.1).collect();
+            for id in there {
+                let Some(mut thing) = world.things.get(id).cloned() else {
+                    continue;
+                };
+                let looks = matches!(thing.class, ThingClass::Person(_))
+                    && thing.person.is_some_and(|person| person.state.looks_up());
+                if looks {
+                    people::enter(world, &mut thing, State::LOOKING_UP);
+                    world.things.put_back(thing);
+                }
+            }
+        }
+    }
 }
 
 /// Puts a worker on a shape's list, if it is not there already. Whether
@@ -822,18 +858,24 @@ fn stand(thing: &mut Thing) {
     }
 }
 
+/// Where a tribe's player looks at the world from: a way behind what it
+/// looks at.
+pub(crate) fn the_player(world: &World, tribe: Tribe) -> WorldPos {
+    let tribe = world.tribes[tribe.index()];
+    along(
+        tribe.view,
+        (tribe.view_angle + 0x400) & 0x7ff,
+        TO_THE_PLAYER,
+    )
+}
+
 /// Turns a person, as fast as it turns, to its tribe's player: to where
 /// the player looks at the world from.
 fn face_the_player(world: &mut World, thing: &mut Thing) {
     let Some(tribe) = thing.tribe else {
         return;
     };
-    let tribe = world.tribes[tribe.index()];
-    let player = along(
-        tribe.view,
-        (tribe.view_angle + 0x400) & 0x7ff,
-        TO_THE_PLAYER,
-    );
+    let player = the_player(world, tribe);
     let (dx, dz) = thing.pos.delta_to(player);
     routes::give_up(&mut world.routes, thing);
     if let Some(motion) = thing.motion.as_mut() {

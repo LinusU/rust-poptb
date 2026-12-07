@@ -42,11 +42,21 @@ impl State {
     pub const INSIDE: State = State(21);
     /// Turned to something that caught its eye.
     pub const STARING: State = State(34);
+    /// Stopped to look at the player, a building having been laid out
+    /// near it.
+    pub const LOOKING_UP: State = State(35);
 
     /// Whether going into the state leaves the speed as it was. Every
     /// other state begins with a fresh draw of it.
     pub fn keeps_speed(self) -> bool {
         matches!(self.0, 10 | 22 | 40)
+    }
+
+    /// Whether a person in the state stops to look up when a building is
+    /// laid out near it (flag 8 of the state's row at `0x5a6f79`): one
+    /// standing about, resting or inside.
+    pub fn looks_up(self) -> bool {
+        matches!(self.0, 1 | 13 | 17 | 18 | 19 | 21 | 30)
     }
 
     /// Whether going into the state leaves [`Person::work`] as it was.

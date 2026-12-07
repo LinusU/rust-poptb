@@ -1234,7 +1234,12 @@ from where it was going on either axis.
 on going in) and then goes to the default state. State 4 walks in a
 drawn direction, a new one every 32 to 95 turns, for good; it has not
 been seen used. State 34 is staring at the thing in `0x72`, as wild men
-do below.
+do below. State 35 is stopping to look up when a building is laid out
+nearby (see "Laying one out"): going in, it stands (speed 0), counts
+24 turns at `0x70` and turns there and then (`0x4eee50`) to the place
+`0x4000` behind what the player at this machine (`0x89c6f0`, not the
+person's own) looks at; after 24 turns it goes to its default state.
+Jolts do not end it.
 
 ### Wild men
 
@@ -1598,9 +1603,13 @@ and a cell in half cells. `0x4b9a20` looks whether it may stand there
   in its queue, with the shape's slot and the cell of the shape's front
   for parameters. `pop-sim` keeps one order a person, so only the first
   of several buildings is built.
-* People of the tribe within four cells whose state has flag 8 (states
-  1, 13, 17, 18, 19, 21 and 30) are put in state 35, which has them step
-  aside (`0x4e3300`; not ported).
+* Then (`0x4e3300`, handed the shape's position and 4) everyone in the
+  cells from four before the shape's cell to three after it, on both
+  axes, row by row along x, whose state has flag 8 (states 1, 13, 17,
+  18, 19, 21 and 30: standing about, resting, inside) and who is not
+  dying (flag `0x100000`) is put in state 35, whatever its tribe. As
+  read, that takes in those just picked if they stand there: they keep
+  their new order and take it up on their next turn.
 
 What a shape keeps, besides what every thing does:
 
@@ -2343,7 +2352,6 @@ None of this has been read closely; the addresses are where to start.
   stand there"): the reasons told the player, cell flags `0x4000000`,
   `0x400` and 8, a boat hut's cells in the water (`0x44ebe0`), and the
   shape's turn looking at every cell again when flag 4 at `0x0c` is set.
-  People standing about there being sent off (state 35, `0x4e3300`).
 * Of clearing the ground: plants being pulled up (stage 3, activities 20
   and 13; scenery state 5, `0x4a7bd0`), and stage 4, which sends the
   tribe's own people off (`0x496220`): it looks for a free cell in up to
@@ -2351,6 +2359,8 @@ None of this has been read closely; the addresses are where to start.
   to walk to it (`0x436c20`, `0x438730`). Stages 5 and 6, for others'
   people and for creatures, do nothing in the original but send the
   worker back to stage 2.
+* A person who stops to look up as a building is laid out turns to the
+  first player, as the player at this machine (`0x89c6f0`).
 * The building's own turn (`0x403280`) but for a hut calling braves in
   and making them, and how it is set up (`0x402ec0`). Of a hut: growing
   bigger at 2400 of `0xa0`, its smoke (`0x40c4e0`), a few checks before
