@@ -16,13 +16,21 @@ pub struct Footprint {
     pub width: u8,
     /// Cells along z.
     pub depth: u8,
-    /// The cell (x, z) of the footprint that the building is placed by.
+    /// The cell of the footprint that the building is placed by, in half
+    /// cells (x, z) from its first.
     pub origin: (u8, u8),
+    /// Where its builders gather, in front of its door, in steps of 64
+    /// units from the corner of the footprint's first cell.
+    pub front: (u8, u8),
+    /// Where the wood for it is laid down, in the same steps.
+    pub yard: (u8, u8),
     /// The three places (x, z) a hut's add-on can stand in, in steps of 32
     /// units from the footprint's first cell.
     pub add_ons: [(u8, u8); 3],
-    /// `width * depth` bytes, row by row. What the values mean is not
-    /// known yet.
+    /// `width * depth` bytes, row by row. Bit 1 is a cell the building
+    /// covers, bit 2 one whose first corner is brought level for it, bit
+    /// 4 one that has to be clear of trees, and bit `0x20` the cell before
+    /// its door.
     pub cells: Vec<u8>,
 }
 
@@ -46,7 +54,9 @@ impl Footprints {
             let width = r.u8();
             let depth = r.u8();
             let origin = (r.u8(), r.u8());
-            r.skip(13);
+            let front = (r.u8(), r.u8());
+            let yard = (r.u8(), r.u8());
+            r.skip(9);
             let mut add_ons = [(0, 0); 3];
             for place in &mut add_ons {
                 let x = r.u8();
@@ -63,6 +73,8 @@ impl Footprints {
                 width,
                 depth,
                 origin,
+                front,
+                yard,
                 add_ons,
                 cells: cells[start..end].to_vec(),
             });
