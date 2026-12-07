@@ -919,7 +919,9 @@ from where that left it.
 
 Buildings: their cells stop the search, a search from inside one starts
 at its door, and nothing is searched between two cells of the same
-building. Boats, and with them everything about water in a route. The
+building. (Only the cells of a building begun during the game stop the
+search in `pop-sim`; those of the buildings a level comes with do not
+yet.) Boats, and with them everything about water in a route. The
 state of one for whom no way was found. The check every sixteenth turn
 that a route is still good (`0x4ebab0`), which only ever fails for
 routes over water.
@@ -1587,7 +1589,7 @@ put to stage 9. (And if everyone was at stage 9 and none of them stood
 there, the first worker is put back to stage 2.)
 
 If nothing at all is wanting and some worker is at stage 9 with activity
-6, the building is made instead (not ported yet).
+6, the building is made instead; see "Beginning the building".
 
 A shape with no workers counts up at `0x9d` on every 128th turn of its
 age, and at 51 it is given up.
@@ -1813,6 +1815,44 @@ flag is cleared, and from then on one of those coming is forgotten each
 turn until there are none, when it goes to 0.
 
 A wild man's blow (see "Wild men") takes 1.
+
+### Beginning the building
+
+Stage 9 (`0x497690`) is for getting everyone off the ground. Set up:
+activity 3 if the person stands on a cell with flag `0x200` (a
+building), else 19.
+
+* 19, stepping off: new, it draws a direction, sets off (a speed is
+  drawn) and turns that way, giving up its route. (For the medium and
+  large hut and the boat hut, whose models have bit 2 at `0x49` of
+  their row, the direction is from the front to the yard, plus a draw
+  masked to `0x3ff`, less `0x200`.) On every 4th turn of its age, if
+  the cell under it is not taken by a building or shape: 21.
+* 21: a count of 1; it turns at once to the front; then 5.
+* 5: a count of 6, standing; then 6.
+* 6, ready: standing. On every 32nd turn of its age, if the cell under
+  it is taken after all: 2.
+* 3: to the front (as in stage 2); there: 4.
+* 4: a count of 1 to 8, drawn, resting as a leveller does; then 2.
+* 2: by route to the yard; within `0x70`: 18.
+* 18: a count of 5; it turns to its heading plus a draw modulo 796
+  less 398, and sets off; then 21.
+
+When the shape, sharing the work out, finds nothing wanting and one of
+its workers at activity 6 of this stage, it makes the building
+(`0x4ed8a0` with type 2, the shape's model and tribe, and the position
+the shape keeps at `0x49`), which is given the way the shape faces, the
+shape's slot and its height. The building's slot goes to `0x92` of the
+shape, whose state becomes 2. Every worker is put back to stage 2, just
+begun, with activity 21. Setting the building up (`0x402ec0`, not read)
+draws once for a small hut: the look, it seems, as when a level is
+loaded, and it comes to stand where a level's would (see "Where a
+building stands"). From then on a search for a way does not go through
+the cells the footprint covers.
+
+What is made is a building under way, which is built up as wood is
+brought to it. None of that is read or ported: `pop-sim` makes the
+building whole.
 
 `scenarios/build-hut.jsonl` has six braves lay out a small hut on map
 84. Up to here every turn of the shape and of the five who level comes
