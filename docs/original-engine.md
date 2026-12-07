@@ -1793,7 +1793,8 @@ the block's four cells are taken nearest the yard first (in the order
 x and z, z + 1, both + 1, x + 1 where they are as near), and the first
 that the asker could stand in the middle of (`0x5178d0`) and that has
 wood is searched for a way to, from the yard's cell, as a route for the
-asker would be (see "Routes") but without making one. The search counts
+asker would be (see "Routes"), going into the buildings the asker may,
+but without making one. The search counts
 among the tribe's. If a way is found, how far the place is becomes the
 length of that way; a place with no cell that a way is found to is
 marked as not to be got to. (So is one whose way leads over cells that

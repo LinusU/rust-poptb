@@ -17,7 +17,7 @@
 use pop_world::wood::{MOST_PLACES, Place, SEARCHES, Search};
 use pop_world::{Quarter, SceneryKind, Slope, Thing, ThingClass, ThingId, World};
 
-use crate::{build, rings, routes};
+use crate::{build, people, rings, routes};
 
 /// The rings of cells a search goes through at each of its goes.
 const RINGS: [(usize, usize); 5] = [(0, 6), (7, 10), (11, 13), (14, 15), (16, 16)];
@@ -197,14 +197,17 @@ fn can_stand(world: &World, at: Quarter) -> bool {
 /// to the nearest of its cells that has wood, can be stood in, and has
 /// a way to it. `None` if there is none.
 fn way_to(world: &mut World, cell: Quarter, block: Quarter, asker: ThingId) -> Option<i16> {
-    let tribe = world.things.get(asker)?.tribe;
+    let asker = world.things.get(asker)?;
+    let tribe = asker.tribe;
+    // It is looked for as the one who asked would walk it.
+    let pass = people::pass(world, asker);
     // (A way that leads past another tribe's people is as good as none;
     // not ported.)
     cells_of(block, cell).into_iter().find_map(|at| {
         if !can_stand(world, at) || wood_in(world, at).is_none() {
             return None;
         }
-        routes::measure(world, tribe, cell, at).map(|steps| steps as i16)
+        routes::measure(world, tribe, pass, cell, at).map(|steps| steps as i16)
     })
 }
 

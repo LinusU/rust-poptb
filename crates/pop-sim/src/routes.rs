@@ -473,12 +473,13 @@ fn find(
 }
 
 /// How long the way between two quarters of cells is, as a search for
-/// one of a tribe's people finds it: in steps from quarter to quarter
+/// one of a tribe's people, who may go into some buildings, finds it: in steps from quarter to quarter
 /// along x or z. `None` if there is no way. No route is made of it, but
 /// the search counts as one of the tribe's.
 pub(crate) fn measure(
     world: &mut World,
     tribe: Option<pop_world::Tribe>,
+    pass: Pass,
     from: Quarter,
     to: Quarter,
 ) -> Option<i32> {
@@ -486,7 +487,7 @@ pub(crate) fn measure(
     let searches = tribe.map_or(&mut unowned, |tribe| {
         &mut world.routes.searches[tribe.index()]
     });
-    let (from, path) = way(&world.land, Pass::NONE, from, to, searches)?;
+    let (from, path) = way(&world.land, pass, from, to, searches)?;
     let mut last = from;
     let mut steps = 0;
     for spot in path {
