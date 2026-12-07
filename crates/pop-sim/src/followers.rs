@@ -366,6 +366,9 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
         State::UNDER_ORDERS => {
             let order = thing.person?.order()?;
             let speed = world.rules.roll_speed(kind, &mut world.random);
+            // It is no longer taken to be among a building's cells
+            // (`0x4e9b40`).
+            thing.motion.as_mut()?.among = false;
             // A cancelled order is not begun: it forgets what it knew of
             // going round things, its work and its task, and is let go on
             // its next turn (`0x432df0`).
