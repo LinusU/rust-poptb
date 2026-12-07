@@ -198,6 +198,7 @@ impl Things {
             stone: None,
             group: None,
             shape: None,
+            building: None,
             timber: None,
         });
         self.slots[slot as usize].as_mut()

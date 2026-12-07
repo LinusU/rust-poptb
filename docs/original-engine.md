@@ -1879,9 +1879,10 @@ covers (`0x403a00`: flag `0x200` and its slot), and from then on only
 those who may go into it walk there or find a way through them (see
 "Into a building" under "One step").
 
-What is made is a building under way, which is built up as wood is
-brought to it. None of that is read or ported: `pop-sim` makes the
-building whole.
+What is made is a building under way: state 1. It keeps the corner
+of the cell it was placed by at `0x7a` (x, z: the shape's position
+masked with `0xfe00`), the slot of its shape at `0x82`, and how much of
+it stands at `0x78`, 0 to begin with.
 
 ### What is not ported
 

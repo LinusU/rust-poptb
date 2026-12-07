@@ -499,6 +499,20 @@ pub struct Shape {
     pub no_wood: bool,
 }
 
+/// How far a building has come.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Building {
+    /// It is still being built (state 1); else it is finished (state 2).
+    pub under_way: bool,
+    /// How much of it stands, 0 to 3 while it is being built and 4 once
+    /// it is finished (`0x78`).
+    pub progress: u8,
+    /// The shape of it that its builders work on (`0x82`).
+    pub shape: Option<ThingId>,
+    /// The corner of the cell it was placed by (`0x7a`).
+    pub corner: WorldPos,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Thing {
     pub id: ThingId,
@@ -533,6 +547,8 @@ pub struct Thing {
     pub group: Option<Group>,
     /// What is being built, for shapes.
     pub shape: Option<Shape>,
+    /// How far it has come, for buildings.
+    pub building: Option<Building>,
     /// For a tree or a pile of wood: the wood in it.
     pub timber: Option<Timber>,
 }
@@ -565,6 +581,7 @@ impl Thing {
             stone: None,
             group: None,
             shape: None,
+            building: None,
             timber: None,
         })
     }

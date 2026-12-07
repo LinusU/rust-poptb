@@ -120,6 +120,7 @@ impl Recorded {
             stone: None,
             group: None,
             shape: None,
+            building: None,
             timber: None,
             person: None,
             motion: Some(Motion {

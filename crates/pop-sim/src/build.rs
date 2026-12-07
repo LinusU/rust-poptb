@@ -6,7 +6,7 @@
 //! out among them. See "Building" in `docs/original-engine.md`.
 
 use pop_world::{
-    Aim, Built, BuildingKind, Entering, MOST_WORKERS, Order, PersonKind, Quarter, SceneryKind, Shape, State, Thing,
+    Aim, Building, Built, BuildingKind, Entering, MOST_WORKERS, Order, PersonKind, Quarter, SceneryKind, Shape, State, Thing,
     ThingClass, ThingId, Tribe, World, WorldPos,
 };
 
@@ -157,7 +157,7 @@ pub fn take_cells(world: &mut World) {
             Some(Built {
                 building: building.id,
                 tribe: building.tribe,
-                under_way: true,
+                under_way: building.building?.under_way,
             })
         });
         for (cx, cz, _) in cells(world, &shape, cell::COVERED) {
@@ -995,6 +995,12 @@ fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
     building.look = look;
     building.angle = shape.angle;
     building.height = shape.height;
+    building.building = Some(Building {
+        under_way: true,
+        progress: 0,
+        shape: Some(shape.id),
+        corner: WorldPos::new(placed.x & 0xfe00, placed.z & 0xfe00),
+    });
     let id = building.id;
     // From now on the cells are the building's, and only those who may
     // go into it walk there.

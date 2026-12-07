@@ -24,7 +24,7 @@ use pop_assets::{Constants, GameDir};
 use pop_world::thing::{effect, unseen};
 use pop_world::wood::{Place, Search};
 use pop_world::{
-    Aim, Brings, BuildingKind, Entering, BuildingShapes, DeadEnd, Effect, GROUP_SIZE, Group, MOST_WORKERS,
+    Aim, Brings, Building, BuildingKind, Entering, BuildingShapes, DeadEnd, Effect, GROUP_SIZE, Group, MOST_WORKERS,
     Motion, Order, Person, Pools, Quarter, Route, Routes, Rules, SceneryKind, Shape, Shot, State,
     Stone, Thing, ThingClass, ThingId, Things, Timber, Tribe, TribeState, WoodFinder, World,
     WorldPos,
@@ -298,6 +298,12 @@ impl Raw<'_> {
             }),
             _ => None,
         };
+        let building = matches!(class, ThingClass::Building(_)).then(|| Building {
+            under_way: self.state() == 1,
+            progress: self.0[0x78],
+            shape: self.id_at(0x82),
+            corner: WorldPos::new(self.u16_at(0x7a), self.u16_at(0x7c)),
+        });
         let timber = matches!(
             class,
             ThingClass::Scenery(SceneryKind::Tree(_) | SceneryKind::WoodPile)
@@ -327,6 +333,7 @@ impl Raw<'_> {
             stone,
             group,
             shape,
+            building,
             timber,
         }))
     }
@@ -795,6 +802,7 @@ pub fn turns(
                 || thing.shot.is_some()
                 || thing.stone.is_some()
                 || thing.shape.is_some()
+                || thing.building.is_some()
                 || thing.timber.is_some();
             all_ported &= ported;
             if !ported {
