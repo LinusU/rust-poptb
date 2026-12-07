@@ -891,6 +891,10 @@ fn building_shape_turn(world: &mut World, thing: &Thing, mut site: Shape) {
             {
                 record.shape = None;
             }
+            // A shape that goes drops the search for wood at its yard.
+            if let Some(yard) = yard(world, &site) {
+                wood::end_search_for(world, Quarter::of(yard));
+            }
             world.things.remove(thing.id);
             return;
         }

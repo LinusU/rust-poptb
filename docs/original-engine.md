@@ -1931,7 +1931,9 @@ of its age, if wood is still wanting, it puts free workers to stage 7,
 as many as are wanting, but no more than half of the workers (at least
 one) less those fetching already. When none is wanting it puts everyone
 not at stage 1 or 9 to stage 9, and once all are at stage 9 with
-activity 6 it clears `0x82` of the building and is removed. The workers
+activity 6 it clears `0x82` of the building and is removed
+(`0x4ba410`), which drops the search for wood at its yard (`0x493770`)
+and clears flag `0x4000` of its cell (not ported). The workers
 find their shape gone and their order done (see "The order to build").
 
 ### What is not ported
