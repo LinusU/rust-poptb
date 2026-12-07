@@ -1854,6 +1854,40 @@ What is made is a building under way, which is built up as wood is
 brought to it. None of that is read or ported: `pop-sim` makes the
 building whole.
 
+### What is not ported
+
+None of this has been read closely; the addresses are where to start.
+
+* Whether a building may stand where it is laid out (`0x4b9a20`, and the
+  check of every cell, `0x44ee50`, that the shape's turn repeats when
+  flag 4 at `0x0c` is set), and people standing about there being sent
+  off (state 35, `0x4e3300`).
+* The stages that clear the ground: 3 for scenery (`0x495d70`) and 4 for
+  the tribe's own (`0x496220`). Stages 5 and 6, for others' people and
+  for creatures, do nothing in the original but send the worker back to
+  stage 2.
+* The building while it is being built. A thing of type 2 is set up by
+  `0x402ec0`, enters its states by `0x4030c0` and takes its turn in
+  `0x403280`; how far it has come is the byte at `0x78`, worked out by
+  `0x4ba2c0`. The shape, in state 2 from then on, takes its turn in
+  `0x4b8bb0`.
+* More wood for a building that is begun: the paths of stage 7 for a
+  shape with a building (`0x438f20`, `0x439030`), wood laid down at the
+  yard on arrival (`0x4d58c0`), and buildings asking for wood in the
+  finder (`0x494490`).
+* A shape being given up (`0x4b9190` with mode 3), which also drops its
+  search for wood (`0x493770`).
+* Several buildings laid out one after another for the same people: the
+  queue of eight orders.
+* Of trees: one cut down leaves a thing of type 5, model 17, that grows
+  again, and a tree's size at `0x68`. A pile of wood rots (its counter
+  at `0x99` reaching `0x2a30`).
+* Of the finder: the hooks `0x494f50` and `0x4951b0`, the test for fog,
+  the mask of ways that are not safe (byte `0xf` of a cell, `0x419480`),
+  and `0x5178d0` in full (whether one can stand in a cell; `pop-sim`
+  asks only for ground that can be walked on).
+* Flag `0x200` that a cell gets as stage 9 is entered.
+
 `scenarios/build-hut.jsonl` has six braves lay out a small hut on map
 84. Up to here every turn of the shape and of the five who level comes
 out the same, and so does the land on each of the 54 turns that change
