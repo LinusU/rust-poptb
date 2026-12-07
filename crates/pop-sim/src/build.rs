@@ -376,6 +376,7 @@ pub(crate) fn work(world: &mut World, thing: &mut Thing, shape: ThingId) -> bool
         Some(stage::WAITING) => waiting(world, thing, &site),
         Some(stage::FETCHING) => fetching(world, thing, &site, at, facing),
         Some(stage::LEVELLING) => levelling(world, thing, &site, at),
+        Some(stage::BEGINNING) => beginning(world, thing, &site),
         _ => None,
     };
     if let Some(next) = next {
@@ -877,6 +878,126 @@ fn rested(world: &mut World, thing: &mut Thing) -> bool {
     };
     person.countdown -= 1;
     person.countdown == 0
+}
+
+/// What one beginning the building is at.
+mod begin {
+    /// Going to the yard.
+    pub const TO_YARD: u8 = 2;
+    /// Going to the front, from on a building.
+    pub const TO_FRONT: u8 = 3;
+    /// Resting there a moment.
+    pub const RESTING: u8 = 4;
+    /// Standing a moment before it is ready.
+    pub const PAUSE: u8 = 5;
+    /// Ready: the building can be begun.
+    pub const READY: u8 = 6;
+    /// Stepping off the yard.
+    pub const OFF_THE_YARD: u8 = 18;
+    /// Stepping off where the building is to stand.
+    pub const OFF_THE_SITE: u8 = 19;
+    /// Turning to look at it.
+    pub const TURNING: u8 = 21;
+}
+
+/// Beginning the building: everyone gets off the ground it is to stand
+/// on, turns to look at it, and stands ready. When all there is to do
+/// is done and someone stands ready, the shape begins the building.
+fn beginning(world: &mut World, thing: &mut Thing, site: &Shape) -> Option<u8> {
+    let on_site = |world: &World, thing: &Thing| {
+        let (cx, cz) = thing.pos.cell();
+        world.land.taken_by(cx as i32, cz as i32)
+    };
+    if thing.person?.entered {
+        // (The original looks for a building under it, of any kind,
+        // and not for a shape.)
+        let on_building = on_site(world, thing)
+            .and_then(|by| world.things.get(by))
+            .is_some_and(|by| matches!(by.class, ThingClass::Building(_)));
+        thing.person.as_mut()?.entered = false;
+        turn_to_part(
+            thing,
+            if on_building {
+                begin::TO_FRONT
+            } else {
+                begin::OFF_THE_SITE
+            },
+        );
+    }
+    let fresh = thing.person?.fresh;
+    let next = match thing.person?.activity {
+        begin::TO_YARD => to_yard(world, thing, site, 0x38).then_some(begin::OFF_THE_YARD),
+        begin::TO_FRONT => to_front(world, thing, site).then_some(begin::RESTING),
+        begin::RESTING => {
+            if fresh {
+                thing.person.as_mut()?.countdown = (world.random.next() & 7) as i16 + 1;
+            }
+            rested(world, thing).then_some(begin::TO_YARD)
+        }
+        begin::PAUSE => {
+            if fresh {
+                thing.person.as_mut()?.countdown = 6;
+            }
+            waited(thing).then_some(begin::READY)
+        }
+        begin::READY => {
+            if fresh {
+                thing.person.as_mut()?.fresh = false;
+                stand(thing);
+            }
+            // It may have been pushed back onto the ground.
+            (thing.age % LOOKS_ABOUT == 0 && on_site(world, thing).is_some())
+                .then_some(begin::TO_YARD)
+        }
+        begin::OFF_THE_YARD => {
+            if fresh {
+                // Some way more or less ahead, for a few turns.
+                let swing = (world.random.next() % 0x31c) as i32;
+                let heading = thing.motion?.heading;
+                turn_towards(world, thing, heading + swing - 0x18e);
+                set_off(world, thing);
+                let person = thing.person.as_mut()?;
+                person.fresh = false;
+                person.countdown = 5;
+            }
+            let person = thing.person.as_mut()?;
+            person.countdown -= 1;
+            (person.countdown == 0).then_some(begin::TURNING)
+        }
+        begin::OFF_THE_SITE => {
+            if fresh {
+                thing.person.as_mut()?.fresh = false;
+                // Any way at all; from the bigger huts and the boat
+                // hut, more or less towards the yard.
+                let towards_yard = matches!(
+                    site.kind,
+                    BuildingKind::MediumHut | BuildingKind::LargeHut | BuildingKind::BoatHut
+                );
+                let angle = if towards_yard {
+                    let (dx, dz) = front(world, site)?.delta_to(yard(world, site)?);
+                    let swing = (world.random.next() & 0x3ff) as i32;
+                    (bearing(dx, dz) & 0x7ff) + swing - 0x200
+                } else {
+                    world.random.next() as i32
+                };
+                set_off(world, thing);
+                turn_towards(world, thing, angle);
+            }
+            (thing.age & 3 == 0 && on_site(world, thing).is_none()).then_some(begin::TURNING)
+        }
+        begin::TURNING => {
+            if fresh {
+                thing.person.as_mut()?.countdown = 1;
+                turn_to(thing, front(world, site)?);
+            }
+            waited(thing).then_some(begin::PAUSE)
+        }
+        _ => None,
+    };
+    if let Some(next) = next {
+        turn_to_part(thing, next);
+    }
+    None
 }
 
 /// What one fetching wood is at.
