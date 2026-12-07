@@ -28,6 +28,12 @@ pub struct Rules {
     /// How much wood each building takes in all, by
     /// [`BuildingKind::number`].
     pub building_wood: [i16; 16],
+    /// How many people each hut makes room for in its tribe, by its
+    /// [`BuildingKind::number`] (`0x3a` of the building's row).
+    pub hut_room: [i16; 4],
+    /// What each kind of person counts for in its tribe's numbers, by
+    /// [`PersonKind`] (`0x1b` of the people table's row).
+    pub head_count: [i16; 8],
 }
 
 impl Default for Rules {
@@ -43,6 +49,8 @@ impl Default for Rules {
             building_wood: [
                 0, 300, 300, 300, 500, 800, 800, 800, 800, 0, 0, 0, 0, 500, 0, 800,
             ],
+            hut_room: [0, 3, 5, 7],
+            head_count: [0, 1, 3, 3, 3, 6, 0, 0],
         }
     }
 }
@@ -100,6 +108,11 @@ impl Rules {
                 rules.building_wood.get_mut(kind.number() as usize),
             ) {
                 *row = wood as i16;
+            }
+        }
+        for hut in 1..4 {
+            if let Some(room) = constants.get(&format!("MAX_POP_VALUE__HUT_{hut}")) {
+                rules.hut_room[hut] = room as i16;
             }
         }
         rules

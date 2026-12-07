@@ -134,7 +134,23 @@ pub struct TribeState {
     pub view: WorldPos,
     /// The way its player is looking.
     pub view_angle: i32,
+    /// How many of its people there are of each kind, by [`PersonKind`]
+    /// (from `0xa29` of its record, by model). Counted anew every turn,
+    /// and as people are made.
+    pub people: [i16; 8],
+    /// How many of its buildings stand finished, by
+    /// [`BuildingKind::number`] (from `0xb7d`).
+    pub finished: [i16; 20],
+    /// The room it has for people besides what its huts make (`0x921`):
+    /// six for every tribe.
+    pub room: i32,
+    /// It takes part in the game (`0xc20`): it had people when the level
+    /// began.
+    pub in_play: bool,
 }
+
+/// The room every tribe has for people before it builds any huts.
+pub const TRIBE_ROOM: i32 = 6;
 
 /// How many stones stand round a reincarnation site.
 pub const SITE_STONES: usize = 8;
@@ -164,6 +180,14 @@ pub struct World {
     pub tick: u64,
     /// The simulation's random numbers.
     pub random: Random,
+    /// How many wild men there were at the last count, and when the level
+    /// began (`0x89bc76`, `0x96aa7e`).
+    pub wild_men: i32,
+    pub wild_men_at_start: i32,
+    /// The wild man last counted, who is the first to go when a tribe
+    /// grows (`0x890334`): the wild men are listed newest first, each to
+    /// the head of the list.
+    pub last_wild_man: Option<ThingId>,
 }
 
 /// The `General` models of a discovery (a spell or building to be found,
@@ -376,6 +400,20 @@ impl World {
                 routes.leave(slot);
             }
         }
+        // Every tribe has the same room to begin with; and how many wild
+        // men there are when the level begins caps how many there can be
+        // again.
+        let mut wild_men_at_start = 0;
+        for tribe in &mut tribes {
+            tribe.room = TRIBE_ROOM;
+        }
+        for thing in things.iter().filter(|thing| !thing.dormant) {
+            match (thing.class, thing.tribe) {
+                (ThingClass::Person(PersonKind::Wild), _) => wild_men_at_start += 1,
+                (ThingClass::Person(_), Some(tribe)) => tribes[tribe.index()].in_play = true,
+                _ => {}
+            }
+        }
         let mut tribe_starts = [WorldPos::default(); 4];
         for (start, raw) in tribe_starts.iter_mut().zip(&level.tribes) {
             *start = WorldPos::new(raw.start_x as u16, raw.start_z as u16);
@@ -405,6 +443,9 @@ impl World {
             wood: WoodFinder::default(),
             tick: 0,
             random,
+            wild_men: wild_men_at_start,
+            wild_men_at_start,
+            last_wild_man: None,
         }
     }
 

@@ -1,0 +1,109 @@
+//! What each tribe has: how many of its people there are of each kind,
+//! and which of its buildings stand finished; and the wild men. The
+//! original counts it all anew at the end of every turn (`0x4ecac0`),
+//! which is the same as at the start of the next, and counts a person up
+//! as it is made. See "The tribe's numbers" under "Building" in
+//! `docs/original-engine.md`.
+
+use pop_world::{BuildingKind, PersonKind, ThingClass, Tribe, World};
+
+/// The most room a tribe can have for people.
+const MOST_ROOM: i32 = 200;
+
+/// Counts everything anew.
+pub fn count(world: &mut World) {
+    for tribe in &mut world.tribes {
+        tribe.people = [0; 8];
+        tribe.finished = [0; 20];
+    }
+    world.wild_men = 0;
+    world.last_wild_man = None;
+    // The things newest first, so the wild man listed last is the oldest.
+    for id in world.things.turn_order() {
+        let Some(thing) = world.things.get(id) else {
+            continue;
+        };
+        if thing.dormant {
+            continue;
+        }
+        match (thing.class, thing.tribe) {
+            (ThingClass::Person(PersonKind::Wild), _) => {
+                world.wild_men += 1;
+                world.last_wild_man = Some(id);
+            }
+            (ThingClass::Person(PersonKind::AngelOfDeath), _) => {}
+            (ThingClass::Person(kind), Some(tribe)) => {
+                world.tribes[tribe.index()].people[kind as usize] += 1;
+            }
+            (ThingClass::Building(kind), Some(tribe))
+                if thing.building.is_some_and(|record| !record.under_way) =>
+            {
+                if let Some(count) = world.tribes[tribe.index()]
+                    .finished
+                    .get_mut(kind.number() as usize)
+                {
+                    *count += 1;
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// Counts a person just made.
+pub fn born(world: &mut World, tribe: Tribe, kind: PersonKind) {
+    world.tribes[tribe.index()].people[kind as usize] += 1;
+}
+
+/// What a tribe's people count for, each by its kind.
+pub fn heads(world: &World, tribe: Tribe) -> i32 {
+    let state = &world.tribes[tribe.index()];
+    state
+        .people
+        .iter()
+        .zip(world.rules.head_count)
+        .map(|(&people, count)| people as i32 * count as i32)
+        .sum()
+}
+
+/// How many of a tribe's people there are, of every kind.
+pub fn everyone(world: &World, tribe: Tribe) -> i32 {
+    world.tribes[tribe.index()]
+        .people
+        .iter()
+        .map(|&people| people as i32)
+        .sum()
+}
+
+/// Whether a tribe has room for more people (`0x41b240`): what its people
+/// count for, and one more, against the room its finished huts make and
+/// what it has besides, which is never more than 200.
+pub fn has_room(world: &World, tribe: Tribe) -> bool {
+    let state = &world.tribes[tribe.index()];
+    let huts: i32 = [
+        BuildingKind::SmallHut,
+        BuildingKind::MediumHut,
+        BuildingKind::LargeHut,
+    ]
+    .iter()
+    .map(|kind| {
+        let number = kind.number() as usize;
+        state.finished[number] as i32 * world.rules.hut_room[number] as i32
+    })
+    .sum();
+    heads(world, tribe) + 1 < (huts + state.room).min(MOST_ROOM)
+}
+
+/// Whether there is room for one who has died to be made again
+/// (`0x4da9e0`): fewer wild men and tribes' people in all than there were
+/// wild men to begin with and room besides for each tribe in the game.
+pub fn room_to_come_back(world: &World) -> bool {
+    let (mut cap, mut all) = (world.wild_men_at_start, world.wild_men);
+    for tribe in Tribe::ALL {
+        if world.tribes[tribe.index()].in_play {
+            cap += world.tribes[tribe.index()].room;
+            all += everyone(world, tribe);
+        }
+    }
+    all < cap
+}

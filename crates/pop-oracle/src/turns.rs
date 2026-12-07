@@ -24,10 +24,10 @@ use pop_assets::{Constants, GameDir};
 use pop_world::thing::{effect, unseen};
 use pop_world::wood::{Place, Search};
 use pop_world::{
-    Aim, Brings, Building, BuildingKind, Entering, BuildingShapes, DeadEnd, Effect, GROUP_SIZE, Group, MOST_WORKERS,
-    Motion, Order, Person, Pools, Quarter, Route, Routes, Rules, SceneryKind, Shape, Shot, State,
-    Stone, Stump, Thing, ThingClass, ThingId, Things, Timber, Tribe, TribeState, WoodFinder, World,
-    WorldPos,
+    Aim, Brings, Building, BuildingKind, BuildingShapes, DeadEnd, Effect, Entering, GROUP_SIZE,
+    Group, MOST_WORKERS, Motion, Order, Person, Pools, Quarter, Route, Routes, Rules, SceneryKind,
+    Shape, Shot, State, Stone, Stump, Thing, ThingClass, ThingId, Things, Timber, Tribe,
+    TribeState, WoodFinder, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -679,6 +679,14 @@ impl Row {
             state.laid_out = raw.0[0xc5c];
             state.view = WorldPos::new(raw.u16_at(0x24), raw.u16_at(0x26));
             state.view_angle = raw.i16_at(0x32) as i32;
+            for (kind, people) in state.people.iter_mut().enumerate() {
+                *people = raw.i16_at(0xa29 + 2 * kind);
+            }
+            for (number, finished) in state.finished.iter_mut().enumerate() {
+                *finished = raw.i16_at(0xb7d + 2 * number);
+            }
+            state.room = raw.u32_at(0x921) as i32;
+            state.in_play = raw.0[0xc20] != 0;
         }
         tribes
     }
@@ -794,6 +802,7 @@ pub fn turns(
             .filter(|thing| thing.group.is_some())
             .map(|thing| (thing.id, (10, unseen::GROUP, 1)))
             .collect();
+        pop_sim::census::count(&mut world);
         pop_sim::routes::begin_turn(&mut world.routes);
         pop_sim::groups::turns(&mut world);
         pop_sim::wood::turn(&mut world);
@@ -878,6 +887,7 @@ pub fn turns(
             }
         }
         // So are the routes, which only people make and give up.
+        pop_sim::census::count(&mut world);
         pop_sim::routes::end_turn(&mut world.routes);
         if let Some(theirs) = &now.routes {
             let same = routes_agree(&world.routes, theirs);

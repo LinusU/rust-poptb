@@ -13,6 +13,7 @@
 //!   through commands.
 
 pub mod build;
+pub mod census;
 pub mod effects;
 pub mod followers;
 pub mod groups;
@@ -123,6 +124,9 @@ pub fn step(world: &mut World, commands: &[Command]) {
     for command in commands {
         apply(world, command);
     }
+    // The original counts at the end of every turn; the count at the start
+    // is for the first.
+    census::count(world);
     routes::begin_turn(&mut world.routes);
     groups::turns(world);
     wood::turn(world);
@@ -131,6 +135,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
         take_turn(world, id);
     }
     groups::muster(world);
+    census::count(world);
     world.things.end_turn();
     routes::end_turn(&mut world.routes);
     world.tick += 1;

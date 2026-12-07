@@ -1830,6 +1830,36 @@ on 716. The hut also puts up a puff of smoke (`0x40c4e0`, an effect at
 `0x92` of the hut) for the human player's own tribe, which `pop-sim`
 does not.
 
+### The tribe's numbers
+
+At the end of every turn (`0x4ecac0`) the game counts everything anew.
+The tribes' records are at `0x89d1c8`, `0xc65` bytes each. For each
+tribe it counts the people of each model 2 to 7 at `0xa29` plus twice
+the model, and the buildings that stand finished at `0xb7d` plus twice
+the model. Wild men (model 1) and the angel (8) are not counted with a
+tribe. The wild men are kept on a list at `0x890334`, whose head is the
+last counted, the oldest. `0x91d` is everyone in the tribe. A person
+made during a turn is counted up as it is made.
+
+`0x921` is room a tribe has besides its huts: 6 for every tribe from
+the start of the level (`0x42b428`). `0xc20` says whether the tribe is
+in the game. `0x96aa7e` is how many wild men there were at the start.
+
+Whether a tribe may grow (`0x41b240`): what its people count for is
+the sum of each kind's count times its weight (the byte at `0x1b` of
+its row of the people table: brave 1, warrior, preacher and spy 3,
+firewarrior 6). That, and one more, must be less than the room of its
+finished huts (the `i16` at `0x3a` of a building's row, or
+`MAX_POP_VALUE__HUT_n`: 3, 5 and 7) and `0x921` together, but never
+more than 200.
+
+How long a hut takes to make a brave (`0x41b3f0`): what the tribe's
+people count for, h, gives a band (h·4 + 4)·5 / 200, held to 0..19.
+The time is the band's share of the hut's time (the `i16` at `0x3c` of
+its row, `HUTn_SPROG_TIME`: 4000, 3000, 2000), shifted down by 8. The
+shares are `SPROG%_POP_BAND_xx_yy%`, each read as a percent and turned
+into v·256 / 100 (record kind 1 of the constants): so 30% is 76.
+
 ### Finding wood
 
 A builder does not look about for a tree. For every yard that wood is
