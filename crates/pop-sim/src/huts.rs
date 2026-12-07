@@ -448,7 +448,8 @@ pub(crate) fn go_in(world: &mut World, thing: &mut Thing, building: ThingId) -> 
         person.groups = true;
         if thing.age & 1 == 0 && near(person.goal, thing.pos, THERE) {
             person.stage = stage::AT_YARD;
-            // (What wood it carries it would lay down here, `0x4d58c0`.)
+            // What wood it carries it lays down here (`0x4d58c0`).
+            wood::lay_down(world, thing);
         }
         return false;
     }
