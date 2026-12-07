@@ -1244,7 +1244,9 @@ starts them with is under "Loading a level".
 with no order does nothing and draws nothing. With one, the speed is
 drawn and the order begun: for a walk, slowing to a stop is set and the
 route is asked for. In the state, with no order left the person goes to
-the state it rests in, 17. A walk (`0x4336c0`) is looked at every fourth
+the state it rests in, 17, with the middle of the cell it is in as its
+resting place (`0x402e70`), or of the yard's cell if a building stands
+in its cell (`0x4044b0`), and its spot forgotten. A walk (`0x4336c0`) is looked at every fourth
 turn; when the person is near enough to the place (see "Orders") it is
 done. Then, done or not, a person whose order is walked in groups looks
 for company (see "Walking in a group"). With an order done, the resting place (`0x68`, a position) becomes

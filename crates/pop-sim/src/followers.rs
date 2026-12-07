@@ -462,8 +462,14 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {
         return None;
     };
-    // With nothing to do it goes to rest.
+    // With nothing to do it goes to rest in the cell it is in, or by the
+    // building it stands in.
     let Some(order) = thing.person?.order else {
+        let rest = cell_middle(huts::rest_after(world, thing));
+        let person = thing.person.as_mut()?;
+        person.rest = rest;
+        person.spot_slot = 0;
+        person.spot_sharers = 0;
         return Some(State::TO_REST);
     };
     let (place, done) = match order {

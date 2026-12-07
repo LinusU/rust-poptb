@@ -278,8 +278,8 @@ pub(crate) fn go_in(world: &mut World, thing: &mut Thing, building: ThingId) -> 
     }
 }
 
-/// Where one that is done going into a building rests: where it stands,
-/// or by the yard of a building it stands in.
+/// Where one rests that is done with its order where it stands, or has
+/// none: where it stands, or by the yard of a building it stands in.
 pub(crate) fn rest_after(world: &World, thing: &Thing) -> WorldPos {
     let (cx, cz) = thing.pos.cell();
     world
