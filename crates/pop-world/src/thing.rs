@@ -113,6 +113,56 @@ pub enum SceneryKind {
     Other(u8),
 }
 
+/// The flags of each model of scenery: the `u32` at the start of its row
+/// of 24 bytes in the original's table at `0x5a79c4`. The rest is taken
+/// to have none.
+const SCENERY_FLAGS: [u32; 26] = [
+    0, 0x20c817f, 0x20c817f, 0x20c817f, 0x20c817f, 0x20c817f, 0x20c817f, 0x4100e1, 0x4100e1,
+    0xb88108, 0x4d4620, 0x1419464, 0x680700, 0x413e00, 0x3a8108, 0x280002, 0x280002, 0x410000,
+    0x280100, 0x280100, 0x48001c, 0x1c0020, 0x200180, 0xc00200, 0x20000c0, 0xc00200,
+];
+
+/// What the flags of a model of scenery say.
+pub mod scenery {
+    /// It is a tree, which grows.
+    pub const GROWS: u32 = 0x10;
+    /// It is in the way of a building, and builders clear it.
+    pub const IN_THE_WAY: u32 = 0x40;
+    /// Builders pull it up.
+    pub const PULLED_UP: u32 = 0x80;
+    /// It fills its cell (cell flag 2).
+    pub const FILLS: u32 = 0x8_0000;
+    /// Nothing is built over it.
+    pub const UNBUILDABLE: u32 = 0x20_0000;
+}
+
+impl SceneryKind {
+    /// The original's model number for it.
+    pub fn model(self) -> u8 {
+        match self {
+            Self::Tree(species) => species + 1,
+            Self::Plant(plant) => plant + 7,
+            Self::StoneHead => 9,
+            Self::Fire => 10,
+            Self::WoodPile => 11,
+            Self::ReincarnationPillar => 12,
+            Self::Rock => 13,
+            Self::Portal => 14,
+            Self::Stump => 17,
+            Self::Decoration(_) => 18,
+            Self::Other(model) => model,
+        }
+    }
+
+    /// The flags of its model; see [`scenery`].
+    pub fn flags(self) -> u32 {
+        SCENERY_FLAGS
+            .get(self.model() as usize)
+            .copied()
+            .unwrap_or(0)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum VehicleKind {
     Boat,

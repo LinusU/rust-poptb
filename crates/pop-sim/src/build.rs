@@ -10,6 +10,8 @@ use pop_world::{
     ThingClass, ThingId, Tribe, World, WorldPos,
 };
 
+use pop_world::thing::scenery;
+
 use crate::motion::{WayOut, bearing, cosine, sine};
 use crate::{census, effects, groups, huts, people, routes, wood};
 
@@ -1727,16 +1729,27 @@ const READYING: i16 = 6;
 /// One who clears the ground looks it over on every so many turns.
 const LOOKS_OVER_EVERY: u8 = 8;
 
-/// What scenery says of itself to one clearing the ground (flags of its
-/// model's row, `0x5a79c4`): whether it is in the way, and how it is got
-/// rid of: pulled up, felled, or, for a pile of wood, taken.
+/// How one clearing the ground gets rid of scenery, by the flags of its
+/// model: pulled up, felled, or, for a pile of wood, taken up. `None` if
+/// it is not in the way, or if it is but none of these says how.
 fn in_the_way(kind: SceneryKind) -> Option<u8> {
-    match kind {
-        SceneryKind::Tree(_) => Some(clear::FELLING),
-        SceneryKind::Plant(_) => Some(clear::PULLING),
-        SceneryKind::WoodPile => Some(clear::TAKING),
-        _ => None,
+    let flags = kind.flags();
+    if flags & scenery::IN_THE_WAY == 0 {
+        None
+    } else if flags & scenery::PULLED_UP != 0 {
+        Some(clear::PULLING)
+    } else if flags & scenery::GROWS != 0 {
+        Some(clear::FELLING)
+    } else if kind == SceneryKind::WoodPile {
+        Some(clear::TAKING)
+    } else {
+        None
     }
+}
+
+/// Whether scenery is in the way of a building.
+fn clearable(kind: SceneryKind) -> bool {
+    kind.flags() & scenery::IN_THE_WAY != 0
 }
 
 /// Clearing the ground (stage 3, `0x495d70`): looking over the cells the
@@ -1788,7 +1801,7 @@ fn clearing(world: &mut World, thing: &mut Thing, site: &Shape) -> Option<u8> {
                 .find_map(|(cx, cz, _)| {
                     world.things.in_cell(cx as usize, cz as usize).find(|&id| {
                         world.things.get(id).is_some_and(|other| {
-                            matches!(other.class, ThingClass::Scenery(kind) if in_the_way(kind).is_some())
+                            matches!(other.class, ThingClass::Scenery(kind) if clearable(kind))
                         })
                     })
                 });
