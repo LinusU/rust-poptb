@@ -607,6 +607,11 @@ pub struct Building {
     pub sprog: i16,
     /// How far a hut has come towards growing (`0xa0`).
     pub growth: i16,
+    /// The search for wood it asked last, `0xff` for none (`0x66`).
+    pub wood_search: u8,
+    /// It found no wood to grow with when it last looked (bit `0x1000`
+    /// of `0x14`).
+    pub no_wood: bool,
 }
 
 impl Building {

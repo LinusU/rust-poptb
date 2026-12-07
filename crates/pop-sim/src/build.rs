@@ -1490,6 +1490,8 @@ fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
         crowded: false,
         sprog: 0,
         growth: 0,
+        wood_search: 0,
+        no_wood: false,
     });
     let id = building.id;
     // From now on the cells are the building's, and only those who may
@@ -1567,8 +1569,15 @@ fn finish(world: &mut World, id: ThingId) {
         world.land.set_built(cx, cz, Some(built));
     }
     // No more wood is wanted at its yard.
-    if let Some(yard) = building_yard(world, id) {
-        wood::end_search_for(world, Quarter::of(yard));
+    let ended =
+        building_yard(world, id).is_some_and(|yard| wood::end_search_for(world, Quarter::of(yard)));
+    if ended
+        && let Some(record) = world
+            .things
+            .get_mut(id)
+            .and_then(|thing| thing.building.as_mut())
+    {
+        record.wood_search = pop_world::wood::NO_SEARCH;
     }
 }
 

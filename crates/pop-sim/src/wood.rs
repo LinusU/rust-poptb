@@ -506,16 +506,19 @@ fn end(finder: &mut pop_world::WoodFinder, index: usize) {
 
 /// Ends the search for the yard in a cell, if there is one
 /// (`0x493770`).
-pub(crate) fn end_search_for(world: &mut World, yard: Quarter) {
+/// Whether there was one: the slot a thing keeps for its search is then
+/// to be forgotten.
+pub(crate) fn end_search_for(world: &mut World, yard: Quarter) -> bool {
     let cell = Quarter::new(yard.x & 0xfe, yard.z & 0xfe);
-    if let Some(index) = world
+    let found = world
         .wood
         .searches
         .iter()
-        .position(|search| search.used && search.cell == cell)
-    {
+        .position(|search| search.used && search.cell == cell);
+    if let Some(index) = found {
         end(&mut world.wood, index);
     }
+    found.is_some()
 }
 
 /// Tells a tree that one more is on its way to take a log of it.

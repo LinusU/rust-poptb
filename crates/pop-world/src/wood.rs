@@ -29,6 +29,10 @@ pub struct Place {
     pub unreachable: bool,
 }
 
+/// The slot a thing keeps for the search it asked last when it has asked
+/// none.
+pub const NO_SEARCH: u8 = 0xff;
+
 /// The search for wood near one yard.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Search {

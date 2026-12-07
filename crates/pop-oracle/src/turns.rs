@@ -338,6 +338,8 @@ impl Raw<'_> {
             crowded: self.u32_at(0x14) & 0x40 != 0,
             sprog: self.i16_at(0xa4),
             growth: self.i16_at(0xa0),
+            wood_search: self.0[0x66],
+            no_wood: self.u32_at(0x14) & 0x1000 != 0,
         });
         let timber = matches!(
             class,
