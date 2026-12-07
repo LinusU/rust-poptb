@@ -824,7 +824,8 @@ fn to_site(world: &mut World, thing: &mut Thing, site: &Shape, facing: i32) -> O
         }
     }
     if thing.person?.activity == activity::COMING && arrived(world, thing) {
-        // (Wood it carries is laid down here; not ported.)
+        // Wood it carries is laid down there (`0x4d58c0`).
+        wood::lay_down(world, thing);
         return Some(stage::WAITING);
     }
     None

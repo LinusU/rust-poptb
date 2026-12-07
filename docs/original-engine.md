@@ -1801,8 +1801,8 @@ turn), as far as the model's spread, or half of that while there is no
 building. It turns that way at once, and if it is `0x670` or more from
 there on either axis it counts as walking in a group. Then, every other
 turn of its age, it looks whether it is within `0x70` of where it was
-sent on both axes; if so it lays down the wood it carries (not ported)
-and goes on to stage 2. The speed for the walk is drawn on the first
+sent on both axes; if so it lays down the wood it carries (`0x4d58c0`,
+see "Laying wood down") and goes on to stage 2. The speed for the walk is drawn on the first
 turn.
 
 **2, waiting** (`0x4958f0`). Set up: the count at `0xaa` is 1; the
