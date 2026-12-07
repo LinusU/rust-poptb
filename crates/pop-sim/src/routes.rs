@@ -399,18 +399,20 @@ fn ways_round(from: Spot, to: Spot) -> Vec<Spot> {
 }
 
 /// Looks for a way between two quarters of cells: over gentle ground
-/// first, then over any that can be walked on. The places to walk to in
-/// turn, the last of them the one to get to; none if the two are the
-/// same. `None` if there is no way. `searches` counts the tries.
-fn find(land: &Land, from: Quarter, to: Quarter, searches: &mut u16) -> Option<Vec<Quarter>> {
+/// first, then over any that can be walked on. Where it starts and the
+/// spots where it turns, the last of them the one to get to; none if the
+/// two are the same. `None` if there is no way. `searches` counts the
+/// tries.
+fn way(land: &Land, from: Quarter, to: Quarter, searches: &mut u16) -> Option<(Spot, Vec<Spot>)> {
+    let from_spot = Spot::of(from);
     if from == to {
-        return Some(Vec::new());
+        return Some((from_spot, Vec::new()));
     }
     let (cx, cz) = to.cell();
     if land.is_sea(cx, cz) {
         return None;
     }
-    let from = Spot::of(from);
+    let from = from_spot;
     for to in ways_round(from, Spot::of(to)) {
         for slope in [Slope::Gentle, Slope::Any] {
             let mut search = Search {
@@ -426,27 +428,57 @@ fn find(land: &Land, from: Quarter, to: Quarter, searches: &mut u16) -> Option<V
             let mut path = std::mem::take(&mut search.path);
             path.dedup();
             search.straighten(from, &mut path);
-            // A long stretch gets a place in its middle.
-            let mut places = Vec::new();
-            let mut last = from;
-            for spot in path {
-                if (spot.x - last.x).abs() >= LONGEST_STRETCH
-                    || (spot.z - last.z).abs() >= LONGEST_STRETCH
-                {
-                    let middle = Spot {
-                        x: (spot.x + last.x) >> 1,
-                        z: (spot.z + last.z) >> 1,
-                    };
-                    places.push(middle.quarter());
-                }
-                places.push(spot.quarter());
-                last = spot;
-            }
-            places.truncate(LONGEST_ROUTE);
-            return Some(places);
+            return Some((from, path));
         }
     }
     None
+}
+
+/// Looks for a way between two quarters of cells, and gives the places
+/// to walk to in turn.
+fn find(land: &Land, from: Quarter, to: Quarter, searches: &mut u16) -> Option<Vec<Quarter>> {
+    let (from, path) = way(land, from, to, searches)?;
+    // A long stretch gets a place in its middle.
+    let mut places = Vec::new();
+    let mut last = from;
+    for spot in path {
+        if (spot.x - last.x).abs() >= LONGEST_STRETCH || (spot.z - last.z).abs() >= LONGEST_STRETCH
+        {
+            let middle = Spot {
+                x: (spot.x + last.x) >> 1,
+                z: (spot.z + last.z) >> 1,
+            };
+            places.push(middle.quarter());
+        }
+        places.push(spot.quarter());
+        last = spot;
+    }
+    places.truncate(LONGEST_ROUTE);
+    Some(places)
+}
+
+/// How long the way between two quarters of cells is, as a search for
+/// one of a tribe's people finds it: in steps from quarter to quarter
+/// along x or z. `None` if there is no way. No route is made of it, but
+/// the search counts as one of the tribe's.
+pub(crate) fn measure(
+    world: &mut World,
+    tribe: Option<pop_world::Tribe>,
+    from: Quarter,
+    to: Quarter,
+) -> Option<i32> {
+    let mut unowned = 0;
+    let searches = tribe.map_or(&mut unowned, |tribe| {
+        &mut world.routes.searches[tribe.index()]
+    });
+    let (from, path) = way(&world.land, from, to, searches)?;
+    let mut last = from;
+    let mut steps = 0;
+    for spot in path {
+        steps += (spot.x - last.x).abs() + (spot.z - last.z).abs();
+        last = spot;
+    }
+    Some(steps)
 }
 
 /// The place one walks to for a place of a route: the middle of its cell.
