@@ -325,6 +325,11 @@ impl Session {
             .read(layout::TRIBES, layout::TRIBE_SIZE * layout::TRIBE_COUNT)
     }
 
+    fn spells(&mut self) -> AnyResult<Vec<u8>> {
+        self.drydock
+            .read(layout::SPELLS, layout::SPELLS_SIZE * layout::TRIBE_COUNT)
+    }
+
     fn orders(&mut self) -> AnyResult<Vec<u8>> {
         self.drydock
             .read(layout::ORDERS, layout::ORDER_SIZE * layout::ORDER_SLOTS)
@@ -519,6 +524,11 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
             .chunks_exact(layout::TRIBE_SIZE)
             .map(encode_hex)
             .collect();
+        let spells: Vec<String> = session
+            .spells()?
+            .chunks_exact(layout::SPELLS_SIZE)
+            .map(encode_hex)
+            .collect();
         let orders = session.orders()?;
         let orders: Vec<Value> = orders
             .chunks_exact(layout::ORDER_SIZE)
@@ -527,7 +537,8 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
             .map(|(slot, raw)| json!({"slot": slot, "raw": encode_hex(raw)}))
             .collect();
         let mut row = json!({
-            "turn": session.turn, "seed": session.seed()?, "tribes": tribes, "orders": orders,
+            "turn": session.turn, "seed": session.seed()?, "tribes": tribes, "spells": spells,
+            "orders": orders,
             "things": things, "pools": session.pools(&table)?, "routes": session.routes()?,
             "wood": session.wood()?,
         });

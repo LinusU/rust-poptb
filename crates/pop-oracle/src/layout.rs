@@ -51,6 +51,12 @@ pub const TRIBES: u32 = 0x89d1c8;
 pub const TRIBE_SIZE: usize = 0xc65;
 pub const TRIBE_COUNT: usize = 4;
 
+/// What spells and buildings each tribe has, [`SPELLS_SIZE`] bytes a
+/// tribe in the same order: the level header's first `0x38` bytes as the
+/// tribe has them (`0x96070a`).
+pub const SPELLS: u32 = 0x96070a;
+pub const SPELLS_SIZE: usize = 0x38;
+
 /// The orders people are carrying out: [`ORDER_SLOTS`] records of
 /// [`ORDER_SIZE`] bytes, shared by everyone who was given the same order.
 /// Each person keeps the slots of up to eight of them at `0x8b`.
