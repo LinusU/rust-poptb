@@ -654,6 +654,10 @@ impl Row {
 /// into what it does goes by how it is drawn, and by random numbers of
 /// their own.
 fn but_for_show(mut thing: Thing) -> Thing {
+    // (Which look a building has is not read from the recording.)
+    if let ThingClass::Building(_) = thing.class {
+        thing.look = 0;
+    }
     if let Some(person) = thing.person.as_mut()
         && person.state != State::UNDER_ORDERS
     {
