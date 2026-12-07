@@ -28,6 +28,14 @@ pub struct Rules {
     /// How much wood each building takes in all, by
     /// [`BuildingKind::number`].
     pub building_wood: [i16; 16],
+    /// How many turns' worth a hut counts up to before it makes a brave,
+    /// by its [`BuildingKind::number`] (`0x3c` of the building's row), as
+    /// it is for the first band of the tribe's numbers.
+    pub sprog_time: [i16; 4],
+    /// What the time to make a brave is taken at for each band of the
+    /// tribe's numbers, in 256ths (`0x5aa47c`): the bigger the tribe, the
+    /// longer.
+    pub sprog_bands: [i32; 20],
     /// How many people each hut makes room for in its tribe, by its
     /// [`BuildingKind::number`] (`0x3a` of the building's row).
     pub hut_room: [i16; 4],
@@ -49,6 +57,8 @@ impl Default for Rules {
             building_wood: [
                 0, 300, 300, 300, 500, 800, 800, 800, 800, 0, 0, 0, 0, 500, 0, 800,
             ],
+            sprog_time: [0, 600, 500, 400],
+            sprog_bands: [0x100; 20],
             hut_room: [0, 3, 5, 7],
             head_count: [0, 1, 3, 3, 3, 6, 0, 0],
         }
@@ -111,11 +121,34 @@ impl Rules {
             }
         }
         for hut in 1..4 {
+            if let Some(time) = constants.get(&format!("HUT{hut}_SPROG_TIME")) {
+                rules.sprog_time[hut] = time as i16;
+            }
             if let Some(room) = constants.get(&format!("MAX_POP_VALUE__HUT_{hut}")) {
                 rules.hut_room[hut] = room as i16;
             }
         }
+        // The file has them as percentages.
+        for (band, row) in rules.sprog_bands.iter_mut().enumerate() {
+            let name = format!("SPROG%_POP_BAND_{:02}_{:02}%", band * 5, band * 5 + 4);
+            if let Some(percent) = constants.get(&name) {
+                *row = (percent * 0x100 / 100) as i32;
+            }
+        }
         rules
+    }
+
+    /// How long a hut of a kind takes to make a brave for a tribe whose
+    /// people count for so many (`0x41b3f0`): its time, taken at the
+    /// tribe's band, which goes by tens.
+    pub fn sprog_time(&self, kind: BuildingKind, heads: i32) -> i32 {
+        let band = ((heads * 4 + 4) * 5 / 200).clamp(0, 19) as usize;
+        let time = self
+            .sprog_time
+            .get(kind.number() as usize)
+            .copied()
+            .unwrap_or(0);
+        (self.sprog_bands[band] * time as i32) >> 8
     }
 
     /// The wood in a new thing of a class, if it is of a class that has

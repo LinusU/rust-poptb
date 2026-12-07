@@ -418,6 +418,24 @@ pub enum Brings {
 pub mod unseen {
     /// People walking together.
     pub const GROUP: u8 = 1;
+    /// What rises from one who has died.
+    pub const SOUL: u8 = 12;
+}
+
+/// What rises from a person who has died (type 10, model 12, state 12):
+/// it goes up from where the person fell, then waits there, unseen,
+/// until the person may be made again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Soul {
+    /// How far it is: 3 rising, 4 waiting, 5 done (`0x2d`).
+    pub stage: u8,
+    /// The stage has just begun and has yet to set itself up (flag
+    /// `0x40000000` of `0x0c`).
+    pub begun: bool,
+    /// Turns left of the stage (`0x6e`).
+    pub countdown: i16,
+    /// The kind of person it was (`0x74`).
+    pub of: PersonKind,
 }
 
 /// How many can walk in one group.
@@ -527,6 +545,10 @@ pub struct Building {
     pub coming_for: u8,
     /// More came than it holds (bit `0x40` of `0x14`).
     pub crowded: bool,
+    /// How far a hut has come towards making a brave (`0xa4`).
+    pub sprog: i16,
+    /// How far a hut has come towards growing (`0xa0`).
+    pub growth: i16,
 }
 
 impl Building {
@@ -576,6 +598,8 @@ pub struct Thing {
     pub timber: Option<Timber>,
     /// For what a tree leaves when it is cut down.
     pub stump: Option<Stump>,
+    /// For what rises from one who has died.
+    pub soul: Option<Soul>,
 }
 
 impl Thing {
@@ -609,6 +633,7 @@ impl Thing {
             building: None,
             timber: None,
             stump: None,
+            soul: None,
         })
     }
 }

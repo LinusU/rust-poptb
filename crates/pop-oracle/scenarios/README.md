@@ -18,5 +18,5 @@ cargo run -p pop-oracle -- record --level 84 --turns 420 \
 | `walk-far.jsonl` | 600 | One brave is sent to the far side of the map. The short way is over the map's edge and is sea, so the search for a route fails that way before it finds the long one. |
 | `walk-together.jsonl` | 300 | The six braves are selected, one a turn, and sent sixteen cells off; they walk there as a group. |
 | `build-hut.jsonl` | 420 | Everyone is selected and a small hut is placed; the shape appears on turn 74 and the hut stands on turn 409. |
-| `build-hut.jsonl`, long | 2000 | The same run on (`--turns 2000 --out target/oracle/build-hut-long.jsonl`): the hut is finished on turn 560, calls a brave in on turn 649 and makes braves on turns 665 and 1285. |
+| `build-hut.jsonl`, long | 2000 | The same run on (`--turns 2000 --out target/oracle/build-hut-long.jsonl`): the hut is finished on turn 560, calls a brave in on turn 649 and makes braves on turns 665 and 1285. The original takes no turns after turn 1443, so the run is good only to there. |
 | `spawn-blast.jsonl` | 130 | A warrior is made out of nothing, the spells are charged and the shaman casts Blast. |

@@ -26,7 +26,7 @@ use pop_world::wood::{Place, Search};
 use pop_world::{
     Aim, Brings, Building, BuildingKind, BuildingShapes, DeadEnd, Effect, Entering, GROUP_SIZE,
     Group, MOST_WORKERS, Motion, Order, Person, Pools, Quarter, Route, Routes, Rules, SceneryKind,
-    Shape, Shot, State, Stone, Stump, Thing, ThingClass, ThingId, Things, Timber, Tribe,
+    Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass, ThingId, Things, Timber, Tribe,
     TribeState, WoodFinder, World, WorldPos,
 };
 use serde_json::Value;
@@ -211,10 +211,6 @@ impl Raw<'_> {
                 orbit: self.i16_at(0x74),
                 sparks: self.id_at(0x6e),
             }),
-            (7, effect::SPARK) => Some(Effect::Spark {
-                bearing: self.u16_at(0x57) as i32,
-                next: self.id_at(0x6e),
-            }),
             (7, effect::TRAIL) => Some(Effect::Trail {
                 life: self.i16_at(0x6c),
                 bearing: self.u16_at(0x57) as i32,
@@ -225,6 +221,13 @@ impl Raw<'_> {
                 speed: self.i16_at(0x5f) as i32,
                 life: self.i16_at(0x6c),
                 fading: self.state() == 4,
+            }),
+            (7, effect::SPARK) if self.state() == SPARKLING => Some(Effect::Passing {
+                life: self.i16_at(0x6c),
+            }),
+            (7, effect::SPARK) => Some(Effect::Spark {
+                bearing: self.u16_at(0x57) as i32,
+                next: self.id_at(0x6e),
             }),
             (7, effect::BURST | effect::DUST) => Some(Effect::Passing {
                 life: self.i16_at(0x6c),
@@ -313,6 +316,8 @@ impl Raw<'_> {
             coming: self.0[0xad] as i8,
             coming_for: self.0[0xae],
             crowded: self.u32_at(0x14) & 0x40 != 0,
+            sprog: self.i16_at(0xa4),
+            growth: self.i16_at(0xa0),
         });
         let timber = matches!(
             class,
@@ -327,6 +332,15 @@ impl Raw<'_> {
         let stump = (class == ThingClass::Scenery(SceneryKind::Stump)).then(|| Stump {
             tree: self.0[0x6a],
             left: self.u32_at(0x6c) as i32,
+        });
+        let soul = (class == ThingClass::Marker(10, unseen::SOUL)).then(|| Soul {
+            stage: self.0[0x2d],
+            begun: self.u32_at(0x0c) & 0x4000_0000 != 0,
+            countdown: self.i16_at(0x6e),
+            of: match ThingClass::from_numbers(1, self.0[0x74]) {
+                Some(ThingClass::Person(kind)) => kind,
+                _ => pop_world::PersonKind::Wild,
+            },
         });
         Some(but_for_show(Thing {
             id: ThingId(slot),
@@ -356,6 +370,7 @@ impl Raw<'_> {
             building,
             timber,
             stump,
+            soul,
         }))
     }
 }
@@ -716,6 +731,9 @@ fn differences(ours: &Thing, theirs: &Thing) -> Vec<String> {
         .collect()
 }
 
+/// The state of a spark that only shows for a while.
+const SPARKLING: u8 = 47;
+
 /// In place of a state, for the things made during a turn.
 const MADE: u8 = 255;
 
@@ -830,7 +848,8 @@ pub fn turns(
                 || thing.shape.is_some()
                 || thing.building.is_some()
                 || thing.timber.is_some()
-                || thing.stump.is_some();
+                || thing.stump.is_some()
+                || thing.soul.is_some();
             all_ported &= ported;
             if !ported {
                 continue;

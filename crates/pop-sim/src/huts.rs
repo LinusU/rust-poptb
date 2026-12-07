@@ -1,17 +1,19 @@
 //! The turn of a finished building, and people going into one. Of the
-//! building's turn so far only a hut calling its braves in (`0x4055f0`).
+//! building's turn so far only what a hut does: calling its braves in
+//! (`0x4055f0`), and making more (`0x404c80`).
 //! See "The finished hut" under "Building" in `docs/original-engine.md`.
 
 use pop_world::{
-    BuildingKind, Entering, Order, PersonKind, State, Thing, ThingClass, ThingId, World, WorldPos,
+    BuildingKind, Entering, Order, PersonKind, State, Thing, ThingClass, ThingId, Tribe, World,
+    WorldPos,
 };
 
 use crate::build::{
     THERE, building_front_and_yard, building_yard, go_straight, near, set_off, turn_to,
 };
 use crate::motion::{cosine, sine};
-use crate::people::go_to;
-use crate::{groups, routes};
+use crate::people::{self, cell_middle, go_to};
+use crate::{census, effects, groups, routes};
 
 /// A hut looks for braves to call in every this many turns of its own.
 const CALLS_EVERY: u8 = 16;
@@ -20,6 +22,16 @@ const CALLS_EVERY: u8 = 16;
 const BEYOND_THE_YARD: i32 = 0x200;
 /// A brave is called in only once it has stood at ease longer than this.
 const IDLE_ENOUGH: u16 = 0x10;
+/// A hut comes nearer to growing every this many turns of its own, by
+/// this much for each one inside.
+const GROWS_EVERY: u8 = 16;
+const GROWTH: i16 = 8;
+/// A hut comes nearer to making a brave every this many turns of its
+/// own, by this much and as much again for each one inside.
+const SPROGS_EVERY: u8 = 4;
+const SPROG_STEP: i16 = 2;
+/// How far short of making a brave a hut is when it is finished.
+pub(crate) const SPROG_HEAD_START: i32 = 0x36;
 
 /// The cells a hut looks in for braves, round the one beyond its yard,
 /// in the order it looks: the ring of eight from the cell before and to
@@ -69,9 +81,118 @@ pub fn turn(world: &mut World, id: ThingId) {
     if thing.building.is_none_or(|record| record.under_way) {
         return;
     }
-    if kind.is_hut() && age % CALLS_EVERY == 0 {
+    if !kind.is_hut() {
+        return;
+    }
+    if age % CALLS_EVERY == 0 {
         call_in(world, id, kind);
     }
+    grow(world, id);
+    sprog(world, id, kind);
+}
+
+/// Every sixteenth turn of its own a hut comes 8 nearer to growing for
+/// each one inside it (`0x4050c0`). (What it does when it gets there is
+/// not ported.)
+fn grow(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    if thing.age % GROWS_EVERY != 0 {
+        return;
+    }
+    let Some(record) = thing.building.as_mut() else {
+        return;
+    };
+    record.growth += GROWTH * record.people_inside() as i16;
+}
+
+/// Every fourth turn of its own, while its tribe has room for more, a hut
+/// comes nearer to making a brave: 2, and 2 more for each one inside it.
+/// Once it gets to the time the tribe's numbers give, it makes one, and
+/// starts again from nothing (`0x404c80`). With no room it starts again.
+fn sprog(world: &mut World, id: ThingId, kind: BuildingKind) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let Some(tribe) = thing.tribe else {
+        return;
+    };
+    if thing.age % SPROGS_EVERY != 0 {
+        return;
+    }
+    let room = census::has_room(world, tribe);
+    let time = world
+        .rules
+        .sprog_time(kind, census::heads(world, tribe))
+        .min(i16::MAX as i32) as i16;
+    let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+    else {
+        return;
+    };
+    if !room {
+        record.sprog = 0;
+        return;
+    }
+    record.sprog += SPROG_STEP * (record.people_inside() as i16 + 1);
+    if record.sprog < time {
+        return;
+    }
+    record.sprog = 0;
+    make_brave(world, id, tribe);
+}
+
+/// A hut makes a brave at its front (`0x404c80`). A wild man goes for it,
+/// the one counted last. A spark shows at its yard, and the brave is to
+/// rest beyond the yard, where the hut looks for braves to call in.
+fn make_brave(world: &mut World, id: ThingId, tribe: Tribe) {
+    let Some(hut) = world.things.get(id) else {
+        return;
+    };
+    let angle = hut.angle;
+    let Some((front, yard)) = building_front_and_yard(world, id) else {
+        return;
+    };
+    let Some(brave) = people::make(world, PersonKind::Brave, tribe, front, angle) else {
+        return;
+    };
+    // The wild man counted last dies for it, unless he is being won
+    // over by a tribe (state 32).
+    if let Some(wild) = world.last_wild_man
+        && world
+            .things
+            .get(wild)
+            .and_then(|thing| thing.person)
+            .is_some_and(|person| person.state != State(32))
+    {
+        people::kill(world, wild);
+    }
+    effects::sparkle(world, tribe, yard);
+    let beyond = beyond_the_yard(world, id, yard);
+    let rest = cell_middle(rest_at(world, beyond));
+    if let Some(person) = world
+        .things
+        .get_mut(brave)
+        .and_then(|thing| thing.person.as_mut())
+    {
+        person.rest = rest;
+        person.spot_slot = 0;
+        person.spot_sharers = 0;
+    }
+}
+
+/// The place beyond a hut's yard, at a quarter turn from the way it
+/// faces, round which it calls its braves in.
+fn beyond_the_yard(world: &World, id: ThingId, yard: WorldPos) -> WorldPos {
+    let angle = world.things.get(id).map_or(0, |hut| hut.angle);
+    let quarter = (angle + 0x200) & 0x7ff;
+    yard.offset(
+        (sine(quarter) * BEYOND_THE_YARD) >> 16,
+        (cosine(quarter) * BEYOND_THE_YARD) >> 16,
+    )
 }
 
 /// Every sixteenth turn a hut with room looks round beyond its yard for
@@ -87,16 +208,11 @@ fn call_in(world: &mut World, id: ThingId, kind: BuildingKind) {
     if record.people_inside() + record.coming.max(0) as usize >= room(kind) || record.crowded {
         return;
     }
-    let (tribe, angle) = (hut.tribe, hut.angle);
+    let tribe = hut.tribe;
     let Some(yard) = building_yard(world, id) else {
         return;
     };
-    let quarter = (angle + 0x200) & 0x7ff;
-    let middle = yard.offset(
-        (sine(quarter) * BEYOND_THE_YARD) >> 16,
-        (cosine(quarter) * BEYOND_THE_YARD) >> 16,
-    );
-    let (cx, cz) = middle.cell();
+    let (cx, cz) = beyond_the_yard(world, id, yard).cell();
     let called = AROUND.iter().find_map(|&(dx, dz)| {
         let (x, z) = (
             (cx as i32 + dx).rem_euclid(128) as usize,
@@ -281,12 +397,18 @@ pub(crate) fn go_in(world: &mut World, thing: &mut Thing, building: ThingId) -> 
 /// Where one rests that is done with its order where it stands, or has
 /// none: where it stands, or by the yard of a building it stands in.
 pub(crate) fn rest_after(world: &World, thing: &Thing) -> WorldPos {
-    let (cx, cz) = thing.pos.cell();
+    rest_at(world, thing.pos)
+}
+
+/// A place to rest at, or the yard of a building that stands there
+/// (`0x4044b0`).
+pub(crate) fn rest_at(world: &World, at: WorldPos) -> WorldPos {
+    let (cx, cz) = at.cell();
     world
         .land
         .built(cx as i32, cz as i32)
         .and_then(|built| building_yard(world, built.building))
-        .unwrap_or(thing.pos)
+        .unwrap_or(at)
 }
 
 /// A person goes into a building (`0x407150`): it takes the first free

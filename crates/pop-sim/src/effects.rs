@@ -43,6 +43,8 @@ const BURST_LIFE: i16 = 2;
 /// long it is there.
 const DUST_DEPTH: i16 = 0x70;
 const DUST_LIFE: i16 = 20;
+/// How long the spark at a hut that makes a brave shows.
+const SPARKLE_LIFE: i16 = 16;
 /// Turns a particle takes to fade.
 const FADING: i16 = 3;
 /// How much a particle slows along the land every turn, and the most it
@@ -63,6 +65,15 @@ fn make<'a>(
     let thing = things.make(ThingClass::Marker(7, model), tribe, at)?;
     thing.height = height.max(land.height_at(at));
     Some(thing)
+}
+
+/// A spark that shows for a moment at a place, as at the yard of a hut
+/// that makes a brave (model 60, state 47).
+pub fn sparkle(world: &mut World, tribe: Tribe, at: WorldPos) {
+    let (things, land) = (&mut world.things, &world.land);
+    if let Some(spark) = make(things, land, effect::SPARK, Some(tribe), at, 0) {
+        spark.effect = Some(Effect::Passing { life: SPARKLE_LIFE });
+    }
 }
 
 /// Throws debris out from above a place, every way: what shows where a

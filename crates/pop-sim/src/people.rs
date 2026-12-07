@@ -7,10 +7,11 @@
 //! `docs/original-engine.md`.
 
 use pop_world::{
-    Aim, Entering, Motion, Order, Pass, PersonKind, State, Thing, ThingClass, ThingId, World, WorldPos,
+    Aim, Entering, FULL_TURN, Motion, Order, Pass, Person, PersonKind, State, Thing, ThingClass,
+    ThingId, Tribe, World, WorldPos,
 };
 
-use crate::{build, followers, groups, motion, routes, wild, wood};
+use crate::{build, census, followers, groups, huts, motion, routes, souls, wild, wood};
 
 /// The middle of the cell a place is in.
 pub(crate) fn cell_middle(of: WorldPos) -> WorldPos {
@@ -74,6 +75,12 @@ pub fn update(world: &mut World, id: ThingId) {
         followers::draw_a_look(world, &thing);
     }
     let next = match thing.person.map(|person| person.state) {
+        Some(State::DYING) => {
+            if die(world, &mut thing) {
+                return;
+            }
+            None
+        }
         Some(State::WAITING | State::STROLLING | State::STARING) => anyones(world, &mut thing),
         _ if kind == PersonKind::Wild => wild::turn(world, &mut thing),
         _ => followers::turn(world, &mut thing),
@@ -87,6 +94,73 @@ pub fn update(world: &mut World, id: ThingId) {
         motion.thrown = false;
     }
     world.things.put_back(thing);
+}
+
+/// Makes a person of a tribe's at a place, facing a way, as a hut makes a
+/// brave (`0x4ed8a0`, set up by `0x4d23d0` and `0x4d5920`). It draws the
+/// way it will turn to face and its life, and goes into its kind's
+/// default state, which for a follower draws nothing more. Where it means
+/// to rest is the middle of its cell, or of the yard's if a building
+/// stands there. It is counted in its tribe at once.
+pub fn make(
+    world: &mut World,
+    kind: PersonKind,
+    tribe: Tribe,
+    at: WorldPos,
+    angle: i32,
+) -> Option<ThingId> {
+    let rest = cell_middle(huts::rest_at(world, at));
+    let height = world.land.height_at(at);
+    let thing = world
+        .things
+        .make(ThingClass::Person(kind), Some(tribe), at)?;
+    let id = thing.id;
+    thing.angle = angle;
+    thing.height = height;
+    let facing = (world.random.next() & (FULL_TURN as u32 - 1)) as i32;
+    world.random.next(); // its life
+    let thing = world.things.get_mut(id)?;
+    thing.motion = Some(Motion {
+        aim: Aim::Facing(facing),
+        re_aim: true,
+        ..Motion::standing(angle, at)
+    });
+    thing.person = Some(Person {
+        goal: rest,
+        rest,
+        ..Person::default()
+    });
+    let mut thing = thing.clone();
+    enter(world, &mut thing, default_state(kind));
+    world.things.put_back(thing);
+    census::born(world, tribe, kind);
+    Some(id)
+}
+
+/// Has a person die: it goes into state 3 at once, there and then, which
+/// stops it where it stands. It is gone on its next turn.
+pub fn kill(world: &mut World, id: ThingId) {
+    let Some(mut thing) = world.things.get(id).cloned() else {
+        return;
+    };
+    enter(world, &mut thing, State::DYING);
+    world.things.put_back(thing);
+}
+
+/// A turn of dying (state 3, `0x4d5cf0`): the stage counts down first,
+/// then the person is gone and its soul rises where it was. Gives whether
+/// it is gone.
+fn die(world: &mut World, thing: &mut Thing) -> bool {
+    let Some(person) = thing.person.as_mut() else {
+        return false;
+    };
+    if person.stage > 0 {
+        person.stage -= 1;
+        return false;
+    }
+    souls::rise(world, thing);
+    world.things.remove(thing.id);
+    true
 }
 
 /// Gives a person an order from its player. It drops what it was doing
@@ -225,6 +299,10 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
         State::STARING => {
             motion.speed = 0;
             person.countdown = (random.next() % 100) as i16 + 100;
+        }
+        State::DYING => {
+            motion.speed = 0;
+            person.target = None;
         }
         _ => {}
     }

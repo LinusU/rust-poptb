@@ -229,13 +229,14 @@ in `target/oracle/`; 420 turns take about 45 seconds to record.
 
 Six scenarios on map 84 (`walk`, `walk-again`, `walk-together`,
 `walk-far`, `round-stone`, `build-hut`) come out the same as the
-original on every turn (and `build-hut` run on to 2000 turns does up to
-turn 664), both in `turns` (every thing that takes a turn,
+original on every turn (and so does `build-hut` run on to 2000 turns,
+which the original stops taking turns in after turn 1443), both in `turns` (every thing that takes a turn,
 the land, the routes, the searches for wood, the tribes, the seed) and
 in `play` (every thing in the same place, the same seed, the same
 routes). Between them they cover walking alone and in a group, finding
 the way, wild men, the shaman raising her site, and six braves building
-a small hut until it is finished. Nothing else of the game
+a small hut until it is finished, and the hut calling braves in and
+making more. Nothing else of the game
 is simulated yet.
 
 ### Order of work
@@ -333,29 +334,29 @@ Each step is checked against the oracle.
      shape's turn once it has a building, more wood fetched for it, the
      building finished once its wood is in and its shape dropped;
    * trees cut down to stumps, and people at ease laying the wood they
-     carry down as piles.
+     carry down as piles;
+   * the finished hut: calling braves in, their going in, the tribe's
+     numbers counted every turn, the hut making braves while the tribe
+     has room, and a wild man dying for each, his soul rising.
 
    `build-hut` run on for 2000 turns (`target/oracle/build-hut-long.jsonl`,
-   see `scenarios/README.md`) comes out the same in `turns` up to turn
-   664, where the hut first makes a brave.
+   see `scenarios/README.md`) comes out the same in `turns` on all its
+   turns, and in `play` up to turn 1443, after which the recording
+   takes no more turns, but for the hut's smoke, which is not
+   simulated.
 
    Left, in the order to take it (the list with addresses is "What is
    not ported" under "Building" in the doc):
-   1. The finished hut: people going in, the hut making braves, the
-      tribe's population and its limit. The hut calling braves in and
-      their going in are done (`pop-sim::huts`); in the long run it
-      makes braves on turns 665 and 1285 (`0xa4` of the hut counts
-      towards it).
-   2. Mana: where the tribe's record keeps it and what adds to it.
+   1. Mana: where the tribe's record keeps it and what adds to it.
       Nothing of it is known yet.
-   3. Clearing the ground of scenery and of the tribe's own people
+   2. Clearing the ground of scenery and of the tribe's own people
       (stages 3 and 4), and whether a building may stand where it is
       laid out. Scenario: a hut laid out over trees, and one where it
       may not stand.
-   4. Several buildings laid out one after another (the queue of eight
+   3. Several buildings laid out one after another (the queue of eight
       orders), a shape given up, a tree cut down to nothing and growing
       again, wood piles.
-   5. The other buildings. Their numbers are in the tables already
+   4. The other buildings. Their numbers are in the tables already
       (`BuildingKind::plan`, `Rules::wood_for`); each wants a run of the
       scenario with its model to see what differs (the boat hut stands
       in water, the tower has people on it).

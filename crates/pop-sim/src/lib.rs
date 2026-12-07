@@ -24,9 +24,11 @@ pub mod rings;
 pub mod routes;
 pub mod shots;
 pub mod site;
+pub mod souls;
 pub mod wild;
 pub mod wood;
 
+use pop_world::thing::unseen;
 use pop_world::{
     BuildingKind, Order, PersonKind, SceneryKind, ThingClass, ThingId, Tribe, World, WorldPos,
 };
@@ -161,6 +163,7 @@ pub fn take_turn(world: &mut World, id: ThingId) {
             wood::tree_turn(world, id)
         }
         ThingClass::Scenery(SceneryKind::Stump) => wood::stump_turn(world, id),
+        ThingClass::Marker(10, unseen::SOUL) => souls::turn(world, id),
         _ => {}
     }
 }

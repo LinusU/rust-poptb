@@ -11,7 +11,7 @@ use pop_world::{
 };
 
 use crate::motion::{WayOut, bearing, cosine, sine};
-use crate::{effects, groups, people, routes, wood};
+use crate::{census, effects, groups, huts, people, routes, wood};
 
 /// A step of the places a footprint names, a cell being eight of them.
 const STEP: i32 = 0x40;
@@ -1164,6 +1164,8 @@ fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
         coming: 0,
         coming_for: 0,
         crowded: false,
+        sprog: 0,
+        growth: 0,
     });
     let id = building.id;
     // From now on the cells are the building's, and only those who may
@@ -1215,6 +1217,7 @@ pub(crate) fn add_wood(world: &mut World, at: ThingId, wood: i16) {
 /// A building has all it takes: it is finished, and none but those who
 /// may go into a finished building walk into it.
 fn finish(world: &mut World, id: ThingId) {
+    head_start(world, id);
     let Some(thing) = world.things.get_mut(id) else {
         return;
     };
@@ -1242,6 +1245,28 @@ fn finish(world: &mut World, id: ThingId) {
     // No more wood is wanted at its yard.
     if let Some(yard) = building_yard(world, id) {
         wood::end_search_for(world, Quarter::of(yard));
+    }
+}
+
+/// A hut is finished a little short of making its first brave.
+fn head_start(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let (ThingClass::Building(kind), Some(tribe)) = (thing.class, thing.tribe) else {
+        return;
+    };
+    if !kind.is_hut() {
+        return;
+    }
+    let time = world.rules.sprog_time(kind, census::heads(world, tribe)) - huts::SPROG_HEAD_START;
+    if let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+    {
+        record.sprog = time as i16;
+        record.growth = 0;
     }
 }
 

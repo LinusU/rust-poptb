@@ -1860,6 +1860,56 @@ its row, `HUTn_SPROG_TIME`: 4000, 3000, 2000), shifted down by 8. The
 shares are `SPROG%_POP_BAND_xx_yy%`, each read as a percent and turned
 into v·256 / 100 (record kind 1 of the constants): so 30% is 76.
 
+### Making braves
+
+As a hut is finished (`0x4049d0`) its `0xa4` is set to its time less
+`0x36`, and `0xa0` to 0. A finished hut's turn (`0x403280`, state 2)
+calls braves in (see above), then grows (`0x4050c0`), then makes braves
+(`0x404c80`), then puts up smoke (`0x40c4e0`, for the human player's
+tribe only, not ported).
+
+* Growing: every 16th turn of its age `0xa0` goes up by 8 for each one
+  inside. At 2400 (`0x36` of its row) the hut would be made bigger;
+  that is not ported.
+* Making braves: every 4th turn, if the tribe may grow, `0xa4` goes up
+  by twice one more than those inside; if it may not, `0xa4` is set to
+  0. When `0xa4` reaches the hut's time it is set to 0 and a brave is
+  made at the hut's front, facing as the hut faces. The oldest wild man
+  is made to die then (state 3, through `0x4ed640` and `0x4d2740`, the
+  way any state is entered, which draws a speed), unless he is in state
+  32. A spark (model 60, state 47, `0x6c` = 16) is made at the yard. The
+  brave rests (`0x68`) in the middle of the cell where it would rest
+  from the point `0x200` beyond the yard, at the hut's angle plus
+  `0x200`.
+
+A person is set up (`0x4d5920`) with two draws: which way it faces
+(`& 0x7ff`) and how long it lives (`rand % (L/4) + 3L/4`). It goes into
+its kind's state for having nothing to do (state 10, with no order,
+keeps its speed and so draws nothing). Its goal and rest are the middle
+of the cell it stands in, or of the yard's if a building stands there.
+
+Dying (state 3, `0x4d5cf0`): if its stage is above 0 it counts it down;
+else a soul is made where it stands and the person is removed. Going
+into state 3 (`0x4d5c70`) sets its speed and `0x6e` to 0 and forgets
+its target.
+
+A soul is type 10, model 12, set up at `0x502910` and turned at
+`0x5029d0`. It starts at stage 3, just begun, and has its first turn as
+it is made.
+
+* Stage 3: as it begins, a countdown of `0x20`. It rises 40 a turn;
+  at 0 it goes to stage 4. A wild man's soul also turns by `0x5b`.
+* Stage 4: as it begins, a countdown of 300; below 1 it goes to stage
+  5.
+* Stage 5, for a wild man: if there is room for him to come back
+  (`0x4da9e0`: the wild men and everyone in all the tribes in the game
+  are fewer than the wild men at the start and the room `0x921` of each
+  of those tribes), he is made again; that is not ported. Otherwise the
+  soul is removed.
+
+In the long hut run the first brave is made on turn 665, and the first
+wild man dies with it.
+
 ### Finding wood
 
 A builder does not look about for a tree. For every yard that wood is
@@ -2083,10 +2133,11 @@ None of this has been read closely; the addresses are where to start.
   the tribe's own (`0x496220`). Stages 5 and 6, for others' people and
   for creatures, do nothing in the original but send the worker back to
   stage 2.
-* The building's own turn (`0x403280`) but for a hut calling braves in,
-  and how it is set up (`0x402ec0`). The hut making braves
-  (`0xa4`, turn 665 of the long run), and a wild man far off that turns
-  into a thing of type 10, model 12 on the same turn. Of the shape's turn once there is a building: the
+* The building's own turn (`0x403280`) but for a hut calling braves in
+  and making them, and how it is set up (`0x402ec0`). Of a hut: growing
+  bigger at 2400 of `0xa0`, its smoke (`0x40c4e0`), a few checks before
+  it makes a brave (bit 2 of `0x7f`, bit `0x10` of `0x0e`, bit 4 of
+  `0x89c668`), and a wild man's soul making him again. Of the shape's turn once there is a building: the
   countdown at `0x94`, the workers fleeing a building in state 4, and
   what is done with fewer workers than the model's fewest (`0x12` of
   its row: one for every building).
