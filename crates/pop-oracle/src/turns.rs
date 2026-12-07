@@ -328,6 +328,7 @@ impl Raw<'_> {
             takers: self.0[0x31],
             cooling: self.0[0x32],
             spoken_for: self.u32_at(0x10) & 0x10_0000 != 0,
+            shaken: has(flag::SHAKEN),
         });
         let stump = (class == ThingClass::Scenery(SceneryKind::Stump)).then(|| Stump {
             tree: self.0[0x6a],

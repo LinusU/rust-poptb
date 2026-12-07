@@ -138,6 +138,8 @@ pub struct Timber {
     /// There is one on the way for every log of it, and nobody else is
     /// sent.
     pub spoken_for: bool,
+    /// The ground under it has just changed.
+    pub shaken: bool,
 }
 
 impl Timber {

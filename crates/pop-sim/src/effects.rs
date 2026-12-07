@@ -436,6 +436,9 @@ pub(crate) fn shake(world: &mut World, x: i32, z: i32) {
             if let Some(stone) = thing.stone.as_mut() {
                 stone.shaken = true;
             }
+            if let Some(timber) = thing.timber.as_mut() {
+                timber.shaken = true;
+            }
         }
     }
 }

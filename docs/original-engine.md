@@ -2115,6 +2115,14 @@ with a human player, which is taken never to be) after which a new tree
 grows. Else its size (`0x68`) is set by how much is left, which is not
 ported.
 
+On its turn (scenery state 1, `0x4a6f40`) a tree at height 0 is taken
+to be jolted (flag 4 at `0x0c`, see "Jolts"), and a jolted one is put
+at the ground's height and the flag cleared (`0x4a80b0`), before it
+grows. (Scenery whose row has flag `0x800` at `0x5a79c4` might fall
+instead, state 7; no tree does. Then what stands off the land, unless
+its row says it may, sinks, state 2: not ported.) So a tree on ground
+that is being levelled for a building comes down with the ground.
+
 The thing left behind is made before the tree is removed, with the
 tree's type and model and the time as what its set-up is handed: it
 keeps them at `0x68`, `0x6a` and `0x6c` and is in state 9, where
