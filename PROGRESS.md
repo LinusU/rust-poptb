@@ -368,6 +368,9 @@ Each step is checked against the oracle.
    * several buildings laid out one after another: each person keeps a
      queue of eight orders and goes on to the next as one is done; a
      builder lays down the wood it brings to a site.
+   * a shape given up by the player (packet `0x11`) or for want of
+     workers: its workers stop to look up, and orders about a thing
+     that is gone are cancelled at the start of the next turn.
 
    `build-hut` run on for 2000 turns (`target/oracle/build-hut-long.jsonl`,
    see `scenarios/README.md`) comes out the same in `turns` on all its
@@ -376,13 +379,14 @@ Each step is checked against the oracle.
    simulated.
 
    `build-on-tree`, `build-refused`, `build-steep`, `build-far`,
-   `build-send-off`, `build-on-plant`, `build-joined` and `build-two`
-   come out the same on every turn.
+   `build-send-off`, `build-on-plant`, `build-joined`, `build-two` and
+   `build-given-up` come out the same on every turn.
 
    Left, in the order to take it (the list with addresses is "What is
    not ported" under "Building" in the doc):
-   1. A shape given up, a tree cut down to nothing and growing again,
-      wood piles.
+   1. A tree cut down to nothing and growing again, wood piles. (The
+      original takes no turns after turn 1443 of a recording, so these
+      want a way to record further first.)
    2. The other buildings. Their numbers are in the tables already
       (`BuildingKind::plan`, `Rules::wood_for`); each wants a run of the
       scenario with its model to see what differs (the boat hut stands

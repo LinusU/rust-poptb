@@ -144,6 +144,7 @@ injecting the packet and watching the result:
 | Type | Arguments | What |
 | --- | --- | --- |
 | `0x0e` | `a` = building model, orientation (0 to 3) in the next byte; `b` = cell | Place a building. Makes a `Shape` (model 1) on the cell centre and gives everyone selected order 6 for it. Refused (a reason bit is set at tribe `0x93d`) inside a reincarnation site and on unfit land. On map 84 six braves turn the shape into a small hut in 335 turns. |
+| `0x11` | `b` = cell, in half cells | Give up the shape of a building laid out on that cell; see "Giving a shape up". |
 | `0x1e` | | Deselect everyone. Sent by a right click. |
 | `0x48` | `a` = 0 | Select all people but the shaman. |
 | `0x57` | `a` = order kind, `b` = cell, flags from bit 16 up | Give the selected people one order, replacing what they were doing. A click on the ground sends kind 3 with `b` = `0x30000 \| cell`: walk there. The target is the middle of the 256-unit square, `byte << 8 \| 0x80`. |
@@ -159,7 +160,6 @@ Read from the handler with Kuna but not tried yet:
 | --- | --- |
 | `0x37`–`0x3e` | As `0x57`–`0x5e` but the selection stays. The eight types are the eight places in a person's queue of orders; the first replaces the queue. |
 | `0x58`–`0x5e` | Append an order at the second to eighth place of the queue. |
-| `0x11` | Demolish the building on cell `b`. |
 | `0x2a`, `0x46`–`0x47`, `0x53`–`0x55`, `0x61`, `0x66`–`0x67`, `0x6d`, `0x71`–`0x72`, `0x77`, `0x79`, `0x7d`, `0x7f`–`0x81` | Other ways to select: toggle one, control groups (`0x46` stores, `0x47` recalls), by model, by what they are doing, the people in a building, a dragged box (`0x6d` replaces, `0x79` adds). |
 | `0x2b`, `0x43`, `0x60` | Send people out of a building or vehicle. |
 | `0x3f`, `0x7e` | Stop. |
@@ -212,6 +212,19 @@ nothing left to do a person goes to state 17 and on to 19; see
 A player's packet is one a turn, so only one person can be picked in a
 turn: of several selection packets put in the same turn the last is all
 that happens.
+
+**Cancelled orders.** Early in each turn, before the groups and the
+searches for wood (`0x436db0`, from `0x4ec6f0`), every order in use of a
+kind with any of flags `0x246` at 6 of its row (building, kind 6, and
+going into a building, kind 8; not walking) whose thing at 6 is no
+longer in use is cancelled: bit 1 of its flags. Going into state 10 with
+a cancelled order draws the speed as ever, sets slowing to a stop,
+forgets what it knew of going round things and, the order not being
+begun, sets the stage to 0 and just begun, the activity to 0 and new,
+the count at `0xaa` to 0 and forgets the thing at work on. On its next
+turn in state 10 the person takes a cancelled order for one done, and
+rests where an order of that kind would have it rest (a builder where
+it was to anyway).
 
 There are 35 kinds, in a table at `0x5a7dc4` (22 bytes each) that says
 which people may be given each and what its parameters mean. Seen so far:
@@ -1863,7 +1876,7 @@ If nothing at all is wanting and some worker is at stage 9 with activity
 6, the building is made instead; see "Beginning the building".
 
 A shape with no workers counts up at `0x9d` on every 128th turn of its
-age, and at 51 it is given up.
+age, and at 51 it is given up (see "Giving a shape up").
 
 ### Levelling the ground
 
@@ -2344,7 +2357,7 @@ that still wants at least as much wood as lies there.
 Not read to the end, and not ported: the places
 round a change to the land being checked again (`0x4951b0`, from
 `0x44f2f0` for changes two cells across or more, so not for a
-builder's digging); a search being given up by its shape (`0x493770`).
+builder's digging).
 Everywhere a cell is looked at for wood there is also a test that
 leaves it out when the tribe is the player's own in a game for one,
 bit 4 of `0x895da8` is set and the cell lacks flag 8: fog, it seems.
@@ -2521,6 +2534,28 @@ activity 6 it clears `0x82` of the building and is removed
 and clears flag `0x4000` of its cell (not ported). The workers
 find their shape gone and their order done (see "The order to build").
 
+### Giving a shape up
+
+The player gives a shape up with packet `0x11` on one of its cells. The
+handler (`0x43e8e0`) takes the thing whose slot the cell holds; each of
+its workers (the 20 slots from `0x6a`) without flag `0x10` at `0x0e`
+goes into state 35, stopping to look up, with the state it was in kept
+at `0x7d` (`0x4ba940`). Then `0x4b9190` with mode 3 takes the shape away:
+it is removed (`0x4ef180`, which for a shape is `0x4ba410`: the search
+for wood at its yard is dropped, `0x493770`), and each cell of its
+footprint is free again. A shape that nobody works on is given up the
+same way.
+
+The workers' orders to build are cancelled at the start of the next
+turn, as the shape is gone (see "Cancelled orders"). After their 24
+turns of looking up they go into state 10, where the order is not
+begun, and on the turn after they let it go and go to rest.
+
+Checked with `pop-oracle turns` and `play` on `build-given-up`: everyone
+is picked, a small hut is laid out, and on turn 150 it is given up.
+They look up until turn 173 and then go to rest. Every turn comes out
+the same in `turns`, and `play` keeps every thing in its place.
+
 ### What is not ported
 
 None of this has been read closely; the addresses are where to start.
@@ -2553,8 +2588,10 @@ None of this has been read closely; the addresses are where to start.
   shape with a building (`0x438f20`, `0x439030`), wood laid down at the
   yard on arrival (`0x4d58c0`), and buildings asking for wood in the
   finder (`0x494490`).
-* A shape being given up (`0x4b9190` with mode 3), which also drops its
-  search for wood (`0x493770`).
+* On giving a shape up: what removing it does to the cell at its
+  position (`0x4ba410`, `0x42cfc0` when `0x9e` is 10), the bits of the
+  tribe's record at `0x89db05` that `0x4b9190` clears, and workers with
+  flag `0x10` at `0x0e`, which are left alone.
 * Of trees: a new one growing where one was cut down, and a tree's
   size at `0x68`. A pile of wood rots (its counter
   at `0x99` reaching `0x2a30`).
