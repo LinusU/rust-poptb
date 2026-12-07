@@ -1612,6 +1612,62 @@ turning at once are cleared first. Set up: activity 4.
   again. If the ground has carried it off, it is sent back with
   activity 7.
 
+### Fetching wood
+
+Stage 7 (`0x496750`). Whenever the stage or an activity of it is new,
+the person first sees to it that there is a search for wood for the
+shape's yard (see "Finding wood"). Set up: activity 2. Wherever an
+activity names another to go on to, that one is new.
+
+* 2, starting out: with no building begun, straight on to 17. With one,
+  it sets off (a speed is drawn) by route for the yard, turning that
+  way at once, and within `0x70` of it (looked at every other turn of
+  its age): 22.
+* 17, asking: new, it stands, with a count of 8. One that carries wood
+  goes on to 5. Otherwise, on every 8th turn of its age, it asks the
+  search. Given a tree or a pile, that is what it is after (the slot at
+  `0x72`), bit `0x1000` at `0x14` of the shape is cleared, and it goes
+  on to 24. Given nothing, the bit is set, it turns to a drawn
+  direction (giving up its route), and rests as a leveller does: a
+  drawn direction on every 32nd turn of its age and the count down by
+  one, to activity 27 when the count is used up. (Asking only every
+  8th turn, that takes 64 turns.)
+* 24, going to the wood: new, a count of `0x400`; it sets off by route
+  for where the wood is, turning that way at once (the speed is drawn
+  before the route is looked for), and tells the tree it is coming
+  (see "Trees"); but if no way was found, activity 27. Then each turn
+  the count goes down: used up, activity 50. Else, with the wood gone,
+  50; within `0x70` of where it was sent (every other turn), 4.
+* 4, taking wood: with what it was after gone, back to 2. New, at a
+  tree (scenery whose model has flag `0x10`), it stands with a count of
+  20 for a brave (the byte at `0x5a707d` of its model's 50 bytes); at
+  anything else the count is 3. It rests as before, and when the count
+  is used up it takes what it can carry from the tree (`0x4a7860`).
+  With no building begun it goes on to 3. With one, to 1, or to 3 if
+  it is within `0xf8` of the yard on both axes.
+* 1: by route to the yard (as in stage 2); within `0x70`: 3.
+* 3: to the front (as in stage 2); there: 5.
+* 5, handing over: a count of 8, resting as before; then what it
+  carries goes to the shape, as far as the shape wants more
+  (`0x4a7860` again), and the person goes back to stage 2.
+* 22, by the yard: new, if there is wood in the yard's cell, that is
+  what it is after, and on to 24. Else it turns to its heading plus a
+  draw (masked to `0x1ff`) less `0x100`, sets off, and has a count of
+  3, which only goes down while it does not stand on a cell that a
+  building or shape has taken; then 17.
+* 27, at a loss: new, a count of 16; it turns to the yard if that is
+  1025 or more away, else to a drawn direction. It sets off, and when
+  the count is used up, or it is within `0x70` of where it was last
+  sent: 17.
+* 50, back with nothing: new, it sets off by route for the yard. Within
+  `0x438` of it on both axes (every 4th turn): 17.
+
+Wood changes hands in `0x4a7860(from, to, most)`: as much as the giver
+has, the taker has room for, and `most` allows. A person has room up to
+what its kind carries (`P3CONST_WOOD_BRAVE`, 100; the other kinds 0),
+kept at `0x78`. A shape has room up to the wood its building takes in
+all, kept at `0x96`.
+
 `scenarios/build-hut.jsonl` has six braves lay out a small hut on map
 84. Up to here every turn of the shape and of the five who level comes
 out the same, and so does the land on each of the 54 turns that change
