@@ -162,6 +162,14 @@ impl Person {
         self.cancelled &= !(1 << (at % ORDERS));
     }
 
+    /// The first free place of its queue from the one it is at, going
+    /// round.
+    pub fn free_place(&self) -> Option<usize> {
+        (0..ORDERS)
+            .map(|step| (self.at as usize + step) % ORDERS)
+            .find(|&at| self.orders[at].is_none())
+    }
+
     /// Whether the order it is carrying out is cancelled.
     pub fn order_cancelled(&self) -> bool {
         self.cancelled & 1 << (self.at as usize % ORDERS) != 0

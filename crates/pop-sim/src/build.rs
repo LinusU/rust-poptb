@@ -724,6 +724,21 @@ pub(crate) fn work(world: &mut World, thing: &mut Thing, shape: ThingId) -> bool
         if kind != PersonKind::Brave {
             return true;
         }
+        // Told to build a building that is finished, it is to walk to
+        // its yard instead, after this order.
+        let finished = world
+            .things
+            .get(shape)
+            .is_some_and(|site| site.building.is_some_and(|record| record.shape.is_none()));
+        if finished {
+            let yard = building_yard(world, shape);
+            if let (Some(person), Some(yard)) = (thing.person.as_mut(), yard)
+                && let Some(free) = person.free_place()
+            {
+                person.queue(free, Order::Walk(yard));
+            }
+            return true;
+        }
         let joined = world.things.get_mut(shape).is_some_and(|site| {
             site.tribe == thing.tribe
                 && site.shape.as_mut().is_some_and(|site| join(site, thing.id))
