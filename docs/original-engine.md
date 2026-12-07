@@ -747,9 +747,12 @@ and whether the seed is the same. It is the measure of how far the
 simulation as a whole has come; things drift apart once something
 happens that is not ported. Over `scenarios/walk.jsonl`,
 `scenarios/round-stone.jsonl`, `scenarios/walk-together.jsonl`,
-`scenarios/walk-again.jsonl` and `scenarios/walk-far.jsonl` nothing
-does: every turn of each ends with every thing where the recording has
-it, the same seed and the same routes.
+`scenarios/walk-again.jsonl`, `scenarios/walk-far.jsonl` and
+`scenarios/build-hut.jsonl` nothing does: every turn of each ends with
+every thing where the recording has it, the same seed and the same
+routes. When things do drift it names the first few that are astray,
+and on the turns that have the land in the recording, the first point
+of it that differs.
 
 ## Routes
 
@@ -1888,10 +1891,21 @@ None of this has been read closely; the addresses are where to start.
   asks only for ground that can be walked on).
 * Flag `0x200` that a cell gets as stage 9 is entered.
 
+### How this is checked
+
 `scenarios/build-hut.jsonl` has six braves lay out a small hut on map
-84. Up to here every turn of the shape and of the five who level comes
-out the same, and so does the land on each of the 54 turns that change
-it.
+84, and runs for 420 turns: one fetches a log, the others level the
+ground, everyone steps off it, and on turn 408 the hut is made. Every
+turn of every person, of the shape and of the trees comes out the same,
+and so do the land on each of the 54 turns that change it, the routes,
+the searches for wood and their book-keeping, and the random seed. The
+recording ends before more wood is fetched for the hut.
+
+That is `pop-oracle turns`, which starts every turn from the recording
+and so cannot see what a packet does before the turn: the shape being
+laid out, with its height. `pop-oracle play`, which runs on its own from
+the level file, shows that too, and it ends all 420 turns with every
+thing where the recording has it.
 
 ## Loading a level
 
