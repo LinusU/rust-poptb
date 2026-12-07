@@ -574,11 +574,11 @@ and the map wraps.
 
 | Offset | What |
 | --- | --- |
-| `0x00` | Flags (`u32`): 1 the fold, `0x20` every height around is between 1 and 511, `0x200` a building stands on it, `0x1000000` shallows; 2 scenery that fills it stands on it (a tree, say); `0x80000` a stone head or a portal stands on it, and nobody walks there; 4 also stops walkers, meaning unknown |
+| `0x00` | Flags (`u32`): 1 the fold, `0x20` every height around is between 1 and 511, `0x200` a building stands on it, `0x1000000` shallows; 2 scenery that fills it stands on it (a tree, say); `0x80000` a stone head or a portal stands on it, and nobody walks there; 4 also stops walkers, meaning unknown; `0x10000` it is about a reincarnation site |
 | `0x04` | Height of the corner (`i16`) |
 | `0x08` | Low ten bits: the slot of the building, or of the shape of one being built, that has taken it |
 | `0x0a` | Steepness: highest minus lowest of the corner and the eight around it, over 8, at least 1 and at most 127; 0 if all nine are at sea level |
-| `0x0b` | Low four bits: the tribe of that building plus one |
+| `0x0b` | Low four bits: the tribe of that building plus one, or of the reincarnation site the cell is about |
 | `0x0c` | Low four bits: the kind of shore |
 
 The land is set up by `0x44df40` for the cells queued with `0x44ddf0`, all
@@ -1469,7 +1469,7 @@ where she stands. Its stages, by the same byte and flag as a state's:
 * **3.** Just begun: the site in the tribe's record becomes the order's
   place and its height the rounded lie of the land; the cells round the
   old site lose the tribe's mark and those round the new get it
-  (`0x44ff80`); 8 on the countdown. Then, on every other turn of hers,
+  (`0x44ff80`, below); 8 on the countdown. Then, on every other turn of hers,
   she calls up a stone: for countdown `n` the cell is the site's plus,
   for 8 down to 1, (-2, 2), (-3, 0), (-2, -2), (0, -3), (2, -2), (3, 0),
   (2, 2), (0, 3). She is turned to face its middle at once, a shot (see
@@ -1480,6 +1480,16 @@ where she stands. Its stages, by the same byte and flag as a state's:
 
 Done, she rests in the cell of the place, which she is in; see state 17
 under "Followers". On map 84 that is on turn 51 or 52.
+
+**The cells about a site** are marked by `0x44ff80(site, tribe, on)`:
+for every cell of rings 0 to 3 round the site's cell, the nine cells of
+the square round it that no building or shape has taken get the tribe
+plus one in the low four bits of `0x0b` of their record, and flag
+`0x10000` set if `on` is 1, else cleared. Taking the mark away is done
+with tribe -1, which leaves 0 there. A building may not cover such a
+cell, and the tribe's own mark counts as a building of the tribe for
+whether a new one is near enough. Not recorded: `pop-oracle` marks the cells again for every tribe whose site
+is made when it puts a turn together.
 
 **Raising a stone** (effect model 7, made by the shot as it lands, with
 the stone's number and place). The tribe's record has the slots of its

@@ -22,6 +22,9 @@ pub struct Land {
     /// Per cell, the slot of the building, or of the shape of one being
     /// built, that has taken it; 0 for none.
     taken: Vec<u16>,
+    /// Per cell, the tribe whose reincarnation site it is about (flag
+    /// `0x10000`, and the tribe plus one in the low four bits of `0x0b`).
+    sites: Vec<Option<Tribe>>,
     /// The quarters of cells that the search for the gentler way takes
     /// for too steep although they are not. See [`Land::footing`].
     mistaken: Vec<bool>,
@@ -164,6 +167,7 @@ impl Land {
             blocked: vec![false; MAP_SIZE * MAP_SIZE],
             built: vec![None; MAP_SIZE * MAP_SIZE],
             taken: vec![0; MAP_SIZE * MAP_SIZE],
+            sites: vec![None; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
             revision: 1,
         };
@@ -187,6 +191,7 @@ impl Land {
             blocked: vec![false; MAP_SIZE * MAP_SIZE],
             built: vec![None; MAP_SIZE * MAP_SIZE],
             taken: vec![0; MAP_SIZE * MAP_SIZE],
+            sites: vec![None; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
             revision: 1,
         }
@@ -198,6 +203,7 @@ impl Land {
             blocked: self.blocked.clone(),
             built: self.built.clone(),
             taken: self.taken.clone(),
+            sites: self.sites.clone(),
             mistaken: self.mistaken.clone(),
             ..Self::from_parts(heights, folds)
         }
@@ -242,6 +248,17 @@ impl Land {
             0 => None,
             slot => Some(ThingId(slot as u32)),
         }
+    }
+
+    /// Marks a cell as about a tribe's reincarnation site, or as about
+    /// none.
+    pub fn mark_site(&mut self, cx: i32, cz: i32, tribe: Option<Tribe>) {
+        self.sites[index(cx, cz)] = tribe;
+    }
+
+    /// The tribe whose reincarnation site a cell is about.
+    pub fn site(&self, cx: i32, cz: i32) -> Option<Tribe> {
+        self.sites[index(cx, cz)]
     }
 
     /// Frees every cell that a building or a shape has taken, and has

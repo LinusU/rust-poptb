@@ -15,7 +15,7 @@ use pop_world::{
 
 use crate::effects::{self, level_height};
 use crate::people::go_to;
-use crate::{motion, shots};
+use crate::{motion, rings, shots};
 
 /// How near the place, on both axes, she has to be to begin.
 const AT_THE_PLACE: i32 = 0x78;
@@ -84,6 +84,38 @@ fn lie_of_land(land: &Land, place: WorldPos) -> i32 {
         .map(|(dx, dz)| land.height(cx + dx, cz + dz) as i32)
         .sum();
     heights / (SURVEYED * SURVEYED)
+}
+
+/// How far round a site, in rings of cells, the cells about it lie,
+/// with those next to them.
+const ABOUT_A_SITE: usize = 3;
+
+/// Marks the cells about a reincarnation site as a tribe's, or as nobody's
+/// (`0x44ff80`): those of the rings round the site's cell and the cells
+/// next to them, but not those a building has taken.
+pub fn mark(land: &mut Land, site: WorldPos, tribe: Option<Tribe>) {
+    let (cx, cz) = site.cell();
+    for (dx, dz) in rings::cells(0, ABOUT_A_SITE) {
+        for (nx, nz) in (-1..=1).flat_map(|nz| (-1..=1).map(move |nx| (nx, nz))) {
+            let (x, z) = (cx as i32 + dx + nx, cz as i32 + dz + nz);
+            if land.taken_by(x, z).is_none() {
+                land.mark_site(x, z, tribe);
+            }
+        }
+    }
+}
+
+/// Marks the cells about every tribe's site that has been made, as they
+/// would be: for a world put together from parts, where the land does not
+/// know.
+pub fn mark_all(world: &mut World) {
+    for tribe in Tribe::ALL {
+        let state = &world.tribes[tribe.index()];
+        if state.site_made {
+            let site = state.site;
+            mark(&mut world.land, site, Some(tribe));
+        }
+    }
 }
 
 /// A turn of a shaman's order to make her tribe's reincarnation site at a
@@ -169,15 +201,19 @@ pub(crate) fn make(world: &mut World, thing: &mut Thing, place: WorldPos) -> boo
             false
         }
         stage::RAISING => {
-            let state = &mut world.tribes[tribe.index()];
             if person.entered {
                 person.entered = false;
-                // (The original marks the cells of the site as the
-                // tribe's here; there is no such mark yet.)
+                // The cells about the old site are no longer the tribe's,
+                // and those about the new one are.
+                let old = world.tribes[tribe.index()].site;
+                mark(&mut world.land, old, None);
+                mark(&mut world.land, place, Some(tribe));
+                let state = &mut world.tribes[tribe.index()];
                 state.site = place;
                 state.site_height = level_height(state.lie_of_land as i32);
                 person.countdown = SITE_STONES as i16;
             }
+            let state = &mut world.tribes[tribe.index()];
             if thing.age & 1 != 0 {
                 return false;
             }

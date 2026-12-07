@@ -826,6 +826,7 @@ pub fn turns(
         world.tribes = was.tribes();
         world.tick = turn as u64;
         pop_sim::build::take_cells(&mut world);
+        pop_sim::site::mark_all(&mut world);
         pop_sim::groups::muster(&mut world);
 
         // What the players asked for in the turn comes before it.
