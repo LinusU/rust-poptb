@@ -153,6 +153,10 @@ pub fn take_cells(world: &mut World) {
     for (id, shape) in shapes {
         for (cx, cz, _) in cells(world, &shape, cell::COVERED) {
             world.land.take(cx, cz, Some(id));
+            // Nobody walks through a building that has been begun.
+            if shape.building.is_some() {
+                world.land.set_blocked(cx, cz, true);
+            }
         }
     }
 }
@@ -768,7 +772,20 @@ pub(crate) fn shape_turn(world: &mut World, id: ThingId) {
                 })
         });
         if wants.nothing() && ready {
-            // (Here the building is begun; not ported.)
+            site.building = found(world, &thing, &site);
+            // Everyone goes back to waiting for a task, by the yard.
+            for &worker in &workers {
+                if let Some(person) = world
+                    .things
+                    .get_mut(worker)
+                    .and_then(|worker| worker.person.as_mut())
+                {
+                    person.stage = stage::WAITING;
+                    person.entered = true;
+                    person.activity = activity::BREATH;
+                    person.fresh = true;
+                }
+            }
         } else {
             let plan = site.kind.plan();
             let levellers = plan.levellers as usize;
@@ -878,6 +895,36 @@ fn rested(world: &mut World, thing: &mut Thing) -> bool {
     };
     person.countdown -= 1;
     person.countdown == 0
+}
+
+/// Begins the building of a shape: the building is made where the
+/// shape is, to be built up as wood is brought. (The original makes it
+/// as a building under way, which it then is for as long as it lacks
+/// wood; here it is whole from the start.)
+fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
+    let tribe = shape.tribe.map_or(0, Tribe::index);
+    // A hut is one of a few looks.
+    let look = if site.kind.is_hut() {
+        (world.random.next() % pop_world::building::HUT_LOOKS) as u8
+    } else {
+        0
+    };
+    let shapes = world.shapes.clone();
+    let pos = shapes
+        .position(site.kind, tribe, look, shape.pos, shape.angle)
+        .unwrap_or(shape.pos);
+    let building = world
+        .things
+        .make(ThingClass::Building(site.kind), shape.tribe, pos)?;
+    building.look = look;
+    building.angle = shape.angle;
+    building.height = shape.height;
+    let id = building.id;
+    // Nobody walks through it from now on.
+    for (cx, cz, _) in cells(world, site, cell::COVERED) {
+        world.land.set_blocked(cx, cz, true);
+    }
+    Some(id)
 }
 
 /// What one beginning the building is at.
