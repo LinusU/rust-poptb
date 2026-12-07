@@ -57,12 +57,13 @@ fn bring(world: &mut World) {
             continue;
         }
         // One inside a building (bit `0x80` of `0x0e`) or with something
-        // to do (`0xa7`, the kind of order it is carrying out) is busy. (A
-        // preacher's preaching, which makes him idle again, is not ported:
+        // to do (`0xa7`, the kind of order it is carrying out) is busy. An
+        // order given and not yet begun does not count. (A preacher's
+        // preaching, which makes him idle again, is not ported:
         // `0x4df0e0`.)
         let busy = thing
             .person
-            .is_some_and(|person| person.inside || person.order().is_some())
+            .is_some_and(|person| person.inside || (person.order().is_some() && !person.new_order))
             as usize;
         brought[tribe.index()] += match kind {
             PersonKind::Brave => world.rules.brave_mana[busy],
