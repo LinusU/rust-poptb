@@ -23,6 +23,7 @@ pub mod routes;
 pub mod shots;
 pub mod site;
 pub mod wild;
+pub mod wood;
 
 use pop_world::{
     BuildingKind, Order, PersonKind, SceneryKind, ThingClass, ThingId, Tribe, World, WorldPos,
@@ -123,6 +124,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     }
     routes::begin_turn(&mut world.routes);
     groups::turns(world);
+    wood::turn(world);
     // What is made during a turn waits for the next to take its own.
     for id in world.things.turn_order() {
         take_turn(world, id);
@@ -148,6 +150,9 @@ pub fn take_turn(world: &mut World, id: ThingId) {
         ThingClass::Marker(8, _) => shots::update(world, id),
         ThingClass::Scenery(SceneryKind::ReincarnationPillar) => site::stone_turn(world, id),
         ThingClass::Shape => build::shape_turn(world, id),
+        ThingClass::Scenery(SceneryKind::Tree(_) | SceneryKind::WoodPile) => {
+            wood::tree_turn(world, id)
+        }
         _ => {}
     }
 }
