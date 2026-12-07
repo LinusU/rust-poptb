@@ -261,6 +261,8 @@ impl Session {
         if turn != 0 {
             return Err(format!("expected to stop before turn 0, got turn {turn}").into());
         }
+        // No hint is to pause the game.
+        drydock.write(layout::HINTS_SHOWN, &u32::MAX.to_le_bytes())?;
         drydock.call("breakpoint.add", json!({"addr": layout::THING_TURN}))?;
         Ok(Self {
             drydock,

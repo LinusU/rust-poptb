@@ -21,6 +21,10 @@ pub const THING_TURN: u32 = 0x4ed707;
 /// turn (`u32`), two `u32` arguments, the command type, two more bytes.
 pub const PACKETS: u32 = 0x89d18c;
 pub const PACKET_SIZE: u32 = 15;
+/// The hints already shown to the player, a bit a hint (`u32`). A hint
+/// opens a window that pauses the game (the first, `0x25d`, from world
+/// turn 1440), so the oracle marks them all shown as the level starts.
+pub const HINTS_SHOWN: u32 = 0x89b739;
 /// Number of turns simulated so far (`u32`).
 pub const GAME_TURN: u32 = 0x89d184;
 /// The simulation's random seed (`u32`). Each draw is
