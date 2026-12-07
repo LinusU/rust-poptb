@@ -1815,7 +1815,8 @@ and gives up, with the order done, if the hut is gone or not finished.
 Done, in or not, it rests in the middle of the cell it stands in, or of
 the yard's if a building stands there, and goes to state 17. One inside
 is turned from there to state 21 at once (`0x4d6f90`), with another draw
-for each of the two states. In state 21 it stands, `0x70` set to the
+for each of the two states. Going into state 21 marks it as having a
+spot (bit 0 of `0x76`), though it stands on none. In state 21 it stands, `0x70` set to the
 length of its walking animation (6 for a brave) and counted down to 0.
 
 A building's turn, finished or not, forgets those come to its door: if

@@ -318,7 +318,8 @@ fn take_in(world: &mut World, thing: &mut Thing, building: ThingId) {
 /// length of its walking animation (`0x4d3250`), six turns for a brave.
 pub(crate) const SETTLING_IN: i16 = 6;
 
-/// Going into state 21, of being inside a building.
+/// Going into state 21, of being inside a building. It is marked as
+/// having a spot, though it stands on none.
 pub(crate) fn begin_inside(world: &mut World, thing: &mut Thing) {
     routes::give_up(&mut world.routes, thing);
     if let Some(motion) = thing.motion.as_mut() {
@@ -326,6 +327,7 @@ pub(crate) fn begin_inside(world: &mut World, thing: &mut Thing) {
     }
     if let Some(person) = thing.person.as_mut() {
         person.countdown = SETTLING_IN;
+        person.has_spot = true;
     }
 }
 
