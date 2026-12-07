@@ -1319,7 +1319,8 @@ Every turn the count at `0x87` goes up. Then by stage:
   the number wrong, the spots are numbered through without gaps, all
   are told the number, and all get bit 1 of `0x76`, which sends them
   from any of stages 2 to 9 to stage 1 on a turn that is a multiple of
-  four, to walk to where their spot now is.
+  four, to walk to where their spot now is. Before that count it puts
+  down the wood it carries (see below).
 * **5, standing.** Every 32nd turn two draws, both always made: 13 in
   32 that it goes to stage 6, and then 3 in 64 that it goes to stage 10
   instead.
@@ -1727,6 +1728,26 @@ what its kind carries (`P3CONST_WOOD_BRAVE`, 100; the other kinds 0),
 kept at `0x78`. A shape has room up to the wood its building takes in
 all, kept at `0x96`.
 
+### Laying wood down
+
+A follower settling at ease (stage 4 of state 19, at the end of its
+countdown), or one standing alone as it begins to (stage 8), puts down
+what wood it carries: a pile (type 5, model 11, `0x4ed8a0`) for each
+hundred, until it has none or no pile can be made. A pile is set up
+(`0x4a6cc0`) with no owner, in the middle of the first cell of rings 0
+to 15 round the person's (`0x4a8660`) that takes it: one of the sea, or
+of land whose cell has none of the flags `0x606` (2 for some scenery,
+trees among it; `0x200` a building; `0x400` a shape; 4, not read, taken
+never to be set) and whose four quarters can be walked on, whatever
+stands there. With none, the middle of the person's own cell. If that
+cell is the yard of the building or shape on one of the four cells next
+to it, looked at in the order z + 1, x + 1, z − 1, x − 1, the pile is
+moved 200 towards that one (`0x4a8ce0`). Then a draw each moves it by
+32 less the draw's low six bits along x and then z. It gets a log of
+wood, and its block is put on the list of every search whose yard's
+middle is within 16 cells of it as the crow flies (`0x494f50`), as far
+away as a search's ring puts a block.
+
 ### Finding wood
 
 A builder does not look about for a tree. For every yard that wood is
@@ -1829,8 +1850,7 @@ wood is wanted where it lies (`0x494490`): if the cell is the yard of a
 shape or building standing on one of the four cells next to it, and
 that still wants at least as much wood as lies there.
 
-Not read to the end, and not ported: a new tree or pile being put on
-the lists of the searches within 16 cells (`0x494f50`); the places
+Not read to the end, and not ported: the places
 round a change to the land being checked again (`0x4951b0`, from
 `0x44f2f0` for changes two cells across or more, so not for a
 builder's digging); a search being given up by its shape (`0x493770`).
@@ -1967,7 +1987,7 @@ None of this has been read closely; the addresses are where to start.
 * Of trees: a new one growing where one was cut down, and a tree's
   size at `0x68`. A pile of wood rots (its counter
   at `0x99` reaching `0x2a30`).
-* Of the finder: the hooks `0x494f50` and `0x4951b0`, the test for fog,
+* Of the finder: the hook `0x4951b0`, the test for fog,
   the mask of ways that are not safe (byte `0xf` of a cell, `0x419480`),
   and `0x5178d0` in full (whether one can stand in a cell; `pop-sim`
   asks only for ground that can be walked on).

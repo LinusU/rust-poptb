@@ -16,7 +16,7 @@ use pop_world::{
 
 use crate::motion::{self, cosine, sine};
 use crate::people::{cell_middle, face, go_to};
-use crate::{build, groups, rings, site};
+use crate::{build, groups, rings, site, wood};
 
 /// Within this of where it means to rest, on both axes, one who stands
 /// alone stays where it is.
@@ -572,6 +572,8 @@ fn at_ease(world: &mut World, thing: &mut Thing) -> Option<State> {
                 person.entered = true;
                 person.stage = stage::STANDING;
                 let cell = person.spot_cell;
+                // Settled, it puts down the wood it carries.
+                wood::lay_down(world, thing);
                 count_sharers(world, thing, cell);
             }
         }
@@ -653,6 +655,7 @@ fn at_ease(world: &mut World, thing: &mut Thing) -> Option<State> {
             if person.entered {
                 person.entered = false;
                 thing.motion.as_mut()?.speed = 0;
+                wood::lay_down(world, thing);
             }
         }
         stage::FIDGETING => {

@@ -11,11 +11,11 @@
 //! All of it is the original's, step for step: which tree a builder goes
 //! to hangs on it. Not here: a tribe not seeing what is under the fog,
 //! the ways that lead past enemies counting as unsafe, buildings (as
-//! against the shapes of buildings being built) wanting wood, and a new
-//! tree or pile being told to the searches near it.
+//! against the shapes of buildings being built) wanting wood, and a tree
+//! that grows again being told to the searches near it.
 
 use pop_world::wood::{MOST_PLACES, Place, SEARCHES, Search};
-use pop_world::{Quarter, SceneryKind, Slope, Stump, Thing, ThingClass, ThingId, World, WorldPos};
+use pop_world::{Pass, Quarter, SceneryKind, Slope, Stump, Thing, ThingClass, ThingId, World, WorldPos};
 
 use crate::{build, people, rings, routes};
 
@@ -682,6 +682,176 @@ pub(crate) fn tree_turn(world: &mut World, id: ThingId) {
             if timber.cooling == 1 {
                 timber.spoken_for = false;
             }
+        }
+    }
+}
+
+/// How far round where it is put down a pile of wood looks for a cell to
+/// lie in, in rings.
+const PILE_SIGHT: usize = 15;
+/// How far from the cell next to a building's yard a pile lying there is
+/// moved towards the building.
+const TO_THE_YARD: i32 = 200;
+/// How far from a search's yard a new pile is put on its list.
+const NOTICED_WITHIN: i32 = 16 * 0x200;
+
+/// Has a person put down the wood it carries, a pile for each log
+/// (`0x4d73e0`, at ease). With no room for another pile the rest is
+/// still carried.
+pub(crate) fn lay_down(world: &mut World, thing: &mut Thing) {
+    let Some(mut wood) = thing.person.map(|person| person.wood) else {
+        return;
+    };
+    while wood > 0 {
+        if pile(world, thing.pos).is_none() {
+            break;
+        }
+        wood -= A_LOG;
+    }
+    if let Some(person) = thing.person.as_mut() {
+        person.wood = wood.max(0);
+    }
+}
+
+/// Makes a pile of a log of wood about a place (`0x4a6cc0`). It lies in
+/// the middle of the nearest cell that will take it, or, if that cell is
+/// the yard of a building next to it, a way towards the building; give or
+/// take a little either way (two draws).
+fn pile(world: &mut World, at: WorldPos) -> Option<ThingId> {
+    let id = world
+        .things
+        .make(ThingClass::Scenery(SceneryKind::WoodPile), None, at)?
+        .id;
+    let (cx, cz) = at.cell();
+    let found = rings::cells(0, PILE_SIGHT)
+        .map(|(dx, dz)| {
+            (
+                (cx as i32 + dx).rem_euclid(128),
+                (cz as i32 + dz).rem_euclid(128),
+            )
+        })
+        .find(|&(cx, cz)| takes_a_pile(world, cx, cz));
+    let mut place = match found {
+        Some((cx, cz)) => WorldPos::cell_center(cx as usize, cz as usize),
+        None => WorldPos::new((at.x & 0xfe00) + 0x100, (at.z & 0xfe00) + 0x100),
+    };
+    place = by_the_yard(world, place);
+    let dx = 0x20 - (world.random.next() & 0x3f) as i32;
+    let dz = 0x20 - (world.random.next() & 0x3f) as i32;
+    place = place.offset(dx, dz);
+    world.things.move_to(id, place);
+    let height = world.land.height_at(place);
+    if let Some(pile) = world.things.get_mut(id) {
+        pile.height = height;
+        pile.timber = world.rules.timber(pile.class);
+    }
+    change(world, id, A_LOG);
+    tell_searches(world, place);
+    Some(id)
+}
+
+/// Whether a pile of wood may lie in a cell: the sea, or land with
+/// nothing on it that stands in the way, no building, and ground that
+/// can be walked on all over. (Cell flag 4, which keeps a pile out too,
+/// has not been read; it is taken never to be set.)
+fn takes_a_pile(world: &World, cx: i32, cz: i32) -> bool {
+    let land = &world.land;
+    if !land.is_all_land(cx, cz) {
+        // Of the cells that are not land, the sea will do, the shore not.
+        return land.is_sea(cx, cz);
+    }
+    if land.built(cx, cz).is_some() || land.taken_by(cx, cz).is_some() {
+        return false;
+    }
+    let in_the_way = world
+        .things
+        .in_cell(cx as usize, cz as usize)
+        .filter_map(|id| world.things.get(id))
+        .any(|thing| stands_in_a_cell(thing.class));
+    let (qx, qz) = ((cx * 2) as u8, (cz * 2) as u8);
+    !in_the_way
+        && [(0, 0), (1, 0), (0, 1), (1, 1)].iter().all(|&(dx, dz)| {
+            land.footing_for(
+                Quarter::new(qx.wrapping_add(dx), qz.wrapping_add(dz)),
+                Slope::Any,
+                Pass::ANY,
+            )
+        })
+}
+
+/// Whether a thing marks its cell as one a pile of wood may not lie in:
+/// scenery whose model has flag `0x80000`.
+fn stands_in_a_cell(class: ThingClass) -> bool {
+    matches!(
+        class,
+        ThingClass::Scenery(
+            SceneryKind::Tree(_)
+                | SceneryKind::StoneHead
+                | SceneryKind::Fire
+                | SceneryKind::ReincarnationPillar
+                | SceneryKind::Portal
+                | SceneryKind::Decoration(_)
+                | SceneryKind::Other(15 | 16)
+        )
+    )
+}
+
+/// A place in the yard of a building or shape on one of the four cells
+/// next to its cell is moved a way towards that one (`0x4a8ce0`). They
+/// are looked at in the order z + 1, x + 1, z - 1, x - 1.
+fn by_the_yard(world: &World, place: WorldPos) -> WorldPos {
+    let (cx, cz) = place.cell();
+    for (dx, dz) in [(0, 1), (1, 0), (0, -1), (-1, 0)] {
+        let (nx, nz) = (
+            (cx as i32 + dx).rem_euclid(128),
+            (cz as i32 + dz).rem_euclid(128),
+        );
+        if world.land.built(nx, nz).is_none() && world.land.taken_by(nx, nz).is_none() {
+            continue;
+        }
+        let Some(yard) = world
+            .land
+            .taken_by(nx, nz)
+            .and_then(|by| build::yard_of(world, by))
+        else {
+            continue;
+        };
+        if yard.cell() == place.cell() {
+            return place.offset(dx * TO_THE_YARD, dz * TO_THE_YARD);
+        }
+    }
+    place
+}
+
+/// Puts the block of a new pile on the lists of the searches whose yard
+/// is near enough (`0x494f50`). (A search of the player's own tribe in a
+/// game for one leaves out a cell in the fog; there is taken to be
+/// none.)
+fn tell_searches(world: &mut World, at: WorldPos) {
+    let q = Quarter::of(at);
+    let block = Quarter::new(q.x & 0xfc, q.z & 0xfc);
+    for index in 0..world.wood.searches.len() {
+        let search = &world.wood.searches[index];
+        if !search.used {
+            continue;
+        }
+        let yard = WorldPos::new(
+            ((search.cell.x & 0xfe) as u16 + 1) << 8,
+            ((search.cell.z & 0xfe) as u16 + 1) << 8,
+        );
+        let (dx, dz) = yard.delta_to(at);
+        if (((dx * dx + dz * dz) as u32).isqrt() as i32) < NOTICED_WITHIN {
+            let distance = apart(block, search.cell);
+            add(
+                world,
+                index,
+                Place {
+                    block,
+                    distance,
+                    checked: false,
+                    unreachable: false,
+                },
+            );
         }
     }
 }

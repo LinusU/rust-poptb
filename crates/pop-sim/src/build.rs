@@ -139,6 +139,14 @@ pub(crate) fn building_yard(world: &World, id: ThingId) -> Option<WorldPos> {
     building_front_and_yard(world, id).map(|(_, yard)| yard)
 }
 
+/// Where the wood for a building or a shape is laid down.
+pub(crate) fn yard_of(world: &World, id: ThingId) -> Option<WorldPos> {
+    match world.things.get(id)?.shape.as_ref() {
+        Some(shape) => yard(world, shape),
+        None => building_yard(world, id),
+    }
+}
+
 /// The way out for someone who stands in a building's cell and may not
 /// be there: the building's front and yard.
 pub(crate) fn way_out(world: &World, thing: &Thing, pass: Pass) -> Option<WayOut> {
