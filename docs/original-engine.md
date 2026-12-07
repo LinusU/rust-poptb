@@ -85,9 +85,21 @@ second) to it. One pass:
 `pop-oracle` breaks on the call at `0x4a5946` and takes the world as it is
 whenever the game turn has changed there.
 
+While byte `0x89bb81` is 2 or 3 a window is open over the game, and the
+pass pauses the game (`0x4af640`: bit 1 of `0x89c661`, through
+`0x479f00` with event 10) instead of updating the world; the game turn
+still goes up. Such a window is opened (`0x4af440`) by a hint coming
+due. Hints are raised through `0x499d90` with a bit of their own, which
+goes into the mask at `0x89b739` once the hint is shown and keeps it
+from being shown again. The first on map 84 is hint `0x25d`, raised by
+the tribe's turn (`0x41a8fb`) from world turn 1440 (`0x89d188`) when the
+player's tribe has mana enough; its window opens a few turns later.
+`pop-oracle` sets every bit of the mask as the level starts, so that no
+hint pauses a recording.
+
 The last of those, `0x4ec6f0`, is where the things take their turns. It
-does nothing while bit 1 of `0x89c661` is set (a pause, probably). In
-order, as far as it has been read:
+does nothing while bit 1 of `0x89c661` is set, the game being paused.
+In order, as far as it has been read:
 
 1. Counters, among them each tribe's count of searches for a way, which
    starts from 0 (see "Routes"), and a few functions not looked at; then

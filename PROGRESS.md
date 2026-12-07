@@ -230,8 +230,8 @@ in `target/oracle/`; 420 turns take about 45 seconds to record.
 Ten scenarios on map 84 (`walk`, `walk-again`, `walk-together`,
 `walk-far`, `round-stone`, `build-hut`, `build-send-off`,
 `build-on-plant`, `build-joined`, `build-two`) come out the same as the
-original on every turn (and so does `build-hut` run on to 2000 turns,
-which the original stops taking turns in after turn 1443), both in
+original on every turn (and so does `build-hut` run on to 1943 of 2000
+turns), both in
 `turns` (every thing that takes a turn, the land, the routes, the
 searches for wood, the tribes and their mana, the seed) and in `play` (every thing in the same place, the same seed, the same
 routes). Between them they cover walking alone and in a group, finding
@@ -373,10 +373,11 @@ Each step is checked against the oracle.
      that is gone are cancelled at the start of the next turn.
 
    `build-hut` run on for 2000 turns (`target/oracle/build-hut-long.jsonl`,
-   see `scenarios/README.md`) comes out the same in `turns` on all its
-   turns, and in `play` up to turn 1443, after which the recording
-   takes no more turns, but for the hut's smoke, which is not
-   simulated.
+   see `scenarios/README.md`) comes out the same in `turns` and `play`
+   up to turn 1944, where the hut asks for wood to grow, but for the
+   hut's smoke, which is not simulated. (Recordings used to stop at
+   turn 1443, where a hint paused the game; the oracle now marks every
+   hint shown.)
 
    `build-on-tree`, `build-refused`, `build-steep`, `build-far`,
    `build-send-off`, `build-on-plant`, `build-joined`, `build-two` and
@@ -384,10 +385,10 @@ Each step is checked against the oracle.
 
    Left, in the order to take it (the list with addresses is "What is
    not ported" under "Building" in the doc):
-   1. A tree cut down to nothing and growing again, wood piles. (The
-      original takes no turns after turn 1443 of a recording, so these
-      want a way to record further first.)
-   2. The other buildings. Their numbers are in the tables already
+   1. A hut growing: the hut asks for wood and sends one of those
+      inside for it (`0x4050c0`), and at 2400 becomes the next model.
+   2. A tree cut down to nothing and growing again, wood piles.
+   3. The other buildings. Their numbers are in the tables already
       (`BuildingKind::plan`, `Rules::wood_for`); each wants a run of the
       scenario with its model to see what differs (the boat hut stands
       in water, the tower has people on it).
