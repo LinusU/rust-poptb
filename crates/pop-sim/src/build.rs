@@ -1705,12 +1705,9 @@ fn beginning(world: &mut World, thing: &mut Thing, site: &Shape) -> Option<u8> {
         begin::OFF_THE_SITE => {
             if fresh {
                 thing.person.as_mut()?.fresh = false;
-                // Any way at all; from the bigger huts and the boat
-                // hut, more or less towards the yard.
-                let towards_yard = matches!(
-                    site.kind,
-                    BuildingKind::MediumHut | BuildingKind::LargeHut | BuildingKind::BoatHut
-                );
+                // Any way at all; from the boat hut, more or less
+                // towards the yard (bit 2 at `0x49` of its row).
+                let towards_yard = site.kind == BuildingKind::BoatHut;
                 let angle = if towards_yard {
                     let (dx, dz) = front(world, site)?.delta_to(yard(world, site)?);
                     let swing = (world.random.next() & 0x3ff) as i32;

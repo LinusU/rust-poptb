@@ -2488,8 +2488,8 @@ activity 3 if the person stands on a cell with flag `0x200` (a
 building), else 19.
 
 * 19, stepping off: new, it draws a direction, sets off (a speed is
-  drawn) and turns that way, giving up its route. (For the medium and
-  large hut and the boat hut, whose models have bit 2 at `0x49` of
+  drawn) and turns that way, giving up its route (`0x439580`). (For the
+  boat huts, models 13 and 14, which alone have bit 2 at `0x49` of
   their row, the direction is from the front to the yard, plus a draw
   masked to `0x3ff`, less `0x200`.) On every 4th turn of its age, if
   the cell under it is not taken by a building or shape: 21.
