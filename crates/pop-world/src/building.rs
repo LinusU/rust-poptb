@@ -57,6 +57,46 @@ impl BuildingKind {
     }
 }
 
+/// What building a kind of building takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Plan {
+    /// How many can work on it at once.
+    pub most_workers: u8,
+    /// The wood that has to be there before it is begun, a hundred to
+    /// the log.
+    pub wood_to_begin: i16,
+    /// How many of its workers level the ground at once.
+    pub levellers: u8,
+    /// How far from its front its workers spread out as they wait.
+    pub spread: i32,
+    /// How much a corner of the ground under it is raised or lowered at
+    /// a go.
+    pub dig: i16,
+}
+
+impl BuildingKind {
+    /// What building one takes. (The vault and the prison are not built.)
+    pub fn plan(self) -> Plan {
+        let (most_workers, levellers, spread) = match self {
+            Self::SmallHut => (6, 6, 256),
+            Self::MediumHut => (8, 8, 256),
+            Self::LargeHut => (10, 10, 256),
+            Self::GuardTower => (12, 8, 32),
+            Self::Temple => (20, 16, 512),
+            Self::SpyTrainer | Self::WarriorTrainer | Self::FirewarriorTrainer => (16, 11, 512),
+            Self::BoatHut | Self::BalloonHut => (16, 8, 256),
+            Self::VaultOfKnowledge | Self::Prison => (0, 0, 0),
+        };
+        Plan {
+            most_workers,
+            wood_to_begin: 100,
+            levellers,
+            spread,
+            dig: if self == Self::SmallHut { 40 } else { 24 },
+        }
+    }
+}
+
 /// What placing a building needs from the game's files.
 #[derive(Debug, Clone)]
 pub struct BuildingShapes {
