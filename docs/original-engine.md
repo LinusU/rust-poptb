@@ -2045,7 +2045,9 @@ where w = 2 × f.width - 6, h = 2 × f.depth - 6, ox = f.origin.x - 2, oz = f.or
 ```
 
 `pop-oracle check` finds every building of every level where this says,
-to the unit. A vault of knowledge is placed by model record 152 although
+to the unit. The model record is kept at `0x33` of the thing, so a
+hut's look can be read back from it: (record − 107) / 12, with the
+tribe's 3 × tribe falling away in the rounding. A vault of knowledge is placed by model record 152 although
 record 154 shows it.
 
 The model record a building uses, in the layout of the 158-model banks:
