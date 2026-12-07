@@ -10,7 +10,7 @@ use pop_world::{
     Aim, Motion, Order, PersonKind, State, Thing, ThingClass, ThingId, World, WorldPos,
 };
 
-use crate::{followers, groups, motion, routes, wild};
+use crate::{followers, groups, motion, routes, wild, wood};
 
 /// The middle of the cell a place is in.
 pub(crate) fn cell_middle(of: WorldPos) -> WorldPos {
@@ -199,7 +199,6 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
         }
         State::ROAMING => person.target = None,
         State::AT_TREE => {
-            // (The original has the tree take a blow here.)
             motion.speed = 0;
             person.countdown = (random.next() % 50) as i16 + 50;
         }
@@ -226,6 +225,12 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     }
     thing.person = Some(person);
     thing.motion = Some(motion);
+    // The tree takes a blow, which costs it a little of its wood.
+    if state == State::AT_TREE
+        && let Some(tree) = person.target
+    {
+        wood::change(world, tree, -1);
+    }
     followers::leave_spot(world, thing, state);
     // A state may send it straight on to another.
     if let Some(next) = followers::begin(world, thing, state) {
