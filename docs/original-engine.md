@@ -1163,7 +1163,8 @@ on both axes he draws his wait for a tree anew and goes to state 15.
 State 8 if the tree is gone or the countdown used up.
 
 **State 15, at the tree.** On going in: speed 0, a draw for the countdown
-(50 to 99), and the tree takes a blow (`0x4a79f0`, not read). Then state
+(50 to 99), and the tree takes a blow that costs it 1 of its wood
+(`0x4a79f0`; see "Trees"). Then state
 8. (If the tree goes first he looks in his cell for someone carrying
 wood to stare at.)
 
@@ -1785,6 +1786,33 @@ Everywhere a cell is looked at for wood there is also a test that
 leaves it out when the tribe is the player's own in a game for one,
 bit 4 of `0x895da8` is set and the cell lacks flag 8: fog, it seems.
 It is taken to be off.
+
+### Trees
+
+What wood there is in a tree or a pile is the `i16` at `0x84`: a new
+tree has `P3CONST_TREEn_WOOD_VALUE` (400 for all six). Every 16th turn
+of its age a tree with less than that grows by `P3CONST_TREEn_WOOD_GROW`
+(2).
+
+Wood is added and taken with `0x4a79f0(tree, by, tribe)`, which keeps
+it between 0 and the full amount. Taking some also clears the flag
+below and counts one off the byte at `0x31`. With 99 or less left the
+tree is gone (`0x4ef180`); a tree, but not a pile, then leaves a thing
+of type 5, model 17 in its place, set up with a time (from the row of
+its model; 4000 as the game comes, five eighths of that for a tribe
+with a human player) after which, it seems, a new tree grows. Else its
+size (`0x68`) is set by how much is left. Of all this the thing left
+behind and the size are not ported.
+
+One who sets out for a tree tells it (`0x4a8e20`): the byte at `0x32`
+is set to 64 and the byte at `0x31`, how many are coming, goes up by
+one. When that is as many as the tree has logs (its wood by 100, at
+least 1), flag `0x100000` at `0x10` is set and nobody else is sent to
+it. The byte at `0x32` goes down by one each turn of the tree; at 1 the
+flag is cleared, and from then on one of those coming is forgotten each
+turn until there are none, when it goes to 0.
+
+A wild man's blow (see "Wild men") takes 1.
 
 `scenarios/build-hut.jsonl` has six braves lay out a small hut on map
 84. Up to here every turn of the shape and of the five who level comes
