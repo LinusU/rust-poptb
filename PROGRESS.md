@@ -227,8 +227,9 @@ in `target/oracle/`; 420 turns take about 45 seconds to record.
 
 ### Where it stands
 
-Seven scenarios on map 84 (`walk`, `walk-again`, `walk-together`,
-`walk-far`, `round-stone`, `build-hut`, `build-send-off`) come out the same as the
+Eight scenarios on map 84 (`walk`, `walk-again`, `walk-together`,
+`walk-far`, `round-stone`, `build-hut`, `build-send-off`,
+`build-on-plant`) come out the same as the
 original on every turn (and so does `build-hut` run on to 2000 turns,
 which the original stops taking turns in after turn 1443), both in
 `turns` (every thing that takes a turn, the land, the routes, the
@@ -236,7 +237,8 @@ searches for wood, the tribes and their mana, the seed) and in `play` (every thi
 routes). Between them they cover walking alone and in a group, finding
 the way, wild men, the shaman raising her site, and six braves building
 a small hut until it is finished, a brave in the way being sent off
-the ground, and the hut calling braves in and making more. Nothing else of the game
+the ground, a plant in the way pulled up and burning, and the hut
+calling braves in and making more. Nothing else of the game
 is simulated yet.
 
 ### Order of work
@@ -345,6 +347,9 @@ Each step is checked against the oracle.
    * clearing the ground of trees and piles of wood (stage 3): felled,
      the wood taken to the yard; a tree on ground being levelled comes
      down with it; what a felled tree leaves is in no cell's list.
+     Plants are pulled up, and the puller steps back: the plant burns
+     away, making a fire that sends up smoke and leaves a mark
+     (`pop-sim::fire`, "Fire" under "Building" in the doc).
    * whether a building may stand where it is laid out: not too many,
      every covered cell fit (nothing unbuildable, not about a site, not
      taken or next to what is, not too steep, land all round), near a
@@ -363,12 +368,11 @@ Each step is checked against the oracle.
 
    Left, in the order to take it (the list with addresses is "What is
    not ported" under "Building" in the doc):
-   1. Plants pulled up (stage 3, activities 20 and 13, scenery state
-      5, `0x4a7bd0`), and an idle brave joining a building site by
-      itself (`0x4d9bd0`: braves left standing on a site for 256 turns,
-      because no worker was free to send them off, join it).
-      `build-on-tree`, `build-refused`, `build-steep`, `build-far` and
-      `build-send-off` come out the same on every turn.
+   1. An idle brave joining a building site by itself (`0x4d9bd0`:
+      braves left standing on a site for 256 turns, because no worker
+      was free to send them off, join it). `build-on-tree`,
+      `build-refused`, `build-steep`, `build-far`, `build-send-off` and
+      `build-on-plant` come out the same on every turn.
    2. Several buildings laid out one after another (the queue of eight
       orders), a shape given up, a tree cut down to nothing and growing
       again, wood piles.
