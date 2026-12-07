@@ -74,6 +74,16 @@ pub fn play(
             Some(_) => report += "  routes differ",
             None => {}
         }
+        // Each tribe's mana: what is shared out and what each spell has.
+        if let Some(apart) = mana_apart(&world, &row)? {
+            match apart {
+                None => report += "  mana same",
+                Some((tribe, ours, theirs)) => {
+                    report +=
+                        &format!("  mana differs (tribe {tribe}: ours {ours} original {theirs})")
+                }
+            }
+        }
         // The land, on the turns the recording has it.
         if let (Some(heights), Some(folds)) = (
             row["land"]["heights"].as_str(),
@@ -164,4 +174,33 @@ pub fn play(
         pop_sim::step(&mut world, &now);
     }
     Ok(())
+}
+
+/// The first tribe whose mana is not the recording's, with its mana and
+/// the original's, if the recording has the tribes' spells.
+#[allow(clippy::type_complexity)]
+fn mana_apart(world: &World, row: &Value) -> AnyResult<Option<Option<(usize, i32, i32)>>> {
+    let Some(spells) = row["spells"].as_array() else {
+        return Ok(None);
+    };
+    let tribes = row["tribes"].as_array().into_iter().flatten();
+    for (index, ((ours, raw), spells)) in world.tribes.iter().zip(tribes).zip(spells).enumerate() {
+        let raw = crate::drydock::decode_hex(raw.as_str().unwrap_or(""))?;
+        let spells = crate::drydock::decode_hex(spells.as_str().unwrap_or(""))?;
+        let int = |at: usize| i32::from_le_bytes(raw[at..at + 4].try_into().unwrap());
+        let same = ours.mana_pool == int(0x94d)
+            && ours.mana_in == int(0x955)
+            && ours.mana == int(0x959)
+            && (0..ours.spell_mana.len())
+                .all(|model| ours.spell_mana[model] == int(0x969 + 4 * model))
+            && ours.charges[..] == spells[0x14..0x34];
+        if !same {
+            return Ok(Some(Some((
+                index,
+                ours.mana + ours.mana_pool,
+                int(0x959) + int(0x94d),
+            ))));
+        }
+    }
+    Ok(Some(None))
 }
