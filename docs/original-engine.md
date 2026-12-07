@@ -466,6 +466,8 @@ command packets, in the order blue, red, yellow, green. Found by recording
 | Offset | Size | What |
 | --- | --- | --- |
 | `0x000` | 4 × 9 | A 3 × 3 matrix in 2.14 fixed point, probably the player's view |
+| `0x024` | 2 × 2 | The place the player is looking at (x, z); see "Building" for what goes by it |
+| `0x032` | 2 | The way the player is looking |
 | `0x8a1` | 2 × 2 | A position set by packet `0x12` |
 | `0x911` | 2 × 2 | The reincarnation site: where the shaman stands, to begin with |
 | `0x915` | 2 | The height the site stands at: the ground's to begin with |
@@ -479,6 +481,7 @@ command packets, in the order blue, red, yellow, green. Found by recording
 | `0xafd` | 4 | Shamans: 1 |
 | `0xc20` | 1 | Non-zero when the tribe is playing |
 | `0xc22` | 1 | The tribe's number |
+| `0xc5c` | 1 | Buildings laid out one after another for the same people |
 
 The three counts sit in what is probably a table of counts per person
 model; at turn 0 the same numbers are 18 bytes earlier and move when the
@@ -495,8 +498,9 @@ and the map wraps.
 | --- | --- |
 | `0x00` | Flags (`u32`): 1 the fold, `0x20` every height around is between 1 and 511, `0x200` a building stands on it, `0x1000000` shallows; 2 scenery that fills it stands on it (a tree, say); `0x80000` a stone head or a portal stands on it, and nobody walks there; 4 also stops walkers, meaning unknown |
 | `0x04` | Height of the corner (`i16`) |
-| `0x08` | Low ten bits: the slot of the building that stands on it |
+| `0x08` | Low ten bits: the slot of the building, or of the shape of one being built, that has taken it |
 | `0x0a` | Steepness: highest minus lowest of the corner and the eight around it, over 8, at least 1 and at most 127; 0 if all nine are at sea level |
+| `0x0b` | Low four bits: the tribe of that building plus one |
 | `0x0c` | Low four bits: the kind of shore |
 
 The land is set up by `0x44df40` for the cells queued with `0x44ddf0`, all
@@ -1366,6 +1370,237 @@ set up:
 way to yet. On the opening of map 84, where two tribes do it, every turn
 of both shamans, their 16 stones and what is known of the tribes comes
 out the same.
+
+## Building
+
+A building is laid out as a *shape* on the ground, a thing of its own
+(type 9, model 1). The braves told to build it gather there, and the
+shape shares the work out among them: fetching wood, levelling the
+ground, clearing what stands in the way. When nothing is left wanting it
+makes the building, and the work goes on on that.
+
+### Footprints
+
+`objects/SHAPES.DAT` has 64 records of 48 bytes and then the cells of
+every footprint, a byte each, row by row along x. A model in the object
+bank names four footprints, one for each way it can face.
+
+| Offset | What |
+| --- | --- |
+| 0, 1 | Cells along x and along z |
+| 2, 3 | The cell the building is placed by, in half cells from the footprint's first |
+| 4, 5 | The *front*: where its builders gather, before the door (`0x4ba130`) |
+| 6, 7 | The *yard*: where the wood for it is laid down (`0x4b9fc0`) |
+| `0x2c` | Where its cells start |
+
+The front and the yard are in steps of 64 units from the corner of the
+footprint's first cell. In a cell's byte, 1 says the building covers the
+cell, 2 that the cell's own corner is brought level for it, 4 that the
+cell has to be clear of trees, `0x20` that it is the cell before the door
+and `0x80` that it lies in the water (for the boat hut).
+
+The small hut facing 0 has footprint 39: five cells by five, placed by
+(4, 4), front (17, 28), yard (20, 6), and the cells
+
+```
+04 04 04 04 04
+04 03 03 03 06
+04 03 03 03 06
+04 03 03 03 06
+04 06 26 06 06
+```
+
+so it covers three cells by three, and the sixteen corners of those are
+levelled.
+
+### Laying one out
+
+Packet `0x0e` (see "Command packets") gives the model, the way it faces
+and a cell in half cells. `0x4b9a20` looks whether it may stand there
+(not ported), and `0x4b9190` makes the shape:
+
+* The shape stands at `cell << 8` on both axes, at the height of the
+  ground there, which is the height the ground will be levelled to. Its
+  footprint is the one its model (the first tribe's, the first look)
+  names for the way it faces, and the first cell of the footprint is the
+  cell less the footprint's placing cell.
+* Every cell the footprint covers gets the shape's slot in the low ten
+  bits of the `u16` at 8 of the cell's record, the tribe's number plus
+  one in the low four bits of the byte at 11, and flags `0x410`.
+* The people the player has picked are told (`0x4ba9b0`), the oldest
+  first, if the tribe's count at `0xc5c` is 7 or less; then the count
+  goes up. It counts the buildings laid out one after another for the
+  same people, and packet `0x7a` starts it again. When it is 0, each has
+  the order it had taken away (which takes it out of a group, with a draw)
+  and gets flag `0x10` at `0x0c`, which has it drop what it is doing on
+  its next turn. Each then gets an order of kind 6 at the count's place
+  in its queue, with the shape's slot and the cell of the shape's front
+  for parameters. `pop-sim` keeps one order a person, so only the first
+  of several buildings is built.
+* People of the tribe within four cells whose state has flag 8 (states
+  1, 13, 17, 18, 19, 21 and 30) are put in state 35, which has them step
+  aside (`0x4e3300`; not ported).
+
+What a shape keeps, besides what every thing does:
+
+| Offset | Size | What |
+| --- | --- | --- |
+| `0x68` | 2 | The first cell of its footprint, in half cells |
+| `0x6a` | 2 × 20 | The slots of its workers, each in the place it took |
+| `0x92` | 2 | The slot of the building, once it has been begun |
+| `0x96` | 2 | The wood brought for it, a hundred to the log |
+| `0x9a` | 1 | How many workers it has |
+| `0x9b` | 1 | Its footprint |
+| `0x9c` | 1 | Bit 1: a worker has gone from one stage to another since the work was last shared out |
+| `0x9d` | 1 | How many times it has been found with no workers |
+| `0x9e` | 1 | The model of the building |
+| `0x9f` | 1 | Which way it faces |
+
+What building takes is in a table of rows of 76 bytes at `0x5a7228`, one
+for each model of building:
+
+| Offset | Size | What | Small, medium, large hut | Tower | Temple | Trainers | Boat, balloon hut |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `0x12` | 2 | The fewest workers that get any work | 1 | 1 | 1 | 1 | 1 |
+| `0x14` | 2 | The most workers | 6, 8, 10 | 12 | 20 | 16 | 16 |
+| `0x18` | 2 | The wood to have before it is begun | 100 | 100 | 100 | 100 | 100 |
+| `0x1a` | 2 | The wood it takes in all | 300 | 900 | 900 | 1100, 800, 1100 | 1100 |
+| `0x1f` | 1 | How many level the ground at once | 6, 8, 10 | 8 | 16 | 11 | 8 |
+| `0x22` | 2 | How far from the front the workers spread out | 256 | 32 | 512 | 512 | 256 |
+| `0x42` | 2 | How much a corner is dug at a go | 40, 24, 24 | 24 | 24 | 24 | 24 |
+
+(The trainers are the spy's, the warrior's and the firewarrior's, in the
+order of their models.)
+
+### The order to build
+
+Kind 6 (`0x495520`) is for braves only. A person told to build keeps the
+shape's slot in `0x89`. Three more of a person's places are used by this
+order and the like: the byte at `0xa8` says which part of a stage it is
+at (the *activity* below), bit `0x10` at `0x76` that the activity is new
+and has yet to be set about, and the byte at `0xaa` is a small count the
+stages use each in their own way. Taking up any order sets the activity
+and the count to 0 and marks the activity new. The `i16` at `0x78` is
+the wood a person carries.
+
+Outside the default state these three are driven by what shows a
+follower at ease looking at its shaman (`0x4d6b10`), with random numbers
+of their own, so they say nothing there.
+
+The stages of the order, by the byte and the flag that a state's stages
+go by. Whenever a stage names another to go on to, the person no longer
+counts as walking in a group, and bit 1 at `0x9c` of the shape is set.
+The order is done when the shape is gone.
+
+**0, joining.** The person takes the first free place among the shape's
+workers, if there is one within the most the model takes, and will rest
+in the cell of the yard. On to stage 1.
+
+**1, going there.** Set up: it will rest, when the order is done, in the
+cell of the place 512 units from the yard, on along the way the shape
+faces plus a quarter turn. It is sent, by route, to the yard if it
+carries wood or the building is begun, and else to somewhere about the
+front: the front moved a way along an angle (a draw, masked to a full
+turn), as far as the model's spread, or half of that while there is no
+building. It turns that way at once, and if it is `0x670` or more from
+there on either axis it counts as walking in a group. Then, every other
+turn of its age, it looks whether it is within `0x70` of where it was
+sent on both axes; if so it lays down the wood it carries (not ported)
+and goes on to stage 2. The speed for the walk is drawn on the first
+turn.
+
+**2, waiting** (`0x4958f0`). Set up: the count at `0xaa` is 1; the
+activity is 54 if the building is begun and the person is not standing on
+a cell that a building or shape has taken, else 23.
+
+* 23: the count is 0. New, it goes straight (not by route) to somewhere
+  about the front, drawn as before, turning that way at once. Once it is
+  within `0x70` (looked at every other turn, the speed drawn on the first
+  turn): activity 4.
+* 4: new, with no building begun, it stands, draws a count of 8 to 15
+  turns and turns to face its tribe's player: towards the place `0x4000`
+  behind what the player is looking at (the position at `0x24` of the
+  tribe's record and the angle at `0x32`). Where the players look is
+  therefore part of what the simulation goes by. With a building begun
+  it draws 16 to 31 turns and turns to the front. Then each turn the
+  count at `0xaa` goes down if it is not 0, and when the turns are up:
+  activity 23 again.
+* 54: by route to the yard; within `0x438` of it: activity 1.
+* 1: by route to the yard; within `0x70`: activity 3.
+* 3: to the front, by route if the yard is `0x138` or more away on
+  either axis and straight otherwise; within `0x70`: activity 23.
+
+Two of these look at only the low byte of a slot, so that a shape or
+building in slot 256, 512 or 768 does not count: the cell taken under
+the person, and the shape's building on setting up.
+
+### The shape's turn
+
+A shape that has no building yet (`0x4b8470`) first strikes off the
+workers that are gone, are no longer in the default state, are at work
+on something else or belong to another tribe. Then it counts the rest by
+stage. Those at stage 2 are *free* if their count at `0xaa` is 0; the
+others at stage 2 are counted apart.
+
+Every 16th turn of its age, if it has workers, and bit 1 at `0x9c` is
+set or someone is free or everyone is free or at stage 9, it clears the
+bit and looks for what is wanting, in this order:
+
+| Wanting | Stage | How many at once |
+| --- | --- | --- |
+| Wood: it has less than the model needs to begin | 7 | 1 |
+| Level ground: some corner the footprint names is more than 1 from the shape's height | 8 | the model's levellers |
+| No scenery in the cells it covers | 3 | 1, or half the model's levellers if any of it is a tree |
+| None of its tribe there who is not a worker | 4 | 1 |
+| None of another tribe there | 5 | 1 |
+| No creatures there | 6 | 1 |
+| None of its workers there | 9 | |
+
+For each of the first six in turn, while someone is free and fewer are
+at the stage than may be at once, the next free worker, in the order of
+their places, is put to the stage, just begun. If after that everyone is
+free or at stage 9 and workers stand in the covered cells, everyone is
+put to stage 9. (And if everyone was at stage 9 and none of them stood
+there, the first worker is put back to stage 2.)
+
+If nothing at all is wanting and some worker is at stage 9 with activity
+6, the building is made instead (not ported yet).
+
+A shape with no workers counts up at `0x9d` on every 128th turn of its
+age, and at 51 it is given up.
+
+### Levelling the ground
+
+Stage 8 (`0x497030`). Each turn the flags for slowing to a stop and for
+turning at once are cleared first. Set up: activity 4.
+
+* 4, a rest: a count of 8 turns, standing. On every 32nd turn of the
+  person's age it turns to a drawn direction. Then activity 7.
+* 7, to a corner: turning at once. New, it draws a number and looks
+  through the corners the footprint names, from that one on, for the
+  first that is 2 or more from the shape's height; with none left it
+  goes on to stage 2. Which corner it is goes in the count at `0xaa`.
+  It goes straight to the place 128 units from the corner, diagonally in
+  under the building: into the corner's own cell if the building covers
+  that, else into the first covered one of the cells at -z, at -x and
+  -z, and at -x. A speed is drawn. Slowing to a stop, once it is within
+  `0x20` of there on both axes: activity 21.
+* 21: a count of 3 turns, standing, then activity 28.
+* 28, the dig: a count of 4 turns (as long as a brave is shown digging),
+  then activity 9.
+* 9: if it is still within `0x20` of its place, the corner's height is
+  brought nearer the shape's by the model's dig, or all the way if that
+  is as near (`0x44fde0`), and every thing in the nine cells round is
+  told the ground changed, as for the levelling of a site. The person
+  is put at the ground's height. A corner that is level now sends it to
+  activity 4 for a rest and another corner; otherwise to 21 to dig
+  again. If the ground has carried it off, it is sent back with
+  activity 7.
+
+`scenarios/build-hut.jsonl` has six braves lay out a small hut on map
+84. Up to here every turn of the shape and of the five who level comes
+out the same, and so does the land on each of the 54 turns that change
+it.
 
 ## Loading a level
 
