@@ -751,6 +751,22 @@ fn but_for_show(mut thing: Thing) -> Thing {
     thing
 }
 
+/// The same for one in the default state with no order to carry out (as
+/// one is that has stopped to look up and is done): it goes to rest on
+/// its next turn, and taking up an order sets them afresh, so what it
+/// has there is left over from when it was at ease.
+fn but_for_leftovers(mut thing: Thing) -> Thing {
+    if let Some(person) = thing.person.as_mut()
+        && person.state == State::UNDER_ORDERS
+        && person.order.is_none()
+    {
+        person.activity = 0;
+        person.fresh = false;
+        person.settling = 0;
+    }
+    thing
+}
+
 /// The lines of two things' descriptions that are not the same.
 fn differences(ours: &Thing, theirs: &Thing) -> Vec<String> {
     let (ours, theirs) = (format!("{ours:#?}"), format!("{theirs:#?}"));
@@ -910,8 +926,13 @@ pub fn turns(
             });
         let compared: Vec<_> = took_turn.iter().copied().chain(made).collect();
         for (id, key) in compared {
-            let theirs = now.thing(id.0);
-            let ours = world.things.get(id).cloned().map(but_for_show);
+            let theirs = now.thing(id.0).map(but_for_leftovers);
+            let ours = world
+                .things
+                .get(id)
+                .cloned()
+                .map(but_for_show)
+                .map(but_for_leftovers);
             let entry = tally.entry(key).or_default();
             if ours == theirs {
                 entry.same += 1;
