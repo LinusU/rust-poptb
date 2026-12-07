@@ -26,3 +26,4 @@ cargo run -p pop-oracle -- record --level 84 --turns 420 \
 | `build-far.jsonl` | 300 | A small hut is laid out on flat land twelve cells from the reincarnation site, too far from it: it is refused. |
 | `build-send-off.jsonl` | 700 | One brave is sent to stand where the other five then lay out a small hut. It stops to look up at it (state 35); once the ground is level a worker sends it off, to the first cell beside the hut, on turn 424, and the hut stands on turn 498. |
 | `build-on-plant.jsonl` | 500 | A plant is made (debug packet `0x86`) where everyone then lays out a small hut. Once the ground is level a brave pulls it up on turn 416 and steps back; it burns, and its fire smokes until it leaves its mark on turn 490. |
+| `build-joined.jsonl` | 700 | One brave lays out a small hut. The other five, idle at the reincarnation site, join it by themselves on turn 258; the building is begun on turn 585. |
