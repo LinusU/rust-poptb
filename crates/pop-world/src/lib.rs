@@ -250,6 +250,7 @@ impl World {
                 thing.height += DISCOVERY_HEIGHT;
             }
             let height = thing.height;
+            thing.timber = rules.timber(thing.class);
             loaded.push((raw.index, thing.id));
             let ThingClass::Building(kind) = thing.class else {
                 if let ThingClass::Person(kind) = thing.class {

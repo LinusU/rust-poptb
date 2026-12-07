@@ -5,7 +5,7 @@
 
 use pop_assets::Constants;
 
-use crate::{PersonKind, Random};
+use crate::{BuildingKind, PersonKind, Random, SceneryKind, ThingClass, Timber};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rules {
@@ -18,6 +18,16 @@ pub struct Rules {
     /// lengths of the animations it plays for it, which these are for
     /// the animations the game comes with.)
     pub fidget: [i16; 8],
+    /// How much wood each kind of person can carry, by [`PersonKind`],
+    /// a hundred to the log.
+    pub carries: [i16; 8],
+    /// How much wood there is in a full-grown tree of each species.
+    pub tree_wood: [i16; 6],
+    /// How much a tree's wood grows by every sixteenth turn.
+    pub tree_growth: [i16; 6],
+    /// How much wood each building takes in all, by
+    /// [`BuildingKind::number`].
+    pub building_wood: [i16; 16],
 }
 
 impl Default for Rules {
@@ -25,6 +35,14 @@ impl Default for Rules {
         Self {
             pace: [40, 64, 48, 48, 64, 32, 56, 140],
             fidget: [0, 12, 14, 0, 0, 28, 0, 0],
+            // (These are the balance file's as the game comes, not what
+            // is built in, which has not all been read.)
+            carries: [0, 100, 0, 0, 0, 0, 0, 0],
+            tree_wood: [400; 6],
+            tree_growth: [2; 6],
+            building_wood: [
+                0, 300, 300, 300, 500, 800, 800, 800, 800, 0, 0, 0, 0, 500, 0, 800,
+            ],
         }
     }
 }
@@ -45,7 +63,67 @@ impl Rules {
                 rules.pace[kind as usize] = pace as i32;
             }
         }
+        for (kind, name) in [
+            (PersonKind::Brave, "WOOD_BRAVE"),
+            (PersonKind::Warrior, "WOOD_WARR"),
+            (PersonKind::Preacher, "WOOD_PREACH"),
+            (PersonKind::Spy, "WOOD_SPY"),
+            (PersonKind::Firewarrior, "WOOD_SWARR"),
+            (PersonKind::Shaman, "WOOD_SHAMAN"),
+        ] {
+            if let Some(wood) = constants.get(name) {
+                rules.carries[kind as usize] = wood as i16;
+            }
+        }
+        for species in 0..6 {
+            if let Some(wood) = constants.get(&format!("TREE{}_WOOD_VALUE", species + 1)) {
+                rules.tree_wood[species] = wood as i16;
+            }
+            if let Some(growth) = constants.get(&format!("TREE{}_WOOD_GROW", species + 1)) {
+                rules.tree_growth[species] = growth as i16;
+            }
+        }
+        for (kind, name) in [
+            (BuildingKind::SmallHut, "WOOD_HUT_1"),
+            (BuildingKind::MediumHut, "WOOD_HUT_2"),
+            (BuildingKind::LargeHut, "WOOD_HUT_3"),
+            (BuildingKind::GuardTower, "WOOD_DRUM_TOWER"),
+            (BuildingKind::Temple, "WOOD_TEMPLE"),
+            (BuildingKind::SpyTrainer, "WOOD_SPY_HUT"),
+            (BuildingKind::WarriorTrainer, "WOOD_WARRIOR"),
+            (BuildingKind::FirewarriorTrainer, "WOOD_SUPER"),
+            (BuildingKind::BoatHut, "WOOD_BOAT_1"),
+            (BuildingKind::BalloonHut, "WOOD_AIR_1"),
+        ] {
+            if let (Some(wood), Some(row)) = (
+                constants.get(name),
+                rules.building_wood.get_mut(kind.number() as usize),
+            ) {
+                *row = wood as i16;
+            }
+        }
         rules
+    }
+
+    /// The wood in a new thing of a class, if it is of a class that has
+    /// any: a tree is full grown. (How much is in a new pile of wood
+    /// depends on what was left there.)
+    pub fn timber(&self, class: ThingClass) -> Option<Timber> {
+        match class {
+            ThingClass::Scenery(SceneryKind::Tree(species)) => Some(Timber::new(
+                self.tree_wood.get(species as usize).copied().unwrap_or(0),
+            )),
+            ThingClass::Scenery(SceneryKind::WoodPile) => Some(Timber::default()),
+            _ => None,
+        }
+    }
+
+    /// How much wood a building takes in all.
+    pub fn wood_for(&self, kind: BuildingKind) -> i16 {
+        self.building_wood
+            .get(kind.number() as usize)
+            .copied()
+            .unwrap_or(0)
     }
 
     /// The speed for a new stretch of walking. One draw.
