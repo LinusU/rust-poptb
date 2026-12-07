@@ -24,3 +24,4 @@ cargo run -p pop-oracle -- record --level 84 --turns 420 \
 | `build-refused.jsonl` | 600 | A small hut is laid out by the shore, where not all the land round it is land: it is refused. |
 | `build-steep.jsonl` | 300 | A small hut is laid out on a slope that is too steep: it is refused. |
 | `build-far.jsonl` | 300 | A small hut is laid out on flat land twelve cells from the reincarnation site, too far from it: it is refused. |
+| `build-send-off.jsonl` | 700 | One brave is sent to stand where the other five then lay out a small hut. It stops to look up at it (state 35); once the ground is level a worker sends it off, to the first cell beside the hut, on turn 424, and the hut stands on turn 498. |
