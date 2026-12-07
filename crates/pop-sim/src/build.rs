@@ -1,0 +1,1038 @@
+//! Building: a player lays a building out, and those sent to build it
+//! make it.
+//!
+//! What is laid out is a shape on the ground, a thing of its own. The
+//! people told to build it gather there, and the shape shares the work
+//! out among them. See "Building" in `docs/original-engine.md`.
+
+use pop_world::{
+    Aim, BuildingKind, MOST_WORKERS, Order, PersonKind, SceneryKind, Shape, State, Thing,
+    ThingClass, ThingId, Tribe, World, WorldPos,
+};
+
+use crate::motion::{bearing, cosine, sine};
+use crate::{effects, groups, people, routes};
+
+/// A step of the places a footprint names, a cell being eight of them.
+const STEP: i32 = 0x40;
+/// How far before a shape, along the way it faces, its builders rest.
+const BEFORE: i32 = 0x200;
+/// Within this of where it was going, on both axes, a builder is there.
+const THERE: i32 = 0x70;
+/// One sent to a shape from further off than this, on either axis, walks
+/// there in a group.
+const A_WALK: i32 = 0x670;
+
+/// From further from the yard than this, on either axis, a builder finds
+/// its way to the front of the shape; from nearer it walks straight there.
+const ROUND_THE_SHAPE: i32 = 0x138;
+/// How far behind what a player looks at the player is.
+const TO_THE_PLAYER: i32 = 0x4000;
+/// A shape shares the work out on every so many of its turns.
+const SHARING: u8 = 0x10;
+/// A shape looks for whether it is deserted on every so many of its turns.
+const LOOKING: u8 = 0x80;
+/// A shape found deserted this many times is given up.
+const DESERTED: u8 = 0x33;
+
+/// A leveller is at the corner it digs within this of where it stands
+/// to dig, on both axes.
+const AT_CORNER: i32 = 0x20;
+/// Where a leveller stands to dig is this far from the corner.
+const BY_CORNER: i32 = 0x80;
+/// Turns a leveller rests between corners.
+const A_REST: i16 = 8;
+/// Turns a leveller takes to get ready to dig.
+const A_BREATH: i16 = 3;
+/// Turns a brave takes over a dig: as long as it is shown digging.
+const A_DIG: i16 = 4;
+/// One who rests looks another way on every so many of its turns.
+const LOOKS_ABOUT: u8 = 0x20;
+
+/// What the cells of a footprint say.
+mod cell {
+    /// The building covers the cell.
+    pub const COVERED: u8 = 1;
+    /// The cell's first corner is brought level.
+    pub const LEVELLED: u8 = 2;
+    /// The cell is under water, for a building that stands in it.
+    pub const WATER: u8 = 0x80;
+}
+
+/// The stages of building.
+mod stage {
+    pub const JOINING: u8 = 0;
+    pub const TO_SITE: u8 = 1;
+    pub const WAITING: u8 = 2;
+    pub const CLEARING: u8 = 3;
+    pub const SENDING_OFF: u8 = 4;
+    pub const DRIVING_OFF: u8 = 5;
+    pub const SCARING_OFF: u8 = 6;
+    pub const FETCHING: u8 = 7;
+    pub const LEVELLING: u8 = 8;
+    pub const BEGINNING: u8 = 9;
+}
+
+/// The parts of the stages, by the original's numbers.
+mod activity {
+    /// Waiting: on the way to the yard, the last of it.
+    pub const TO_YARD: u8 = 1;
+    /// Waiting: on the way from the yard to the front.
+    pub const TO_FRONT: u8 = 3;
+    /// Waiting: standing a while.
+    pub const STANDING: u8 = 4;
+    /// Beginning: out of the way, ready for the building to be put up.
+    pub const READY: u8 = 6;
+    /// Levelling: going to a corner. (Resting between corners is
+    /// [`STANDING`].)
+    pub const TO_CORNER: u8 = 7;
+    /// Levelling: a jump, by one who carries wood.
+    pub const JUMP: u8 = 8;
+    /// Levelling: the corner moves.
+    pub const DUG: u8 = 9;
+    /// Levelling: getting ready to dig.
+    pub const BREATH: u8 = 21;
+    /// Levelling: digging.
+    pub const DIGGING: u8 = 28;
+    pub const COMING: u8 = 15;
+    /// Waiting: going to somewhere about the front.
+    pub const ABOUT: u8 = 23;
+    /// Waiting: on the way to the yard from off the shape.
+    pub const TO_YARD_FROM_AFAR: u8 = 54;
+}
+
+/// A place by a shape that its footprint names, in steps from the corner
+/// of the footprint's first cell.
+fn place(shape: &Shape, at: (u8, u8)) -> WorldPos {
+    let corner = |half_cells: u8| ((half_cells & 0xfe) as u16) << 8;
+    WorldPos::new(corner(shape.origin.0), corner(shape.origin.1))
+        .offset(at.0 as i8 as i32 * STEP, at.1 as i8 as i32 * STEP)
+}
+
+/// Where the builders of a shape gather, before its door.
+pub(crate) fn front(world: &World, shape: &Shape) -> Option<WorldPos> {
+    let print = world.shapes.footprints.get(shape.footprint as usize)?;
+    Some(place(shape, print.front))
+}
+
+/// Where the wood for a shape is laid down.
+pub(crate) fn yard(world: &World, shape: &Shape) -> Option<WorldPos> {
+    let print = world.shapes.footprints.get(shape.footprint as usize)?;
+    Some(place(shape, print.yard))
+}
+
+/// The cells of a shape's footprint that say a thing, each with all that
+/// its footprint says of it.
+fn cells(world: &World, shape: &Shape, saying: u8) -> Vec<(i32, i32, u8)> {
+    let Some(print) = world.shapes.footprints.get(shape.footprint as usize) else {
+        return Vec::new();
+    };
+    let mut cells = Vec::new();
+    for row in 0..print.depth {
+        for column in 0..print.width {
+            let says = print.cells[row as usize * print.width as usize + column as usize];
+            if says & saying != 0 {
+                let x = shape.origin.0.wrapping_add(2 * column) >> 1;
+                let z = shape.origin.1.wrapping_add(2 * row) >> 1;
+                cells.push((x as i32, z as i32, says));
+            }
+        }
+    }
+    cells
+}
+
+/// Gives every shape the cells it covers, and no cell to anything else:
+/// for a world put together from parts, where the land does not know.
+pub fn take_cells(world: &mut World) {
+    world.land.free_all();
+    let shapes: Vec<(ThingId, Shape)> = world
+        .things
+        .iter()
+        .filter_map(|thing| Some((thing.id, thing.shape?)))
+        .collect();
+    for (id, shape) in shapes {
+        for (cx, cz, _) in cells(world, &shape, cell::COVERED) {
+            world.land.take(cx, cz, Some(id));
+        }
+    }
+}
+
+/// A place moved a way along an angle.
+fn along(from: WorldPos, angle: i32, far: i32) -> WorldPos {
+    from.offset((sine(angle) * far) >> 16, (cosine(angle) * far) >> 16)
+}
+
+/// Whether two places are within a reach of each other on both axes,
+/// without regard for the map going round, as the original has it.
+fn near(a: WorldPos, b: WorldPos, reach: i32) -> bool {
+    let apart = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs();
+    apart(a.x, b.x) < reach && apart(a.z, b.z) < reach
+}
+
+/// Lays out a building for a tribe on a cell, given in half cells, and
+/// tells the people its player has picked to build it.
+///
+/// (The original first looks whether the building can stand there, and
+/// sends off whoever is standing about on the spot. Neither is ported.)
+pub fn lay_out(world: &mut World, tribe: Tribe, kind: BuildingKind, facing: u8, at: (u8, u8)) {
+    let shapes = world.shapes.clone();
+    let Some(model) = shapes.models.game_model(kind.model(0, 0)) else {
+        return;
+    };
+    let footprint = model.footprints[facing as usize & 3];
+    let Some(print) = shapes.footprints.get(footprint as usize) else {
+        return;
+    };
+    let pos = WorldPos::new((at.0 as u16) << 8, (at.1 as u16) << 8);
+    let height = world.land.height_at(pos);
+    let Some(thing) = world.things.make(ThingClass::Shape, Some(tribe), pos) else {
+        return;
+    };
+    thing.height = height;
+    thing.shape = Some(Shape {
+        kind,
+        facing,
+        footprint,
+        origin: (
+            at.0.wrapping_sub(print.origin.0),
+            at.1.wrapping_sub(print.origin.1),
+        ),
+        workers: [None; MOST_WORKERS],
+        worker_count: 0,
+        stirred: false,
+        wood: 0,
+        building: None,
+        deserted: 0,
+    });
+    let shape = thing.id;
+    if let Some(site) = thing.shape {
+        for (cx, cz, _) in cells(world, &site, cell::COVERED) {
+            world.land.take(cx, cz, Some(shape));
+        }
+    }
+
+    // Those picked are told, the oldest first. Up to eight buildings
+    // can be laid out one after another for the same people; only the
+    // first is kept here, as a person has one order.
+    let laid_out = world.tribes[tribe.index()].laid_out;
+    if laid_out > 7 {
+        return;
+    }
+    let mut told = world.things.turn_order();
+    told.reverse();
+    told.retain(|&id| {
+        world.things.get(id).is_some_and(|thing| {
+            thing.selected
+                && thing.tribe == Some(tribe)
+                && !thing.dormant
+                && matches!(thing.class, ThingClass::Person(kind) if people::takes_orders(kind))
+        })
+    });
+    if told.is_empty() {
+        return;
+    }
+    if laid_out == 0 {
+        for id in told {
+            let Some(thing) = world.things.get_mut(id) else {
+                continue;
+            };
+            // What it was told before is taken away, and it turns to
+            // the new order when its turn comes.
+            groups::leave(thing, &world.rules, &mut world.random);
+            if let Some(person) = thing.person.as_mut() {
+                person.order = Some(Order::Build(shape));
+                person.new_order = true;
+            }
+        }
+    }
+    world.tribes[tribe.index()].laid_out += 1;
+}
+
+/// Puts a worker on a shape's list, if it is not there already. Whether
+/// it is on it then: a shape takes only so many.
+fn join(site: &mut Shape, worker: ThingId) -> bool {
+    let most = (site.kind.plan().most_workers as usize).min(MOST_WORKERS);
+    let places = &mut site.workers[..most];
+    if places.contains(&Some(worker)) {
+        return true;
+    }
+    let Some(free) = places.iter_mut().find(|place| place.is_none()) else {
+        return false;
+    };
+    *free = Some(worker);
+    site.worker_count += 1;
+    true
+}
+
+/// Has a person rest by a place when it has nothing to do: in the
+/// middle of the cell, on no spot of its own yet.
+fn rest_by(thing: &mut Thing, place: WorldPos) {
+    if let Some(person) = thing.person.as_mut() {
+        person.rest = people::cell_middle(place);
+        person.spot_slot = 0;
+        person.spot_sharers = 0;
+    }
+}
+
+/// Turns a person to an angle there and then.
+fn turn_at_once(thing: &mut Thing, angle: i32) {
+    let Some(motion) = thing.motion.as_mut() else {
+        return;
+    };
+    if let Aim::Facing(_) = motion.aim {
+        motion.aim = Aim::Facing(angle);
+    }
+    motion.heading = angle;
+    thing.angle = if motion.faces_backwards {
+        (angle + 0x400) & 0x7ff
+    } else {
+        angle
+    };
+}
+
+/// Turns a person to a place there and then.
+fn turn_to(thing: &mut Thing, place: WorldPos) {
+    let (dx, dz) = thing.pos.delta_to(place);
+    turn_at_once(thing, bearing(dx, dz) & 0x7ff);
+}
+
+/// Sets a person walking at a newly drawn speed. One draw.
+fn set_off(world: &mut World, thing: &mut Thing) {
+    let ThingClass::Person(kind) = thing.class else {
+        return;
+    };
+    let speed = world.rules.roll_speed(kind, &mut world.random);
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.speed = speed;
+    }
+}
+
+/// Whether a builder has got to where it was going. It sets off first,
+/// if its going there is new, and looks only every other turn.
+fn arrived(world: &mut World, thing: &mut Thing) -> bool {
+    if thing.person.is_some_and(|person| person.fresh) {
+        if let Some(person) = thing.person.as_mut() {
+            person.fresh = false;
+        }
+        set_off(world, thing);
+    }
+    thing.age & 1 == 0
+        && thing
+            .person
+            .is_some_and(|person| near(person.goal, thing.pos, THERE))
+}
+
+/// A turn of one told to build a shape. Whether it is done with that.
+pub(crate) fn work(world: &mut World, thing: &mut Thing, shape: ThingId) -> bool {
+    let ThingClass::Person(kind) = thing.class else {
+        return true;
+    };
+    if thing
+        .person
+        .is_some_and(|person| person.stage == stage::JOINING)
+    {
+        // Only braves build.
+        if kind != PersonKind::Brave {
+            return true;
+        }
+        let joined = world.things.get_mut(shape).is_some_and(|site| {
+            site.tribe == thing.tribe
+                && site.shape.as_mut().is_some_and(|site| join(site, thing.id))
+        });
+        let rest = world
+            .things
+            .get(shape)
+            .and_then(|site| yard(world, site.shape.as_ref()?));
+        let Some(person) = thing.person.as_mut() else {
+            return true;
+        };
+        person.settling = 0;
+        person.work = None;
+        if joined {
+            person.work = Some(shape);
+            if let Some(rest) = rest {
+                rest_by(thing, rest);
+            }
+        }
+        // (One for whom there is no room is sent to walk to the shape
+        // instead; not ported.)
+        if let Some(person) = thing.person.as_mut() {
+            person.stage = stage::TO_SITE;
+            person.entered = true;
+        }
+    }
+    // The shape may be gone.
+    let Some((site, at, facing)) = thing
+        .person
+        .and_then(|person| world.things.get(person.work?))
+        .and_then(|site| Some((site.shape?, site.id, site.angle)))
+    else {
+        return true;
+    };
+    let next = match thing.person.map(|person| person.stage) {
+        Some(stage::TO_SITE) => to_site(world, thing, &site, facing),
+        Some(stage::WAITING) => waiting(world, thing, &site),
+        Some(stage::LEVELLING) => levelling(world, thing, &site, at),
+        _ => None,
+    };
+    if let Some(next) = next {
+        if let Some(person) = thing.person.as_mut() {
+            person.groups = false;
+            person.stage = next;
+            person.entered = true;
+        }
+        if let Some(site) = world
+            .things
+            .get_mut(at)
+            .and_then(|site| site.shape.as_mut())
+        {
+            site.stirred = true;
+        }
+    }
+    false
+}
+
+/// Going to the shape: to somewhere about its front, or with wood to its
+/// yard. Gives the stage to go on to once there.
+fn to_site(world: &mut World, thing: &mut Thing, site: &Shape, facing: i32) -> Option<u8> {
+    if thing.person?.entered {
+        thing.person.as_mut()?.entered = false;
+        // Where it will rest when the work is done: before the shape.
+        // (If a building stands there, the original has it rest at that
+        // building's door.)
+        let yard = yard(world, site)?;
+        rest_by(thing, along(yard, (facing + BEFORE) & 0x7ff, BEFORE));
+        let to = if thing.person?.wood != 0 || site.building.is_some() {
+            yard
+        } else {
+            about(world, site)?
+        };
+        people::go_to(world, thing, to);
+        turn_to(thing, to);
+        let person = thing.person.as_mut()?;
+        person.activity = activity::COMING;
+        person.fresh = true;
+        if !near(thing.pos, to, A_WALK) {
+            person.groups = true;
+        }
+    }
+    if thing.person?.activity == activity::COMING && arrived(world, thing) {
+        // (Wood it carries is laid down here; not ported.)
+        return Some(stage::WAITING);
+    }
+    None
+}
+
+/// Somewhere about the front of a shape: any way from it, as far as
+/// its builders spread out, which is half as far while there is no
+/// building yet. One draw.
+fn about(world: &mut World, site: &Shape) -> Option<WorldPos> {
+    let front = front(world, site)?;
+    let angle = (world.random.next() & 0x7ff) as i32;
+    let mut spread = site.kind.plan().spread;
+    if site.building.is_none() {
+        spread >>= 1;
+    }
+    Some(along(front, angle, spread))
+}
+
+/// Sends a person straight to a place, whether or not it finds its way.
+fn go_straight(world: &mut World, thing: &mut Thing, to: WorldPos) {
+    routes::give_up(&mut world.routes, thing);
+    if let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) {
+        person.goal = to;
+        motion.waypoint = to;
+        motion.aim = Aim::Point(to);
+        motion.re_aim = true;
+    }
+}
+
+/// Has a person stand where it is.
+fn stand(thing: &mut Thing) {
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.speed = 0;
+    }
+}
+
+/// Turns a person, as fast as it turns, to its tribe's player: to where
+/// the player looks at the world from.
+fn face_the_player(world: &mut World, thing: &mut Thing) {
+    let Some(tribe) = thing.tribe else {
+        return;
+    };
+    let tribe = world.tribes[tribe.index()];
+    let player = along(
+        tribe.view,
+        (tribe.view_angle + 0x400) & 0x7ff,
+        TO_THE_PLAYER,
+    );
+    let (dx, dz) = thing.pos.delta_to(player);
+    routes::give_up(&mut world.routes, thing);
+    if let Some(motion) = thing.motion.as_mut() {
+        people::face(motion, bearing(dx, dz) & 0x7ff);
+    }
+}
+
+/// Whether a slot has anything in its low byte, which is all the original
+/// looks at in a few places: to them the things in every 256th slot are
+/// not there.
+fn seen(id: Option<ThingId>) -> bool {
+    id.is_some_and(|id| id.0 as u8 != 0)
+}
+
+/// Marks the part of its task a builder is at as new.
+fn turn_to_part(thing: &mut Thing, part: u8) {
+    if let Some(person) = thing.person.as_mut() {
+        person.activity = part;
+        person.fresh = true;
+    }
+}
+
+/// Going to the yard of the shape, by what way there is. Whether it has
+/// come within a reach of it, which it looks at only every other turn.
+fn to_yard(world: &mut World, thing: &mut Thing, site: &Shape, reach: i32) -> bool {
+    if thing.person.is_some_and(|person| person.fresh) {
+        if let Some(person) = thing.person.as_mut() {
+            person.fresh = false;
+        }
+        if let Some(yard) = yard(world, site) {
+            people::go_to(world, thing, yard);
+            turn_to(thing, yard);
+        }
+        set_off(world, thing);
+    }
+    thing.age & 1 == 0
+        && thing
+            .person
+            .is_some_and(|person| near(person.goal, thing.pos, reach + 0x38))
+}
+
+/// Going to the front of the shape: round it from off the yard, straight
+/// from the yard. Whether it has got there.
+fn to_front(world: &mut World, thing: &mut Thing, site: &Shape) -> bool {
+    if thing.person.is_some_and(|person| person.fresh) {
+        if let Some(person) = thing.person.as_mut() {
+            person.fresh = false;
+        }
+        if let (Some(front), Some(yard)) = (front(world, site), yard(world, site)) {
+            if near(yard, thing.pos, ROUND_THE_SHAPE) {
+                go_straight(world, thing, front);
+            } else {
+                people::go_to(world, thing, front);
+            }
+            turn_to(thing, front);
+        }
+        set_off(world, thing);
+    }
+    thing.age & 1 == 0
+        && thing
+            .person
+            .is_some_and(|person| near(person.goal, thing.pos, THERE))
+}
+
+/// Waiting for the shape to give it a task: walking to somewhere about
+/// the front, standing there a while, and again. Once the building has
+/// been begun, one who comes from off it goes by the yard first.
+fn waiting(world: &mut World, thing: &mut Thing, site: &Shape) -> Option<u8> {
+    if thing.person?.entered {
+        let (cx, cz) = thing.pos.cell();
+        let on_it = seen(world.land.taken_by(cx as i32, cz as i32));
+        let person = thing.person.as_mut()?;
+        person.entered = false;
+        person.settling = 1;
+        person.activity = if seen(site.building) && !on_it {
+            activity::TO_YARD_FROM_AFAR
+        } else {
+            activity::ABOUT
+        };
+        person.fresh = true;
+    }
+    match thing.person?.activity {
+        activity::TO_YARD_FROM_AFAR => {
+            if to_yard(world, thing, site, 0x400) {
+                turn_to_part(thing, activity::TO_YARD);
+            }
+        }
+        activity::TO_YARD => {
+            thing.person.as_mut()?.settling = 0;
+            if to_yard(world, thing, site, 0x38) {
+                turn_to_part(thing, activity::TO_FRONT);
+            }
+        }
+        activity::TO_FRONT => {
+            thing.person.as_mut()?.settling = 0;
+            if to_front(world, thing, site) {
+                turn_to_part(thing, activity::ABOUT);
+            }
+        }
+        activity::ABOUT => {
+            thing.person.as_mut()?.settling = 0;
+            if thing.person?.fresh {
+                let to = about(world, site)?;
+                go_straight(world, thing, to);
+                turn_to(thing, to);
+            }
+            if arrived(world, thing) {
+                turn_to_part(thing, activity::STANDING);
+            }
+        }
+        activity::STANDING => {
+            if thing.person?.fresh {
+                thing.person.as_mut()?.fresh = false;
+                if site.building.is_some() {
+                    // It looks on at the building from where it stands.
+                    // (The original turns it by a bearing cut down to its
+                    // low byte, and has it move as one at work.)
+                    if let Some(front) = front(world, site) {
+                        let (dx, dz) = thing.pos.delta_to(front);
+                        turn_at_once(thing, bearing(dx, dz) & 0xff);
+                    }
+                    stand(thing);
+                    thing.person.as_mut()?.countdown = (world.random.next() & 0xf) as i16 + 0x10;
+                } else {
+                    stand(thing);
+                    thing.person.as_mut()?.countdown = (world.random.next() & 7) as i16 + 8;
+                    face_the_player(world, thing);
+                }
+            }
+            let person = thing.person.as_mut()?;
+            person.settling = person.settling.saturating_sub(1);
+            person.countdown -= 1;
+            if person.countdown == 0 {
+                person.settling = 0;
+                turn_to_part(thing, activity::ABOUT);
+            }
+        }
+        _ => {}
+    }
+    None
+}
+
+/// What a shape finds wanting when it shares the work out.
+#[derive(Debug, Default)]
+struct Wants {
+    /// More wood, before the building can be begun.
+    wood: bool,
+    /// The ground under it is not level.
+    levelling: bool,
+    /// Scenery stands where it is to stand.
+    clearing: bool,
+    /// Some of that scenery is trees.
+    trees: bool,
+    /// People of its own tribe who do not work on it stand there.
+    own: bool,
+    /// People of other tribes stand there.
+    others: bool,
+    /// Creatures stand there.
+    creatures: bool,
+    /// Its own workers stand there.
+    workers: bool,
+}
+
+impl Wants {
+    fn nothing(&self) -> bool {
+        !(self.wood
+            || self.levelling
+            || self.clearing
+            || self.own
+            || self.others
+            || self.creatures
+            || self.workers)
+    }
+}
+
+/// Looks over a shape for what is wanting.
+fn wants(world: &World, thing: &Thing, site: &Shape, workers: &[ThingId]) -> Wants {
+    let mut wants = Wants {
+        wood: site.wood < site.kind.plan().wood_to_begin,
+        ..Wants::default()
+    };
+    // The ground is level when every corner the footprint names is
+    // within one of the height the shape was laid out at. (What stands
+    // in the water has its corners out there brought down to the sea.)
+    wants.levelling = cells(world, site, cell::LEVELLED)
+        .into_iter()
+        .any(|(cx, cz, says)| {
+            let level = if site.kind == BuildingKind::BoatHut && says & cell::WATER != 0 {
+                0
+            } else {
+                thing.height as i32
+            };
+            (level - world.land.height(cx, cz) as i32).abs() > 1
+        });
+    for (cx, cz, _) in cells(world, site, cell::COVERED) {
+        for id in world.things.in_cell(cx as usize, cz as usize) {
+            let Some(other) = world.things.get(id) else {
+                continue;
+            };
+            match other.class {
+                ThingClass::Scenery(kind) => {
+                    wants.clearing = true;
+                    wants.trees |= matches!(kind, SceneryKind::Tree(_));
+                }
+                ThingClass::Creature(_) => wants.creatures = true,
+                ThingClass::Person(_) if other.tribe != thing.tribe => wants.others = true,
+                ThingClass::Person(_) if workers.contains(&id) => wants.workers = true,
+                ThingClass::Person(_) => wants.own = true,
+                _ => {}
+            }
+        }
+    }
+    wants
+}
+
+/// Puts a builder to a stage of the work.
+fn put_to(world: &mut World, worker: ThingId, stage: u8) {
+    if let Some(person) = world
+        .things
+        .get_mut(worker)
+        .and_then(|worker| worker.person.as_mut())
+    {
+        person.stage = stage;
+        person.entered = true;
+    }
+}
+
+/// A turn of the shape of a building that has not been begun: it sees to
+/// who works on it still, and every so often shares the work out among
+/// those waiting for some.
+pub(crate) fn shape_turn(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id).cloned() else {
+        return;
+    };
+    let Some(mut site) = thing.shape else {
+        return;
+    };
+    // (What a shape does once its building is begun is not ported.)
+    if site.building.is_some() {
+        return;
+    }
+
+    // Whoever has gone, or turned to something else, works on it no more.
+    for place in site.workers.iter_mut() {
+        let Some(worker) = *place else {
+            continue;
+        };
+        let works = world.things.get(worker).is_some_and(|worker| {
+            !worker.dormant
+                && worker.tribe == thing.tribe
+                && worker.person.is_some_and(|person| {
+                    person.state == State::UNDER_ORDERS && person.work == Some(id)
+                })
+        });
+        if !works {
+            *place = None;
+            site.worker_count -= 1;
+        }
+    }
+    let workers: Vec<ThingId> = site.workers.iter().flatten().copied().collect();
+
+    // How many are at each stage. Of those waiting, the ones who have
+    // only just begun to are counted apart, and the rest are free.
+    let mut at = [0usize; 10];
+    let mut free = Vec::new();
+    for &worker in &workers {
+        let Some(person) = world.things.get(worker).and_then(|worker| worker.person) else {
+            continue;
+        };
+        if person.stage != stage::WAITING {
+            if let Some(count) = at.get_mut(person.stage as usize) {
+                *count += 1;
+            }
+        } else if person.settling != 0 {
+            at[0] += 1;
+        } else {
+            at[stage::WAITING as usize] += 1;
+            free.push(worker);
+        }
+    }
+
+    let beginning = at[stage::BEGINNING as usize];
+    if !workers.is_empty()
+        && thing.age % SHARING == 0
+        && (site.stirred || !free.is_empty() || workers.len() <= beginning + free.len())
+    {
+        site.stirred = false;
+        let wants = wants(world, &thing, &site, &workers);
+        let ready = workers.iter().any(|&worker| {
+            world
+                .things
+                .get(worker)
+                .and_then(|worker| worker.person)
+                .is_some_and(|person| {
+                    person.stage == stage::BEGINNING && person.activity == activity::READY
+                })
+        });
+        if wants.nothing() && ready {
+            // (Here the building is begun; not ported.)
+        } else {
+            let plan = site.kind.plan();
+            let levellers = plan.levellers as usize;
+            // The tasks in the order they are seen to, each with how
+            // many may be at it at once.
+            let tasks = [
+                (wants.wood, stage::FETCHING, 1),
+                (wants.levelling, stage::LEVELLING, levellers),
+                (
+                    wants.clearing,
+                    stage::CLEARING,
+                    if wants.trees { levellers >> 1 } else { 1 },
+                ),
+                (wants.own, stage::SENDING_OFF, 1),
+                (wants.others, stage::DRIVING_OFF, 1),
+                (wants.creatures, stage::SCARING_OFF, 1),
+            ];
+            let all_beginning = beginning == workers.len() && !wants.workers;
+            let mut free = free.into_iter();
+            let mut left = free.len();
+            for (wanted, stage, most) in tasks {
+                for _ in 0..most {
+                    if left == 0 {
+                        break;
+                    }
+                    if wanted && at[stage as usize] < most {
+                        left -= 1;
+                        at[stage as usize] += 1;
+                        if let Some(worker) = free.next() {
+                            put_to(world, worker, stage);
+                        }
+                    }
+                }
+            }
+            // With nothing else left to do but some of them standing
+            // where the building is to stand, they all set about
+            // beginning it, which starts with getting out of the way.
+            if beginning + left == workers.len() && wants.workers {
+                for &worker in &workers {
+                    let stage = world
+                        .things
+                        .get(worker)
+                        .and_then(|worker| worker.person)
+                        .map(|person| person.stage);
+                    if stage != Some(stage::BEGINNING) {
+                        put_to(world, worker, stage::BEGINNING);
+                    }
+                }
+            }
+            if all_beginning {
+                put_to(world, workers[0], stage::WAITING);
+            }
+        }
+    }
+
+    // A shape that nobody works on is given up in the end. (The original
+    // does more on giving one up than taking it away; not ported.)
+    let mut given_up = false;
+    if workers.is_empty() && thing.age % LOOKING == 0 {
+        site.deserted += 1;
+        given_up = site.deserted >= DESERTED;
+    }
+    if given_up {
+        for (cx, cz, _) in cells(world, &site, cell::COVERED) {
+            world.land.take(cx, cz, None);
+        }
+        world.things.remove(id);
+    } else if let Some(thing) = world.things.get_mut(id) {
+        thing.shape = Some(site);
+    }
+}
+
+/// Counts a builder's wait down, having it stand first if the wait is
+/// new. Whether it is over.
+fn waited(thing: &mut Thing) -> bool {
+    if thing.person.is_some_and(|person| person.fresh) {
+        if let Some(person) = thing.person.as_mut() {
+            person.fresh = false;
+        }
+        stand(thing);
+    }
+    let Some(person) = thing.person.as_mut() else {
+        return false;
+    };
+    person.countdown -= 1;
+    person.countdown == 0
+}
+
+/// The same, for one who looks about as it waits: every so often it
+/// turns some other way. One draw then.
+fn rested(world: &mut World, thing: &mut Thing) -> bool {
+    if thing.person.is_some_and(|person| person.fresh) {
+        if let Some(person) = thing.person.as_mut() {
+            person.fresh = false;
+        }
+        stand(thing);
+    }
+    if thing.age % LOOKS_ABOUT == 0 {
+        let angle = (world.random.next() & 0x7ff) as i32;
+        routes::give_up(&mut world.routes, thing);
+        if let Some(motion) = thing.motion.as_mut() {
+            people::face(motion, angle);
+        }
+    }
+    let Some(person) = thing.person.as_mut() else {
+        return false;
+    };
+    person.countdown -= 1;
+    person.countdown == 0
+}
+
+/// Where a leveller stands to dig at a corner of the ground: a little
+/// way from it, in under where the building will be.
+fn by_corner(corners: &[(i32, i32, u8)], which: usize) -> WorldPos {
+    let (cx, cz, says) = corners[which];
+    let covered = |dx: i32, dz: i32| {
+        corners
+            .iter()
+            .any(|&(x, z, says)| (x, z) == (cx + dx, cz + dz) && says & cell::COVERED != 0)
+    };
+    // The cell the corner is numbered by, if the building covers it;
+    // else one of the three others that meet at the corner. (When none
+    // of them is covered the original goes by what happens to be in
+    // memory. No footprint in the game's files has such a corner.)
+    let angle = if says & cell::COVERED != 0 {
+        0x100
+    } else if covered(0, -1) {
+        0x300
+    } else if covered(-1, -1) {
+        0x500
+    } else if covered(-1, 0) {
+        0x700
+    } else {
+        0x100
+    };
+    along(
+        WorldPos::new((cx as u16) << 9, (cz as u16) << 9),
+        angle,
+        BY_CORNER,
+    )
+}
+
+/// Levelling the ground for the building: going from corner to corner
+/// of it and digging each a bit nearer the height the shape was laid out
+/// at, until none is left that is off by more than one.
+fn levelling(world: &mut World, thing: &mut Thing, site: &Shape, at: ThingId) -> Option<u8> {
+    let level = world.things.get(at)?.height;
+    {
+        let (person, motion) = (thing.person.as_mut()?, thing.motion.as_mut()?);
+        motion.slows_to_stop = false;
+        motion.turns_at_once = false;
+        if person.entered {
+            person.entered = false;
+            person.activity = activity::STANDING;
+            person.fresh = true;
+        }
+    }
+    match thing.person?.activity {
+        activity::STANDING => {
+            if thing.person?.fresh {
+                thing.person.as_mut()?.countdown = A_REST;
+            }
+            if rested(world, thing) {
+                turn_to_part(thing, activity::TO_CORNER);
+            }
+        }
+        activity::TO_CORNER => {
+            thing.motion.as_mut()?.turns_at_once = true;
+            if thing.person?.fresh {
+                thing.person.as_mut()?.fresh = false;
+                // The first corner that is off, looking from one drawn
+                // at random. One draw.
+                let corners = cells(world, site, cell::LEVELLED);
+                if corners.is_empty() {
+                    return Some(stage::WAITING);
+                }
+                let from = world.random.next() as usize % corners.len();
+                let off = (0..corners.len())
+                    .map(|nth| (from + nth) % corners.len())
+                    .find(|&which| {
+                        let (cx, cz, _) = corners[which];
+                        (world.land.height(cx, cz) as i32 - level as i32).abs() >= 2
+                    });
+                let Some(which) = off else {
+                    return Some(stage::WAITING);
+                };
+                thing.person.as_mut()?.settling = which as u8;
+                go_straight(world, thing, by_corner(&corners, which));
+                set_off(world, thing);
+            }
+            thing.motion.as_mut()?.slows_to_stop = true;
+            if close(thing, AT_CORNER) {
+                turn_to_part(thing, activity::BREATH);
+            }
+        }
+        activity::BREATH => {
+            // (One who carries wood takes longer and jumps. Nobody comes
+            // to level with wood in its arms, though: it is laid down
+            // on getting to the shape.)
+            let laden = thing.person?.wood != 0;
+            if thing.person?.fresh {
+                thing.person.as_mut()?.countdown = if laden { 2 * A_BREATH } else { A_BREATH };
+            }
+            if waited(thing) {
+                turn_to_part(
+                    thing,
+                    if laden {
+                        activity::JUMP
+                    } else {
+                        activity::DIGGING
+                    },
+                );
+            }
+        }
+        activity::DIGGING => {
+            if thing.person?.fresh {
+                thing.person.as_mut()?.fresh = false;
+                stand(thing);
+                thing.person.as_mut()?.countdown = A_DIG;
+            }
+            let person = thing.person.as_mut()?;
+            person.countdown -= 1;
+            if person.countdown == 0 {
+                turn_to_part(thing, activity::DUG);
+            }
+        }
+        activity::JUMP => {
+            thing.height += 0x30;
+            turn_to_part(thing, activity::DUG);
+        }
+        activity::DUG => {
+            if close(thing, AT_CORNER) {
+                let corners = cells(world, site, cell::LEVELLED);
+                let &(cx, cz, says) = corners.get(thing.person?.settling as usize)?;
+                let to = if site.kind == BuildingKind::BoatHut && says & cell::WATER != 0 {
+                    0
+                } else {
+                    level
+                };
+                if world.land.step_height(cx, cz, to, site.kind.plan().dig) {
+                    effects::shake(world, cx, cz);
+                }
+                // Level, it rests and looks for another corner; else it
+                // digs here again.
+                let done = world.land.height(cx, cz) as i16 == to;
+                turn_to_part(
+                    thing,
+                    if done {
+                        activity::STANDING
+                    } else {
+                        activity::BREATH
+                    },
+                );
+                thing.height = world.land.height_at(thing.pos);
+            } else {
+                turn_to_part(thing, activity::TO_CORNER);
+            }
+        }
+        _ => {}
+    }
+    None
+}
+
+/// Whether a builder is within a reach of where it is going, on both
+/// axes.
+fn close(thing: &Thing, reach: i32) -> bool {
+    thing.person.is_some_and(|person| {
+        let (dx, dz) = thing.pos.delta_to(person.goal);
+        dx.abs() < reach && dz.abs() < reach
+    })
+}

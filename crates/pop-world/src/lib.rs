@@ -124,6 +124,9 @@ pub struct TribeState {
     pub lie_of_land: i16,
     /// The stones standing round the site.
     pub stones: [Option<ThingId>; SITE_STONES],
+    /// How many buildings its player has laid out one after another for
+    /// the same people to build.
+    pub laid_out: u8,
     /// The place its player is looking at. Builders with nothing to do
     /// turn to face the player.
     pub view: WorldPos,

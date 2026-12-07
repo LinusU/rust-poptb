@@ -12,6 +12,7 @@
 //! * Players (local input, AI, network peers) influence the world only
 //!   through commands.
 
+pub mod build;
 pub mod effects;
 pub mod followers;
 pub mod groups;
@@ -23,7 +24,9 @@ pub mod shots;
 pub mod site;
 pub mod wild;
 
-use pop_world::{Order, PersonKind, SceneryKind, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::{
+    BuildingKind, Order, PersonKind, SceneryKind, ThingClass, ThingId, Tribe, World, WorldPos,
+};
 
 /// Simulation rate. The original game logic ran at 12 turns per second.
 pub const TICKS_PER_SECOND: u32 = 12;
@@ -31,6 +34,7 @@ pub const TICKS_PER_SECOND: u32 = 12;
 /// The types of the original's command packets that are understood. See
 /// "Command packets" in `docs/original-engine.md`.
 pub mod packet {
+    pub const BUILD: u8 = 0x0e;
     pub const DESELECT: u8 = 0x1e;
     pub const SELECT_ALL: u8 = 0x48;
     pub const ORDER: u8 = 0x57;
@@ -60,6 +64,14 @@ pub enum Command {
         tribe: Tribe,
         to: WorldPos,
     },
+    /// Lays out a building for the picked people to build, on a cell
+    /// given in half cells, facing one of four ways.
+    Build {
+        tribe: Tribe,
+        kind: BuildingKind,
+        facing: u8,
+        at: (u8, u8),
+    },
     /// Raise or lower the land around a point. Placeholder for the land
     /// altering spells; lets the renderer's reaction to deformation be
     /// exercised before any spell exists.
@@ -84,6 +96,12 @@ impl Command {
             }),
             packet::SELECT_ALL => Some(Self::SelectAll { tribe }),
             packet::DESELECT => Some(Self::Deselect { tribe }),
+            packet::BUILD => Some(Self::Build {
+                tribe,
+                kind: BuildingKind::from_number(a as u8)?,
+                facing: (a >> 8) as u8 & 3,
+                at: (b as u8, (b >> 8) as u8),
+            }),
             // The place is a cell of half the usual size, x in the low
             // byte and z in the next, and the walk ends in its middle.
             packet::ORDER if a == packet::WALK => Some(Self::Walk {
@@ -129,6 +147,7 @@ pub fn take_turn(world: &mut World, id: ThingId) {
         ThingClass::Marker(7, _) => effects::update(world, id),
         ThingClass::Marker(8, _) => shots::update(world, id),
         ThingClass::Scenery(SceneryKind::ReincarnationPillar) => site::stone_turn(world, id),
+        ThingClass::Shape => build::shape_turn(world, id),
         _ => {}
     }
 }
@@ -183,6 +202,12 @@ pub fn apply(world: &mut World, command: &Command) {
                 people::give_order(world, id, Order::Walk(to));
             }
         }
+        Command::Build {
+            tribe,
+            kind,
+            facing,
+            at,
+        } => build::lay_out(world, tribe, kind, facing, at),
         Command::AdjustLand {
             at,
             radius_cells,

@@ -125,6 +125,8 @@ pub enum Order {
     /// What a shaman starts a level with: go to where her tribe's
     /// reincarnation site is to be and make it.
     MakeSite(WorldPos),
+    /// Work on a building that is being built, by its shape.
+    Build(ThingId),
 }
 
 impl Order {

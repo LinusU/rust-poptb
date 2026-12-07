@@ -408,7 +408,7 @@ fn level(world: &mut World, id: ThingId) {
 
 /// Tells everyone in the cells round a grid point that the ground there
 /// has changed.
-fn shake(world: &mut World, x: i32, z: i32) {
+pub(crate) fn shake(world: &mut World, x: i32, z: i32) {
     for (dx, dz) in rings::cells(0, 1) {
         let (cx, cz) = (
             (x + dx).rem_euclid(128) as usize,
