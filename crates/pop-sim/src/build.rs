@@ -173,6 +173,36 @@ fn near(a: WorldPos, b: WorldPos, reach: i32) -> bool {
     apart(a.x, b.x) < reach && apart(a.z, b.z) < reach
 }
 
+/// The height the ground is to be brought to for a shape: about that of
+/// the corners its footprint has levelled as they are now, in steps of
+/// 64. What stands by the water is as good as at the sea's own height.
+///
+/// (The original has a setting, never seen set, with which it is the
+/// height of the ground at the shape's yard instead.)
+fn level(world: &World, site: &Shape) -> i16 {
+    if matches!(site.kind.number(), 13 | 14) {
+        return 1;
+    }
+    let corners = cells(world, site, cell::LEVELLED);
+    if corners.is_empty() {
+        return 0;
+    }
+    let sum: i32 = corners
+        .iter()
+        .map(|&(cx, cz, _)| world.land.height(cx, cz) as i32)
+        .sum();
+    let mean = sum / corners.len() as i32;
+    // To the nearer step, and down when it is half way between.
+    let below = mean & !0x3f;
+    let above = (mean + 0x3f) & !0x3f;
+    let step = if mean - below <= above - mean {
+        below
+    } else {
+        above
+    };
+    step.clamp(0x40, 0x400) as i16
+}
+
 /// Lays out a building for a tribe on a cell, given in half cells, and
 /// tells the people its player has picked to build it.
 ///
@@ -187,20 +217,23 @@ pub fn lay_out(world: &mut World, tribe: Tribe, kind: BuildingKind, facing: u8, 
     let Some(print) = shapes.footprints.get(footprint as usize) else {
         return;
     };
-    let pos = WorldPos::new((at.0 as u16) << 8, (at.1 as u16) << 8);
-    let height = world.land.height_at(pos);
+    let origin = (
+        at.0.wrapping_sub(print.origin.0),
+        at.1.wrapping_sub(print.origin.1),
+    );
+    // It stands in the middle of its footprint.
+    let pos = WorldPos::new(
+        (((origin.0 & 0xfe) as u16) << 8).wrapping_add((print.width as u16) << 8),
+        (((origin.1 & 0xfe) as u16) << 8).wrapping_add((print.depth as u16) << 8),
+    );
     let Some(thing) = world.things.make(ThingClass::Shape, Some(tribe), pos) else {
         return;
     };
-    thing.height = height;
     thing.shape = Some(Shape {
         kind,
         facing,
         footprint,
-        origin: (
-            at.0.wrapping_sub(print.origin.0),
-            at.1.wrapping_sub(print.origin.1),
-        ),
+        origin,
         workers: [None; MOST_WORKERS],
         worker_count: 0,
         stirred: false,
@@ -214,6 +247,10 @@ pub fn lay_out(world: &mut World, tribe: Tribe, kind: BuildingKind, facing: u8, 
     if let Some(site) = thing.shape {
         for (cx, cz, _) in cells(world, &site, cell::COVERED) {
             world.land.take(cx, cz, Some(shape));
+        }
+        let height = level(world, &site);
+        if let Some(thing) = world.things.get_mut(shape) {
+            thing.height = height;
         }
     }
 
@@ -910,9 +947,20 @@ fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
         0
     };
     let shapes = world.shapes.clone();
+    // It is put by the cell the shape was laid out on, which is not
+    // always the one the shape stands in the middle of.
+    let placed = shapes
+        .footprints
+        .get(site.footprint as usize)
+        .map_or(shape.pos, |print| {
+            WorldPos::new(
+                (site.origin.0.wrapping_add(print.origin.0) as u16) << 8,
+                (site.origin.1.wrapping_add(print.origin.1) as u16) << 8,
+            )
+        });
     let pos = shapes
-        .position(site.kind, tribe, look, shape.pos, shape.angle)
-        .unwrap_or(shape.pos);
+        .position(site.kind, tribe, look, placed, shape.angle)
+        .unwrap_or(placed);
     let building = world
         .things
         .make(ThingClass::Building(site.kind), shape.tribe, pos)?;

@@ -1419,11 +1419,22 @@ Packet `0x0e` (see "Command packets") gives the model, the way it faces
 and a cell in half cells. `0x4b9a20` looks whether it may stand there
 (not ported), and `0x4b9190` makes the shape:
 
-* The shape stands at `cell << 8` on both axes, at the height of the
-  ground there, which is the height the ground will be levelled to. Its
-  footprint is the one its model (the first tribe's, the first look)
+* Its footprint is the one its model (the first tribe's, the first look)
   names for the way it faces, and the first cell of the footprint is the
   cell less the footprint's placing cell.
+* The shape is made at `cell << 8` on both axes, and its set-up
+  (`0x4b8220`) keeps that at `0x49` and `0x4d`, where the building will
+  be put by it, and moves the shape to the middle of its footprint: the
+  first cell, made even, `<< 8`, plus `0x100` times the footprint's width
+  or depth.
+* Its height, at `0x41`, is the height the ground will be levelled to. It
+  is the mean (`0x44fd80`, a whole number, rounded towards nothing) of
+  the heights of the corners its footprint has levelled (the cells with
+  bit 2), taken to the nearer multiple of 64, down when half way, and
+  kept between 64 and 1024. Models 13 and 14, by the water, get 1, and
+  model 10 none. With bit `0x40` of the byte at `0x89c66a` set, which no
+  recording has, it is the height of the ground at the shape's yard
+  instead, rounded the same way.
 * Every cell the footprint covers gets the shape's slot in the low ten
   bits of the `u16` at 8 of the cell's record, the tribe's number plus
   one in the low four bits of the byte at 11, and flags `0x410`.
