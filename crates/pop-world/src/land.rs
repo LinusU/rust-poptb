@@ -1,6 +1,6 @@
 //! The deformable landscape.
 
-use crate::{MAP_SIZE, WorldPos};
+use crate::{MAP_SIZE, ThingId, WorldPos};
 
 /// Ground heights on the wrapping 128x128 grid. Height zero is sea level;
 /// there is no terrain below it.
@@ -16,6 +16,9 @@ pub struct Land {
     folds: Vec<bool>,
     /// Per cell, whether something stands there that nobody walks through.
     blocked: Vec<bool>,
+    /// Per cell, the slot of the building, or of the shape of one being
+    /// built, that has taken it; 0 for none.
+    taken: Vec<u16>,
     /// The quarters of cells that the search for the gentler way takes
     /// for too steep although they are not. See [`Land::footing`].
     mistaken: Vec<bool>,
@@ -83,6 +86,7 @@ impl Land {
             heights,
             folds: vec![false; MAP_SIZE * MAP_SIZE],
             blocked: vec![false; MAP_SIZE * MAP_SIZE],
+            taken: vec![0; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
             revision: 1,
         };
@@ -104,6 +108,7 @@ impl Land {
             heights,
             folds,
             blocked: vec![false; MAP_SIZE * MAP_SIZE],
+            taken: vec![0; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
             revision: 1,
         }
@@ -113,6 +118,7 @@ impl Land {
     pub fn reshaped(&self, heights: Vec<u16>, folds: Vec<bool>) -> Self {
         Self {
             blocked: self.blocked.clone(),
+            taken: self.taken.clone(),
             mistaken: self.mistaken.clone(),
             ..Self::from_parts(heights, folds)
         }
@@ -125,6 +131,25 @@ impl Land {
             self.look_again(cx, cz);
             self.revision += 1;
         }
+    }
+
+    /// Gives a cell to a building or to the shape of one being built, or
+    /// frees it.
+    pub fn take(&mut self, cx: i32, cz: i32, by: Option<ThingId>) {
+        self.taken[index(cx, cz)] = by.map_or(0, |by| by.0 as u16);
+    }
+
+    /// The building, or the shape of one, that has taken a cell.
+    pub fn taken_by(&self, cx: i32, cz: i32) -> Option<ThingId> {
+        match self.taken[index(cx, cz)] {
+            0 => None,
+            slot => Some(ThingId(slot as u32)),
+        }
+    }
+
+    /// Frees every cell that a building or a shape has taken.
+    pub fn free_all(&mut self) {
+        self.taken.fill(0);
     }
 
     /// Has the ground of a cell judged afresh, which puts right what was
