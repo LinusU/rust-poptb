@@ -58,6 +58,19 @@ fn has_wood(thing: &Thing) -> bool {
     )
 }
 
+/// All the wood lying in a cell (`0x4a77d0`).
+pub(crate) fn lying_in(world: &World, at: Quarter) -> i16 {
+    let (cx, cz) = at.cell();
+    world
+        .things
+        .in_cell(cx as usize, cz as usize)
+        .filter_map(|id| world.things.get(id))
+        .filter(|thing| has_wood(thing))
+        .filter_map(|thing| thing.timber)
+        .map(|timber| timber.wood)
+        .sum()
+}
+
 /// The first thing with wood in a cell.
 pub(crate) fn wood_in(world: &World, at: Quarter) -> Option<ThingId> {
     let (cx, cz) = at.cell();
@@ -374,8 +387,17 @@ fn wanted_there(world: &World, at: Quarter) -> bool {
 /// Something to take wood from in a block: in the nearest of its cells
 /// that has some not spoken for. The first time round, wood that is
 /// wanted where it lies is left there.
-fn pick(world: &World, cell: Quarter, block: Quarter, leave_wanted: bool) -> Option<ThingId> {
+fn pick(
+    world: &World,
+    cell: Quarter,
+    block: Quarter,
+    leave_yard: bool,
+    leave_wanted: bool,
+) -> Option<ThingId> {
     cells_of(block, cell).into_iter().find_map(|at| {
+        if leave_yard && at == cell {
+            return None;
+        }
         if leave_wanted && wanted_there(world, at) {
             return None;
         }
@@ -389,8 +411,9 @@ fn pick(world: &World, cell: Quarter, block: Quarter, leave_wanted: bool) -> Opt
 }
 
 /// Asks a search where a person is to go for wood. The places that have
-/// no wood any more are struck off its list first.
-pub(crate) fn ask(world: &mut World, index: usize, asker: ThingId) -> Found {
+/// no wood any more are struck off its list first. With `leave_yard`,
+/// wood lying at the yard itself is no answer.
+pub(crate) fn ask(world: &mut World, index: usize, asker: ThingId, leave_yard: bool) -> Found {
     let Some(search) = world
         .wood
         .searches
@@ -427,7 +450,7 @@ pub(crate) fn ask(world: &mut World, index: usize, asker: ThingId) -> Found {
     let places = world.wood.searches[index].places.clone();
     for leave_wanted in [true, false] {
         for place in places.iter().filter(|place| !place.unreachable) {
-            if let Some(wood) = pick(world, cell, place.block, leave_wanted) {
+            if let Some(wood) = pick(world, cell, place.block, leave_yard, leave_wanted) {
                 return Found::Wood(wood);
             }
         }

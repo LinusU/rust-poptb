@@ -1923,7 +1923,7 @@ fn fetching(
             } else if thing.age & 7 == 0 {
                 wood_search(world, thing, site, at, angle);
                 let search = world.things.get(at)?.shape?.wood_search as usize;
-                let found = wood::ask(world, search, thing.id);
+                let found = wood::ask(world, search, thing.id, false);
                 if let wood::Found::Wood(tree) = found {
                     thing.person.as_mut()?.target = Some(tree);
                     next = Some(fetch::TO_WOOD);

@@ -4,8 +4,8 @@
 //! See "The finished hut" under "Building" in `docs/original-engine.md`.
 
 use pop_world::{
-    BuildingKind, Entering, Order, PersonKind, State, Thing, ThingClass, ThingId, Tribe, World,
-    WorldPos,
+    BuildingKind, Entering, Order, PersonKind, Quarter, State, Thing, ThingClass, ThingId, Tribe,
+    World, WorldPos,
 };
 
 use crate::build::{
@@ -13,7 +13,7 @@ use crate::build::{
 };
 use crate::motion::{cosine, sine};
 use crate::people::{self, cell_middle, go_to};
-use crate::{census, effects, groups, routes};
+use crate::{census, effects, groups, routes, wood};
 
 /// A hut looks for braves to call in every this many turns of its own.
 const CALLS_EVERY: u8 = 16;
@@ -26,6 +26,12 @@ const IDLE_ENOUGH: u16 = 0x10;
 /// this much for each one inside.
 const GROWS_EVERY: u8 = 16;
 const GROWTH: i16 = 8;
+/// How far a hut comes before it grows (`0x36` of its row: the same for
+/// every hut).
+const GROWN: i16 = 2400;
+/// A hut short of wood to grow sends for some every this many turns of
+/// its own.
+const SENDS_EVERY: u8 = 128;
 /// A hut comes nearer to making a brave every this many turns of its
 /// own, by this much and as much again for each one inside.
 const SPROGS_EVERY: u8 = 4;
@@ -87,24 +93,125 @@ pub fn turn(world: &mut World, id: ThingId) {
     if age % CALLS_EVERY == 0 {
         call_in(world, id, kind);
     }
-    grow(world, id);
+    grow(world, id, kind);
     sprog(world, id, kind);
 }
 
-/// Every sixteenth turn of its own a hut comes 8 nearer to growing for
-/// each one inside it (`0x4050c0`). (What it does when it gets there is
-/// not ported.)
-fn grow(world: &mut World, id: ThingId) {
+/// Every sixteenth turn of its own a hut that can grow comes 8 nearer to
+/// it for each one inside, up to 2400 (`0x36` of its row), and once there
+/// with all the wood the next size takes lying at its yard, it grows.
+/// Every 128th turn, three quarters of the way there and short of wood,
+/// it sends one of those inside to fetch some (`0x4050c0`).
+fn grow(world: &mut World, id: ThingId, kind: BuildingKind) {
+    let Some(next) = kind.grows_into() else {
+        return;
+    };
     let Some(thing) = world.things.get_mut(id) else {
         return;
     };
-    if thing.age % GROWS_EVERY != 0 {
+    let age = thing.age;
+    if age % GROWS_EVERY != 0 {
         return;
     }
     let Some(record) = thing.building.as_mut() else {
         return;
     };
-    record.growth += GROWTH * record.people_inside() as i16;
+    let inside = record.people_inside() as i16;
+    if inside == 0 {
+        record.no_wood = false;
+        return;
+    }
+    record.growth += GROWTH * inside;
+    let mut grown = false;
+    if record.growth >= GROWN {
+        record.growth = GROWN;
+        grown = wood_wanted(world, id, next) == 0;
+    }
+    if grown {
+        // (Growing into the next size is not ported.)
+        return;
+    }
+    if age % SENDS_EVERY != 0 {
+        return;
+    }
+    let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+    else {
+        return;
+    };
+    record.no_wood = false;
+    if record.growth >= GROWN * 12 / 16 && wood_wanted(world, id, next) > 0 {
+        send_for_wood(world, id);
+    }
+}
+
+/// How much more wood a hut wants lying at its yard to grow into the
+/// next size: what that takes, less what lies there (`0x40b4f0`).
+fn wood_wanted(world: &World, id: ThingId, next: BuildingKind) -> i16 {
+    let lying = building_yard(world, id).map_or(0, |yard| wood::lying_in(world, Quarter::of(yard)));
+    (world.rules.wood_for(next) - lying).max(0)
+}
+
+/// Has the first brave inside a hut fetch wood for it to grow with, once
+/// the search for wood at its yard has found some that does not lie there
+/// already.
+fn send_for_wood(world: &mut World, id: ThingId) {
+    let Some(record) = world.things.get(id).and_then(|thing| thing.building) else {
+        return;
+    };
+    let Some(brave) = record.inside.into_iter().flatten().find(|&person| {
+        world
+            .things
+            .get(person)
+            .is_some_and(|thing| thing.class == ThingClass::Person(PersonKind::Brave))
+    }) else {
+        return;
+    };
+    let (Some(yard), Some(asker)) = (building_yard(world, id), world.things.get(brave).cloned())
+    else {
+        return;
+    };
+    let angle = world.things.get(id).map_or(0, |thing| thing.angle);
+    let mut cached = record.wood_search;
+    let search = wood::search_for(world, &mut cached, Quarter::of(yard), angle, &asker);
+    if let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+    {
+        record.wood_search = cached;
+    }
+    let Some(index) = search else {
+        return;
+    };
+    let search = &mut world.wood.searches[index];
+    if !search.elsewhere {
+        set_no_wood(world, id);
+        return;
+    }
+    search.idle = 0;
+    if search.unchecked > 0 {
+        return;
+    }
+    match wood::ask(world, index, brave, true) {
+        wood::Found::Wood(_) => {
+            // (Sending the brave for it is not ported yet.)
+        }
+        wood::Found::Nothing => set_no_wood(world, id),
+        _ => {}
+    }
+}
+
+fn set_no_wood(world: &mut World, id: ThingId) {
+    if let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+    {
+        record.no_wood = true;
+    }
 }
 
 /// Every fourth turn of its own, while its tribe has room for more, a hut
