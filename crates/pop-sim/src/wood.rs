@@ -330,13 +330,30 @@ fn wanted_there(world: &World, at: Quarter) -> bool {
             continue;
         };
         any = true;
-        // (A building that wants wood counts the same; not ported.)
-        let Some(shape) = site.shape.as_ref() else {
+        // A shape wants what its building takes less what it has; a
+        // finished hut what it takes to grow. (A building still being
+        // built counts too; not ported.)
+        let (yard, wants) = if let Some(shape) = site.shape.as_ref() {
+            (
+                build::yard(world, shape),
+                world.rules.wood_for(shape.kind) as i32 - shape.wood as i32,
+            )
+        } else if let (ThingClass::Building(kind), Some(record)) = (site.class, site.building)
+            && !record.under_way
+            && let Some(next) = kind.grows_into()
+        {
+            (
+                build::building_yard(world, site.id),
+                world.rules.wood_for(next) as i32,
+            )
+        } else {
             continue;
         };
-        let yard = build::yard(world, shape).map(Quarter::of);
-        if yard.is_some_and(|yard| yard.shares_cell(at)) {
-            wanted += world.rules.wood_for(shape.kind) as i32 - shape.wood as i32;
+        if yard
+            .map(Quarter::of)
+            .is_some_and(|yard| yard.shares_cell(at))
+        {
+            wanted += wants;
         }
     }
     if !any {

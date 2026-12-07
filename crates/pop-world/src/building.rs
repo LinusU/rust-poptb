@@ -23,6 +23,16 @@ pub fn add_on_model(look: u8) -> usize {
 }
 
 impl BuildingKind {
+    /// What a hut grows into (the byte at `0x34` of the building's row,
+    /// `0x5a7228`): the next size up.
+    pub fn grows_into(self) -> Option<Self> {
+        match self {
+            Self::SmallHut => Some(Self::MediumHut),
+            Self::MediumHut => Some(Self::LargeHut),
+            _ => None,
+        }
+    }
+
     pub fn is_hut(self) -> bool {
         matches!(self, Self::SmallHut | Self::MediumHut | Self::LargeHut)
     }
