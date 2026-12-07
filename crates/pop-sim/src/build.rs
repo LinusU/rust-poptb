@@ -1360,20 +1360,50 @@ pub(crate) fn shape_turn(world: &mut World, id: ThingId) {
         }
     }
 
-    // A shape that nobody works on is given up in the end. (The original
-    // does more on giving one up than taking it away; not ported.)
+    // A shape that nobody works on is given up in the end.
     let mut given_up = false;
     if workers.is_empty() && thing.age % LOOKING == 0 {
         site.deserted += 1;
         given_up = site.deserted >= DESERTED;
     }
     if given_up {
-        for (cx, cz, _) in cells(world, &site, cell::COVERED) {
-            world.land.take(cx, cz, None);
-        }
-        world.things.remove(id);
+        take_away(world, id, &site);
     } else if let Some(thing) = world.things.get_mut(id) {
         thing.shape = Some(site);
+    }
+}
+
+/// Gives up the shape on a cell, given in half cells, as a player may
+/// (`0x4b9190`, way 3): those on its list stop to look up (`0x4ba940`)
+/// and it is taken away. Any player may give up any tribe's shape.
+pub fn give_up(world: &mut World, at: (u8, u8)) {
+    let Some(id) = world.land.taken_by((at.0 >> 1) as i32, (at.1 >> 1) as i32) else {
+        return;
+    };
+    let Some(site) = world.things.get(id).and_then(|thing| thing.shape) else {
+        return;
+    };
+    for worker in site.workers.into_iter().flatten() {
+        let Some(mut thing) = world.things.get(worker).cloned() else {
+            continue;
+        };
+        if matches!(thing.class, ThingClass::Person(_)) {
+            people::enter(world, &mut thing, State::LOOKING_UP);
+            world.things.put_back(thing);
+        }
+    }
+    take_away(world, id, &site);
+}
+
+/// Takes a shape away (`0x4ef180`): the search for wood at its yard is
+/// dropped (`0x4ba410`) and its cells are free again.
+fn take_away(world: &mut World, id: ThingId, site: &Shape) {
+    if let Some(yard) = yard(world, site) {
+        wood::end_search_for(world, Quarter::of(yard));
+    }
+    world.things.remove(id);
+    for (cx, cz, _) in cells(world, site, cell::COVERED) {
+        world.land.take(cx, cz, None);
     }
 }
 

@@ -42,6 +42,7 @@ pub const TICKS_PER_SECOND: u32 = 12;
 /// "Command packets" in `docs/original-engine.md`.
 pub mod packet {
     pub const BUILD: u8 = 0x0e;
+    pub const GIVE_UP: u8 = 0x11;
     pub const DESELECT: u8 = 0x1e;
     pub const SELECT_ALL: u8 = 0x48;
     pub const ORDER: u8 = 0x57;
@@ -81,6 +82,11 @@ pub enum Command {
         facing: u8,
         at: (u8, u8),
     },
+    /// Gives up the shape of a building on a cell, given in half cells.
+    GiveUp {
+        tribe: Tribe,
+        at: (u8, u8),
+    },
     /// Makes a thing at a place, as the original's debug packet does. Only
     /// trees and plants are understood.
     Make {
@@ -116,6 +122,10 @@ impl Command {
                 tribe,
                 kind: BuildingKind::from_number(a as u8)?,
                 facing: (a >> 8) as u8 & 3,
+                at: (b as u8, (b >> 8) as u8),
+            }),
+            packet::GIVE_UP => Some(Self::GiveUp {
+                tribe,
                 at: (b as u8, (b >> 8) as u8),
             }),
             // The place is a cell of half the usual size, x in the low
@@ -171,6 +181,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     // is for the first.
     census::count(world);
     routes::begin_turn(&mut world.routes);
+    followers::cancel_orders(world);
     groups::turns(world);
     wood::turn(world);
     // What is made during a turn waits for the next to take its own.
@@ -269,6 +280,7 @@ pub fn apply(world: &mut World, command: &Command) {
             facing,
             at,
         } => build::lay_out(world, tribe, kind, facing, at),
+        Command::GiveUp { at, .. } => build::give_up(world, at),
         Command::Make { class, at, .. } => make(world, class, at),
         Command::AdjustLand {
             at,
