@@ -200,6 +200,7 @@ impl Things {
             shape: None,
             building: None,
             timber: None,
+            stump: None,
         });
         self.slots[slot as usize].as_mut()
     }

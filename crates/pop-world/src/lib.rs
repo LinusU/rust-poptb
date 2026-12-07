@@ -31,7 +31,7 @@ pub use thing::{
     SceneryKind, Shape, Shot, Stone, Thing, ThingClass, ThingId, Tribe, VehicleKind,
 };
 pub use things::{Pools, Things};
-pub use wood::{Timber, WoodFinder};
+pub use wood::{Stump, Timber, WoodFinder};
 
 /// Cells along one side of the world.
 pub const MAP_SIZE: usize = 128;

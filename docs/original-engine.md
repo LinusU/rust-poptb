@@ -1849,9 +1849,17 @@ below and counts one off the byte at `0x31`. With 99 or less left the
 tree is gone (`0x4ef180`); a tree, but not a pile, then leaves a thing
 of type 5, model 17 in its place, set up with a time (from the row of
 its model; 4000 as the game comes, five eighths of that for a tribe
-with a human player) after which, it seems, a new tree grows. Else its
-size (`0x68`) is set by how much is left. Of all this the thing left
-behind and the size are not ported.
+with a human player, which is taken never to be) after which a new tree
+grows. Else its size (`0x68`) is set by how much is left, which is not
+ported.
+
+The thing left behind is made before the tree is removed, with the
+tree's type and model and the time as what its set-up is handed: it
+keeps them at `0x68`, `0x6a` and `0x6c` and is in state 9, where
+(`0x4a8370`) the time is counted down by one a turn. At 0 a tree of the
+model grows there if `0x4a8440` lets it, with no wood to begin with and
+a log added; else it tries again 256 turns later. The growing is not
+ported.
 
 One who sets out for a tree tells it (`0x4a8e20`): the byte at `0x32`
 is set to 64 and the byte at `0x31`, how many are coming, goes up by
@@ -1951,8 +1959,8 @@ None of this has been read closely; the addresses are where to start.
   search for wood (`0x493770`).
 * Several buildings laid out one after another for the same people: the
   queue of eight orders.
-* Of trees: one cut down leaves a thing of type 5, model 17, that grows
-  again, and a tree's size at `0x68`. A pile of wood rots (its counter
+* Of trees: a new one growing where one was cut down, and a tree's
+  size at `0x68`. A pile of wood rots (its counter
   at `0x99` reaching `0x2a30`).
 * Of the finder: the hooks `0x494f50` and `0x4951b0`, the test for fog,
   the mask of ways that are not safe (byte `0xf` of a cell, `0x419480`),

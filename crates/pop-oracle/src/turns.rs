@@ -26,7 +26,7 @@ use pop_world::wood::{Place, Search};
 use pop_world::{
     Aim, Brings, Building, BuildingKind, Entering, BuildingShapes, DeadEnd, Effect, GROUP_SIZE, Group, MOST_WORKERS,
     Motion, Order, Person, Pools, Quarter, Route, Routes, Rules, SceneryKind, Shape, Shot, State,
-    Stone, Thing, ThingClass, ThingId, Things, Timber, Tribe, TribeState, WoodFinder, World,
+    Stone, Stump, Thing, ThingClass, ThingId, Things, Timber, Tribe, TribeState, WoodFinder, World,
     WorldPos,
 };
 use serde_json::Value;
@@ -316,6 +316,10 @@ impl Raw<'_> {
             cooling: self.0[0x32],
             spoken_for: self.u32_at(0x10) & 0x10_0000 != 0,
         });
+        let stump = (class == ThingClass::Scenery(SceneryKind::Stump)).then(|| Stump {
+            tree: self.0[0x6a],
+            left: self.u32_at(0x6c) as i32,
+        });
         Some(but_for_show(Thing {
             id: ThingId(slot),
             class,
@@ -343,6 +347,7 @@ impl Raw<'_> {
             shape,
             building,
             timber,
+            stump,
         }))
     }
 }
@@ -807,7 +812,8 @@ pub fn turns(
                 || thing.stone.is_some()
                 || thing.shape.is_some()
                 || thing.building.is_some()
-                || thing.timber.is_some();
+                || thing.timber.is_some()
+                || thing.stump.is_some();
             all_ported &= ported;
             if !ported {
                 continue;

@@ -153,6 +153,7 @@ pub fn take_turn(world: &mut World, id: ThingId) {
         ThingClass::Scenery(SceneryKind::Tree(_) | SceneryKind::WoodPile) => {
             wood::tree_turn(world, id)
         }
+        ThingClass::Scenery(SceneryKind::Stump) => wood::stump_turn(world, id),
         _ => {}
     }
 }

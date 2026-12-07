@@ -148,3 +148,13 @@ impl Timber {
         }
     }
 }
+
+/// What a tree that is cut down leaves in its place, from which a new
+/// one grows in time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stump {
+    /// The model of the tree it was.
+    pub tree: u8,
+    /// Turns until a tree grows from it.
+    pub left: i32,
+}

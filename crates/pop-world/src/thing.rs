@@ -5,7 +5,7 @@ use pop_assets::level::Thing as RawThing;
 use crate::WorldPos;
 use crate::land::Entering;
 use crate::person::Person;
-use crate::wood::Timber;
+use crate::wood::{Stump, Timber};
 
 /// Stable handle to a thing for the lifetime of a game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -105,6 +105,8 @@ pub enum SceneryKind {
     ReincarnationPillar,
     Rock,
     Portal,
+    /// What a tree that is cut down leaves behind.
+    Stump,
     /// A decorative model, by its index in the object bank.
     Decoration(u8),
     /// Anything else, by the level file's value.
@@ -178,6 +180,7 @@ impl ThingClass {
                 12 => SceneryKind::ReincarnationPillar,
                 13 => SceneryKind::Rock,
                 14 => SceneryKind::Portal,
+                17 => SceneryKind::Stump,
                 18 | 19 => SceneryKind::Decoration(0),
                 m => SceneryKind::Other(m),
             }),
@@ -556,6 +559,8 @@ pub struct Thing {
     pub building: Option<Building>,
     /// For a tree or a pile of wood: the wood in it.
     pub timber: Option<Timber>,
+    /// For what a tree leaves when it is cut down.
+    pub stump: Option<Stump>,
 }
 
 impl Thing {
@@ -588,6 +593,7 @@ impl Thing {
             shape: None,
             building: None,
             timber: None,
+            stump: None,
         })
     }
 }

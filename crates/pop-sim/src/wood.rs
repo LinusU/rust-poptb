@@ -15,7 +15,7 @@
 //! tree or pile being told to the searches near it.
 
 use pop_world::wood::{MOST_PLACES, Place, SEARCHES, Search};
-use pop_world::{Quarter, SceneryKind, Slope, Thing, ThingClass, ThingId, World};
+use pop_world::{Quarter, SceneryKind, Slope, Stump, Thing, ThingClass, ThingId, World, WorldPos};
 
 use crate::{build, people, rings, routes};
 
@@ -32,6 +32,10 @@ const A_LOG: i16 = 100;
 const REMEMBERS: u8 = 0x40;
 /// Every so many turns a tree grows.
 const GROWS_EVERY: u8 = 16;
+/// Turns from when a tree is cut down until a new one grows in its
+/// place, the same for all six kinds. (Five eighths of it if the one who
+/// cut it plays for a tribe with a human player; taken to be never.)
+const REGROWS_IN: i32 = 4000;
 
 /// What asking a search for wood can come to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -546,13 +550,13 @@ fn most(world: &World, class: ThingClass) -> i16 {
 }
 
 /// Adds wood to a tree or a pile, or takes some from it. With less than
-/// a log left it is gone. (A tree leaves something behind that a new
-/// one grows from in time; not ported.)
+/// a log left it is gone, and a tree leaves a stump behind.
 pub(crate) fn change(world: &mut World, wood: ThingId, by: i16) {
     let Some(thing) = world.things.get(wood) else {
         return;
     };
-    let most = most(world, thing.class);
+    let (class, at) = (thing.class, thing.pos);
+    let most = most(world, class);
     let Some(timber) = world
         .things
         .get_mut(wood)
@@ -566,7 +570,39 @@ pub(crate) fn change(world: &mut World, wood: ThingId, by: i16) {
         timber.takers = timber.takers.saturating_sub(1);
     }
     if timber.wood < A_LOG {
+        if let ThingClass::Scenery(SceneryKind::Tree(species)) = class {
+            leave_stump(world, species, at);
+        }
         world.things.remove(wood);
+    }
+}
+
+/// Makes the stump of a tree that is cut down, before the tree goes.
+fn leave_stump(world: &mut World, species: u8, at: WorldPos) {
+    let height = world.land.height_at(at);
+    let Some(stump) = world
+        .things
+        .make(ThingClass::Scenery(SceneryKind::Stump), None, at)
+    else {
+        return;
+    };
+    stump.height = height;
+    stump.stump = Some(Stump {
+        tree: species + 1,
+        left: REGROWS_IN,
+    });
+}
+
+/// A stump's turn: it counts down to when a tree grows from it. (The
+/// growing is not ported.)
+pub(crate) fn stump_turn(world: &mut World, id: ThingId) {
+    if let Some(stump) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.stump.as_mut())
+        && stump.left > 0
+    {
+        stump.left -= 1;
     }
 }
 

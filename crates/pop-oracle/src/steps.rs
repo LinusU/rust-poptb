@@ -122,6 +122,7 @@ impl Recorded {
             shape: None,
             building: None,
             timber: None,
+            stump: None,
             person: None,
             motion: Some(Motion {
                 heading: self.u16_at(0x5d) as i32,
