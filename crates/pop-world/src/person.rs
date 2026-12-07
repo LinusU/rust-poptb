@@ -178,8 +178,9 @@ impl Person {
 
     /// Lets the order it has carried out go, and goes on to the next in
     /// its queue, if there is one: the first after it, going round.
-    /// Whether there was. With none, the queue is empty and it is at its
-    /// start.
+    /// Whether there was. With none, the queue is empty, and it stays at
+    /// the place it was at (for the kinds of order ported, none of which
+    /// has flag `0x8000`, `0x4366b0`).
     pub fn next_order(&mut self) -> bool {
         let at = self.at as usize % ORDERS;
         self.orders[at] = None;
@@ -197,10 +198,7 @@ impl Person {
                 self.at = next as u8;
                 true
             }
-            None => {
-                self.at = 0;
-                false
-            }
+            None => false,
         }
     }
 }
