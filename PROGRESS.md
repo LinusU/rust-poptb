@@ -371,11 +371,16 @@ Each step is checked against the oracle.
    * a shape given up by the player (packet `0x11`) or for want of
      workers: its workers stop to look up, and orders about a thing
      that is gone are cancelled at the start of the next turn.
+   * a hut growing: it sends a brave for wood, who fetches it under
+     orders and takes it where a marker of the tribe's wanting says,
+     and at 2400 the hut becomes the next size, to be built, keeping
+     its add-on. A shape's yard is kept free of those at ease.
 
    `build-hut` run on for 2000 turns (`target/oracle/build-hut-long.jsonl`,
    see `scenarios/README.md`) comes out the same in `turns` and `play`
-   up to turn 1944, where the hut asks for wood to grow, but for the
-   hut's smoke, which is not simulated. (Recordings used to stop at
+   to the end, but for the hut's smoke, which is not simulated (`play`
+   loses its way from turn 681, where the first puff is made). Run on for 5000 (`build-hut-grow`), `turns` comes out
+   the same up to turn 4504, where a stump grows into a tree again. (Recordings used to stop at
    turn 1443, where a hint paused the game; the oracle now marks every
    hint shown.)
 
@@ -385,10 +390,8 @@ Each step is checked against the oracle.
 
    Left, in the order to take it (the list with addresses is "What is
    not ported" under "Building" in the doc):
-   1. A hut growing: the hut asks for wood and sends one of those
-      inside for it (`0x4050c0`), and at 2400 becomes the next model.
-   2. A tree cut down to nothing and growing again, wood piles.
-   3. The other buildings. Their numbers are in the tables already
+   1. A tree cut down to nothing and growing again, wood piles.
+   2. The other buildings. Their numbers are in the tables already
       (`BuildingKind::plan`, `Rules::wood_for`); each wants a run of the
       scenario with its model to see what differs (the boat hut stands
       in water, the tower has people on it).

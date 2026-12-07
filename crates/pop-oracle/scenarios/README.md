@@ -19,6 +19,7 @@ cargo run -p pop-oracle -- record --level 84 --turns 420 \
 | `walk-together.jsonl` | 300 | The six braves are selected, one a turn, and sent sixteen cells off; they walk there as a group. |
 | `build-hut.jsonl` | 420 | Everyone is selected and a small hut is placed; the shape appears on turn 74 and the hut stands on turn 409. |
 | `build-hut.jsonl`, long | 2000 | The same run on (`--turns 2000 --out target/oracle/build-hut-long.jsonl`): the hut is finished on turn 560, calls a brave in on turn 649 and makes braves on turns 665 and 1285. The hut asks for wood to grow on turn 1944. |
+| `build-hut.jsonl`, grow | 5000 | The same run on further (`--turns 5000 --out target/oracle/build-hut-grow.jsonl`): the hut sends a brave for wood on turn 1944, who takes its log where it is wanted from turn 2588; the hut grows into a medium hut on turn 4119, and a stump grows into a tree again on turn 4505. |
 | `spawn-blast.jsonl` | 130 | A warrior is made out of nothing, the spells are charged and the shaman casts Blast. |
 | `build-on-tree.jsonl` | 700 | Everyone is selected and a small hut is placed over a tree. The ground is levelled under it, three braves fell it and take the wood to the yard, and the building is begun on turn 408. |
 | `build-refused.jsonl` | 600 | A small hut is laid out by the shore, where not all the land round it is land: it is refused. |

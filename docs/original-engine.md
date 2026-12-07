@@ -561,8 +561,9 @@ of a turn is for the next, and the level's start counts too), each
 person of a tribe brings (`0x41af80`): a brave 15 if busy and 4 if not
 (`MANA_BUSY_BRAVES`, `MANA_IDLE_BRAVES`), a warrior, preacher, spy or
 firewarrior 5 or 4 (`MANA_BUSY_SPECIALS`, `MANA_IDLE_SPECIALS`), the
-shaman 30 (`MANA_F_SHAMEN`). Busy is having an order to carry out
-(`0xa7`), or being inside a building (bit `0x80` of `0x0e`); a preacher who is preaching (in state
+shaman 30 (`MANA_F_SHAMEN`). Busy is carrying out an order (`0xa7`,
+set only as the order is begun, so an order given this turn does not
+count yet), or being inside a building (bit `0x80` of `0x0e`); a preacher who is preaching (in state
 10 or 33 with an order of kind `0x11`, `0x1f` or `0x20`, `0x4df0e0`) is
 idle unless bit `0x40` of `0x76` is set. The sum for the tribe is taken
 at `HUMAN_MANA_ADJUST` (125%) for a human player and
@@ -1431,7 +1432,8 @@ Every turn the count at `0x87` goes up. Then by stage:
   has the same one), stage 1. Otherwise it looks for one: the cells of
   rings 0 to 16 round the resting place, each ring from the cell in
   front of the person, for the first that can be stood about in (not a
-  cell holding scenery, a building or a stone head; all four corners
+  cell holding scenery, a building or a stone head, nor the yard of a
+  shape, flag `0x4000`; all four corners
   near land; its corners no more than 384 apart in height; nobody there
   on order kind 24, and no boat). In it the spots are tried from the
   first: the spot, on the circle for six, must be on land, and those
@@ -2223,8 +2225,8 @@ calls braves in (see above), then grows (`0x4050c0`), then makes braves
 tribe only, not ported).
 
 * Growing: every 16th turn of its age `0xa0` goes up by 8 for each one
-  inside. At 2400 (`0x36` of its row) the hut would be made bigger;
-  that is not ported.
+  inside, and at 2400 (`0x36` of its row) the hut grows; see "A hut
+  growing".
 * Making braves: every 4th turn, if the tribe may grow, `0xa4` goes up
   by twice one more than those inside; if it may not, `0xa4` is set to
   0. When `0xa4` reaches the hut's time it is set to 0 and a brave is
@@ -2568,6 +2570,109 @@ is picked, a small hut is laid out, and on turn 150 it is given up.
 They look up until turn 173 and then go to rest. Every turn comes out
 the same in `turns`, and `play` keeps every thing in its place.
 
+### A hut growing
+
+The small and medium huts grow (`0x4050c0`, from the finished hut's
+turn). Every 16th turn of its age a hut with nobody inside clears bit
+`0x1000` of `0x14` (no wood to be had) and is done. Otherwise `0xa0`
+goes up by 8 for each one inside, to 2400 at most. At 2400, if the wood
+the next size takes (`Rules::wood_for`) is all lying at its yard
+(`0x40b4f0`, which counts the piles in the yard's quarter), it grows.
+Otherwise, every 128th turn of its age, the bit is cleared again, and
+if `0xa0` is three quarters of 2400 or more and wood is still wanted,
+the first brave inside is sent for some: the hut has the search for
+wood at its yard (see "Finding wood") asked as that brave. A search
+that has found nothing but what lies at the yard, or that has no wood
+for it, sets the bit; one that is still measuring its ways waits. Given
+wood, the brave gets three orders in place of what it had: fetch the
+wood about where that wood is (kind 7), go into the hut (kind 8), and
+build the hut (kind 3, which for a finished building only sends it to
+the yard).
+
+**Fetching wood under orders** (kind 7, `0x4340a0`, stage at `0x2d`):
+
+* 0: it sets off for the place; as it is told, and on every even turn
+  of its age, within `0x837` of the place on both axes it goes on to 1.
+* 1: it looks for the nearest tree or wood lying about (`0x4a74e0`): 8
+  rings of cells round the place, each ring from the cell the person
+  faces, the first thing whose scenery row grows or is wood lying. A
+  route there is asked for as though it were going (that is what the
+  finder's draws come from). Finding nothing, the order is done.
+* 2: it sets off for the wood; within `0x70` on an even turn, 3. If the
+  wood is gone in stages 2 or 3, back to 1.
+* 3: it stands, no longer to be found in a group, with a count of 20 at
+  a tree and 3 at a pile; at 0 it takes what it can carry
+  (`0x4a7860`). If an order not cancelled follows in its queue, this
+  one is done. Otherwise, 4.
+* 4: the first time, a marker (type 10, model 18, set up at `0x500a30`,
+  state 17) is made at the order's place and kept at `+4` of the order;
+  it lists where wood is wanted. The marker picks a place (`0x5034e0`,
+  below), which goes into `0x72`, and the person sets off for its yard
+  (`0x4044b0` for a building, `0x4b9fc0` for a shape). Each turn after,
+  on a turn whose age is a multiple of 16 the wood the place still wants
+  is worked out; with none wanted, or the place gone, the marker is told
+  to look again (`0x66` set) and stage 4 starts over. On an even turn
+  within `0x70` of the yard: 5. Nothing picked, the order is done.
+* 5: it lays its wood down as one at ease does (`0x4d58c0`, see "Laying
+  wood down") and is sent to a point `0x200` beyond the yard at the
+  place's angle plus `0x200` (`0x409dd0`). On an even turn within `0x70`
+  of it, the order is done.
+
+When an order is let go (`0x4364d0`) and no one uses it any more, the
+thing at its `+4` is removed: so the marker goes with the order.
+
+The marker's list (`0x5032a0`) is of the shapes of its tribe whose
+building is not begun (`0x92` is 0; the tribe's list at `+0x889`), then
+the tribe's buildings (`+0x885`), each list newest first, within
+`0x2800` of the marker as the crow flies. For each `0x40b4f0` says what
+it takes in all, what it has, what lies at its yard, and how much more
+it wants (never below 0): for a shape its building's wood and the wood
+at `0x96`; for a building under way its kind's wood and none; for a
+finished hut that grows, the next size's wood. One that takes none is
+left out. They are sorted, a bubble sort, by distance times a weight, 3
+for a finished hut that grows and 1 for the rest. Then up to 16 go into
+the list at `0x68`, four bytes each (the thing's slot, the loads wanted
+and the loads sent, as signed bytes): first those still wanting, with
+the loads wanted the wood wanted in hundreds rounded up, none sent; then
+all of them again, none wanted, with what they have and what lies there
+in hundreds rounded up as sent. The count at `0x61` is the number found,
+16 at most, whatever the list holds. On its turn (`0x500f67`) the marker
+makes its list again if `0x66` is set, clearing it, and forgets every
+thing of the list that is gone. Picking (`0x5034e0`) takes the first of
+the count whose sent is below its wanted, else the one sent fewest, and
+counts one more sent.
+
+**Growing** (still `0x4050c0`). The look of the next size is drawn but
+the hut's own kept (`0x40b170`). A building of the next size is made at
+the hut's corner, set up finished (so it gets a hut's head start at
+making braves, `0xa0` 0) and then made to be built, and the search for
+wood at its yard is ended. The hut's add-on (`0x94`) is handed to the
+new building in the set-up's parameters, and cleared on the hut; with no
+add-on, a medium or large hut draws for one as a level's huts do (six in
+sixteen). The hut is then removed (`0x403860`, which removes what stands
+at `0x82`, `0x84`, `0x92` and `0x94`): unless it was crowded, those
+inside come out first, and its cells are freed. The new building's shape
+is made (`0x498140`) with its workers stirred, its yard marked, the cells
+are the building's, and it has a log to begin with. The braves who were
+inside are told to build it. A builder told to build a medium or large
+hut while standing on it (bit 1 at `0x49` of the building's row, `0x35`
+for these) goes to its front rather than its yard, and is no longer
+taken to be among the building's cells.
+
+A shape's yard cell has flag `0x4000` from when the shape is made until
+it is removed (`0x4ba410` clears it). `0x4d55a0`, whether people may be
+sent to a cell, passes over cells with any of `0x4206`, and a follower
+at ease will not take a spot there.
+
+The mana (see "Mana") counts as busy one carrying out an order: the kind
+being carried out (`0xa7`) is set only when the order is begun, so one
+given an order this turn still counts as idle. One whose order is
+cancelled lets it go before it looks for company.
+
+In `build-hut-grow` the hut asks for wood on turn 1944, the brave sent
+takes its log where it is wanted from turn 2588, and the hut grows on
+turn 4119.
+
 ### What is not ported
 
 None of this has been read closely; the addresses are where to start.
@@ -2581,27 +2686,24 @@ None of this has been read closely; the addresses are where to start.
   to stage 2. Of fire: what sinks or goes out sooner off the land, what
   burns and is kept (bit 2 of `0x90`), and the sizes of a fire and its
   mark.
-* Of sending people off (stage 4): flag `0x4000` on the worker's cell
-  (cleared when the shape goes), flags 4 and `0x1000000`, and the orders
+* Of sending people off (stage 4): flags 4 and `0x1000000`, and the orders
   of kinds 11, 24 and 25 and the vehicles that it looks at. The order
   given is kept as a walk, without its flags `0x20`; a person who stops
   to look up turns to the first player, as the player at this machine.
 * A computer player's people going into a building of their own
   accord (`0x43b180`, see "Followers").
 * The building's own turn (`0x403280`) but for a hut calling braves in
-  and making them, and how it is set up (`0x402ec0`). Of a hut: growing
-  bigger at 2400 of `0xa0`, its smoke (`0x40c4e0`), a few checks before
+  and making them, and how it is set up (`0x402ec0`). Of a hut: its smoke (`0x40c4e0`), a few checks before
   it makes a brave (bit 2 of `0x7f`, bit `0x10` of `0x0e`, bit 4 of
   `0x89c668`), and a wild man's soul making him again. Of the shape's turn once there is a building: the
   countdown at `0x94`, the workers fleeing a building in state 4, and
   what is done with fewer workers than the model's fewest (`0x12` of
   its row: one for every building).
 * More wood for a building that is begun: the paths of stage 7 for a
-  shape with a building (`0x438f20`, `0x439030`), wood laid down at the
-  yard on arrival (`0x4d58c0`), and buildings asking for wood in the
-  finder (`0x494490`).
-* On giving a shape up: what removing it does to the cell at its
-  position (`0x4ba410`, `0x42cfc0` when `0x9e` is 10), the bits of the
+  shape with a building (`0x438f20`, `0x439030`), and buildings asking
+  for wood in the finder (`0x494490`). Of the marker's list, the other
+  kinds of building that want wood by a flag of their row.
+* On giving a shape up: `0x42cfc0`, called when `0x9e` is 10, the bits of the
   tribe's record at `0x89db05` that `0x4b9190` clears, and workers with
   flag `0x10` at `0x0e`, which are left alone.
 * Of trees: a new one growing where one was cut down, and a tree's
