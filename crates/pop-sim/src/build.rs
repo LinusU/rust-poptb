@@ -6,12 +6,12 @@
 //! out among them. See "Building" in `docs/original-engine.md`.
 
 use pop_world::{
-    Aim, BuildingKind, MOST_WORKERS, Order, PersonKind, SceneryKind, Shape, State, Thing,
+    Aim, BuildingKind, MOST_WORKERS, Order, PersonKind, Quarter, SceneryKind, Shape, State, Thing,
     ThingClass, ThingId, Tribe, World, WorldPos,
 };
 
 use crate::motion::{bearing, cosine, sine};
-use crate::{effects, groups, people, routes};
+use crate::{effects, groups, people, routes, wood};
 
 /// A step of the places a footprint names, a cell being eight of them.
 const STEP: i32 = 0x40;
@@ -374,6 +374,7 @@ pub(crate) fn work(world: &mut World, thing: &mut Thing, shape: ThingId) -> bool
     let next = match thing.person.map(|person| person.stage) {
         Some(stage::TO_SITE) => to_site(world, thing, &site, facing),
         Some(stage::WAITING) => waiting(world, thing, &site),
+        Some(stage::FETCHING) => fetching(world, thing, &site, at, facing),
         Some(stage::LEVELLING) => levelling(world, thing, &site, at),
         _ => None,
     };
@@ -876,6 +877,315 @@ fn rested(world: &mut World, thing: &mut Thing) -> bool {
     };
     person.countdown -= 1;
     person.countdown == 0
+}
+
+/// What one fetching wood is at.
+mod fetch {
+    /// Bringing the wood to the yard of a building that has been begun.
+    pub const TO_YARD: u8 = 1;
+    /// Starting out.
+    pub const START: u8 = 2;
+    /// Bringing the wood round to the front.
+    pub const TO_FRONT: u8 = 3;
+    /// At the tree, taking wood.
+    pub const TAKING: u8 = 4;
+    /// At the building, handing the wood over.
+    pub const HANDING: u8 = 5;
+    /// Asking where there is wood.
+    pub const ASKING: u8 = 17;
+    /// By the yard, where there may be wood lying.
+    pub const AT_YARD: u8 = 22;
+    /// Going to the wood.
+    pub const TO_WOOD: u8 = 24;
+    /// At a loss: there is no wood to go for.
+    pub const AT_A_LOSS: u8 = 27;
+    /// Going back to the yard with nothing.
+    pub const BACK: u8 = 50;
+}
+
+/// How long one looks for wood that is going to be there, in turns.
+const A_LONG_WALK: i16 = 0x400;
+/// How long a brave takes to get wood off a tree.
+const A_FELLING: i16 = 20;
+/// With wood, one this near the yard goes round to the front.
+const BY_THE_YARD: i32 = 0xf8;
+/// One at a loss further than this from the yard turns to it.
+const FAR_FROM_THE_YARD: u32 = 0x401;
+/// How long one at a loss walks for.
+const AT_A_LOSS_FOR: i16 = 0x10;
+/// One coming back with nothing asks again this near the yard.
+const BACK_AT_THE_YARD: i32 = 0x438;
+
+/// The search for wood that is the shape's yard's, begun if need be.
+fn wood_search(world: &mut World, thing: &Thing, site: &Shape, at: ThingId, angle: i32) {
+    let Some(yard) = yard(world, site) else {
+        return;
+    };
+    let Some(mut cached) = world
+        .things
+        .get(at)
+        .and_then(|site| Some(site.shape?.wood_search))
+    else {
+        return;
+    };
+    wood::search_for(world, &mut cached, Quarter::of(yard), angle, thing);
+    if let Some(shape) = world
+        .things
+        .get_mut(at)
+        .and_then(|site| site.shape.as_mut())
+    {
+        shape.wood_search = cached;
+    }
+}
+
+/// Turns a person some way, as fast as it turns. Its route is given up.
+fn turn_towards(world: &mut World, thing: &mut Thing, angle: i32) {
+    routes::give_up(&mut world.routes, thing);
+    if let Some(motion) = thing.motion.as_mut() {
+        people::face(motion, angle & 0x7ff);
+    }
+}
+
+/// Going to the thing it is after. Newly at that, it sets off for where
+/// the thing is. 2 if the thing is gone, 1 if it has got there, which
+/// it looks at only every other turn.
+fn go_for(world: &mut World, thing: &mut Thing) -> u8 {
+    let target = thing
+        .person
+        .and_then(|person| world.things.get(person.target?))
+        .map(|target| target.pos);
+    if thing.person.is_some_and(|person| person.fresh) {
+        if let Some(person) = thing.person.as_mut() {
+            person.fresh = false;
+        }
+        set_off(world, thing);
+        if let Some(target) = target {
+            people::go_to(world, thing, target);
+            turn_to(thing, target);
+        }
+    }
+    if target.is_none() {
+        return 2;
+    }
+    let there = thing.age & 1 == 0
+        && thing
+            .person
+            .is_some_and(|person| near(person.goal, thing.pos, THERE));
+    there as u8
+}
+
+/// Fetching wood for the shape: asking where there is some, going
+/// there, taking what it can carry, bringing it to the front of the
+/// shape, and handing it over. Then it waits for its next task.
+fn fetching(
+    world: &mut World,
+    thing: &mut Thing,
+    site: &Shape,
+    at: ThingId,
+    angle: i32,
+) -> Option<u8> {
+    let person = thing.person?;
+    if person.entered || person.fresh {
+        wood_search(world, thing, site, at, angle);
+    }
+    if person.entered {
+        let person = thing.person.as_mut()?;
+        person.entered = false;
+        person.activity = fetch::START;
+        person.fresh = true;
+    }
+    let yard = yard(world, site)?;
+    let fresh = thing.person?.fresh;
+    let mut next = None;
+    match thing.person?.activity {
+        fetch::TO_YARD => {
+            if to_yard(world, thing, site, 0x38) {
+                next = Some(fetch::TO_FRONT);
+            }
+        }
+        fetch::START => {
+            if fresh {
+                thing.person.as_mut()?.fresh = false;
+                // Before the building is begun the wood is brought to
+                // the front, and there is no call to go by the yard.
+                if site.building.is_some() {
+                    set_off(world, thing);
+                    people::go_to(world, thing, yard);
+                    turn_to(thing, yard);
+                } else {
+                    next = Some(fetch::ASKING);
+                }
+            }
+            if next.is_none() && thing.age & 1 == 0 && near(thing.person?.goal, thing.pos, THERE) {
+                next = Some(fetch::AT_YARD);
+            }
+        }
+        fetch::TO_FRONT => {
+            if to_front(world, thing, site) {
+                next = Some(fetch::HANDING);
+            }
+        }
+        fetch::TAKING => {
+            let target = thing
+                .person?
+                .target
+                .filter(|&target| world.things.get(target).is_some());
+            match target {
+                None => next = Some(fetch::START),
+                Some(target) => {
+                    if fresh {
+                        let tree = world.things.get(target).is_some_and(|target| {
+                            matches!(target.class, ThingClass::Scenery(SceneryKind::Tree(_)))
+                        });
+                        let person = thing.person.as_mut()?;
+                        person.fresh = false;
+                        person.countdown = if tree { A_FELLING } else { A_BREATH };
+                        stand(thing);
+                    }
+                    if rested(world, thing) {
+                        wood::take(world, thing, target);
+                        // With the building begun the wood goes to the
+                        // yard, unless that is where one is.
+                        next = Some(
+                            if site.building.is_none() || near(yard, thing.pos, BY_THE_YARD) {
+                                fetch::TO_FRONT
+                            } else {
+                                fetch::TO_YARD
+                            },
+                        );
+                    }
+                }
+            }
+        }
+        fetch::HANDING => {
+            if fresh {
+                thing.person.as_mut()?.countdown = A_REST;
+            }
+            if rested(world, thing) {
+                wood::give(world, thing, at);
+                return Some(stage::WAITING);
+            }
+            return None;
+        }
+        fetch::ASKING => {
+            if fresh {
+                let person = thing.person.as_mut()?;
+                person.fresh = false;
+                person.countdown = A_REST;
+                stand(thing);
+            }
+            if thing.person?.wood != 0 {
+                next = Some(fetch::HANDING);
+            } else if thing.age & 7 == 0 {
+                wood_search(world, thing, site, at, angle);
+                let search = world.things.get(at)?.shape?.wood_search as usize;
+                let found = wood::ask(world, search, thing.id);
+                if let wood::Found::Wood(tree) = found {
+                    thing.person.as_mut()?.target = Some(tree);
+                    next = Some(fetch::TO_WOOD);
+                } else {
+                    // It looks about, and after a while walks off a
+                    // little way.
+                    let angle = world.random.next() as i32;
+                    turn_towards(world, thing, angle);
+                    if rested(world, thing) {
+                        next = Some(fetch::AT_A_LOSS);
+                    }
+                }
+                if let Some(shape) = world
+                    .things
+                    .get_mut(at)
+                    .and_then(|site| site.shape.as_mut())
+                {
+                    shape.no_wood = !matches!(found, wood::Found::Wood(_));
+                }
+            }
+        }
+        fetch::AT_YARD => {
+            if fresh && let Some(lying) = wood::wood_in(world, Quarter::of(yard)) {
+                thing.person.as_mut()?.target = Some(lying);
+                turn_to_part(thing, fetch::TO_WOOD);
+                return None;
+            }
+            if fresh {
+                // It steps off the yard, some way more or less ahead.
+                thing.person.as_mut()?.fresh = false;
+                let swing = (world.random.next() & 0x1ff) as i32;
+                let heading = thing.motion?.heading;
+                turn_towards(world, thing, heading + swing - 0x100);
+                set_off(world, thing);
+                thing.person.as_mut()?.countdown = A_BREATH;
+            }
+            let (cx, cz) = thing.pos.cell();
+            if world.land.taken_by(cx as i32, cz as i32).is_some() {
+                thing.person.as_mut()?.countdown = A_BREATH;
+            } else {
+                let person = thing.person.as_mut()?;
+                person.countdown -= 1;
+                if person.countdown == 0 {
+                    next = Some(fetch::ASKING);
+                }
+            }
+        }
+        fetch::TO_WOOD => {
+            if fresh {
+                thing.person.as_mut()?.countdown = A_LONG_WALK;
+                go_for(world, thing);
+                if thing.motion?.no_way {
+                    thing.motion.as_mut()?.no_way = false;
+                    turn_to_part(thing, fetch::AT_A_LOSS);
+                } else if let Some(target) = thing.person?.target {
+                    wood::speak_for(world, target);
+                }
+            }
+            let person = thing.person.as_mut()?;
+            person.countdown -= 1;
+            if person.countdown == 0 {
+                next = Some(fetch::BACK);
+            } else {
+                match go_for(world, thing) {
+                    1 => next = Some(fetch::TAKING),
+                    2 => next = Some(fetch::BACK),
+                    _ => {}
+                }
+            }
+        }
+        fetch::AT_A_LOSS => {
+            if fresh {
+                thing.person.as_mut()?.countdown = AT_A_LOSS_FOR;
+                let (dx, dz) = thing.pos.delta_to(yard);
+                let apart = ((dx * dx + dz * dz) as u32).isqrt();
+                let angle = if apart >= FAR_FROM_THE_YARD {
+                    bearing(dx, dz)
+                } else {
+                    world.random.next() as i32
+                };
+                turn_towards(world, thing, angle);
+            }
+            let there = arrived(world, thing);
+            let person = thing.person.as_mut()?;
+            person.countdown -= 1;
+            if there || person.countdown == 0 {
+                next = Some(fetch::ASKING);
+            }
+        }
+        fetch::BACK => {
+            if fresh {
+                thing.person.as_mut()?.fresh = false;
+                set_off(world, thing);
+                people::go_to(world, thing, yard);
+                turn_to(thing, yard);
+            }
+            if thing.age & 3 == 0 && near(thing.person?.goal, thing.pos, BACK_AT_THE_YARD) {
+                next = Some(fetch::ASKING);
+            }
+        }
+        _ => {}
+    }
+    if let Some(next) = next {
+        turn_to_part(thing, next);
+    }
+    None
 }
 
 /// Where a leveller stands to dig at a corner of the ground: a little
