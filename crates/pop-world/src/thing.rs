@@ -5,7 +5,7 @@ use pop_assets::level::Thing as RawThing;
 use crate::WorldPos;
 use crate::land::Entering;
 use crate::person::Person;
-use crate::wood::{Flame, Stump, Timber};
+use crate::wood::{Flame, Stump, Timber, WoodWanted};
 
 /// Stable handle to a thing for the lifetime of a game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -480,6 +480,8 @@ pub mod unseen {
     pub const GROUP: u8 = 1;
     /// What rises from one who has died.
     pub const SOUL: u8 = 12;
+    /// Where wood fetched from about a place is wanted.
+    pub const WOOD_WANTED: u8 = 18;
 }
 
 /// What rises from a person who has died (type 10, model 12, state 12):
@@ -669,6 +671,8 @@ pub struct Thing {
     pub soul: Option<Soul>,
     /// For a fire.
     pub flame: Option<Flame>,
+    /// For what knows where wood fetched from about it is wanted.
+    pub wants: Option<WoodWanted>,
 }
 
 impl Thing {
@@ -704,6 +708,7 @@ impl Thing {
             stump: None,
             soul: None,
             flame: None,
+            wants: None,
         })
     }
 }

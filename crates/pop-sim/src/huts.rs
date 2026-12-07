@@ -218,7 +218,7 @@ fn send(world: &mut World, brave: ThingId, hut: ThingId, at: WorldPos) {
     else {
         return;
     };
-    person.give(Order::Fetch(at));
+    person.give(Order::Fetch(at, None));
     person.queue(1, Order::Enter(hut));
     person.queue(2, Order::Build(hut));
     person.new_order = true;

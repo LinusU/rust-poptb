@@ -186,3 +186,32 @@ pub struct Stump {
     /// Turns until a tree grows from it.
     pub left: i32,
 }
+
+/// How many places a [`WoodWanted`] keeps.
+pub const WANTS: usize = 16;
+
+/// What one fetching wood from about a place, with no order after to
+/// bring it in itself, asks where to take it (type 10, model 18, state
+/// 17): the buildings and shapes of its tribe near that place that want
+/// wood, nearest first, and how many loads each has been sent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct WoodWanted {
+    /// It is to look again on its next turn (`0x66`).
+    pub look_again: bool,
+    /// How many of the places it goes through (`0x61`). As in the
+    /// original, it counts every one found, up to [`WANTS`], even those
+    /// left out of the list.
+    pub count: i16,
+    /// The places, four bytes each from `0x68`.
+    pub wants: [Want; WANTS],
+}
+
+/// A building or shape wanting wood, as a [`WoodWanted`] keeps it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Want {
+    pub thing: Option<ThingId>,
+    /// Loads of wood it wants (a load is 100, rounded up).
+    pub loads: i8,
+    /// Loads sent to it, counting from what it had.
+    pub sent: i8,
+}

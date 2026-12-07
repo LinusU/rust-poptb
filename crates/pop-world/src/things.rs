@@ -203,6 +203,7 @@ impl Things {
             stump: None,
             soul: None,
             flame: None,
+            wants: None,
         });
         self.slots[slot as usize].as_mut()
     }

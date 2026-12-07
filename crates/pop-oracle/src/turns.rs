@@ -27,7 +27,7 @@ use pop_world::{
     Aim, Brings, Building, BuildingKind, BuildingShapes, Burning, DeadEnd, Effect, Entering, Flame,
     GROUP_SIZE, Group, MOST_WORKERS, Motion, Order, Person, Pools, Quarter, Route, Routes, Rules,
     SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass, ThingId, Things,
-    Timber, Tribe, TribeState, WoodFinder, World, WorldPos,
+    Timber, Tribe, TribeState, Want, WoodFinder, WoodWanted, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -117,7 +117,11 @@ impl Raw<'_> {
                 18 => Some(Order::MakeSite(place)),
                 6 => Some(Order::Build(thing)),
                 8 => Some(Order::Enter(thing)),
-                7 => Some(Order::Fetch(place)),
+                7 => Some(Order::Fetch(
+                    place,
+                    Some(ThingId(u16::from_le_bytes([record[4], record[5]]) as u32))
+                        .filter(|marker| marker.0 != 0),
+                )),
                 _ => None,
             }
         };
@@ -377,6 +381,22 @@ impl Raw<'_> {
                 _ => pop_world::PersonKind::Wild,
             },
         });
+        let wants = (class == ThingClass::Marker(10, unseen::WOOD_WANTED)).then(|| {
+            let mut wanted = WoodWanted {
+                look_again: self.0[0x66] != 0,
+                count: self.i16_at(0x61),
+                ..WoodWanted::default()
+            };
+            for (index, want) in wanted.wants.iter_mut().enumerate() {
+                let at = 0x68 + 4 * index;
+                *want = Want {
+                    thing: self.id_at(at),
+                    loads: self.0[at + 2] as i8,
+                    sent: self.0[at + 3] as i8,
+                };
+            }
+            wanted
+        });
         Some(but_for_show(Thing {
             id: ThingId(slot),
             class,
@@ -407,6 +427,7 @@ impl Raw<'_> {
             stump,
             soul,
             flame,
+            wants,
         }))
     }
 }
@@ -945,7 +966,8 @@ pub fn turns(
                 || thing.timber.is_some()
                 || thing.stump.is_some()
                 || thing.soul.is_some()
-                || thing.flame.is_some();
+                || thing.flame.is_some()
+                || thing.wants.is_some();
             all_ported &= ported;
             if !ported {
                 continue;

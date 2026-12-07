@@ -403,7 +403,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             // Under orders it finds its way.
             thing.motion.as_mut()?.finds_way = true;
             match order {
-                Order::Walk(to) | Order::Fetch(to) => go_to(world, thing, to),
+                Order::Walk(to) | Order::Fetch(to, _) => go_to(world, thing, to),
                 Order::Build(shape) | Order::Enter(shape) => {
                     thing.person.as_mut()?.target = Some(shape)
                 }
@@ -541,7 +541,7 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         Order::Build(shape) => (None, build::work(world, thing, shape)),
         // Done, it rests where it stands, or by the building it stands
         // in.
-        Order::Fetch(at) => {
+        Order::Fetch(at, _) => {
             let done = fetch::turn(world, thing, at);
             (done.then(|| huts::rest_after(world, thing)), done)
         }
@@ -561,6 +561,10 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
     // With the order done it is in no group any more, and it rests in
     // the cell it was sent to (`0x432590`, `0x4366b0`).
     groups::leave(thing, &world.rules, &mut world.random);
+    // An order let go takes with it what it came to know of (`0x4364d0`).
+    if let Some(Order::Fetch(_, Some(marker))) = thing.person?.order() {
+        world.things.remove(marker);
+    }
     let person = thing.person.as_mut()?;
     let more = person.next_order();
     if let Some(rest) = place {

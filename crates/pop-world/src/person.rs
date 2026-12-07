@@ -225,8 +225,10 @@ pub enum Order {
     /// them in.
     Enter(ThingId),
     /// Fetch wood from near a place. A hut that is to grow gives one of
-    /// those inside it this order, before going back in.
-    Fetch(WorldPos),
+    /// those inside it this order, before going back in. With nobody to
+    /// take the wood in after, the order comes to know what asks where
+    /// it is wanted (the thing at `0x04` of the order's record).
+    Fetch(WorldPos, Option<ThingId>),
 }
 
 impl Order {
@@ -235,14 +237,14 @@ impl Order {
     pub fn about(self) -> Option<ThingId> {
         match self {
             Self::Build(thing) | Self::Enter(thing) => Some(thing),
-            Self::Walk(_) | Self::MakeSite(_) | Self::Fetch(_) => None,
+            Self::Walk(_) | Self::MakeSite(_) | Self::Fetch(..) => None,
         }
     }
 
     /// Whether those told to do it walk there in groups (flag `0x10` of
     /// the kind's row).
     pub fn walks_in_groups(self) -> bool {
-        matches!(self, Self::Walk(_) | Self::Fetch(_))
+        matches!(self, Self::Walk(_) | Self::Fetch(..))
     }
 }
 
