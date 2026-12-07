@@ -139,6 +139,50 @@ pub fn in_the_way(kind: PersonKind, land: &Land, at: WorldPos, pass: Pass) -> bo
     shy_of_shore || land.is_too_steep(at, pass) || !land.is_ground(at)
 }
 
+/// The way out of a building for one who is among its cells and may not
+/// be: its front and its yard.
+#[derive(Debug, Clone, Copy)]
+pub struct WayOut {
+    pub front: WorldPos,
+    pub yard: WorldPos,
+}
+
+impl WayOut {
+    /// Where to get out at (`0x40a460`): the point of the line from the
+    /// front to the yard, or the other way, that is nearest, in steps of
+    /// 64 from whichever end is nearer, moved 32 on towards the yard.
+    fn nearest(&self, to: WorldPos) -> WorldPos {
+        let apart = |place: WorldPos| {
+            let (dx, dz) = to.delta_to(place);
+            dx * dx + dz * dz
+        };
+        let along = |from: WorldPos, angle: i32, far: i32| {
+            from.offset((sine(angle) * far) >> 16, (cosine(angle) * far) >> 16)
+        };
+        let (from_yard, from_front) = (apart(self.yard), apart(self.front));
+        let (near, far, mut best) = if from_front <= from_yard {
+            (self.front, self.yard, from_front)
+        } else {
+            (self.yard, self.front, from_yard)
+        };
+        let (dx, dz) = near.delta_to(far);
+        let angle = bearing(dx, dz) & (FULL_TURN - 1);
+        let mut at = near;
+        let mut last;
+        loop {
+            last = at;
+            at = along(at, angle, 0x40);
+            let now = apart(at);
+            if now >= best {
+                break;
+            }
+            best = now;
+        }
+        let (dx, dz) = self.front.delta_to(self.yard);
+        along(last, bearing(dx, dz) & (FULL_TURN - 1), 0x20)
+    }
+}
+
 /// Looks for a way round what is in the way: a step at the same speed to
 /// one side or the other of the heading, ever wider, then the same at twice
 /// the speed. The first that can be taken is, and the heading it has is
@@ -156,6 +200,14 @@ fn step_aside(
         motion.asks_again = true;
     } else if motion.blocked < MOST_BLOCKED {
         motion.blocked += 1;
+    }
+    // One who stands among a building's cells stays where it is, and
+    // will make its way out of them.
+    let (cx, cz) = from.cell();
+    if land.built(cx as i32, cz as i32).is_some() {
+        motion.among = true;
+        motion.detour = 0;
+        return Some(from);
     }
     for pace in 1..=2 {
         let mut side = if motion.blocked & 1 == 0 { -1 } else { 1 };
@@ -209,7 +261,7 @@ fn fall(thing: &mut Thing, motion: &mut Motion, gait: Gait, land: &Land) {
 /// Moves a person through one turn: turns it towards its aim and steps it
 /// forward over the land. [`Thing::age`] is to have been counted up for
 /// the turn already.
-pub fn advance(thing: &mut Thing, land: &Land, pass: Pass) {
+pub fn advance(thing: &mut Thing, land: &Land, pass: Pass, way_out: Option<WayOut>) {
     let ThingClass::Person(kind) = thing.class else {
         return;
     };
@@ -271,11 +323,38 @@ pub fn advance(thing: &mut Thing, land: &Land, pass: Pass) {
         if !motion.going_round {
             motion.walked = (motion.walked + 1).min(MOST_WALKED);
         } else {
-            motion.detour -= 1;
-            if motion.detour < 1 {
+            // Getting out from among a building's cells, it heads for
+            // the line between the front and the yard, and once there,
+            // for the yard. It is out when its cell is not the building's
+            // or is one it may be in.
+            let still_round = match (motion.among, way_out) {
+                (true, Some(out)) => {
+                    if motion.detour <= 1 {
+                        let mut to = out.yard;
+                        if motion.detour == 0 {
+                            to = out.nearest(thing.pos);
+                            let (dx, dz) = thing.pos.delta_to(to);
+                            if dx.abs() < 0x70 && dz.abs() < 0x70 {
+                                motion.detour += 1;
+                                to = out.yard;
+                            }
+                        }
+                        let (dx, dz) = thing.pos.delta_to(to);
+                        motion.heading = bearing(dx, dz) & (FULL_TURN - 1);
+                    }
+                    true
+                }
+                (true, None) => false,
+                (false, _) => {
+                    motion.detour -= 1;
+                    motion.detour >= 1
+                }
+            };
+            if !still_round {
                 motion.detour = 0;
                 motion.walked = 0;
                 motion.going_round = false;
+                motion.among = false;
                 motion.re_aim = true;
             } else if thing.age & 0x1f == 0 && matches!(motion.aim, Aim::Point(_)) {
                 // Every so often on its way round it asks the way anew.

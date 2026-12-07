@@ -10,7 +10,7 @@ use pop_world::{
     Aim, Motion, Order, Pass, PersonKind, State, Thing, ThingClass, ThingId, World, WorldPos,
 };
 
-use crate::{followers, groups, motion, routes, wild, wood};
+use crate::{build, followers, groups, motion, routes, wild, wood};
 
 /// The middle of the cell a place is in.
 pub(crate) fn cell_middle(of: WorldPos) -> WorldPos {
@@ -63,7 +63,9 @@ pub fn update(world: &mut World, id: ThingId) {
     }
     if !thing.motion.is_some_and(|motion| motion.held) {
         let pass = pass(world, &thing);
-        motion::advance(&mut thing, &world.land, pass);
+        let way_out = build::way_out(world, &thing, pass);
+        let among = thing.motion.is_some_and(|motion| motion.among);
+        motion::advance(&mut thing, &world.land, Pass { among, ..pass }, way_out);
         routes::follow(world, &mut thing);
     }
     // Whoever looks through the cells this turn finds it where it is.
@@ -279,5 +281,6 @@ pub(crate) fn pass(world: &World, thing: &Thing) -> Pass {
         work_building: work
             .and_then(|work| world.things.get(work))
             .and_then(|work| work.shape?.building),
+        among: false,
     }
 }

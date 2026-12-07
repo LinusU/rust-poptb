@@ -46,6 +46,7 @@ mod flag {
     pub const AIM_IS_FACING: u32 = 0x80;
     pub const SLOWS_TO_STOP: u32 = 0x200;
     pub const GOING_ROUND: u32 = 0x800;
+    pub const AMONG_BUILDING: u32 = 0x2000_0000;
     pub const RE_AIM: u32 = 0x1000;
     pub const FACES_BACKWARDS: u32 = 0x8000;
     pub const TURNS_AT_ONCE: u32 = 0x20_0000;
@@ -150,6 +151,7 @@ impl Raw<'_> {
             asks_again: has(flag::ASKS_AGAIN),
             no_way: self.u32_at(0x10) & 0x1000_0000 != 0,
             goal_moved: self.u32_at(0x10) & 0x400_0000 != 0,
+            among: has(flag::AMONG_BUILDING),
             entering: match self.u32_at(0x10) & 7 {
                 0 => Entering::No,
                 1 => Entering::Building,

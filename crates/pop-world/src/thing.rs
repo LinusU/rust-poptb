@@ -278,6 +278,10 @@ pub struct Motion {
     pub held: bool,
     /// Which buildings it may walk into.
     pub entering: Entering,
+    /// It was found in a building's cells when something was in its way,
+    /// and is getting out from among them. Meanwhile no building stops
+    /// its steps.
+    pub among: bool,
 }
 
 impl Motion {
@@ -316,6 +320,7 @@ impl Motion {
             thrown: false,
             held: false,
             entering: Entering::No,
+            among: false,
         }
     }
 }

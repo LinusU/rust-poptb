@@ -102,6 +102,9 @@ pub struct Pass {
     pub work: Option<ThingId>,
     /// The building that the shape it works on has begun, if any.
     pub work_building: Option<ThingId>,
+    /// It is getting out from among a building's cells, and no building
+    /// stops it.
+    pub among: bool,
 }
 
 impl Pass {
@@ -111,9 +114,13 @@ impl Pass {
         tribe: None,
         work: None,
         work_building: None,
+        among: false,
     };
 
     pub fn lets_in(&self, built: Built) -> bool {
+        if self.among {
+            return true;
+        }
         match self.entering {
             Entering::No => false,
             Entering::Building if built.under_way => {

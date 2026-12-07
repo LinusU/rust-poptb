@@ -6,11 +6,11 @@
 //! out among them. See "Building" in `docs/original-engine.md`.
 
 use pop_world::{
-    Aim, Building, Built, BuildingKind, Entering, MOST_WORKERS, Order, PersonKind, Quarter, SceneryKind, Shape, State, Thing,
+    Aim, Building, Built, BuildingKind, Entering, MOST_WORKERS, Pass, Order, PersonKind, Quarter, SceneryKind, Shape, State, Thing,
     ThingClass, ThingId, Tribe, World, WorldPos,
 };
 
-use crate::motion::{bearing, cosine, sine};
+use crate::motion::{WayOut, bearing, cosine, sine};
 use crate::{effects, groups, people, routes, wood};
 
 /// A step of the places a footprint names, a cell being eight of them.
@@ -137,6 +137,18 @@ fn building_front_and_yard(world: &World, id: ThingId) -> Option<(WorldPos, Worl
 /// Where the wood for a building is laid down.
 pub(crate) fn building_yard(world: &World, id: ThingId) -> Option<WorldPos> {
     building_front_and_yard(world, id).map(|(_, yard)| yard)
+}
+
+/// The way out for someone who stands in a building's cell and may not
+/// be there: the building's front and yard.
+pub(crate) fn way_out(world: &World, thing: &Thing, pass: Pass) -> Option<WayOut> {
+    let (cx, cz) = thing.pos.cell();
+    let built = world.land.built(cx as i32, cz as i32)?;
+    if pass.lets_in(built) {
+        return None;
+    }
+    let (front, yard) = building_front_and_yard(world, built.building)?;
+    Some(WayOut { front, yard })
 }
 
 /// The cells of a shape's footprint that say a thing, each with all that

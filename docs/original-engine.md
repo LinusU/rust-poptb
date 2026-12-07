@@ -681,6 +681,17 @@ on a cell that is taken, and going to the front (`0x438db0`, in stages
 2, 7 and 9) set flag 1. So builders walk over the hut they are building
 to get round it, and others go round.
 
+One who finds itself in a cell of a building it may not be in, when
+something is in its way (`0x4e9720`), stays where it is that turn,
+counts as going round with a detour of 0, and gets flag `0x20000000`.
+Going round with that flag (`0x4e9950`) means getting out: at detour 0
+it heads for the point of the line between the building's front and
+yard nearest to it (`0x40a460`: from whichever end is nearer, in steps
+of 64 along the line while that comes nearer, then 32 on towards the
+yard), and within `0x70` of it on both axes the detour becomes 1 and it
+heads for the yard. Once its cell is not one of a building it may not
+be in, it has stopped going round and the flag is cleared.
+
 **In the air.** Before any of that, after the turning, the mover looks
 whether the person is above the ground where it stands. If so it does
 not walk. Its velocity along x and z, whatever was last written there,
