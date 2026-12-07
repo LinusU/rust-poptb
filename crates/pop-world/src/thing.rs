@@ -4,6 +4,7 @@ use pop_assets::level::Thing as RawThing;
 
 use crate::WorldPos;
 use crate::person::Person;
+use crate::wood::Timber;
 
 /// Stable handle to a thing for the lifetime of a game.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -488,6 +489,10 @@ pub struct Shape {
     pub building: Option<ThingId>,
     /// How many times it has been found with nobody working on it.
     pub deserted: u8,
+    /// Which search for wood is its yard's; see [`crate::WoodFinder`].
+    pub wood_search: u8,
+    /// One sent for wood found none to go for.
+    pub no_wood: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -524,6 +529,8 @@ pub struct Thing {
     pub group: Option<Group>,
     /// What is being built, for shapes.
     pub shape: Option<Shape>,
+    /// For a tree or a pile of wood: the wood in it.
+    pub timber: Option<Timber>,
 }
 
 impl Thing {
@@ -554,6 +561,7 @@ impl Thing {
             stone: None,
             group: None,
             shape: None,
+            timber: None,
         })
     }
 }

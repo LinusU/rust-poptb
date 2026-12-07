@@ -25,7 +25,8 @@ use pop_world::thing::{effect, unseen};
 use pop_world::{
     Aim, Brings, BuildingKind, BuildingShapes, DeadEnd, Effect, GROUP_SIZE, Group, MOST_WORKERS,
     Motion, Order, Person, Pools, Quarter, Route, Routes, Rules, SceneryKind, Shape, Shot, State,
-    Stone, Thing, ThingClass, ThingId, Things, Tribe, TribeState, World, WorldPos,
+    Stone, Thing, ThingClass, ThingId, Things, Timber, Tribe, TribeState, WoodFinder, World,
+    WorldPos,
 };
 use serde_json::Value;
 
@@ -284,10 +285,22 @@ impl Raw<'_> {
                     wood: self.i16_at(0x96),
                     building: self.id_at(0x92),
                     deserted: self.0[0x9d],
+                    wood_search: self.0[0x66],
+                    no_wood: self.u32_at(0x14) & 0x1000 != 0,
                 }
             }),
             _ => None,
         };
+        let timber = matches!(
+            class,
+            ThingClass::Scenery(SceneryKind::Tree(_) | SceneryKind::WoodPile)
+        )
+        .then(|| Timber {
+            wood: self.i16_at(0x84),
+            takers: self.0[0x31],
+            cooling: self.0[0x32],
+            spoken_for: self.u32_at(0x10) & 0x10_0000 != 0,
+        });
         Some(but_for_show(Thing {
             id: ThingId(slot),
             class,
@@ -307,6 +320,7 @@ impl Raw<'_> {
             stone,
             group,
             shape,
+            timber,
         }))
     }
 }

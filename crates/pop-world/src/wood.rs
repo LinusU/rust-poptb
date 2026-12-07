@@ -1,0 +1,150 @@
+//! Where the wood is, for those who fetch it.
+//!
+//! The original does not have a builder look about for a tree. For the
+//! yard of every building that wood is being fetched to it keeps a
+//! search: a list of the places with wood near the yard, the nearest
+//! first, found a ring of cells at a time over several turns, and then
+//! checked one by one for a way there. What a builder is sent to is the
+//! first on the list. `docs/original-engine.md` has the details under
+//! "Finding wood"; the doing of it is in `pop-sim`.
+
+use crate::{Quarter, ThingId, Tribe};
+
+/// How many searches there can be.
+pub const SEARCHES: usize = 120;
+/// How many places with wood all the searches can list between them.
+pub const MOST_PLACES: usize = 0x1e00;
+
+/// A place with wood on a search's list: a block of two cells by two.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Place {
+    /// The block's first cell.
+    pub block: Quarter,
+    /// How far it is from the yard: at first as the crow flies, then,
+    /// once a way has been looked for, along that.
+    pub distance: i16,
+    /// A way there has been looked for.
+    pub checked: bool,
+    /// And none was found, or none that is safe.
+    pub unreachable: bool,
+}
+
+/// The search for wood near one yard.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Search {
+    pub used: bool,
+    /// It is still going through the rings of cells round the yard.
+    pub searching: bool,
+    /// How many goes at the rings it has had, and how many it gets.
+    pub step: u8,
+    pub steps: u8,
+    /// Whose it is: the tribe of whoever asked last.
+    pub tribe: Option<Tribe>,
+    /// The yard's cell.
+    pub cell: Quarter,
+    /// Which way the building faces: each ring is begun from there.
+    pub angle: i32,
+    /// How many of its places no way has been looked for to yet.
+    pub unchecked: i16,
+    /// Turns since a place was last asked for, which nothing reads.
+    pub age: i16,
+    /// The same, and with nobody asking for long enough it is dropped.
+    pub idle: i16,
+    /// Who asked last. The ways to the places are looked for as for it.
+    pub asker: Option<ThingId>,
+    /// Some place on the list can be got to.
+    pub reachable: bool,
+    /// And there is one that is not the yard's own cell.
+    pub elsewhere: bool,
+    /// The places, the nearest first.
+    pub places: Vec<Place>,
+}
+
+/// All the searches for wood, and how the work on them is spread over
+/// the turns.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WoodFinder {
+    pub searches: Vec<Search>,
+    /// How many searches are in use, and how many of them are still
+    /// going through their rings.
+    pub live: i32,
+    pub searching: i32,
+    /// How many places, over all the searches, no way has been looked
+    /// for to yet.
+    pub unchecked: i32,
+    /// Every so many turns the searches get some goes at their rings
+    /// between them, and so many places are checked.
+    pub search_every: i32,
+    pub check_every: i32,
+    pub goes: i32,
+    pub checks: i32,
+    /// Turns until the next of each.
+    pub until_search: i32,
+    pub until_check: i32,
+    /// The search whose go it is next, and the one to be checked next.
+    pub next_search: i32,
+    pub next_check: i32,
+}
+
+impl Default for WoodFinder {
+    fn default() -> Self {
+        Self {
+            searches: vec![Search::default(); SEARCHES],
+            live: 0,
+            searching: 0,
+            unchecked: 0,
+            search_every: 0,
+            check_every: 0,
+            goes: 0,
+            checks: 0,
+            until_search: 0,
+            until_check: 0,
+            next_search: 0,
+            next_check: 0,
+        }
+    }
+}
+
+impl WoodFinder {
+    /// How many places are on the lists of all the searches.
+    pub fn places(&self) -> usize {
+        self.searches.iter().map(|search| search.places.len()).sum()
+    }
+
+    /// Sets how the work is spread over the turns: the more places are
+    /// waiting to be checked, the more of the turns' time goes to that.
+    pub fn pace(&mut self) {
+        self.search_every = 1;
+        self.goes = 2;
+        (self.check_every, self.checks) = match self.unchecked {
+            1000.. => (1, 3),
+            500.. => (1, 2),
+            300.. => (1, 1),
+            _ => (3, 1),
+        };
+    }
+}
+
+/// The wood in a tree or in a pile of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Timber {
+    /// A hundred to the log.
+    pub wood: i16,
+    /// How many are on their way to take some.
+    pub takers: u8,
+    /// Counts down from when one last set out for it. When it is used
+    /// up, those who never came are forgotten, one a turn.
+    pub cooling: u8,
+    /// There is one on the way for every log of it, and nobody else is
+    /// sent.
+    pub spoken_for: bool,
+}
+
+impl Timber {
+    pub fn new(wood: i16) -> Self {
+        Self {
+            wood,
+            ..Self::default()
+        }
+    }
+}

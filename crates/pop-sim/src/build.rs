@@ -203,6 +203,8 @@ pub fn lay_out(world: &mut World, tribe: Tribe, kind: BuildingKind, facing: u8, 
         wood: 0,
         building: None,
         deserted: 0,
+        wood_search: 0,
+        no_wood: false,
     });
     let shape = thing.id;
     if let Some(site) = thing.shape {

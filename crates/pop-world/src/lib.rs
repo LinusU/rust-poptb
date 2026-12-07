@@ -16,6 +16,7 @@ pub mod route;
 pub mod rules;
 pub mod thing;
 pub mod things;
+pub mod wood;
 
 use pop_assets::level::{Level, ThingKind};
 
@@ -30,6 +31,7 @@ pub use thing::{
     SceneryKind, Shape, Shot, Stone, Thing, ThingClass, ThingId, Tribe, VehicleKind,
 };
 pub use things::{Pools, Things};
+pub use wood::{Timber, WoodFinder};
 
 /// Cells along one side of the world.
 pub const MAP_SIZE: usize = 128;
@@ -156,6 +158,8 @@ pub struct World {
     pub groups: [Vec<ThingId>; 4],
     /// The ways across the land that walkers have found.
     pub routes: Routes,
+    /// Where the wood is, for those who fetch it.
+    pub wood: WoodFinder,
     /// Simulation ticks elapsed.
     pub tick: u64,
     /// The simulation's random numbers.
@@ -397,6 +401,7 @@ impl World {
             tribes,
             groups: Default::default(),
             routes,
+            wood: WoodFinder::default(),
             tick: 0,
             random,
         }
