@@ -341,6 +341,12 @@ when the ring has been gone round, in every ring but the last asked for
 thing that fits is taken that changes nothing, but where things are
 counted, those in such a cell are counted twice.
 
+Started in mode 2 with a direction (`0x49a2f0(2, angle, first, last)`),
+each ring is begun at its cell number `count × angle >> 11` and gone
+round from there, wrapping to its first; the extra cell at a ring's end
+is then the one it began at. That is "ahead of" someone: what lies in
+the direction it faces comes first (`rings::cells_from`).
+
 ## Effects
 
 Effects are things of type 7 whose model says what they do. The code for
@@ -1887,6 +1893,60 @@ fell it and take the wood to the yard, and the building is begun on the
 same turn as in the original. Every thing, the land, the routes and the
 searches for wood come out the same on all 700 turns.
 
+### Sending people off
+
+Stage 4 (`0x496220`) gets the tribe's own people off the ground. A
+person *stands in the way* if it is of the shape's tribe and is not in
+state 10, or is in state 10 but is a preacher standing still (speed 0)
+or carries out an order of kind 11 or 25 (`0x4df1c0`, also for state
+33). The workers themselves, in state 10 with order 6, do not. Set up:
+activity 4. Wherever an activity names another to go on to, that one
+is new.
+
+* 4, standing: new, a count of 12; it rests as a leveller does
+  (`0x4391a0`), and then goes on to 14.
+* 14, looking: on every 8th turn of its age it goes through the cells
+  the building covers, in order, and the things in each, for the first
+  that stands in the way. With none, it goes back to stage 2. Else it
+  is sent by route (`0x4e9d80`) to the middle of that one's cell
+  (position masked with `0xfe00`, plus `0x100`), and on to 15.
+* 15: there (within `0x70`, every other turn, the speed drawn on the
+  first, `0x439480`): 5.
+* 5, looking about: new, a count of 16. On every 8th turn of its age it
+  turns to a drawn direction, giving up its route, as a leveller's rest
+  does on every 32nd; then it rests as a leveller does (so on every
+  32nd turn there are two draws). Then 16.
+* 16, sending: not within `0x238` of where it was sent, on either axis,
+  14. Else it goes through the cells of rings 0 to 16 ahead of it
+  (`0x49a2f0` in its mode 2: each ring begun at the cell in the
+  direction of its heading, `0x5d`; see "Rings of cells") for the first
+  cell that is not taken by a shape (flag `0x400`) and that people may
+  be sent to (`0x4d55a0`): flags 2, 4, `0x200` and `0x4000` clear, land
+  all over (the cell's kind is land, bit 1 of its row at `0x5aa328`),
+  and nobody there in state 10 or 33 under an order of kind 24, nor a
+  vehicle of some models. With none, or no free order (`0x436c20`),
+  activity 4. Else its own cell gets flag `0x4000`, and everyone in it
+  that stands in the way (and lacks flag `0x1000000`) is given a new
+  order of kind 3, flags `0x20`, to walk to the middle of that cell
+  (`0x438730`): its orders are taken away (`0x436ca0`), the new one put
+  first in its queue (`0x436d00`), it forgets what it knew of going
+  round things (`0x4e9b40`) and, unless it is dying, it is put in its
+  default state, with the state it was in kept at `0x7d`. Then
+  activity 4.
+
+So the one sent off walks to a cell next to the building, in the
+direction the worker happened to face, and goes to rest there. The
+shape puts a worker to this stage only when one is free of wood and
+levelling, so with few workers on ground that wants levelling the
+people stand there until that is done.
+
+Checked with `pop-oracle turns` and `play` on `build-send-off`: one
+brave is sent to stand where five others lay out a small hut. It stops
+to look up as the hut is laid out, and when the ground is level a
+worker sends it off to the first cell beside the hut, after which the building is
+begun. Every turn comes out the same in `turns`, and `play` keeps every
+thing in its place until the hut's smoke, which is not simulated.
+
 ### Fetching wood
 
 Stage 7 (`0x496750`). Whenever the stage or an activity of it is new,
@@ -2353,14 +2413,14 @@ None of this has been read closely; the addresses are where to start.
   `0x400` and 8, a boat hut's cells in the water (`0x44ebe0`), and the
   shape's turn looking at every cell again when flag 4 at `0x0c` is set.
 * Of clearing the ground: plants being pulled up (stage 3, activities 20
-  and 13; scenery state 5, `0x4a7bd0`), and stage 4, which sends the
-  tribe's own people off (`0x496220`): it looks for a free cell in up to
-  16 rings ahead of the worker and gives those standing there an order
-  to walk to it (`0x436c20`, `0x438730`). Stages 5 and 6, for others'
+  and 13; scenery state 5, `0x4a7bd0`). Stages 5 and 6, for others'
   people and for creatures, do nothing in the original but send the
   worker back to stage 2.
-* A person who stops to look up as a building is laid out turns to the
-  first player, as the player at this machine (`0x89c6f0`).
+* Of sending people off (stage 4): flag `0x4000` on the worker's cell
+  (cleared when the shape goes), flags 4 and `0x1000000`, and the orders
+  of kinds 11, 24 and 25 and the vehicles that it looks at. The order
+  given is kept as a walk, without its flags `0x20`; a person who stops
+  to look up turns to the first player, as the player at this machine.
 * The building's own turn (`0x403280`) but for a hut calling braves in
   and making them, and how it is set up (`0x402ec0`). Of a hut: growing
   bigger at 2400 of `0xa0`, its smoke (`0x40c4e0`), a few checks before

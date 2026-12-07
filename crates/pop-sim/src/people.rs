@@ -172,6 +172,17 @@ fn die(world: &mut World, thing: &mut Thing) -> bool {
 /// Gives a person an order from its player. It drops what it was doing
 /// for it there and then, not on its next turn.
 pub fn give_order(world: &mut World, id: ThingId, order: Order) {
+    order_now(world, id, order, true);
+}
+
+/// Gives a person an order from someone of its tribe, as one who clears
+/// the ground for a building sends those standing there off. The same as
+/// from its player, but it remembers the state it was in.
+pub(crate) fn send(world: &mut World, id: ThingId, order: Order) {
+    order_now(world, id, order, false);
+}
+
+fn order_now(world: &mut World, id: ThingId, order: Order, from_player: bool) {
     let Some(mut thing) = world.things.get(id).cloned() else {
         return;
     };
@@ -187,7 +198,7 @@ pub fn give_order(world: &mut World, id: ThingId, order: Order) {
     person.order = Some(order);
     settle(motion);
     enter(world, &mut thing, default_state(kind));
-    if let Some(person) = thing.person.as_mut() {
+    if from_player && let Some(person) = thing.person.as_mut() {
         person.came_from = State::NONE;
     }
     world.things.put_back(thing);

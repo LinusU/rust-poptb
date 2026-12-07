@@ -13,7 +13,7 @@ use pop_world::{
 use pop_world::thing::scenery;
 
 use crate::motion::{WayOut, bearing, cosine, sine};
-use crate::{census, effects, groups, huts, people, routes, wood};
+use crate::{census, effects, groups, huts, people, rings, routes, wood};
 
 /// A step of the places a footprint names, a cell being eight of them.
 const STEP: i32 = 0x40;
@@ -749,10 +749,10 @@ pub(crate) fn work(world: &mut World, thing: &mut Thing, shape: ThingId) -> bool
         }
     }
     // The shape may be gone.
-    let Some((site, at, facing)) = thing
+    let Some((site, at, facing, tribe)) = thing
         .person
         .and_then(|person| world.things.get(person.work?))
-        .and_then(|site| Some((site.shape?, site.id, site.angle)))
+        .and_then(|site| Some((site.shape?, site.id, site.angle, site.tribe)))
     else {
         return true;
     };
@@ -767,6 +767,7 @@ pub(crate) fn work(world: &mut World, thing: &mut Thing, shape: ThingId) -> bool
         Some(stage::TO_SITE) => to_site(world, thing, &site, facing),
         Some(stage::WAITING) => waiting(world, thing, &site),
         Some(stage::CLEARING) => clearing(world, thing, &site),
+        Some(stage::SENDING_OFF) => sending_off(world, thing, &site, tribe),
         Some(stage::FETCHING) => fetching(world, thing, &site, at, facing),
         Some(stage::LEVELLING) => levelling(world, thing, &site, at),
         Some(stage::BEGINNING) => beginning(world, thing, &site),
@@ -2138,6 +2139,186 @@ fn clearing(world: &mut World, thing: &mut Thing, site: &Shape) -> Option<u8> {
     };
     turn_to_part(thing, next);
     None
+}
+
+/// The parts of sending the tribe's own people off the ground.
+mod send {
+    /// Standing a while.
+    pub const STANDING: u8 = 4;
+    /// Standing where they stood, looking about.
+    pub const LOOKING_ABOUT: u8 = 5;
+    /// Looking over the ground for one of its own.
+    pub const LOOKING: u8 = 14;
+    /// Going to where that one stands.
+    pub const TO_THEM: u8 = 15;
+    /// Sending off those that stand there.
+    pub const SENDING: u8 = 16;
+}
+
+/// Turns one who sends people off stands before it looks the ground
+/// over.
+const SENDING_REST: i16 = 12;
+/// Turns it stands where they stood before it sends them off.
+const LOOKING_ABOUT: i16 = 16;
+/// It turns to look some other way on every so many turns of that.
+const LOOKS_ABOUT_THERE: u8 = 8;
+/// It sends them off only if it is within this of where it went, on
+/// both axes.
+const BY_THEM: i32 = 0x238;
+/// How many rings of cells ahead of it it looks through for a free cell
+/// to send them to.
+const SEND_RINGS: usize = 16;
+
+/// Whether one of a tribe's people standing on the ground is to be sent
+/// off it: anyone not under orders, a preacher under orders who stands
+/// still, and one under an order of kind 11 or 25 (`0x4df1c0`), of which
+/// none are ported.
+fn in_the_way_of(thing: &Thing, tribe: Option<Tribe>) -> bool {
+    let ThingClass::Person(kind) = thing.class else {
+        return false;
+    };
+    thing.tribe == tribe
+        && thing.person.is_some_and(|person| {
+            person.state != State::UNDER_ORDERS
+                || (kind == PersonKind::Preacher && thing.motion.is_some_and(|m| m.speed == 0))
+        })
+}
+
+/// Whether people may be sent to a cell (`0x4d55a0`): it is not taken by
+/// a building or a shape, nothing fills it, it is land all over, and
+/// nobody stands there under an order of kind 24 (not ported).
+///
+/// (The original also passes over cells with flags 4 and `0x4000`, and
+/// cells with a vehicle of some models; none of these is kept.)
+fn free_to_send_to(world: &World, (cx, cz): (i32, i32)) -> bool {
+    world.land.taken_by(cx, cz).is_none()
+        && world.land.built(cx, cz).is_none()
+        && world.land.is_all_land(cx, cz)
+        && !world.things.in_cell(cx as usize, cz as usize).any(|id| {
+            world.things.get(id).is_some_and(|other| {
+                matches!(other.class, ThingClass::Scenery(kind)
+                        if kind.flags() & scenery::FILLS != 0)
+            })
+        })
+}
+
+/// Sending the tribe's own people off the ground (stage 4, `0x496220`):
+/// it finds one of them standing where the building is to stand, goes
+/// there, and sends everyone of the tribe in that cell to a free cell
+/// ahead of it. With nobody left there it waits for its next task.
+fn sending_off(
+    world: &mut World,
+    thing: &mut Thing,
+    site: &Shape,
+    tribe: Option<Tribe>,
+) -> Option<u8> {
+    if thing.person?.entered {
+        let person = thing.person.as_mut()?;
+        person.entered = false;
+        person.activity = send::STANDING;
+        person.fresh = true;
+    }
+    let fresh = thing.person?.fresh;
+    let next = match thing.person?.activity {
+        send::STANDING => {
+            if fresh {
+                thing.person.as_mut()?.countdown = SENDING_REST;
+            }
+            if !rested(world, thing) {
+                return None;
+            }
+            send::LOOKING
+        }
+        send::LOOKING_ABOUT => {
+            if fresh {
+                thing.person.as_mut()?.countdown = LOOKING_ABOUT;
+            }
+            if thing.age.is_multiple_of(LOOKS_ABOUT_THERE) {
+                let angle = (world.random.next() & 0x7ff) as i32;
+                routes::give_up(&mut world.routes, thing);
+                if let Some(motion) = thing.motion.as_mut() {
+                    people::face(motion, angle);
+                }
+            }
+            if !rested(world, thing) {
+                return None;
+            }
+            send::SENDING
+        }
+        send::LOOKING => {
+            if !thing.age.is_multiple_of(LOOKS_OVER_EVERY) {
+                return None;
+            }
+            let found = cells(world, site, cell::COVERED)
+                .into_iter()
+                .find_map(|(cx, cz, _)| {
+                    world.things.in_cell(cx as usize, cz as usize).find(|&id| {
+                        world
+                            .things
+                            .get(id)
+                            .is_some_and(|other| in_the_way_of(other, tribe))
+                    })
+                })
+                .and_then(|id| world.things.get(id));
+            let Some(found) = found else {
+                return Some(stage::WAITING);
+            };
+            // To the middle of the cell it stands in.
+            let to = WorldPos::new(
+                (found.pos.x & 0xfe00) + 0x100,
+                (found.pos.z & 0xfe00) + 0x100,
+            );
+            people::go_to(world, thing, to);
+            send::TO_THEM
+        }
+        send::TO_THEM => {
+            if !arrived(world, thing) {
+                return None;
+            }
+            send::LOOKING_ABOUT
+        }
+        send::SENDING => {
+            if !close(thing, BY_THEM) {
+                send::LOOKING
+            } else {
+                send_off(world, thing, tribe);
+                send::STANDING
+            }
+        }
+        _ => return None,
+    };
+    turn_to_part(thing, next);
+    None
+}
+
+/// Sends everyone of a tribe standing in a person's cell to the first
+/// free cell in the rings ahead of it, by a walk order each. Nobody is
+/// sent if there is none.
+///
+/// (The original also marks the person's cell with flag `0x4000`, which
+/// the shape clears when it goes; not kept.)
+fn send_off(world: &mut World, thing: &Thing, tribe: Option<Tribe>) {
+    let (cx, cz) = ((thing.pos.x >> 9) as i32, (thing.pos.z >> 9) as i32);
+    let heading = thing.motion.map_or(0, |motion| motion.heading);
+    let Some(to) = rings::cells_from(heading, 0, SEND_RINGS)
+        .map(|(dx, dz)| ((cx + dx).rem_euclid(128), (cz + dz).rem_euclid(128)))
+        .find(|&cell| free_to_send_to(world, cell))
+    else {
+        return;
+    };
+    let to = WorldPos::cell_center(to.0 as usize, to.1 as usize);
+    let there: Vec<ThingId> = world.things.in_cell(cx as usize, cz as usize).collect();
+    for id in there {
+        // The one who sends them is under orders, and so not sent.
+        if id != thing.id
+            && world
+                .things
+                .get(id)
+                .is_some_and(|other| in_the_way_of(other, tribe))
+        {
+            people::send(world, id, Order::Walk(to));
+        }
+    }
 }
 
 /// Where a leveller stands to dig at a corner of the ground: a little
