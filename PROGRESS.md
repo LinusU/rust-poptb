@@ -116,6 +116,14 @@ through the same code but nobody has judged them by eye.
 * Only standing animations are mapped (`sprites.rs` constants: groups 8,
   80 and 648 + 8 × tribe; a group is eight view directions). The contact
   sheets from `pop-dump … anims` show the rest.
+* When a building is made by the debug packet on ground it levels, the
+  original's bitmap of where one may stand (`0x96aa74`) seems not to be
+  worked out again for the cells next to it whose corners moved: an
+  angel's line to its victim (`0x4db280`) went over such a cell that is
+  too steep now and was not stopped, where ours, judging the ground as
+  it is, stops (seen on turn 433 of a first try at `beaten-hut`, with
+  the hut where `cast-blast-hut` makes it). Which writes keep that
+  bitmap up to date is not worked out.
 
 ## Towards a playable game
 
