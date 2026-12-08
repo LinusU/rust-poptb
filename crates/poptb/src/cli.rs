@@ -31,7 +31,9 @@ saves/quicksave.jsonl and F9 loads it again (which --commands takes
 too). A while after a level is won the next opens; a while after
 the blue tribe is beaten the level begins again. Click one of the blue tribe's
 people to pick it (shift-click to pick more), click the ground to send
-them there, right-click to let them go.";
+them there, right-click to let them go. B picks a building to lay
+out (again for the next), T turns it, Escape puts it away; a click
+where it shows green lays it out for the people picked to build.";
 
 #[derive(Debug, Clone)]
 pub struct Args {

@@ -594,9 +594,9 @@ crates/pop-oracle/scenarios/build-hut.jsonl --turns 420`). The player
 looks where the camera does: the place it turns about and the way it
 faces go to `TribeState::view` and `view_angle` every turn
 (`poptb/src/game.rs`), and a saved game keeps them, a line for each
-change. Left:
+change. A building is laid out with B, T and a click, the cells it
+would cover shown green where it may stand (`poptb/src/laying.rs`). Left:
 
-* laying out a building with the mouse (`Command::Build` is there);
 * effects and shots are not drawn, a stone is drawn at its full height
   while it is still rising, a shape (a building laid out and not yet
   begun) is not drawn at all, and a building is drawn finished from the

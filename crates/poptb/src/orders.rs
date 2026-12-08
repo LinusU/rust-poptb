@@ -13,6 +13,7 @@ use pop_sim::Command;
 use pop_world::{CELL_UNITS, Thing, ThingClass, Tribe, WORLD_UNITS, WorldPos};
 
 use crate::game::Orders;
+use crate::laying::Laying;
 
 /// The tribe at the mouse.
 pub const PLAYER: Tribe = Tribe::Blue;
@@ -46,7 +47,7 @@ fn is_follower(thing: &Thing) -> bool {
 }
 
 /// Where a ray meets the land or the sea, as a map position in cells.
-fn ground_under(ray: Ray3d, focus: &ViewFocus, land: &RenderLand) -> Option<Vec2> {
+pub(crate) fn ground_under(ray: Ray3d, focus: &ViewFocus, land: &RenderLand) -> Option<Vec2> {
     const STEP: f32 = 0.25;
     let below = |along: f32| {
         let (cells, height) = focus.locate(ray.get_point(along));
@@ -74,7 +75,7 @@ pub(crate) fn world_pos(cells: Vec2) -> WorldPos {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn point_and_click(
+pub(crate) fn point_and_click(
     window: Single<&Window>,
     camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
     buttons: Res<ButtonInput<MouseButton>>,
@@ -84,6 +85,7 @@ fn point_and_click(
     focus: Res<ViewFocus>,
     land: Res<RenderLand>,
     scripted: Res<ScriptedClicks>,
+    laying: Res<Laying>,
     mut orders: ResMut<Orders>,
     mut turned: Local<f32>,
     mut frame: Local<u32>,
@@ -101,7 +103,10 @@ fn point_and_click(
     let scripted = scripted.0.iter().find(|(at, _)| *at == *frame);
     let pointer = match scripted {
         Some(&(_, pointer)) => Some(pointer),
-        None if buttons.just_pressed(MouseButton::Left) => window.cursor_position(),
+        // A click while a building is laid out is for that.
+        None if buttons.just_pressed(MouseButton::Left) && laying.0.is_none() => {
+            window.cursor_position()
+        }
         None => None,
     };
     let Some(pointer) = pointer else {

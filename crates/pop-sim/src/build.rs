@@ -180,7 +180,17 @@ pub(crate) fn way_out(world: &World, thing: &Thing, pass: Pass) -> Option<WayOut
 /// The cells of a shape's footprint that say a thing, each with all that
 /// its footprint says of it.
 fn cells(world: &World, shape: &Shape, saying: u8) -> Vec<(i32, i32, u8)> {
-    let Some(print) = world.shapes.footprints.get(shape.footprint as usize) else {
+    footprint_cells(world, shape.footprint, shape.origin, saying)
+}
+
+/// The same, for a footprint whose first cell is at `origin`.
+fn footprint_cells(
+    world: &World,
+    footprint: u8,
+    origin: (u8, u8),
+    saying: u8,
+) -> Vec<(i32, i32, u8)> {
+    let Some(print) = world.shapes.footprints.get(footprint as usize) else {
         return Vec::new();
     };
     let mut cells = Vec::new();
@@ -188,13 +198,33 @@ fn cells(world: &World, shape: &Shape, saying: u8) -> Vec<(i32, i32, u8)> {
         for column in 0..print.width {
             let says = print.cells[row as usize * print.width as usize + column as usize];
             if says & saying != 0 {
-                let x = shape.origin.0.wrapping_add(2 * column) >> 1;
-                let z = shape.origin.1.wrapping_add(2 * row) >> 1;
+                let x = origin.0.wrapping_add(2 * column) >> 1;
+                let z = origin.1.wrapping_add(2 * row) >> 1;
                 cells.push((x as i32, z as i32, says));
             }
         }
     }
     cells
+}
+
+/// The cells a building laid out on a cell (in half cells) would cover,
+/// for showing the player where it would go.
+pub fn would_cover(world: &World, kind: BuildingKind, facing: u8, at: (u8, u8)) -> Vec<(i32, i32)> {
+    let model = world.shapes.models.game_model(kind.model(0, 0));
+    let Some((footprint, print)) = model.and_then(|model| {
+        let footprint = model.footprints[facing as usize & 3];
+        Some((footprint, world.shapes.footprints.get(footprint as usize)?))
+    }) else {
+        return Vec::new();
+    };
+    let origin = (
+        at.0.wrapping_sub(print.origin.0),
+        at.1.wrapping_sub(print.origin.1),
+    );
+    footprint_cells(world, footprint, origin, cell::COVERED)
+        .into_iter()
+        .map(|(x, z, _)| (x, z))
+        .collect()
 }
 
 /// Has every building stand on the cells it covers (flag `0x200`), as
