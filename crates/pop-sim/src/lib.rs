@@ -53,6 +53,8 @@ pub mod packet {
     pub const SELECT_ALL: u8 = 0x48;
     pub const ORDER: u8 = 0x57;
     pub const SELECT: u8 = 0x7b;
+    /// A cheat the original still handles: charges every spell full.
+    pub const FILL_SPELLS: u8 = 0x76;
     /// A debug packet the original still handles: makes a thing.
     pub const MAKE: u8 = 0x86;
     /// The kind of order that a click on the ground gives.
@@ -111,6 +113,11 @@ pub enum Command {
         class: ThingClass,
         at: WorldPos,
     },
+    /// Charges all the tribe's spells full at once, as the original's
+    /// cheat does.
+    FillSpells {
+        tribe: Tribe,
+    },
     /// Raise or lower the land around a point. Placeholder for the land
     /// altering spells; lets the renderer's reaction to deformation be
     /// exercised before any spell exists.
@@ -164,6 +171,7 @@ impl Command {
                 class: ThingClass::from_numbers((a >> 16) as u8, a as u8)?,
                 at: WorldPos::new(b as u16, (b >> 16) as u16),
             }),
+            packet::FILL_SPELLS => Some(Self::FillSpells { tribe }),
             _ => None,
         }
     }
@@ -336,6 +344,7 @@ pub fn apply(world: &mut World, command: &Command) {
         } => build::lay_out(world, tribe, kind, facing, at),
         Command::GiveUp { at, .. } => build::give_up(world, at),
         Command::Make { tribe, class, at } => make(world, tribe, class, at),
+        Command::FillSpells { tribe } => mana::fill(world, tribe),
         Command::AdjustLand {
             at,
             radius_cells,

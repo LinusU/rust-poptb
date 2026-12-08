@@ -222,3 +222,26 @@ fn share_among_spells(state: &mut TribeState, spells: &[Spell; SPELLS]) {
         .sum();
     state.mana_in = 0;
 }
+
+/// Every spell a tribe has is charged full at once, as the original's
+/// cheat does (`0x41aeb0`): the mana each was storing is gone, and so the
+/// tribe's mana is none. A computer player's tribe has the most mana
+/// there can be instead.
+pub fn fill(world: &mut World, tribe: Tribe) {
+    let spells = &world.rules.spells;
+    let state = &mut world.tribes[tribe.index()];
+    if state.player == COMPUTER {
+        state.mana_pool = world.rules.most_mana;
+        return;
+    }
+    for (model, spell) in spells.iter().enumerate().skip(1) {
+        if has(state, spell.sort, model) {
+            state.spell_mana[model] = 0;
+            state.charges[model] = state.charges[model] & 0xf0 | spell.most.min(0xf);
+        }
+    }
+    state.mana = (1..SPELLS)
+        .filter(|&model| has(state, spells[model].sort, model))
+        .map(|model| state.spell_mana[model])
+        .sum();
+}
