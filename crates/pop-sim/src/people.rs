@@ -33,6 +33,13 @@ pub fn default_state(kind: PersonKind) -> State {
     }
 }
 
+/// Whether a person is past saving (flag `0x100000`, set going into
+/// states 2, 3 and 27): a new order or finding its feet does not put it
+/// in its default state again, nor does being scorched set it on fire.
+fn past_saving(state: State) -> bool {
+    matches!(state.0, 2 | 3 | 27)
+}
+
 /// Takes a person through one turn. Its age has been counted up for the
 /// turn already.
 pub fn update(world: &mut World, id: ThingId) {
@@ -51,7 +58,10 @@ pub fn update(world: &mut World, id: ThingId) {
         settle(motion);
     }
     // A new order has it drop what it was doing.
-    if thing.person.is_some_and(|person| person.new_order) {
+    if thing
+        .person
+        .is_some_and(|person| person.new_order && !past_saving(person.state))
+    {
         if let Some(motion) = thing.motion.as_mut() {
             settle(motion);
         }
@@ -107,7 +117,11 @@ pub fn update(world: &mut World, id: ThingId) {
         }
         let found_feet = moved.found_feet;
         // On its feet again after a fall, it starts afresh.
-        if found_feet {
+        if found_feet
+            && thing
+                .person
+                .is_some_and(|person| !past_saving(person.state))
+        {
             if let Some(motion) = thing.motion.as_mut() {
                 settle(motion);
                 motion.among = false;
@@ -255,12 +269,11 @@ fn live(world: &World, thing: &mut Thing) -> Option<State> {
     if kind.life_varies() && turn & 7 == 0 && person.life < person.most_life {
         person.life += world.rules.heals[kind as usize] as i16;
     }
-    // Scorched, it catches fire, unless it is on fire already or in the
-    // middle of dying (state 27, flag `0x100000`).
+    // Scorched, it catches fire, unless it is on fire already or past
+    // saving.
     let motion = thing.motion.as_mut()?;
-    if std::mem::take(&mut motion.scorched)
-        && !matches!(thing.person?.state, State::BURNING | State(27))
-    {
+    let state = thing.person?.state;
+    if std::mem::take(&mut motion.scorched) && state != State::BURNING && !past_saving(state) {
         return Some(State::BURNING);
     }
     None

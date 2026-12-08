@@ -2537,7 +2537,10 @@ left. That is all `0x4d9200` does.
 Every turn, after its state's code, a person looks to its life
 (`0x4d43a0`), but not off its feet or in states 2, 3, 22, 24, 27, 28,
 37, 40, 42 and 44. With none left it dies (state 3, which sets its life
-to 0). Every eighth world turn (`0x89d188`, counted before the things
+to 0). Going into state 2, 3 or 27 sets flag `0x100000` of `0x0c`: past
+saving, the person is not put in its default state again by a new order
+(flag `0x10`, `0x4d42a0`) or by finding its feet (`0x4e9160`), nor set
+on fire when scorched. Every eighth world turn (`0x89d188`, counted before the things
 take their turns) a kind with flag 8 gets back 4, or 6 for warriors and
 firewarriors, 32 for the shaman, up to its most.
 
