@@ -447,8 +447,8 @@ as for a person; see "Off its feet"); only a Blast's wave does, and only
 debris. The throw is added to the velocity it has, the last step it took
 (none if it has not had a turn yet). Thrown, the mover first
 moves it by that velocity, kept within the limits of columns 4 and 5 of
-its row (192 and 512), and the upward speed falls by 32; no one ever
-takes the flag away. Then, while it is off its feet:
+its row (192 and 512), no lower than the ground (`0x463750`), and the
+upward speed falls by 32; no one ever takes the flag away. Then, while it is off its feet:
 
 * on the ground, it bounces if it was in the air (`0x400` of `0x10`)
   and came down faster than 64, the upward speed a quarter of the

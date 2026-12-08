@@ -1002,7 +1002,8 @@ fn drift(world: &mut World, id: ThingId) {
         drift.velocity = clamped(drift.velocity);
         let [x, y, z] = drift.velocity;
         at = at.offset(x, z);
-        height += y;
+        // It is put no lower than the ground there (`0x463750`).
+        height = (height + y).max(land.height_at(at) as i32);
         drift.velocity[1] -= THROWN_GRAVITY;
     }
     let velocity = &mut drift.velocity;
