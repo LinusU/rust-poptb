@@ -4,14 +4,15 @@
 //! (state 28, turn at `0x4db980`) rises, flies off to show itself to the
 //! player at this machine, and then hunts the other tribes' people.
 //!
-//! Only its rising and its flight to show itself are ported; see "Angel
-//! of death" in `docs/original-engine.md` for what is not.
+//! Its rising, its flight to show itself and its hunt up to the attack
+//! are ported; see "Angel of death" in `docs/original-engine.md` for
+//! what is not.
 
 use pop_world::person::Wings;
 use pop_world::thing::{ANGEL_FIGURE, effect};
 use pop_world::{
-    Aim, Drift, Effect, Figure, Person, PersonKind, Thing, ThingClass, ThingId, Tribe, World,
-    WorldPos,
+    Aim, Drift, Effect, Figure, Person, PersonKind, State, Thing, ThingClass, ThingId, Tribe,
+    World, WorldPos,
 };
 
 use crate::motion::{bearing, cosine, sine};
@@ -210,7 +211,7 @@ pub(crate) fn begin(rules: &pop_world::Rules, thing: &mut Thing) {
 /// * With its life down to 2 or less it is spent; its turns left count
 ///   down.
 /// * Struck, it leaves its stage for stage 16; thrown, for stage 2.
-/// * Its stage does what it does (only stages 1 and 9 are ported).
+/// * Its stage does what it does (stages 1, 2, 4, 5 and 9 are ported).
 /// * With turns left and fewer than `AOD_KILL_COUNT` killed, and not
 ///   spent, it flies; otherwise it goes to stage 7, or 8 when spent (not
 ///   ported further).
@@ -275,6 +276,18 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) {
     let flies_on = match person.stage {
         1 => {
             rise(world, thing, figure);
+            true
+        }
+        2 => {
+            wander(world, thing);
+            true
+        }
+        4 => {
+            pick(world, thing);
+            true
+        }
+        5 => {
+            hunt(world, thing);
             true
         }
         9 => {
@@ -691,6 +704,479 @@ fn show_itself(world: &mut World, thing: &mut Thing, figure: ThingId) {
         ..person
     });
     thing.motion = Some(motion);
+}
+
+/// Stage 2, hovering about (`0x4db980`, case 1): every 8 to 15 turns
+/// (`& 7`, the first draw) it heads a new way (`& 0x7ff`, the second),
+/// and one turn in 64 (`& 0x3f` of the third being 1) it breathes fire.
+/// Begun, it hovers `600` above the ground, for `0x28` turns, then goes
+/// to stage 4 to look for whom to hunt.
+fn wander(world: &mut World, thing: &mut Thing) {
+    let (Some(mut person), Some(mut motion)) = (thing.person, thing.motion) else {
+        return;
+    };
+    let Some(mut wings) = person.wings else {
+        return;
+    };
+    if person.entered {
+        wings.count = 0;
+    }
+    wings.count -= 1;
+    if wings.count <= 0 {
+        wings.count = (world.random.next() & 7) as i8 + 8;
+        motion.heading = (world.random.next() & 0x7ff) as i32;
+    }
+    if world.random.next() & 0x3f == 1 {
+        wings.breath = WANDER_BREATH;
+    }
+    if person.entered {
+        person.entered = false;
+        wings.hover = 0;
+        wings.mode = mode::HOVER;
+        person.countdown = WANDER_TURNS;
+        wings.climb = WANDER_CLIMB;
+        wings.above = HUNT_ABOVE;
+    }
+    person.countdown -= 1;
+    if person.countdown <= 0 {
+        person.stage = 4;
+        person.entered = true;
+    }
+    thing.person = Some(Person {
+        wings: Some(wings),
+        ..person
+    });
+    thing.motion = Some(motion);
+}
+
+/// How long it hovers about at stage 2, how fast it climbs then, and how
+/// long it breathes fire when it does.
+const WANDER_TURNS: i16 = 0x28;
+const WANDER_CLIMB: i16 = 0x10;
+const WANDER_BREATH: i16 = 3;
+/// How high above the ground it hovers while it hunts.
+const HUNT_ABOVE: i16 = 600;
+
+/// Stage 4, picking whom to hunt (`0x4db980`, case 3): it hovers, and
+/// if another tribe has an angel of death, makes for the nearest such
+/// angel; else for the nearest of the other tribes' people it may see
+/// (the first of equals, each tribe's newest first). It goes to stage 5
+/// to hunt there, or to stage 2 if there is nobody.
+///
+/// (With a route it would make for another tribe's thing at `0x1c` of
+/// its record: not seen. Nor are the spy's disguise, alliances, and
+/// flag `0x10000` of `0x0c`.)
+fn pick(world: &mut World, thing: &mut Thing) {
+    let (Some(mut person), Some(motion)) = (thing.person, thing.motion) else {
+        return;
+    };
+    let Some(mut wings) = person.wings else {
+        return;
+    };
+    wings.mode = mode::HOVER;
+    let mine = thing.tribe;
+    let near = |other: &Thing| crate::fights::distance(thing.pos, other.pos);
+    let order = world.things.turn_order();
+    let others = |tribe: Tribe| Some(tribe) != mine;
+    let angels = Tribe::ALL
+        .into_iter()
+        .filter(|&tribe| others(tribe))
+        .any(|tribe| world.tribes[tribe.index()].people[PersonKind::AngelOfDeath as usize] != 0);
+    let mut found: Option<(u32, WorldPos)> = None;
+    let consider = |found: &mut Option<(u32, WorldPos)>, other: &Thing| {
+        let far = near(other);
+        if found.is_none_or(|(best, _)| far < best) {
+            *found = Some((far, other.pos));
+        }
+    };
+    if angels {
+        for other in order.iter().filter_map(|&id| world.things.get(id)) {
+            if other.class == ThingClass::Person(PersonKind::AngelOfDeath)
+                && other.tribe != mine
+                && !other.dormant
+            {
+                consider(&mut found, other);
+            }
+        }
+    }
+    if found.is_none() {
+        for tribe in Tribe::ALL.into_iter().filter(|&tribe| others(tribe)) {
+            for other in order.iter().filter_map(|&id| world.things.get(id)) {
+                let (ThingClass::Person(kind), Some(them)) = (other.class, other.person) else {
+                    continue;
+                };
+                if other.tribe != Some(tribe)
+                    || other.dormant
+                    || kind == PersonKind::AngelOfDeath
+                    || them.state == State(23)
+                {
+                    continue;
+                }
+                if them.life >= 1 && them.invisible == 0 {
+                    consider(&mut found, other);
+                }
+            }
+        }
+    }
+    match found {
+        Some((_, at)) => {
+            person.stage = 5;
+            person.goal = at;
+        }
+        None => person.stage = 2,
+    }
+    person.entered = true;
+    thing.person = Some(Person {
+        wings: Some(wings),
+        ..person
+    });
+    thing.motion = Some(motion);
+}
+
+/// Stage 5, hunting about the place it picked (`0x4db980`, case 4), in
+/// steps, `600` above the ground:
+///
+/// 0. It flies to a place near there (see [`approach`]) until within
+///    `0x137` of it on both axes.
+/// 1. It hovers about (see [`hover_about`]); once that is over, one
+///    turn in 64 it breathes fire (`& 0x3f` being 1), and it looks for
+///    a victim about it (see [`victim`]). With one it goes to stage 6 to
+///    attack; else, with the place it picked `0x438` or more away on
+///    either axis, it begins stage 5 again; else it goes to stage 2.
+fn hunt(world: &mut World, thing: &mut Thing) {
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    let Some(wings) = person.wings.as_mut() else {
+        return;
+    };
+    if person.entered {
+        person.fresh = true;
+        wings.above = HUNT_ABOVE;
+        wings.step = 0;
+        person.entered = false;
+    }
+    match wings.step {
+        0 => {
+            if approach(world, thing)
+                && let Some(person) = thing.person.as_mut()
+                && let Some(wings) = person.wings.as_mut()
+            {
+                wings.step = 1;
+                person.fresh = true;
+            }
+        }
+        1 => {
+            if !hover_about(world, thing) {
+                return;
+            }
+            let breathes = world.random.next() & 0x3f == 1;
+            let target = victim(world, thing);
+            let pos = thing.pos;
+            let Some(person) = thing.person.as_mut() else {
+                return;
+            };
+            if breathes && let Some(wings) = person.wings.as_mut() {
+                wings.breath = WANDER_BREATH;
+            }
+            person.target = target;
+            let far = (person.goal.x as i16 as i32 - pos.x as i16 as i32).abs() >= HUNT_FAR
+                || (person.goal.z as i16 as i32 - pos.z as i16 as i32).abs() >= HUNT_FAR;
+            person.stage = if target.is_some() {
+                6
+            } else if far {
+                5
+            } else {
+                2
+            };
+            person.entered = true;
+        }
+        _ => {}
+    }
+}
+
+/// How far from the place it picked it may be and hunt about it still.
+const HUNT_FAR: i32 = 0x438;
+/// Flying near the place it picked: how many ways it tries, how far
+/// apart and from how far to its left; how far it looks along each, in
+/// how many steps; how far it goes when every way is as good; how fast
+/// it flies, the speed it makes for, and how high it flies above the
+/// ground there; and how near it has to come.
+const WAYS: usize = 8;
+const WAYS_APART: i32 = 0x38;
+const WAYS_FROM: i32 = 0xe3;
+const LOOK_STEP: i32 = 0xc0;
+const LOOK_STEPS: usize = 8;
+const EVEN_FAR: i32 = 0x600;
+const APPROACH_SPEED: i32 = 0x11;
+const APPROACH_SPEED_TO: i16 = 0x68;
+const APPROACH_ABOVE: i16 = 300;
+const APPROACH_NEAR: i32 = 0x137;
+
+/// Flies to a place near the one it picked (`0x4dd7a0`). Fresh, it tries
+/// eight ways, `0x38` apart from `0xe3` left of the way there, and takes
+/// the one that rises least (see [`ridge`]): of equals, a later one one
+/// time in 16 (a draw, `& 0xf` being 0). If all are as good, it takes a
+/// place `0x600` away the way there and up to `0x1c7` either side (a
+/// draw, `% 0x1c7`). It flies at `0x11`, making for `0x68`, to `300` and
+/// up to 255 more (a draw, `& 0xff`) above what stands highest there.
+/// Whether it is within `0x137` of there on both axes.
+fn approach(world: &mut World, thing: &mut Thing) -> bool {
+    let (Some(mut person), Some(mut motion)) = (thing.person, thing.motion) else {
+        return false;
+    };
+    let Some(mut wings) = person.wings else {
+        return false;
+    };
+    if person.fresh {
+        person.fresh = false;
+        let (dx, dz) = (
+            (person.goal.x as i16 as i32) - (thing.pos.x as i16 as i32),
+            (person.goal.z as i16 as i32) - (thing.pos.z as i16 as i32),
+        );
+        let (dx, dz) = (dx as i16 as i32, dz as i16 as i32);
+        let toward = bearing(dx, dz) & 0x7ff;
+        let (mut best, mut most) = (0xfff_ffff, 0);
+        let mut to = thing.pos;
+        let mut way = toward - WAYS_FROM;
+        for _ in 0..WAYS {
+            let (rise, at) = ridge(world, thing, way & 0x7ff);
+            if rise <= best && (rise != best || world.random.next() & 0xf == 0) {
+                best = rise;
+                to = at;
+            }
+            most = most.max(rise);
+            way = (way & 0x7ff) + WAYS_APART;
+        }
+        if most == best {
+            let off = (world.random.next() % 0x1c7) as i32;
+            to = along(thing.pos, (toward + off - WAYS_FROM) & 0x7ff, EVEN_FAR);
+        }
+        wings.mode = mode::TO_WAYPOINT;
+        wings.speed_to = APPROACH_SPEED_TO;
+        motion.speed = APPROACH_SPEED;
+        let more = (world.random.next() & 0xff) as i16;
+        wings.height_to = top(world, to) + more + APPROACH_ABOVE;
+        motion.waypoint = to;
+        motion.aim = Aim::Point(to);
+        motion.re_aim = true;
+    }
+    let near = (motion.waypoint.x as i16 as i32 - thing.pos.x as i16 as i32).abs() <= APPROACH_NEAR
+        && (motion.waypoint.z as i16 as i32 - thing.pos.z as i16 as i32).abs() <= APPROACH_NEAR;
+    thing.person = Some(Person {
+        wings: Some(wings),
+        ..person
+    });
+    thing.motion = Some(motion);
+    near
+}
+
+/// How much the land rises along a way (`0x4dda20`): eight steps of
+/// `0xc0` from where it is, what stands highest at each less its height,
+/// summed, with `0x2000` more; and the step where it rises most steeply
+/// (the last of equals).
+fn ridge(world: &World, thing: &Thing, way: i32) -> (i32, WorldPos) {
+    let height = thing.height as i32;
+    let (mut at, mut steepest_at) = (thing.pos, thing.pos);
+    let (mut sum, mut steepest, mut far) = (0, 0, LOOK_STEP);
+    for _ in 0..LOOK_STEPS {
+        at = along(at, way, LOOK_STEP);
+        let rise = top(world, at) as i32 - height;
+        sum += rise;
+        let slope = match rise {
+            0 => 0x200,
+            1.. => (0x400 - (bearing(far, rise) & 0xffff)) & 0x7ff,
+            _ => bearing(far, -rise) & 0x7ff,
+        };
+        if steepest <= slope {
+            steepest = slope;
+            steepest_at = at;
+        }
+        far += LOOK_STEP;
+    }
+    (sum + 0x2000, steepest_at)
+}
+
+/// How long it hovers about, how fast it climbs and makes for then, how
+/// far either side of its heading it turns, and how fast.
+const HOVER_ABOUT_TURNS: i16 = 0x18;
+const HOVER_ABOUT_CLIMB: i16 = 0x10;
+const HOVER_ABOUT_SPEED_TO: i16 = 4;
+const HOVER_ABOUT_SWAY: i32 = 0x71;
+const HOVER_ABOUT_TURNS_BY: i16 = 0x38;
+
+/// Hovers about (`0x4dab60`) for `0x18` turns, `0x83` above what stands
+/// highest where it is, holding its heading, its route given up; it
+/// sways to one side of it and the other, `0x71`, by its age every 16
+/// turns. Whether that is over.
+fn hover_about(world: &mut World, thing: &mut Thing) -> bool {
+    let (Some(mut person), Some(_)) = (thing.person, thing.motion) else {
+        return false;
+    };
+    let Some(mut wings) = person.wings else {
+        return false;
+    };
+    if person.fresh {
+        person.fresh = false;
+        wings.mode = mode::ON;
+        wings.speed_to = HOVER_ABOUT_SPEED_TO;
+        wings.climb = HOVER_ABOUT_CLIMB;
+        person.countdown = HOVER_ABOUT_TURNS;
+        wings.height_to = top(world, thing.pos) + wings.above;
+        crate::routes::give_up(&mut world.routes, thing);
+        if let Some(motion) = thing.motion.as_mut() {
+            motion.aim = Aim::Facing(motion.heading);
+            motion.re_aim = true;
+        }
+    }
+    let heading = thing.motion.map_or(0, |motion| motion.heading);
+    let sway = if thing.age & 0x10 != 0 {
+        HOVER_ABOUT_SWAY
+    } else {
+        -HOVER_ABOUT_SWAY
+    };
+    thing.angle = ease(thing.angle, (heading + sway) & 0x7ff, HOVER_ABOUT_TURNS_BY);
+    person.countdown -= 1;
+    let over = person.countdown <= 0;
+    thing.person = Some(Person {
+        wings: Some(wings),
+        ..person
+    });
+    over
+}
+
+/// How far about it, in half cells, the angel looks for a victim; and
+/// within how far it takes the nearest person it finds.
+const VICTIM_REACH: u8 = 12;
+const VICTIM_NEAR: u32 = 0x480;
+/// The most it finds.
+const VICTIMS: usize = 64;
+
+/// Whom the angel goes for (`0x4dac20`, through `0x51d0b0`). It looks
+/// through the cells `12` half cells about its own along each axis, a
+/// cell every two, row by row, for people of other tribes it may see,
+/// and the other tribes' buildings someone is in; 64 at most, the
+/// nearest first (the first of equals). The nearest person within
+/// `0x480` is it; otherwise the first of the angels, then the shamans,
+/// the firewarriors, the other people, and the buildings, that has not
+/// enough set on it already, or failing that the first of them. A
+/// building gives the first of those in it. The one it goes for has one
+/// more set on it (`0x51fe40`).
+fn victim(world: &mut World, thing: &Thing) -> Option<ThingId> {
+    let mine = thing.tribe?;
+    let (x, z) = (
+        (thing.pos.x >> 8) as u8 & 0xfe,
+        (thing.pos.z >> 8) as u8 & 0xfe,
+    );
+    let mut found: Vec<ThingId> = Vec::new();
+    'cells: for row in 0..=VICTIM_REACH / 2 * 2 {
+        if row % 2 == 1 {
+            continue;
+        }
+        let hz = z.wrapping_sub(VICTIM_REACH).wrapping_add(row);
+        for column in (0..=VICTIM_REACH).step_by(2) {
+            let hx = x.wrapping_sub(VICTIM_REACH).wrapping_add(column);
+            let (cx, cz) = ((hx >> 1) as usize, (hz >> 1) as usize);
+            for id in world.things.in_cell(cx, cz) {
+                let Some(other) = world.things.get(id) else {
+                    continue;
+                };
+                let (ThingClass::Person(_), Some(them)) = (other.class, other.person) else {
+                    continue;
+                };
+                if them.inside
+                    || them.state == State(23)
+                    || them.life < 1
+                    || them.invisible != 0
+                    || other.tribe.is_none_or(|theirs| theirs == mine)
+                {
+                    continue;
+                }
+                found.push(id);
+                if found.len() >= VICTIMS {
+                    break 'cells;
+                }
+            }
+            if let Some(built) = world.land.built(cx as i32, cz as i32)
+                && built.tribe.is_some_and(|owner| owner != mine)
+                && !found.contains(&built.building)
+                && world
+                    .things
+                    .get(built.building)
+                    .and_then(|building| building.building.as_ref())
+                    .is_some_and(|building| building.inside.iter().any(Option::is_some))
+            {
+                found.push(built.building);
+                if found.len() >= VICTIMS {
+                    break 'cells;
+                }
+            }
+        }
+    }
+    let mut found: Vec<(ThingId, u32)> = found
+        .into_iter()
+        .filter_map(|id| {
+            let other = world.things.get(id)?;
+            Some((id, crate::fights::distance(thing.pos, other.pos)))
+        })
+        .collect();
+    found.sort_by_key(|&(_, far)| far);
+    let class = |id: ThingId| world.things.get(id).map(|other| other.class);
+    let nearest = found
+        .iter()
+        .take_while(|&&(_, far)| far <= VICTIM_NEAR)
+        .find(|&&(id, _)| matches!(class(id), Some(ThingClass::Person(_))))
+        .map(|&(id, _)| id);
+    let chosen = nearest.or_else(|| {
+        let rank = |id: ThingId| match class(id) {
+            Some(ThingClass::Person(PersonKind::AngelOfDeath)) => 0,
+            Some(ThingClass::Person(PersonKind::Shaman)) => 1,
+            Some(ThingClass::Person(PersonKind::Firewarrior)) => 2,
+            Some(ThingClass::Person(_)) => 3,
+            _ => 4,
+        };
+        let beset = |id: ThingId| {
+            world
+                .things
+                .get(id)
+                .and_then(|other| other.person)
+                .is_some_and(|them| them.beset)
+        };
+        let first = |pick: &dyn Fn(ThingId) -> bool| {
+            (0..5).find_map(|at| {
+                found
+                    .iter()
+                    .find(|&&(id, _)| rank(id) == at && pick(id))
+                    .map(|&(id, _)| id)
+            })
+        };
+        first(&|id| !beset(id)).or_else(|| first(&|_| true))
+    })?;
+    let chosen_class = class(chosen)?;
+    if let Some(them) = world
+        .things
+        .get_mut(chosen)
+        .and_then(|it| it.person.as_mut())
+        && !them.beset
+    {
+        them.attackers = them.attackers.wrapping_add(1);
+        them.attacked_for = 0x30;
+        if them.attackers >= 3 {
+            them.beset = true;
+        }
+    }
+    match chosen_class {
+        ThingClass::Person(_) => Some(chosen),
+        _ => world
+            .things
+            .get(chosen)?
+            .building
+            .as_ref()?
+            .inside
+            .into_iter()
+            .flatten()
+            .find(|&id| world.things.get(id).is_some()),
+    }
 }
 
 /// The height of what stands highest in the cell a place is in

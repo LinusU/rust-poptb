@@ -1201,11 +1201,54 @@ Then:
     it makes for, it flies off. Step 2: it turns a sixth or a third of
     a turn (by its age) and flies on for `0x20` turns at `0x300` high.
     Step 3 goes to stage 4.
-  * Stage 4 picks whom to hunt: the nearest angel of another tribe, or
-    else the nearest person of another tribe it is not allied to and
-    may see (the spy's disguise, flag `0x10` of `0x11` and the like
-    count), and flies at it at stage 5; stage 5 flies about over it
-    (`0x4dd7a0`, `0x4dab60`, `0x4dac20`); stage 6 attacks.
+  * Stage 2 hovers about (how it flies 1, `0x28` turns, climbing by
+    `0x10`, `600` above the ground at `0x83`). Every 8 to 15 turns
+    (`0xaa` counted down from a draw `& 7` and 8) it heads a new way (a
+    draw `& 0x7ff` at `0x5d`), and each turn a draw `& 0x3f` of 1 has it
+    breathe fire for 3 turns. Then it goes to stage 4.
+  * Stage 4 picks whom to hunt. It hovers (how it flies 1). If another
+    tribe has an angel (the count at `0xa37` of its record, `0xa27` plus
+    twice the model), it takes the nearest angel of another tribe (the
+    list at `0x890324`); else the nearest person of the other tribes it
+    is not allied to and may see, through each tribe's list (`0x881`,
+    the last counted first): not in state 23, with life, without flag
+    `0x10000` of `0x0c`, not invisible (`0x10` of `0x11`), not a spy
+    disguised as its tribe. The first of equals (`0x4503f0`) is kept.
+    Its place goes to `0x4f`, and it hunts there at stage 5; with nobody
+    it goes to stage 2. (With a route, `0x63`, it would take the thing
+    at `0x1c` of the record of tribe 0, or 1 for tribe 0's angel: not
+    seen.)
+  * Stage 5 hunts about that place, `600` above the ground. Step 0
+    (`0x4dd7a0`): fresh, it tries eight ways, `0x38` apart from `0xe3`
+    left of the way there; along each (`0x4dda20`) it takes eight steps
+    of `0xc0`, sums how much higher what stands there is than it, plus
+    `0x2000`, and keeps the step where that rises most steeply (by the
+    angle of the rise over the distance gone, the last of equals). It
+    takes the way with the least sum, a later equal one only on a draw
+    `& 0xf` of 0; if all are as good, the place `0x600` away the way
+    there and a draw `% 0x1c7` less `0xe3` round. It flies there (how it
+    flies 2, speed `0x11` making for `0x68`), to `300` and a draw
+    `& 0xff` above what stands highest there, and once within `0x137` on
+    both axes, step 1 (`0x4dab60`): it hovers about (how it flies 0,
+    making for 4, climbing by `0x10`, `0x83` above what stands where it
+    is) for `0x18` turns, its route given up and its aim its heading,
+    turning `0x38` a turn towards `0x71` to one side or the other of it
+    (by bit 4 of its age). Then a draw `& 0x3f` of 1 has it breathe fire
+    for 3 turns, and it looks for a victim (`0x4dac20`, kept at `0x72`):
+    with one it goes to stage 6; else to stage 5 again if `0x4f` is
+    `0x438` or more away on either axis, or stage 2.
+  * Looking for a victim (`0x51d0b0`, as the angel searches) goes
+    through the cells 12 half cells about its own along each axis, a
+    cell every two, row by row: the people there of other tribes it may
+    see, as at stage 4, not inside, and the buildings of other tribes
+    with someone in them (`0xa6`), 64 at most. The nearest first (the
+    first of equals), the nearest person within `0x480` is taken.
+    Otherwise it takes the first of the angels, then the shamans, the
+    firewarriors, the other people, and the buildings, that does not
+    have enough set on it (flag `0x100000` of `0x10`), or failing that
+    the first of them, and one more is set on it (`0x51fe40`). A
+    building gives the first of those in it.
+  * Stage 6 attacks.
 * With turns left, fewer than `AOD_KILL_COUNT` (`0x5aa5a0`, 40) killed,
   and not spent, it flies on; otherwise it goes to stage 7, or 8 when
   spent, to die.
@@ -1223,11 +1266,14 @@ Then:
   figure faces, tilted `0x293` more, lasts `0xc` turns, and is then
   gone without fading (`0x10` and `0x200`).
 
-Ported: all of it up to its hunt. `cast-angel` matches until turn 229,
-when the angel picks whom to hunt. Not ported: stages 2 to 8 and 10 to
-16 (the hunt, its attacks, being thrown or struck, and dying), the
-buildings and scenery under it (`0x44e860` gives only the ground here),
-and the cells it shows to the player of its tribe.
+Ported: all of it up to its attack. `cast-angel` matches on every turn;
+the angel hunts about at stage 5 from turn 230, finding nobody near.
+Not ported: stages 6 to 8 and 10 to 16 (its attacks, being struck, and
+dying), people in vehicles, alliances, the spy's disguise, flag
+`0x10000` of `0x0c`, the search passing over buildings of model 10
+while the angel's tribe has 1 at `0xc1f`, the buildings and scenery
+under it (`0x44e860` gives only the ground here), and the cells it shows
+to the player of its tribe.
 
 **Armageddon** (model 86, state 71; set up at `0x477060`, turn at
 `0x4772e0`) is of the second sort, made with the debug packet. Set up,

@@ -478,8 +478,8 @@ Each step is checked against the oracle.
    another tribe: whom it takes, how they are remade, and their time
    running out), Angel of death
    (`scenarios/cast-angel.jsonl`: its beacon, the angel rising, flying
-   to show itself to the player and breathing fire, until it picks whom
-   to hunt), Armageddon (`scenarios/cast-armageddon.jsonl`, its effect
+   to show itself to the player and breathing fire, picking whom to
+   hunt, and hunting about there), Armageddon (`scenarios/cast-armageddon.jsonl`, its effect
    made by the debug packet: the world cleared, the tribes gathered at
    their sites, their stones and the stone head sinking, the arena
    raised, everyone brought into it, the fight there, the shamans
@@ -491,15 +491,14 @@ Each step is checked against the oracle.
    `turns`
    and `play` match on every turn, but for the original's query marker
    under the mouse in `cast-erosion`, which is the interface's,
-   a warrior's fidget on turn 135 of `cast-volcano`, and `cast-angel`
-   from turn 229, when the angel's hunt begins. Not
+   and a warrior's fidget on turn 135 of `cast-volcano`. Not
    yet:
    what Whirlwind does to buildings, trees and other scenery, Swarm
    going after buildings, Earthquake shaking buildings, rocks
    bouncing off buildings,
    buildings and vehicles in a wave, what else a ghost or a hypnotised
-   person does differently, the Angel of death's hunt and death, and
-   the other spells. The site's
+   person does differently, the Angel of death's attacks and death,
+   and the other spells. The site's
    levelling in `effects.rs` and its shots in `shots.rs` are effects and
    shots of the same machinery, and the pattern to follow.
 8. Vehicles, towers, stone heads, vaults, triggers. Triggers come first:
