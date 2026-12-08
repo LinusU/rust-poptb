@@ -30,9 +30,9 @@ pub use route::{DeadEnd, Route, Routes};
 pub use rules::Rules;
 pub use thing::{
     Aim, Armageddon, Brings, Building, BuildingKind, Cast, Discovery, Drift, Effect, Fight, Figure,
-    Flight, GROUP_SIZE, Group, GuardPost, Head, MOST_WORKERS, Melee, Motion, PersonKind, Piece,
-    Rock, RockState, Ruin, SceneryKind, Shape, Shot, Soul, Stone, Thing, ThingClass, ThingId,
-    Tribe, VehicleKind,
+    Flight, GROUP_SIZE, Group, GuardPost, Head, MOST_WORKERS, Mark, Melee, Motion, PersonKind,
+    Piece, Rock, RockState, Ruin, SceneryKind, Shape, Shot, Soul, Stone, Thing, ThingClass,
+    ThingId, Tribe, VehicleKind,
 };
 pub use things::{Pools, Things};
 pub use trigger::Trigger;
@@ -419,6 +419,7 @@ impl World {
                         things.make(ThingClass::Marker(6, DISCOVERY_MARKER), None, read.pos)
                     {
                         mark.height = height;
+                        mark.mark = Some(Mark::default());
                     }
                 }
                 continue;

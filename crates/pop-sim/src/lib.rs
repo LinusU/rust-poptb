@@ -393,6 +393,7 @@ pub fn take_turn(world: &mut World, id: ThingId) {
         ThingClass::Vehicle(_) => drive::turn(world, id),
         ThingClass::Marker(6, 6) => triggers::turn(world, id),
         ThingClass::Marker(6, 2) => discoveries::turn(world, id),
+        ThingClass::Marker(6, pop_world::DISCOVERY_MARKER) => discoveries::mark_turn(world, id),
         _ => {}
     }
 }

@@ -1515,6 +1515,18 @@ pub struct Thing {
     pub trigger: Option<crate::Trigger>,
     /// For a discovery.
     pub discovery: Option<Discovery>,
+    /// For the mark that shows a discovery.
+    pub mark: Option<Mark>,
+}
+
+/// The mark that shows a discovery found at the start (general model 10,
+/// state 8), hanging where it would.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Mark {
+    /// It has been put where it hangs (stage 1 of state 8).
+    pub begun: bool,
+    /// Its glow (`0x78`).
+    pub glow: Option<ThingId>,
 }
 
 /// A discovery (type 6, model 2): a spell, a building or mana to be
@@ -1637,6 +1649,7 @@ impl Thing {
             vehicle: None,
             trigger: None,
             discovery: None,
+            mark: None,
         })
     }
 }

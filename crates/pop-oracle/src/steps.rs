@@ -137,6 +137,7 @@ impl Recorded {
             head: None,
             trigger: None,
             discovery: None,
+            mark: None,
             vehicle: None,
             person: None,
             motion: Some(Motion {

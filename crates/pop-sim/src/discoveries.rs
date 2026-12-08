@@ -3,7 +3,7 @@
 //! "Discoveries" in `docs/original-engine.md`.
 
 use pop_world::thing::{ANGEL_FIGURE, discovery};
-use pop_world::{Figure, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::{BuildingKind, Figure, ThingClass, ThingId, Tribe, World, WorldPos};
 
 /// How far above the ground a discovery hangs, and its glow a little
 /// below it.
@@ -39,25 +39,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     };
     if !record.begun {
         record.begun = true;
-        let (cx, cz) = thing.pos.cell();
-        let at = world
-            .land
-            .built(cx as i32, cz as i32)
-            .and_then(|built| crate::build::building_yard(world, built.building))
-            .unwrap_or(thing.pos);
-        let height = world.land.height_at(at) + HANGS;
-        world.things.move_to(id, at);
-        if let Some(thing) = world.things.get_mut(id) {
-            thing.height = height;
-        }
-        let glow = record
-            .glow
-            .filter(|&glow| world.things.get(glow).is_some())
-            .or_else(|| make_glow(world, at));
-        record.glow = glow;
-        if let Some(glow) = glow.and_then(|glow| world.things.get_mut(glow)) {
-            glow.height = height - GLOW_BELOW;
-        }
+        record.glow = hang(world, id, record.glow);
     }
     if record.until_given == 0 {
         put(world, id, record);
@@ -82,6 +64,69 @@ pub fn turn(world: &mut World, id: ThingId) {
         give(world, tribe, &record);
     }
     world.things.remove(id);
+}
+
+/// Puts a discovery or its mark where it hangs, with its glow below it,
+/// made unless it has one; its glow. Over a vault of knowledge in its cell
+/// it hangs at the vault's second place (`0x404540`) and as high above the
+/// ground as that is, over another building at its yard, and otherwise
+/// where it is, 800 above the ground.
+fn hang(world: &mut World, id: ThingId, glow: Option<ThingId>) -> Option<ThingId> {
+    let thing = world.things.get(id)?;
+    let (cx, cz) = thing.pos.cell();
+    let built = world
+        .land
+        .built(cx as i32, cz as i32)
+        .and_then(|built| world.things.get(built.building));
+    let (at, above) = match built {
+        Some(building) => match (building.class, building.building.as_ref()) {
+            (ThingClass::Building(kind @ BuildingKind::VaultOfKnowledge), Some(record)) => world
+                .shapes
+                .place_on(
+                    kind,
+                    building.tribe.map_or(0, Tribe::index),
+                    building.look,
+                    record.corner,
+                    building.angle,
+                    1,
+                )
+                .unwrap_or((thing.pos, HANGS)),
+            _ => (
+                crate::build::building_yard(world, building.id).unwrap_or(thing.pos),
+                HANGS,
+            ),
+        },
+        None => (thing.pos, HANGS),
+    };
+    let height = world.land.height_at(at) + above;
+    world.things.move_to(id, at);
+    if let Some(thing) = world.things.get_mut(id) {
+        thing.height = height;
+    }
+    let glow = glow
+        .filter(|&glow| world.things.get(glow).is_some())
+        .or_else(|| make_glow(world, at));
+    if let Some(glow) = glow.and_then(|glow| world.things.get_mut(glow)) {
+        glow.height = height - GLOW_BELOW;
+    }
+    glow
+}
+
+/// A turn of the mark that shows a discovery (general model 10, state 8,
+/// `0x4fc570`): on its first it hangs as a discovery does, with a glow of
+/// its own.
+pub fn mark_turn(world: &mut World, id: ThingId) {
+    let Some(mut record) = world.things.get(id).and_then(|thing| thing.mark) else {
+        return;
+    };
+    if record.begun {
+        return;
+    }
+    record.begun = true;
+    record.glow = hang(world, id, record.glow);
+    if let Some(thing) = world.things.get_mut(id) {
+        thing.mark = Some(record);
+    }
 }
 
 fn put(world: &mut World, id: ThingId, record: pop_world::Discovery) {

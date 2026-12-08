@@ -27,10 +27,10 @@ use pop_world::wood::{Place, Search};
 use pop_world::{
     Aim, Aloft, Brings, Building, BuildingKind, BuildingShapes, Burning, Cast, DeadEnd, Discovery,
     Drift, Effect, Entering, Fight, Figure, Flame, Flight, GROUP_SIZE, Group, GuardPost, Head,
-    MOST_WORKERS, Melee, Motion, Order, Person, Piece, Pools, Quarter, Rock, RockState, Route,
-    Routes, Ruin, Rules, SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass,
-    ThingId, Things, Timber, Tribe, TribeState, Trigger, Vehicle, Want, Wings, WoodFinder,
-    WoodWanted, World, WorldPos,
+    MOST_WORKERS, Mark, Melee, Motion, Order, Person, Piece, Pools, Quarter, Rock, RockState,
+    Route, Routes, Ruin, Rules, SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing,
+    ThingClass, ThingId, Things, Timber, Tribe, TribeState, Trigger, Vehicle, Want, Wings,
+    WoodFinder, WoodWanted, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -1031,6 +1031,10 @@ impl Raw<'_> {
                 glow_left: self.0[0x7f],
                 glow: self.id_at(0x78),
             }),
+            mark: (class == ThingClass::Marker(6, pop_world::DISCOVERY_MARKER)).then(|| Mark {
+                begun: self.0[0x2c] == 8 && self.0[0x2d] != 0,
+                glow: self.id_at(0x78),
+            }),
             vehicle: matches!(class, ThingClass::Vehicle(_)).then(|| Vehicle {
                 state: self.state(),
                 aboard: std::array::from_fn(|seat| self.id_at(0x7a + 2 * seat)),
@@ -1713,6 +1717,7 @@ pub fn turns(
                 || thing.vehicle.is_some()
                 || thing.trigger.is_some()
                 || thing.discovery.is_some()
+                || thing.mark.is_some()
                 || thing.head.is_some();
             all_ported &= ported;
             if !ported {

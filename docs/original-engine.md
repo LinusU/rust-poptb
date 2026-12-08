@@ -532,11 +532,12 @@ The level's extra bytes give `0x7c` (0), `0x74` (1), `0x80` (2) and `0x7d`
 
 Its turn:
 
-* The first time (`0x2d` still 0), it hangs 800 above the ground, over
-  the yard of a building in its cell if there is one (a vault of
-  knowledge, `0x404540`, not ported), and its glow is made 0x50 below it
-  (`0x4ed8a0`, general model 8, showing figure `0x589`), unless it has
-  one.
+* The first time (`0x2d` still 0), it hangs: over a vault of knowledge
+  in its cell at the vault's second point (`0x404540`), as high above the
+  ground as that point is; over another building at its yard, and
+  otherwise where it is, 800 above the ground. Its glow is made 0x50
+  below it (`0x4ed8a0`, general model 8, showing figure `0x589`), unless
+  it has one.
 * Found straight away, as a trigger goes off, `0x7a` is `0x52`, `0x7e`
   the tribe counted most and `0x7f` 6. Found otherwise, by someone under
   an order of kind 29 in its cell, looked for every fourth turn, is not
@@ -554,6 +555,11 @@ Its turn:
   `0x80` it also has one more use once, in the high nibble, up to 15.
   Buildings (`0x408e30`, `0x408e90`) and mana (`0x41a500`) are not
   ported.
+
+A level shows where a discovery waits with a mark: general model 10 in
+state 8 (`0x4fc570`), its glow at `0x78`. On its first turn (`0x2d` still
+0) it hangs as a discovery does, with a glow of its own; it is
+otherwise still. On map 4 the two vaults of knowledge each have one.
 
 In `trigger-near` the trigger's copy of the discovery of spell 14 is made
 on turn 1407 as blue's. Its glow is gone on turn 1413, the icon reaches
