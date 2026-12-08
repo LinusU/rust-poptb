@@ -4,6 +4,7 @@ mod camera;
 mod cli;
 mod game;
 mod hud;
+mod levels;
 mod orders;
 
 use std::path::PathBuf;
@@ -13,11 +14,11 @@ use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use bevy::window::{PresentMode, WindowResolution};
 use pop_assets::Constants;
 use pop_assets::level::Level;
-use pop_assets::object3d::ModelBank;
 use pop_render::{GameFiles, GameWorld, PopRenderPlugin};
-use pop_world::{BuildingShapes, Rules, World};
+use pop_world::{BuildingShapes, Rules};
 
 use crate::cli::Args;
+use crate::levels::Opener;
 
 fn main() {
     let args = match Args::parse() {
@@ -40,13 +41,6 @@ fn main() {
     let number = args
         .level
         .unwrap_or_else(|| levels.first().copied().unwrap_or(1));
-    let level = match Level::load(&game, number) {
-        Ok(level) => level,
-        Err(e) => {
-            eprintln!("Could not load level {number}: {e}");
-            std::process::exit(1);
-        }
-    };
     let shapes = match BuildingShapes::load(&game) {
         Ok(shapes) => shapes,
         Err(e) => {
@@ -71,18 +65,23 @@ fn main() {
             Rules::default()
         }
     };
-    // Without the models the stock ones' numbers are played by.
-    match ModelBank::load_for_level(&game, level.header.object_bank) {
-        Ok(bank) => rules.take_models(&bank),
-        Err(e) => eprintln!("Could not load the 3D models: {e}"),
-    }
     // Without the executable Armageddon raises no arena.
     match pop_assets::executable::Executable::load(&game) {
         Ok(exe) => rules.take_executable(&exe),
         Err(e) => eprintln!("Could not read the game's executable: {e}"),
     }
-    let mut world = World::from_level(&level, &shapes, rules);
-    pop_sim::begin(&mut world);
+    let opener = Opener {
+        game: game.clone(),
+        shapes,
+        rules,
+    };
+    let mut world = match opener.open(number) {
+        Ok(world) => world,
+        Err(e) => {
+            eprintln!("Could not load {e}");
+            std::process::exit(1);
+        }
+    };
     for _ in 0..args.turns {
         script.play_turn(&mut world, &mut Vec::new());
     }
@@ -122,7 +121,7 @@ fn main() {
             .map(|&(frame, x, y)| (frame, Vec2::new(x, y)))
             .collect(),
     ))
-    .insert_resource(Shapes(shapes))
+    .insert_resource(opener)
     .insert_resource(LevelList {
         levels,
         current: number,
@@ -153,9 +152,6 @@ fn assets_dir() -> PathBuf {
 }
 
 #[derive(Resource)]
-struct Shapes(BuildingShapes);
-
-#[derive(Resource)]
 struct LevelList {
     levels: Vec<u16>,
     current: u16,
@@ -164,8 +160,7 @@ struct LevelList {
 /// Page Up / Page Down step through the levels.
 fn switch_level(
     keys: Res<ButtonInput<KeyCode>>,
-    files: Res<GameFiles>,
-    shapes: Res<Shapes>,
+    opener: Res<Opener>,
     mut list: ResMut<LevelList>,
     mut world: ResMut<GameWorld>,
 ) {
@@ -180,14 +175,12 @@ fn switch_level(
         return;
     };
     let next = list.levels[(index as i32 + step).rem_euclid(list.levels.len() as i32) as usize];
-    match Level::load(&files.0, next) {
-        Ok(level) => {
+    match opener.open(next) {
+        Ok(opened) => {
             list.current = next;
-            let rules = world.0.rules.clone();
-            world.0 = World::from_level(&level, &shapes.0, rules);
-            pop_sim::begin(&mut world.0);
+            world.0 = opened;
         }
-        Err(e) => error!("cannot load level {next}: {e}"),
+        Err(e) => error!("cannot load {e}"),
     }
 }
 
