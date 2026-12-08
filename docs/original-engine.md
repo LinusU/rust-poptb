@@ -4483,7 +4483,9 @@ A person thrown off its feet (flags of `0x10`: `0x400` in the air,
 moves at its speed, height by its upward speed, which then falls by 32,
 and no lower than the ground. Off its feet on the ground, newly landed
 from the air: coming down at 200 or more on a cell not sea it is hurt
-by 700 (`0x5aa534`), at 100 or more a sound plays; it is posed, and dust
+by 700 (`0x5aa534`), at 100 or more a sound plays; it is posed
+(`0x4d3ea0`: off its feet and no longer in the air, it is shown fallen
+and no longer back to front, flag `0x8000` of `0x0c`), and dust
 rises where it was (debris, type 7 model 3, set up at `0x50c380` with 4
 on the count and speed 20, so it rises 10 a turn and draws nothing from
 the game's seed). Then it is pushed down the slope (`0x4ebc20`, the slope of

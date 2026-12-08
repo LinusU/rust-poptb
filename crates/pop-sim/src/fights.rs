@@ -600,9 +600,16 @@ fn in_area(thing: &Thing, kind: PersonKind, cell: (u8, u8), reach: u8) -> bool {
 
 /// How a person is shown as it goes into a state (`0x4d3ea0`): in a
 /// fight standing, otherwise walking or standing as it moves or not.
-/// (Some states have poses of their own; not ported, as only a fight
-/// goes by what it is shown doing.)
+/// One off its feet on the ground is shown fallen, and no longer back to
+/// front. (Some states have poses of their own; not ported, as only a
+/// fight goes by what it is shown doing.)
 pub(crate) fn pose(thing: &mut Thing) {
+    if let Some(motion) = thing.motion.as_mut()
+        && motion.lost_footing
+        && !motion.airborne
+    {
+        motion.faces_backwards = false;
+    }
     let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion) else {
         return;
     };

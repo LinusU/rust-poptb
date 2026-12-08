@@ -379,6 +379,7 @@ fn tumble(
             });
             thing.motion = Some(*motion);
             crate::fights::pose(thing);
+            *motion = thing.motion.unwrap();
         }
         let (down_x, down_z) = downhill(land, thing.pos);
         motion.velocity[0] += down_x;
