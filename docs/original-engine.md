@@ -2810,6 +2810,37 @@ let go of those gathered, end. By stage:
   ported). Stage 3.
 * 3: the task is done and ends.
 
+**Kind 6, to train** (`0x4c8490`), made by the idea of `0x4e59a0` or
+the script's command `0x43`, with a trainer and a count. With the
+building gone or bit 2 of its flags, it lets go and ends. By stage:
+
+* 0: stage 2, and on into it.
+* 2: `0x08` is the count; with none, as many as the attribute for the
+  trainer's kind says in hundredths of everyone (`0x91d`; the temple 6,
+  spies' 5, warriors' 7, firewarriors' 8), less those of the kind
+  (`0xa27`) and those being trained (`0x4f2ac0`: of the player's other
+  tasks of kind 6 for a building of the model, 5 at stage 0 or 2, `0x08`
+  at 3 or 4, `0x04` at 5 or 6; and its people under orders to go into
+  one, kind 8), at least 0 and at most attribute `0x21`. Of those inside
+  it, up to as many as it holds (1 in the game, though the row says 5),
+  any not a brave comes out (`0x407490`), and if it is still full the
+  one in its last place. `0x04` is 0; stage 3, or 8 with none to train.
+* 3: `0x4f5c80` to stage 4.
+* 4: up to `0x08` (at most 100) braves about its half cell, not inside
+  it, are picked (`0x4f8490`, flags 6), go into state 14 unless past
+  saving, get bit 8 of `0x77` (not ported), and are counted up at `0x04`
+  and down at `0x08`; with `0x08` at 0 or less, stage 5 and `0x5b1` 20.
+  With none picked: with any at `0x04` the same, else the flag is given
+  up, they are let go (`0x4f65e0`) and stage 8.
+* 5: stage 6 (`0x4f5d10`).
+* 6: the building the tribe's and not under way, those gathered are
+  told to go into it (kind 8), the flag given up, they are let go, stage
+  7 and `0x0c` 0; else the flag is given up, they are let go and stage
+  8.
+* 7: `0x0c` goes up by the tasks under way (`0x462750`); with the
+  building full (`0xa6`) or `0x0c` over 300, stage 8.
+* 8: `0x4f6840`, and the task ends.
+
 **Kind 9, watching the land** (`0x4c5cf0`), made by the watch idea with
 how far (`n`) and where. By stage:
 

@@ -153,6 +153,7 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
             1 => crate::to_wood::step(world, tribe, index),
             2 => crate::to_wild::step(world, tribe, index),
             3 => crate::to_hut::step(world, tribe, index),
+            6 => crate::to_train::step(world, tribe, index),
             9 => crate::watch::step(world, tribe, index),
             TO_MARKERS => to_markers_step(world, tribe, index),
             _ => {}
