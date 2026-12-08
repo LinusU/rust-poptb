@@ -257,6 +257,7 @@ impl Things {
             figure: None,
             head: None,
             trigger: None,
+            discovery: None,
             vehicle: None,
         });
         self.slots[slot as usize].as_mut()

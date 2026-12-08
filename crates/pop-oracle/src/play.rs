@@ -49,9 +49,20 @@ pub fn play(
     let mut world = World::from_level(&level, &BuildingShapes::load(game)?, rules);
     pop_sim::begin(&mut world);
 
+    let mut before: Option<Value> = None;
     for line in lines {
         let row: Value = serde_json::from_str(&line?)?;
         let turn = row["turn"].as_u64().ok_or("row without a turn")?;
+        // Where the icon of a spell found flies is the screen's: once at
+        // the panel, the spell is given the next turn.
+        if let Some(before) = &before {
+            for (slot, after) in raw_things(&row)? {
+                let was = raw_things(before)?.into_iter().find(|(at, _)| *at == slot);
+                if was.is_some_and(|(_, was)| crate::turns::revealed(&was, &after)) {
+                    pop_sim::discoveries::reveal(&mut world, ThingId(slot));
+                }
+            }
+        }
         // The row is the original before this turn, as our world is now.
         let ours = world.things().count();
         let theirs = row["things"].as_array().map_or(0, Vec::len);
@@ -188,8 +199,27 @@ pub fn play(
             })
             .collect();
         pop_sim::step(&mut world, &now);
+        before = Some(row);
     }
     Ok(())
+}
+
+/// The discoveries of a row, by slot, as the original kept them.
+fn raw_things(row: &Value) -> AnyResult<Vec<(u32, Vec<u8>)>> {
+    let mut found = Vec::new();
+    for thing in row["things"].as_array().into_iter().flatten() {
+        if thing["type"].as_u64() != Some(6) {
+            continue;
+        }
+        let (Some(slot), Some(raw)) = (thing["slot"].as_u64(), thing["raw"].as_str()) else {
+            continue;
+        };
+        let raw = crate::drydock::decode_hex(raw)?;
+        if raw.len() > 0x7b && raw[0x2b] == 2 {
+            found.push((slot as u32, raw));
+        }
+    }
+    Ok(found)
 }
 
 /// The first tribe whose mana is not the recording's, with its mana and

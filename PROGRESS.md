@@ -256,7 +256,7 @@ Each step is checked against the oracle.
    turn 0 is the original's, and it makes the huts' add-ons and the marks
    on discoveries. `pop-oracle check` compares all of it on the 38 levels
    the oracle can start. Things a trigger is linked to are kept out of the
-   world (nothing sets a trigger off yet). Left: keep what the draws
+   world until it goes off. Left: keep what the draws
    decide (life, facing, timers) in the things; boats
    (levels 5 and 22); "Atlantis set" (level 10); stones of a site that
    are in a level file (the original raises them as it loads).
@@ -528,9 +528,15 @@ Each step is checked against the oracle.
    and the other spells. The site's
    levelling in `effects.rs` and its shots in `shots.rs` are effects and
    shots of the same machinery, and the pattern to follow.
-8. Vehicles, towers, stone heads, vaults, triggers. Triggers come first:
-   the things a trigger is linked to are left out of the world at load
-   until something can set a trigger off. A boat with a driver is
+8. Vehicles, towers, stone heads, vaults, triggers. Worshipping a stone
+   head (order kind 27, `pop-sim::heads`), its trigger (`pop-sim::triggers`)
+   and the discovery of a spell it copies out (`pop-sim::discoveries`) are
+   ported (`trigger-near`, 1700 turns): six braves kneel at the head
+   until the trigger goes off, and blue is given the spell. `turns` and
+   `play` match on every turn but for the query marker. Left of them:
+   triggers of kinds 2 and 4 (the script, the player's shaman),
+   discoveries of buildings or mana or found by an order of kind 29, and
+   vaults of knowledge. A boat with a driver is
    ported (`pop-sim::drive`, `boat-work` recorded for 2300 turns): it
    sets off, goes the way its driver's route takes it, comes in to land
    and stands, all as the original up to turn 1897. A second boat from

@@ -25,8 +25,8 @@ use pop_assets::{Constants, GameDir};
 use pop_world::thing::{effect, unseen};
 use pop_world::wood::{Place, Search};
 use pop_world::{
-    Aim, Aloft, Brings, Building, BuildingKind, BuildingShapes, Burning, Cast, DeadEnd, Drift,
-    Effect, Entering, Fight, Figure, Flame, Flight, GROUP_SIZE, Group, GuardPost, Head,
+    Aim, Aloft, Brings, Building, BuildingKind, BuildingShapes, Burning, Cast, DeadEnd, Discovery,
+    Drift, Effect, Entering, Fight, Figure, Flame, Flight, GROUP_SIZE, Group, GuardPost, Head,
     MOST_WORKERS, Melee, Motion, Order, Person, Piece, Pools, Quarter, Rock, RockState, Route,
     Routes, Ruin, Rules, SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass,
     ThingId, Things, Timber, Tribe, TribeState, Trigger, Vehicle, Want, Wings, WoodFinder,
@@ -1020,6 +1020,17 @@ impl Raw<'_> {
                 top: Tribe::from_owner(self.0[0xa0] as i8),
                 more_needed: self.i16_at(0xa2),
             }),
+            discovery: (class == ThingClass::Marker(6, 2)).then(|| Discovery {
+                what: self.0[0x7c],
+                which: self.u32_at(0x74),
+                how: self.0[0x80],
+                at_once: self.0[0x7d] != 0,
+                begun: self.0[0x2c] == 4 && self.0[0x2d] != 0,
+                until_given: self.i16_at(0x7a),
+                finder: self.0[0x7e],
+                glow_left: self.0[0x7f],
+                glow: self.id_at(0x78),
+            }),
             vehicle: matches!(class, ThingClass::Vehicle(_)).then(|| Vehicle {
                 state: self.state(),
                 aboard: std::array::from_fn(|seat| self.id_at(0x7a + 2 * seat)),
@@ -1195,6 +1206,13 @@ pub(crate) fn routes_agree(ours: &Routes, theirs: &Routes) -> bool {
 }
 
 /// One row of a recording.
+/// Whether a discovery's spell icon reached the panel as the turn was
+/// drawn: its turns until given are cut to 1, not counted down.
+pub fn revealed(before: &[u8], after: &[u8]) -> bool {
+    let until = |raw: &[u8]| i16::from_le_bytes([raw[0x7a], raw[0x7b]]);
+    after[0x2a] == 6 && after[0x2b] == 2 && until(after) == 1 && until(before) > 2
+}
+
 struct Row {
     things: BTreeMap<u32, Vec<u8>>,
     /// The orders in use, by their place in the original's table.
@@ -1693,6 +1711,8 @@ pub fn turns(
                 || thing.cast.is_some()
                 || thing.figure.is_some()
                 || thing.vehicle.is_some()
+                || thing.trigger.is_some()
+                || thing.discovery.is_some()
                 || thing.head.is_some();
             all_ported &= ported;
             if !ported {
@@ -1720,6 +1740,16 @@ pub fn turns(
         pop_sim::census::count(&mut world);
         pop_sim::mana::end_turn(&mut world);
         world.land.set_up_changed();
+        // Then the game is drawn, and a spell's icon may reach the panel.
+        for (&slot, after) in &now.things {
+            if was
+                .things
+                .get(&slot)
+                .is_some_and(|before| revealed(before, after))
+            {
+                pop_sim::discoveries::reveal(&mut world, ThingId(slot));
+            }
+        }
         // A thing is compared once the turn is over, since those after it
         // may have moved it. So are the things ours made.
         let made = world

@@ -22,6 +22,7 @@ pub mod census;
 pub mod charms;
 pub mod convert;
 pub mod defeat;
+pub mod discoveries;
 pub mod downfall;
 pub mod drive;
 pub mod effects;
@@ -53,6 +54,7 @@ pub mod swamp;
 pub mod swarm;
 pub mod teleport;
 pub mod train;
+pub mod triggers;
 pub mod vehicles;
 pub mod volcano;
 pub mod whirlwind;
@@ -389,6 +391,8 @@ pub fn take_turn(world: &mut World, id: ThingId) {
         ThingClass::Marker(10, unseen::RUIN) => downfall::ruin_turn(world, id),
         ThingClass::Marker(10, unseen::WOOD_WANTED) => fetch::marker_turn(world, id),
         ThingClass::Vehicle(_) => drive::turn(world, id),
+        ThingClass::Marker(6, 6) => triggers::turn(world, id),
+        ThingClass::Marker(6, 2) => discoveries::turn(world, id),
         _ => {}
     }
 }

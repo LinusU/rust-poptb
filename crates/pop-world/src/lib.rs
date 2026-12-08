@@ -29,10 +29,10 @@ pub use random::Random;
 pub use route::{DeadEnd, Route, Routes};
 pub use rules::Rules;
 pub use thing::{
-    Aim, Armageddon, Brings, Building, BuildingKind, Cast, Drift, Effect, Fight, Figure, Flight,
-    GROUP_SIZE, Group, GuardPost, Head, MOST_WORKERS, Melee, Motion, PersonKind, Piece, Rock,
-    RockState, Ruin, SceneryKind, Shape, Shot, Soul, Stone, Thing, ThingClass, ThingId, Tribe,
-    VehicleKind,
+    Aim, Armageddon, Brings, Building, BuildingKind, Cast, Discovery, Drift, Effect, Fight, Figure,
+    Flight, GROUP_SIZE, Group, GuardPost, Head, MOST_WORKERS, Melee, Motion, PersonKind, Piece,
+    Rock, RockState, Ruin, SceneryKind, Shape, Shot, Soul, Stone, Thing, ThingClass, ThingId,
+    Tribe, VehicleKind,
 };
 pub use things::{Pools, Things};
 pub use trigger::Trigger;
@@ -363,6 +363,13 @@ impl World {
                 // It hangs in the air. (One in a vault of knowledge hangs
                 // higher still; by how much is not known.)
                 thing.height += DISCOVERY_HEIGHT;
+                thing.discovery = Some(Discovery {
+                    what: raw.extra[0],
+                    which: raw.extra[1] as u32,
+                    how: raw.extra[2],
+                    at_once: raw.extra[3] != 0,
+                    ..Discovery::default()
+                });
             }
             let height = thing.height;
             thing.timber = rules.timber(thing.class);

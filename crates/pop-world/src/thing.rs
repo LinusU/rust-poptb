@@ -1513,6 +1513,37 @@ pub struct Thing {
     pub vehicle: Option<crate::Vehicle>,
     /// For a trigger.
     pub trigger: Option<crate::Trigger>,
+    /// For a discovery.
+    pub discovery: Option<Discovery>,
+}
+
+/// A discovery (type 6, model 2): a spell, a building or mana to be
+/// found, hanging over a stone head or in a vault of knowledge.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Discovery {
+    /// What it is (`0x7c`): [`discovery::BUILDING`], [`discovery::MANA`]
+    /// or [`discovery::SPELL`], and which (`0x74`).
+    pub what: u8,
+    pub which: u32,
+    /// How it is given (`0x80`): 3 for a spell is a charge to use once.
+    pub how: u8,
+    /// Given straight to the tribe that sets its trigger off (`0x7d`).
+    pub at_once: bool,
+    /// It has been set up (stage 1 of state 4).
+    pub begun: bool,
+    /// Turns until it is given (`0x7a`), to which tribe (`0x7e`), the
+    /// turns its glow has left (`0x7f`), and the glow (`0x78`).
+    pub until_given: i16,
+    pub finder: u8,
+    pub glow_left: u8,
+    pub glow: Option<ThingId>,
+}
+
+/// What a discovery can be.
+pub mod discovery {
+    pub const BUILDING: u8 = 2;
+    pub const MANA: u8 = 6;
+    pub const SPELL: u8 = 11;
 }
 
 /// A stone head (scenery model 9).
@@ -1605,6 +1636,7 @@ impl Thing {
             head: None,
             vehicle: None,
             trigger: None,
+            discovery: None,
         })
     }
 }

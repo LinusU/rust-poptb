@@ -422,6 +422,135 @@ taken off. So Armageddon has it (see "Armageddon"). In state 12
 In `cast-armageddon` the head beside blue sinks from turn 100 and is gone
 on 298.
 
+### Triggers
+
+A trigger is general model 6, in state 5 (set up by `0x4fa7f0`, flags
+`0x14` and `0x4000000`; its turn `0x4fb270`). It keeps the things it is
+linked to out of the world until enough people of a tribe come to it,
+and then copies them out. Its record:
+
+| Offset | Size | What |
+| --- | --- | --- |
+| `0x68` | 1 | What sets it off: 0 people near, 1 turns, 2 the script, 3 a shaman near, 4 the player's shaman, 5 a shaman near |
+| `0x69` | 1 | How many rings of cells about it count |
+| `0x6a` | 1 | One in how many times it goes off when set off (0: always) |
+| `0x6b` | 1 | How many times it goes off (0: for ever) |
+| `0x6d` | 1 | Flags: 1 armed, 2 set off, 4 has waited longer, 8 counting, `0x10` and `0x20` linked to a discovery with 1 or 3 at `0x80`, `0x40` the player told |
+| `0x6e` | 1 | Its head is to be shown anew (2 from the level) |
+| `0x6f` | 1 | Turns two tribes count as contesting it |
+| `0x71` | 1 | What it makes is the setter's |
+| `0x72` | 2 × 10 | The things it is linked to |
+| `0x86` | 2 × 4 | Each tribe's count |
+| `0x8e` | 2 | How many count most |
+| `0x90` | 2 | Turns until it is armed again |
+| `0x92` | 2 | Its stone head |
+| `0x94` | 2 | Turns it rests after going off (1 from the level) |
+| `0x96` | 4 | How near it is to going off |
+| `0x9a` | 4 | How near that has to be, over `most²` |
+| `0x9e` | 2 | Turns until it goes off, once set off |
+| `0xa0` | 1 | The tribe counted most, -1 at load |
+| `0xa2` | 2 | What it takes more after the first time, four times over |
+
+The level's extra bytes give `0x68` to `0x6b` (0 to 3), `0x8e` (4, 5),
+the links (6 to 25, file indices plus one), `0x9a` (26 to 29) and `0xa2`
+(30, 31). Things it is linked to are made dormant at load: out of their
+cells, taking no turns.
+
+Its turn:
+
+* With its head to be shown anew, it is (`0x4fbd20`, below), and once
+  more if armed; then it is not set off, and its counts and nearness are
+  0.
+* Not armed, it counts down `0x90`; at 0 it is armed and its head shown.
+* Armed, kinds 0, 3 and 5 count every fourth turn: each tribe's people in
+  the square of `2 × rings + 1` cells about its cell. With `0x9a` set and
+  a stone head in its cell (one not sinking, kept at `0x92`), the square
+  is moved `rings` cells the way the head faces (`(angle + 0x400 &
+  0x600) >> 9`: 0 +z, 1 +x, 2 -z, 3 -x) and only those worshipping it
+  count (under an order of kind 27 in state 10 or 33, `0x4f62c0`),
+  standing still, past stage 0. Kinds 3 and 5 count only shamans. The
+  tribe counted most, the first of equals, is `0xa0`. With two tribes
+  there it is contested for 8 turns. If any count, with `v` the most
+  counted (no more than `0x8e`) it comes nearer by `most² / (most - v +
+  1)²`, and is set off at `0x9a × most²` (kept there); its head is
+  shown counting. Otherwise it falls back by `most²`, to no less than 0.
+  Kind 1 counts its turns in the first count and is set off at `0x8e`.
+  Kinds 2 and 4 are not ported.
+* Set off (or with flag 2), at a draw of one in `0x6a` it goes off; one
+  of kind 3 first waits `0x33` turns (`0x9e`).
+* Going off, each thing it is linked to is copied out where it is
+  (`0x4ed8a0`, then the template's first `0xb0` bytes by `0x4ede10`), the
+  setter's if `0x71` says so, and takes a turn there and then
+  (`0x4ed700`). A discovery or trigger is not copied if another like it
+  stands in the template's cell (`0x4f0d20`, `0x4f0d50`); a trigger
+  there is armed instead, and this copy made all the same. A discovery
+  with 1 at `0x7d` is found there and then by the tribe counted most:
+  `0x7a` is `0x52`, `0x7e` the tribe, `0x7f` 6 (see "Discoveries").
+* After going off its nearness is 0. If it goes off only so many times
+  and that was the last, what it is linked to (unless another trigger is
+  linked to it too, `0x4fc290`) and the trigger itself are gone.
+  Otherwise, the first time, `0xa2 / 4` is added to `0x9a`; it is no
+  longer armed, its head is shown, and it rests `0x94` turns.
+
+Showing its head (`0x4fbd20`) sets the kind of the head in its cell
+(`0x97`): 1 for a trigger of kind 3, 5 for kind 5, else 2 with `0x20`, 3
+with `0x10`, and 4; the rest is how it looks.
+
+On map 84 the head beside blue has a trigger of kind 0 under it, one
+ring, at most 6, needing 340, linked to a discovery of the spell 14. In
+`trigger-near` six braves worship the head from turn 35; the trigger
+comes nearer by 36 every fourth turn and goes off on turn 1407.
+
+### Discoveries
+
+A discovery is general model 2, in state 4 (its turn `0x4facf0`): a
+spell, a building or mana for the tribe that finds it. Those a trigger is
+linked to wait out of the world, and the trigger's copy is the one that
+is found. Its record:
+
+| Offset | Size | What |
+| --- | --- | --- |
+| `0x74` | 1 | Which spell or building |
+| `0x78` | 2 | Its glow (general model 8) |
+| `0x7a` | 2 | Turns until it is given |
+| `0x7c` | 1 | What it is: 2 a building, 6 mana, 11 a spell |
+| `0x7d` | 1 | 1: found straight away when its trigger goes off |
+| `0x7e` | 1 | The tribe that found it |
+| `0x7f` | 1 | Turns its glow has left |
+| `0x80` | 1 | How it is given: 3 one more use once |
+
+The level's extra bytes give `0x7c` (0), `0x74` (1), `0x80` (2) and `0x7d`
+(3).
+
+Its turn:
+
+* The first time (`0x2d` still 0), it hangs 800 above the ground, over
+  the yard of a building in its cell if there is one (a vault of
+  knowledge, `0x404540`, not ported), and its glow is made 0x50 below it
+  (`0x4ed8a0`, general model 8, showing figure `0x589`), unless it has
+  one.
+* Found straight away, as a trigger goes off, `0x7a` is `0x52`, `0x7e`
+  the tribe counted most and `0x7f` 6. Found otherwise, by someone under
+  an order of kind 29 in its cell, looked for every fourth turn, is not
+  ported.
+* Once found, `0x7f` counts down; at 0 its glow is gone and, if the
+  finder is the player (`0x89c6f0`), the player is told (`0x481550`). For
+  a spell that sets up its icon (`0x4841b0`, `0x98c5a8`), which the game
+  flies from the discovery to the panel as it draws (`0x484320`, from
+  `0x480ea0` in `0x522570`). Once the icon is there, a discovery still
+  waiting 2 turns or more (`0x98c611`) waits 1 more. Where the icon flies
+  is the screen's, so the oracle reads when from the recording.
+* `0x7a` counts down; at 0 the discovery is given and is gone. A spell
+  (`0x4c2c40`) is the finder's (unless `0x80` is 3) and has a charge more
+  in the low nibble of its charges, up to the most it holds; with 3 at
+  `0x80` it also has one more use once, in the high nibble, up to 15.
+  Buildings (`0x408e30`, `0x408e90`) and mana (`0x41a500`) are not
+  ported.
+
+In `trigger-near` the trigger's copy of the discovery of spell 14 is made
+on turn 1407 as blue's. Its glow is gone on turn 1413, the icon reaches
+the panel on 1429, and blue has the spell on 1430.
+
 ## Effects
 
 Effects are things of type 7 whose model says what they do. The code for
