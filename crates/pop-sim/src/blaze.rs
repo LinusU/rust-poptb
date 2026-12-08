@@ -278,7 +278,7 @@ fn run_out(world: &mut World, id: ThingId) {
 /// places to burn (`0x40b320`): one drawn from those up to the first
 /// with no z, where a mark is left for a long while, its time drawn
 /// anew.
-fn scorch(world: &mut World, id: ThingId) {
+pub(crate) fn scorch(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
     };

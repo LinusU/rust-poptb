@@ -3385,6 +3385,7 @@ pub(crate) fn shake(world: &mut World, tribe: Option<Tribe>, at: WorldPos) {
                 world,
                 &before,
                 crate::pieces::Breaking::From(record.progress),
+                false,
             );
         }
     }
@@ -3394,7 +3395,7 @@ pub(crate) fn shake(world: &mut World, tribe: Option<Tribe>, at: WorldPos) {
 }
 
 /// How much wood a log is.
-const A_LOG: i16 = 100;
+pub(crate) const A_LOG: i16 = 100;
 
 /// A building loses logs (`0x4980a0`): it has a shape again, holding all
 /// the wood it takes, and is under way (`0x498140`); then for each log,
@@ -3436,7 +3437,11 @@ fn lose_logs(world: &mut World, id: ThingId, logs: u8) {
             add_wood(world, shape, -A_LOG);
         }
     }
-    // Its cells are those of a building under way again (`0x403a00`).
+    under_way_cells(world, id, shape);
+}
+
+/// A building's cells are those of one under way again (`0x403a00`).
+pub(crate) fn under_way_cells(world: &mut World, id: ThingId, shape: ThingId) {
     let Some(site) = world.things.get(shape).and_then(|shape| shape.shape) else {
         return;
     };

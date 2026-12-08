@@ -15,7 +15,7 @@ use crate::build::{
 use crate::motion::{cosine, sine};
 use crate::people::{self, cell_middle, go_to};
 use crate::{
-    blaze, build, census, downfall, effects, groups, queue, routes, train, vehicles, wood,
+    blaze, build, census, downfall, effects, groups, pieces, queue, routes, train, vehicles, wood,
 };
 
 /// A hut looks for braves to call in every this many turns of its own.
@@ -103,7 +103,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     build::keep_ground(world, id);
     blaze::catch_fire(world, id);
     forget_the_coming(world, id);
-    mend(world, id, age);
+    wear(world, id, kind, age);
     // Those who no longer belong in the line at its door are taken out
     // of it (bit 8 at `0x49` of the row).
     if takes_one_at_a_time(kind)
@@ -148,20 +148,98 @@ pub fn turn(world: &mut World, id: ThingId) {
 /// How often a damaged building mends, in turns of its own.
 const MENDS_EVERY: u8 = 4;
 
-/// Every fourth turn of its own a damaged building mends by one
-/// (`0x4092a0`). (Damaged as much as its row's `0x5a7256` says, 2000 for
-/// most, it loses wood: not ported.)
-fn mend(world: &mut World, id: ThingId, age: u8) {
-    if age % MENDS_EVERY != 0 {
+/// How much damage a building bears before it loses wood (`0x5a7256` of
+/// its row): the vault of knowledge has none there, and is never worn.
+fn bears(kind: BuildingKind) -> Option<i16> {
+    match kind {
+        BuildingKind::VaultOfKnowledge => None,
+        BuildingKind::Prison => Some(22000),
+        _ => Some(2000),
+    }
+}
+
+/// A damaged building mends by one every fourth turn of its own, and
+/// damaged as much as it bears, it loses wood (`0x4092a0`): it has its
+/// shape again, holding all the wood it takes (and a finished one is
+/// under way again; the prison's keeps no wood), and the shape loses a
+/// log. If that takes it down a stage, those inside come out if it was
+/// at stage 3 or more, it is scorched at one of its places to burn, and
+/// the faces that stage no longer shows break off, gently. The shape
+/// then sends nobody for wood for a while, the damage it bore is taken
+/// off, and with no wood left the building and its shape are gone.
+/// (The shape is also marked as burned by the tribe that damaged the
+/// building, `0xa0`, and a sound is played: neither is ported.)
+fn wear(world: &mut World, id: ThingId, kind: BuildingKind, age: u8) {
+    let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+    else {
+        return;
+    };
+    if age % MENDS_EVERY == 0 && record.damage != 0 {
+        record.damage -= 1;
+    }
+    let Some(bears) = bears(kind) else {
+        return;
+    };
+    if (record.damage as u16) < bears as u16 {
         return;
     }
+    let Some(before) = world.things.get(id).cloned() else {
+        return;
+    };
+    let Some(was) = before.building else {
+        return;
+    };
+    let Some(shape) = build::reshape(world, id) else {
+        return;
+    };
+    if was.finished() {
+        if let Some(record) = world
+            .things
+            .get_mut(id)
+            .and_then(|thing| thing.building.as_mut())
+        {
+            record.under_way = true;
+        }
+        build::under_way_cells(world, id, shape);
+    }
+    if kind == BuildingKind::Prison
+        && let Some(site) = world
+            .things
+            .get_mut(shape)
+            .and_then(|shape| shape.shape.as_mut())
+    {
+        site.wood = 0;
+    }
+    if build::add_wood(world, shape, -build::A_LOG) {
+        if was.progress >= 3 {
+            downfall::everyone_out(world, id);
+        }
+        blaze::scorch(world, id);
+        pieces::break_off(world, &before, pieces::Breaking::From(was.progress), true);
+    }
+    let smoulders_for = world.rules.smoulders_for;
+    let Some(site) = world
+        .things
+        .get_mut(shape)
+        .and_then(|shape| shape.shape.as_mut())
+    else {
+        return;
+    };
+    site.smouldering = smoulders_for;
+    let site = *site;
     if let Some(record) = world
         .things
         .get_mut(id)
         .and_then(|thing| thing.building.as_mut())
-        && record.damage != 0
     {
-        record.damage -= 1;
+        record.damage = record.damage.wrapping_sub(bears);
+    }
+    if site.wood <= 0 {
+        build::take_away(world, shape, &site);
+        downfall::remove(world, id);
     }
 }
 

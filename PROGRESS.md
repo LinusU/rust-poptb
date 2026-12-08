@@ -504,13 +504,17 @@ Each step is checked against the oracle.
    halos, its sparkles, and the braves walking back), and Blast's wave
    on an enemy hut (`scenarios/cast-blast-hut.jsonl`: the damage it
    does and the hut mending);
+   Firestorm on an enemy hut (`scenarios/cast-firestorm-hut.jsonl`:
+   a fireball setting the building it lands on burning, a building
+   losing wood once much damaged, and one burned down freeing its
+   cells);
    `turns`
    and `play` match on every turn, but for the original's query marker
    under the mouse in `cast-erosion`, which is the interface's. Not
    yet:
    what Whirlwind does to buildings, trees and other scenery, Swarm
    going after buildings, rocks bouncing off buildings,
-   vehicles in a wave, a building losing wood once much damaged, what
+   vehicles in a wave, what
    else a ghost or a hypnotised person does differently, the Angel of
    death attacking another angel or being struck down,
    and the other spells. The site's

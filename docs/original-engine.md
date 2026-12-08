@@ -579,9 +579,20 @@ on the first turn if it is not friendly. Damaged (`0x409200`), its
 tribe; a cell of a building is gone through once for each time the
 rings come to it, so a small hut under a Blast takes 440. A
 building's turn mends it by one every fourth turn of its own
-(`0x4092a0`, in every state), and with as much as its row's
-`0x5a7256` (2000 for most, 16000 for model 10) it loses wood (not
-ported). Vehicles are damaged too (`0x466f00`, not ported). A person
+(`0x4092a0`, in every state, before its state's code); and with as much
+as its row's `0x5a7256` (2000 for most, 16000 for model 10, 22000 for
+the prison, 0 for models 17 and 18, which never lose wood) it loses
+wood: it has its shape again (`0x498140`, holding all the wood it takes;
+one that was finished is under way again, state 1, its cells taken as
+those of a building being built); a prison's shape is left with no
+wood. If the shape then loses 100 wood (`0x4ba2c0`) and that takes it
+down a stage, those inside come out if it had a progress of 3 or more
+(`0x407490`), it is scorched as a burning building is (see "Burning";
+`0x40b320`, the mark's life `(r & 0xff) + 6000`) and pieces of what it
+had break off gently (`0x407860` with `a5` 1, see "Pieces"). The shape
+sends nobody for wood for `SW_BLDG_DAMAGE_DELAY` turns, the damage
+goes down by the row's amount, and with no wood left the shape and the
+building are removed (`0x4ef180`, see "Burning"). Vehicles are damaged too (`0x466f00`, not ported). A person
 in state 26 when it has been thrown gets
 bit `0x2000` of `0x10`, knocked. At the end the wave has begun
 (`0x7c`); its turns go down and, while some are left, it reaches
@@ -670,6 +681,10 @@ sets them burning (above). After the wave, the building that has taken
 its cell, if any, is struck (`0x408cb0`, set burning by the shot's tribe,
 see "Burning"). The shot gives it its turn at once: the count
 goes down, and it is removed when it reaches 0.
+
+In `cast-firestorm-hut` the storm falls on a hut of another tribe: its
+waves damage it, a fireball sets it burning, the damage takes a log from
+it twice, and it burns down; all of it comes out the same.
 
 All of this comes out the same in `cast-firestorm`, where the storm
 rains on braves of the caster's own tribe: the waves knock some of them
@@ -5090,7 +5105,11 @@ and z from the building and that above the ground, and keeps the face
 heading (`& 0x7ff`), speed (`& 0xff`, plus `0x40`), rise (`& 0x7f`, plus
 `0x80`, kept at `0x96` as the bounce to come) and three spins (each
 `% 0xaa` plus `0x16`), pitched up `0x200`; it then takes its first turn
-at once (`0x502660`). Each turn it moves as the effects do
+at once (`0x502660`). Pieces made gently (`a5` of `0x407860`, as a
+building losing wood to damage makes them) are drawn the same, then
+before that first turn get a speed of `0x20`, a rise of `(r & 0x1f) +
+0x40`, a bounce of `0x18` and spins of `r & 0x15`, `r & 0xa9` and
+`r & 0x15`. Each turn it moves as the effects do
 (`0x4e7a80`, movement row 0) and turns by its spins; once it comes down
 it bounces: on the sea it is removed, and a splash (model `0x41`, of
 its tribe, there for 16 turns) is made where it came down; on land it raises dust (model 3) and draws, and on an even draw

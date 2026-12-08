@@ -20,6 +20,9 @@ const DRAG: i32 = 2;
 const PITCH: i16 = 0x200;
 /// A piece bounces only while it would rise at least this fast again.
 const BOUNCES_FROM: i16 = 0x20;
+/// How fast a piece broken off gently flies, and the bounce it has.
+const GENTLE_SPEED: i16 = 0x20;
+const GENTLE_BOUNCE: i16 = 0x18;
 
 /// Which faces of a building break off (`0x407860`).
 #[derive(Debug, Clone, Copy)]
@@ -39,8 +42,8 @@ pub(crate) enum Breaking {
 /// model, and set off at once. (A building turned from angle 0 turns
 /// its model's points first: not ported.) A corner over a cell whose
 /// ground has moved under the building is raised or lowered with the
-/// ground there.
-pub(crate) fn break_off(world: &mut World, thing: &Thing, breaking: Breaking) {
+/// ground there. Broken off `gently`, the pieces fly slower.
+pub(crate) fn break_off(world: &mut World, thing: &Thing, breaking: Breaking, gently: bool) {
     let ThingClass::Building(kind) = thing.class else {
         return;
     };
@@ -97,7 +100,7 @@ pub(crate) fn break_off(world: &mut World, thing: &Thing, breaking: Breaking) {
         pieces.push((at, height.wrapping_add(y as i16), model.first_face + number));
     }
     for (at, height, face) in pieces {
-        make(world, tribe, at, height, face as u16);
+        make(world, tribe, at, height, face as u16, gently);
     }
 }
 
@@ -120,8 +123,18 @@ fn breaks(flags: u8, was: u8) -> bool {
 /// `0x502460`) and sets it off. It draws the way it flies, its speed
 /// (64 and up to 255 more), how fast it rises (128 and up to 127 more,
 /// kept for its bounces), and how far it turns over about each axis
-/// each turn (22 and up to 169 more).
-fn make(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16, face: u16) {
+/// each turn (22 and up to 169 more). Made `gently`, it then flies at
+/// [`GENTLE_SPEED`], draws how fast it rises again (64 and up to 31
+/// more), bounces from [`GENTLE_BOUNCE`] and draws its turning again,
+/// smaller (`0x407860`), before it is set off.
+fn make(
+    world: &mut World,
+    tribe: Option<Tribe>,
+    at: WorldPos,
+    height: i16,
+    face: u16,
+    gently: bool,
+) {
     let yaw = (world.random.next() & 0x7ff) as i16;
     let speed = ((world.random.next() & 0xff) + 0x40) as i16;
     let rise = ((world.random.next() & 0x7f) + 0x80) as i16;
@@ -145,6 +158,20 @@ fn make(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16, face
         airborne: false,
     });
     let id = thing.id;
+    if gently {
+        let rise = ((world.random.next() & 0x1f) + 0x40) as i32;
+        let spin = [0x15, 0xa9, 0x15].map(|most| (world.random.next() & most) as i16);
+        if let Some(piece) = world
+            .things
+            .get_mut(id)
+            .and_then(|thing| thing.piece.as_mut())
+        {
+            piece.speed = GENTLE_SPEED;
+            piece.velocity[1] = rise;
+            piece.bounce = GENTLE_BOUNCE;
+            piece.spin = spin;
+        }
+    }
     turn(world, id);
 }
 

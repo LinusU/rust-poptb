@@ -91,7 +91,7 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
     };
     match why {
         Some(OFF_ITS_GROUND) => {
-            pieces::break_off(world, &thing, pieces::Breaking::All);
+            pieces::break_off(world, &thing, pieces::Breaking::All, false);
             effects::wave(world, thing.tribe, thing.pos, false);
         }
         Some(UNDER_WATER) => fall_in(world, &thing),
@@ -117,7 +117,7 @@ pub(crate) fn remove(world: &mut World, id: ThingId) {
 }
 
 /// Those inside a building come out of it, one at a time (`0x407490`).
-fn everyone_out(world: &mut World, id: ThingId) {
+pub(crate) fn everyone_out(world: &mut World, id: ThingId) {
     let Some(record) = world.things.get(id).and_then(|thing| thing.building) else {
         return;
     };
