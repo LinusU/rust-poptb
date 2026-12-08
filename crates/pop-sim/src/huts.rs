@@ -324,7 +324,7 @@ fn make_brave(world: &mut World, id: ThingId, tribe: Tribe) {
 
 /// The place beyond a hut's yard, at a quarter turn from the way it
 /// faces, round which it calls its braves in.
-fn beyond_the_yard(world: &World, id: ThingId, yard: WorldPos) -> WorldPos {
+pub(crate) fn beyond_the_yard(world: &World, id: ThingId, yard: WorldPos) -> WorldPos {
     let angle = world.things.get(id).map_or(0, |hut| hut.angle);
     let quarter = (angle + 0x200) & 0x7ff;
     yard.offset(

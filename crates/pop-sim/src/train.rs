@@ -4,9 +4,10 @@
 //! firewarrior's trainers, the buildings with bit 1 at `0x48` of their
 //! row; see "Training" in `docs/original-engine.md`.
 
-use pop_world::{BuildingKind, PersonKind, Thing, ThingClass, ThingId, Tribe, World};
+use pop_world::{BuildingKind, Order, PersonKind, Thing, ThingClass, ThingId, Tribe, World};
 
-use crate::{groups, huts};
+use crate::build::building_front_and_yard;
+use crate::{groups, huts, people};
 
 /// What those inside a trainer count for that are not yet of the kind it
 /// trains, by what each kind counts for in its tribe (`0x408d20`); none
@@ -113,7 +114,8 @@ pub(crate) fn take_in(world: &mut World, thing: &mut Thing, building: ThingId) {
 }
 
 /// A trainer's turn (`0x405b80`). Training, every sixteenth turn of its
-/// own or with no price yet it works out what it asks for again.
+/// own or with no price yet it works out what it asks for again, and
+/// once it has been given that it trains them.
 pub(crate) fn turn(world: &mut World, id: ThingId, kind: BuildingKind) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -139,6 +141,90 @@ pub(crate) fn turn(world: &mut World, id: ThingId, kind: BuildingKind) {
             record.price = price;
         }
     }
+    let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+    else {
+        return;
+    };
+    if record.price > record.paid {
+        return;
+    }
+    record.paid = record.price;
+    let worth = worth(world, id);
+    if worth == 0 {
+        return;
+    }
+    trained(world, id, tribe, trains, worth);
+}
+
+/// A trainer has been given all it asked for (`0x405b80`): those inside
+/// come out at its front, as many of the kind it trains as they count
+/// for and braves for what is left over, all sent to walk beyond its
+/// yard; and those who went in are gone.
+fn trained(world: &mut World, id: ThingId, tribe: Tribe, trains: PersonKind, worth: i32) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let angle = thing.angle;
+    let Some((front, yard)) = building_front_and_yard(world, id) else {
+        return;
+    };
+    let out = huts::beyond_the_yard(world, id, yard);
+    let each = world.rules.head_count[trains as usize] as i32;
+    let (count, left) = (worth / each, worth % each);
+    let mut made = Vec::new();
+    for n in 0..count + left {
+        let kind = if n < count { trains } else { PersonKind::Brave };
+        let Some(person) = people::make(world, kind, tribe, front, angle) else {
+            break;
+        };
+        made.push(person);
+    }
+    if made.len() < (count + left) as usize {
+        for person in made {
+            world.things.remove(person);
+        }
+        return;
+    }
+    for person in made {
+        if let Some(person) = world
+            .things
+            .get_mut(person)
+            .and_then(|thing| thing.person.as_mut())
+        {
+            person.queue(0, Order::Walk(out));
+            person.new_order = true;
+        }
+    }
+    let Some(record) = world.things.get(id).and_then(|thing| thing.building) else {
+        return;
+    };
+    let room = match world.things.get(id).map(|thing| thing.class) {
+        Some(ThingClass::Building(kind)) => huts::room(kind),
+        _ => 0,
+    };
+    for trainee in record.inside.iter().take(room).flatten() {
+        let Some(mut thing) = world.things.get(*trainee).cloned() else {
+            continue;
+        };
+        if thing.class == ThingClass::Person(trains) {
+            continue;
+        }
+        huts::leave(world, &mut thing, id);
+        world.things.put_back(thing);
+        world.things.remove(*trainee);
+    }
+    if let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+    {
+        record.paid = 0;
+        record.price = 0;
+    }
+    reckon(world, id);
 }
 
 /// Before a tribe's mana goes to its spells, its trainers have theirs
