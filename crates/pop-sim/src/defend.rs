@@ -1,7 +1,7 @@
 //! A computer player's shaman goes to defend where its script says
 //! (`0x45ff30`), each turn of the player's after its tasks. While the
 //! player is to defend ([`flags::DEFEND`]), with no task of kind 2 under
-//! way, its shaman, once at ease, looks for a guard tower of the
+//! way, its shaman, at ease, looks for a guard tower of the
 //! tribe's about the place and goes into it; with none she can get to,
 //! she goes to a place about it she can get to. All starts over on every
 //! 256th turn.
@@ -160,7 +160,7 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
         .is_some_and(ideas::at_ease);
     let go = computer.flags & flags::DEFEND != 0
         && shaman.is_some()
-        && (at_ease || stage != stage::BEGIN)
+        && (at_ease || stage == stage::BEGIN)
         && !blocked;
     let Some(shaman) = shaman.filter(|_| go && world.tick & 0xff != 0) else {
         defence(world, tribe).stage = stage::BEGIN;

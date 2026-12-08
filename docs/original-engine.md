@@ -2382,8 +2382,9 @@ whole computer player. In order:
 
 **The shaman defending** (`0x45ff30`). With flag `0x100` of `0x596`
 (where to defend set, `0x46e`), its shaman (`0x89d`) there, at ease or
-already at it, and no task of kind 2, she goes by the stage at `0x474`;
-otherwise, and on every turn whose low byte is 0, the stage is 0. The
+the stage at `0x474` 0, and no task of kind 2, she goes by the stage;
+otherwise, and on every turn whose low byte is 0, the stage is 0. (So
+one not at ease goes from 0 to 1 and back to 0, turn about.) The
 cells looked at go about the half cell at `0x45e`: by `0x464`, 0 for the
 cell and then the square rings round it a cell a step (`0x49c890`,
 turned a quarter), up to `0x462`, `0x468` of them a turn, and no more
