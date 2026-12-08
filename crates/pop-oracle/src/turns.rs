@@ -1222,11 +1222,21 @@ impl Row {
         for (&slot, raw) in &self.things {
             let raw = Raw(raw);
             // (Some things lie in no cell: one that has nothing before
-            // or after it there and is not flagged as in a cell, `0x20000`
-            // at `0x0c`, is in none.)
+            // it there and is not flagged as in a cell, `0x20000` at
+            // `0x0c`, is in none, unless what it says is after it says it
+            // is before that. One that went into a building keeps what was
+            // after it.)
+            let heads = || {
+                let next = raw.u16_at(0x20) as u32;
+                next != 0
+                    && self
+                        .things
+                        .get(&next)
+                        .is_some_and(|after| Raw(after).u16_at(0x22) as u32 == slot)
+            };
             if raw.u16_at(0x22) != 0
                 || raw.state() == 0
-                || (raw.u32_at(0x0c) & 0x2_0000 == 0 && raw.u16_at(0x20) == 0)
+                || (raw.u32_at(0x0c) & 0x2_0000 == 0 && !heads())
                 || !known
                     .get(&ThingId(slot))
                     .is_some_and(|thing| thing.class.lies_in_a_cell())
