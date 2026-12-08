@@ -28,6 +28,7 @@ pub mod routes;
 pub mod shots;
 pub mod site;
 pub mod souls;
+pub mod train;
 pub mod wild;
 pub mod wood;
 

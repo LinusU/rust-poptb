@@ -336,6 +336,7 @@ impl Raw<'_> {
             }),
             _ => None,
         };
+        let trainer = matches!(class, ThingClass::Building(kind) if kind.trains().is_some());
         let building = matches!(class, ThingClass::Building(_)).then(|| Building {
             under_way: self.state() == 1,
             progress: self.0[0x78],
@@ -348,11 +349,15 @@ impl Raw<'_> {
             sprog: self.i16_at(0xa4),
             growth: self.i16_at(0xa0),
             wood_search: self.0[0x66],
-            no_wood: self.u32_at(0x14) & 0x1000 != 0,
+            no_wood: !trainer && self.u32_at(0x14) & 0x1000 != 0,
             add_on: self.id_at(0x94),
             shaken: has(flag::SHAKEN),
             low_points: self.u16_at(0x5f),
             unsettled: self.0[0x67],
+            training: self.0[0x9c] & 0x80 != 0,
+            price: if trainer { self.u16_at(0x96) } else { 0 },
+            paid: if trainer { self.u16_at(0x98) } else { 0 },
+            nearly_paid: trainer && self.u32_at(0x14) & 0x1000 != 0,
         });
         let timber = matches!(
             class,

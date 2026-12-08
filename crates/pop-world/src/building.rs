@@ -8,7 +8,7 @@ use pop_assets::GameDir;
 use pop_assets::footprint::Footprints;
 use pop_assets::object3d::ModelBank;
 
-use crate::{BuildingKind, CELL_UNITS, FULL_TURN, WorldPos};
+use crate::{BuildingKind, CELL_UNITS, FULL_TURN, PersonKind, WorldPos};
 
 /// How many looks a hut can have; one is drawn at random when it is made.
 pub const HUT_LOOKS: u32 = 3;
@@ -35,6 +35,18 @@ impl BuildingKind {
 
     pub fn is_hut(self) -> bool {
         matches!(self, Self::SmallHut | Self::MediumHut | Self::LargeHut)
+    }
+
+    /// The kind of person a building trains those who go into it to be
+    /// (`0x31` of its row, for the rows with bit 1 at `0x48`).
+    pub fn trains(self) -> Option<PersonKind> {
+        match self {
+            Self::Temple => Some(PersonKind::Preacher),
+            Self::SpyTrainer => Some(PersonKind::Spy),
+            Self::WarriorTrainer => Some(PersonKind::Warrior),
+            Self::FirewarriorTrainer => Some(PersonKind::Firewarrior),
+            _ => None,
+        }
     }
 
     /// The model that shows this building, as the game numbers models.

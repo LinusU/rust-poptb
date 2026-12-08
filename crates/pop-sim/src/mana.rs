@@ -4,6 +4,7 @@
 //! `docs/original-engine.md`.
 
 use pop_world::rules::SPELLS;
+use pop_world::rules::Spell;
 use pop_world::{PersonKind, Rules, ThingClass, Tribe, TribeState, World};
 
 /// The players a tribe can have (`0xc1f`).
@@ -37,10 +38,13 @@ pub fn end_turn(world: &mut World) {
         bring(world);
     }
     for tribe in Tribe::ALL {
-        let rules = &world.rules;
-        let state = &mut world.tribes[tribe.index()];
-        if state.in_play {
-            share(state, rules);
+        if world.tribes[tribe.index()].in_play {
+            take_owed(&mut world.tribes[tribe.index()]);
+            if world.tribes[tribe.index()].mana_in != 0 {
+                crate::train::share_mana(world, tribe);
+            }
+            let rules = &world.rules;
+            share(&mut world.tribes[tribe.index()], rules);
         }
     }
 }
@@ -98,6 +102,19 @@ fn has(state: &TribeState, sort: u8, model: usize) -> bool {
 /// mana together instead.
 fn share(state: &mut TribeState, rules: &Rules) {
     let spells = &rules.spells;
+    if state.mana_in == 0 {
+        return;
+    }
+    if state.player == COMPUTER {
+        state.mana_pool = (state.mana_pool + state.mana_in).clamp(0, rules.most_mana);
+        state.mana_in = 0;
+        return;
+    }
+    share_among_spells(state, spells);
+}
+
+/// What a tribe is owed comes in, a part a turn.
+fn take_owed(state: &mut TribeState) {
     if state.owed_wait != 0 {
         state.owed_wait -= 1;
     } else if state.mana_owed != 0 {
@@ -119,18 +136,12 @@ fn share(state: &mut TribeState, rules: &Rules) {
             state.owed_a_turn = 0;
         }
     }
-    if state.mana_in == 0 {
-        return;
-    }
-    // (The training buildings come first, taking what they still want and
-    // giving back what one being emptied has; and a tribe the computer
-    // does not play is told how its spells are coming on. Neither is
-    // ported.)
-    if state.player == COMPUTER {
-        state.mana_pool = (state.mana_pool + state.mana_in).clamp(0, rules.most_mana);
-        state.mana_in = 0;
-        return;
-    }
+}
+
+/// Mana come in goes to the spells.
+fn share_among_spells(state: &mut TribeState, spells: &[Spell; SPELLS]) {
+    // (A tribe the computer does not play is told how its spells are
+    // coming on: not ported.)
     let charges = |state: &TribeState, model: usize| (state.charges[model] & 0xf) as u32;
     let charging = |state: &TribeState, model: usize| state.not_charging & 1 << (model - 1) == 0;
     if state.mana_in >= 1 {

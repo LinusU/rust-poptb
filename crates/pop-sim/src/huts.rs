@@ -13,7 +13,7 @@ use crate::build::{
 };
 use crate::motion::{cosine, sine};
 use crate::people::{self, cell_middle, go_to};
-use crate::{build, census, effects, groups, routes, wood};
+use crate::{build, census, effects, groups, routes, train, wood};
 
 /// A hut looks for braves to call in every this many turns of its own.
 const CALLS_EVERY: u8 = 16;
@@ -92,6 +92,10 @@ pub fn turn(world: &mut World, id: ThingId) {
         return;
     };
     if thing.building.is_none_or(|record| record.under_way) {
+        return;
+    }
+    if kind.trains().is_some() {
+        train::turn(world, id, kind);
         return;
     }
     if !kind.is_hut() {
@@ -425,6 +429,10 @@ mod stage {
     pub const AT_YARD: u8 = 4;
     /// Walking straight to the door.
     pub const TO_DOOR: u8 = 5;
+    /// Just taken into a trainer.
+    pub const TAKEN: u8 = 12;
+    /// Standing in a trainer.
+    pub const IN_TRAINING: u8 = 13;
 }
 
 /// What the countdown of one going into a building is set to as it
@@ -521,8 +529,22 @@ pub(crate) fn go_in(world: &mut World, thing: &mut Thing, building: ThingId) -> 
         stage::TO_DOOR => {
             let goal = thing.person.map_or(thing.pos, |person| person.goal);
             if thing.age & 1 == 0 && near(goal, thing.pos, THERE) {
+                // One taken into a trainer keeps its order while it is
+                // trained.
+                if kind.trains().is_some() {
+                    train::take_in(world, thing, building);
+                    thing.person.as_mut().unwrap().stage = stage::TAKEN;
+                    return false;
+                }
                 take_in(world, thing, building);
                 return true;
+            }
+            false
+        }
+        stage::TAKEN => {
+            thing.person.as_mut().unwrap().stage = stage::IN_TRAINING;
+            if let Some(motion) = thing.motion.as_mut() {
+                motion.speed = 0;
             }
             false
         }

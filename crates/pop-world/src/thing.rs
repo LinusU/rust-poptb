@@ -637,6 +637,15 @@ pub struct Building {
     /// Turns it leaves the points at sea level be, once that count has
     /// changed (`0x67`).
     pub unsettled: u8,
+    /// A trainer is training those inside (bit `0x80` of `0x9c`).
+    pub training: bool,
+    /// The mana a trainer asks for training them (`0x96`), and what it
+    /// has been given towards it (`0x98`).
+    pub price: u16,
+    pub paid: u16,
+    /// A trainer's last share of mana was no more than 32 and less than
+    /// it still wanted (bit `0x1000` of `0x14`).
+    pub nearly_paid: bool,
 }
 
 impl Building {
