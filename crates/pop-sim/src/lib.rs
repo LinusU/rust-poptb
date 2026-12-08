@@ -58,6 +58,7 @@ pub mod swarm;
 mod tasks;
 pub mod teleport;
 mod territory;
+mod to_hut;
 pub mod train;
 pub mod triggers;
 pub mod vaults;

@@ -130,7 +130,7 @@ pub(crate) fn begin(task: &mut Task, kind: u8, made_with: [u32; 3], stage: u16) 
 }
 
 /// Ends a task (`0x462770`).
-fn end(task: &mut Task) {
+pub(crate) fn end(task: &mut Task) {
     task.flags &= !3;
 }
 
@@ -148,8 +148,10 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
     }
     if looked != TASKS {
         let index = computer.next_task as usize % TASKS;
-        if computer.tasks[index].kind == TO_MARKERS {
-            to_markers_step(world, tribe, index);
+        match computer.tasks[index].kind {
+            3 => crate::to_hut::step(world, tribe, index),
+            TO_MARKERS => to_markers_step(world, tribe, index),
+            _ => {}
         }
     }
     let computer = &mut world.tribes[tribe.index()].computer;
@@ -160,7 +162,7 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
 /// has it, and if so puts it at a stage (`0x4f5c80`). Says whether it
 /// has the flag. (Another task of a kind not ported, `0x14`, may stand
 /// in the way, `0x4f2290`.)
-fn gather(computer: &mut Computer, index: usize) -> bool {
+pub(crate) fn gather(computer: &mut Computer, index: usize) -> bool {
     if computer.flags & flags::GATHERING != 0 {
         return computer.gathering as usize == index;
     }
@@ -170,7 +172,7 @@ fn gather(computer: &mut Computer, index: usize) -> bool {
 }
 
 /// Gives up the flag, if the task has it (`0x4f6440`).
-fn done_gathering(computer: &mut Computer, index: usize) {
+pub(crate) fn done_gathering(computer: &mut Computer, index: usize) {
     if computer.gathering as usize == index {
         computer.flags &= !flags::GATHERING;
         computer.gathering = TASKS as u8;
@@ -448,7 +450,7 @@ pub(crate) fn building(person: pop_world::Person) -> bool {
 /// Gives those the task has gathered (in state 14) orders, one after
 /// another, all of them or those of a kind (`0x435730`, `0x4359b0`), and
 /// lets them go to carry them out (`0x418ce0`, `0x41b180`).
-fn send(world: &mut World, tribe: Tribe, orders: &[Order], only: Option<PersonKind>) {
+pub(crate) fn send(world: &mut World, tribe: Tribe, orders: &[Order], only: Option<PersonKind>) {
     for id in gathered(world, tribe) {
         let Some(thing) = world.things.get(id) else {
             continue;
@@ -473,7 +475,7 @@ fn send(world: &mut World, tribe: Tribe, orders: &[Order], only: Option<PersonKi
 }
 
 /// Those of the tribe's people in state 14.
-fn gathered(world: &World, tribe: Tribe) -> Vec<ThingId> {
+pub(crate) fn gathered(world: &World, tribe: Tribe) -> Vec<ThingId> {
     people_of(world, tribe)
         .into_iter()
         .filter(|&id| {
@@ -488,7 +490,7 @@ fn gathered(world: &World, tribe: Tribe) -> Vec<ThingId> {
 
 /// Lets those in state 14 go to their default state with no new order
 /// (`0x418ce0`), those of a kind or all.
-fn let_go(world: &mut World, tribe: Tribe, only: Option<PersonKind>) {
+pub(crate) fn let_go(world: &mut World, tribe: Tribe, only: Option<PersonKind>) {
     for id in gathered(world, tribe) {
         let Some(mut thing) = world.things.get(id).cloned() else {
             continue;
@@ -516,7 +518,7 @@ fn let_go(world: &mut World, tribe: Tribe, only: Option<PersonKind>) {
 /// Lets go of those a task still has gathered, once it has the flag
 /// (`0x4f6840`), and gives the flag up. (Each is also to rest where it
 /// stands, `0x405090`, not ported.)
-fn let_go_task(world: &mut World, tribe: Tribe, index: usize) {
+pub(crate) fn let_go_task(world: &mut World, tribe: Tribe, index: usize) {
     if !gather(&mut world.tribes[tribe.index()].computer, index) {
         return;
     }

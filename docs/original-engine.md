@@ -2561,6 +2561,27 @@ and its four counts at `0x18 + n`, `0x1c + n`, `0x20 + n`, `0x24 + n`;
 * 6: `0x4f6840`; on to the next entry, stage 0, or with none the task
   ends.
 
+**Kind 3, into a hut** (`0x4c81a0`), as the idea of a person at ease
+makes it with that person's half cell. Any stage with bit 2 of the flags:
+let go of those gathered, end. By stage:
+
+* 0: `0x00` the person's half cell; a hut is chosen (`0x4f8b30`): of
+  the tribe's finished huts that are not towers and have room
+  (`0x5a7248`), the last seen that is not a large hut, near (the squares
+  of the whole cells apart along x and z, the short way round, add up to
+  at most 100, `0x49c720`) and has one spot left; else the nearest near one that is
+  not a large hut; else the last one seen. None, or the person is in that
+  hut already, stage 3; else its number at `0x06`, stage 4.
+* 4: with the flag, stage 5.
+* 5: one free person (as picking people, of any model) goes into state
+  14; `0x5b1` 20, stage 6.
+* 6: stage 7.
+* 7: if the hut still stands, those gathered are kept and sent into it
+  (kind 8), the flag given up and they are let go; else the flag is
+  given up and they are let go (`0x4f65e0`, its resting part not
+  ported). Stage 3.
+* 3: the task is done and ends.
+
 **Picking people** (`0x4f8490`, as this task uses it: of a model, the
 nearest to a half cell, up to a count). The tribe's list of people
 (`0x881`) is gone through once for each of the busy classes 0 to 6
