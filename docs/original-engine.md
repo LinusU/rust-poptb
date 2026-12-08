@@ -2483,6 +2483,10 @@ And of those that do more:
 * `0x40` (`0x490440`): four entries or -1. A task is made that sends
   people to their markers, one entry after another (`0x4e6550`; see
   "Tasks"), held to it if flag `0x800` is set, which it clears.
+* `0x67` (`0x491c30`): a half cell (x, z) and a variable. Into the
+  variable goes the count at `0x6b` of the first trigger (type 6,
+  model 6) in the cell's list of things (`0x4f2900`), how many times
+  more it may go off; 0 with none.
 
 The rest give the player tasks, set its people to things, send
 messages and the like, and are not ported: their operands are passed

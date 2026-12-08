@@ -573,6 +573,27 @@ impl Run<'_> {
                 self.at += 1;
                 self.world.tribes[tribe].computer.limit = limit as u8;
             }
+            // How many times more the trigger on a cell, given in half
+            // cells, may go off, into a variable (`0x491c30`, `0x4f2900`;
+            // 0 with no trigger there).
+            0x67 => {
+                let x = self.next_value();
+                let z = self.next_value();
+                let to = self.next();
+                self.at += 1;
+                let cell = ((x as u8 >> 1) as usize, (z as u8 >> 1) as usize);
+                let times = self
+                    .world
+                    .things()
+                    .filter(|thing| thing.pos.cell() == cell)
+                    .find_map(|thing| thing.trigger)
+                    .map_or(0, |trigger| trigger.times as i8 as i32);
+                let (_, which) = self.entry(to);
+                let computer = &mut self.world.tribes[tribe].computer;
+                if let Some(variable) = computer.variables.get_mut(which as usize) {
+                    *variable = times;
+                }
+            }
             // A place to send people to, and how many of each kind
             // (`0x48ff60`).
             0x3f => {
