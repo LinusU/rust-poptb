@@ -1631,9 +1631,10 @@ itself rather than the player, counts as none. (A firewarrior's reach
 goes by its height too; not ported.) The reach is made even.
 
 A brave, warrior or spy (or the angel of death) looks about
-(`0x51e5e0`, with `0x51eab0`): the square of cells `reach` half cells
-about the cell it is in, a row along x after another along z from the
-corner of least x and z, for the first that holds an enemy. In a cell
+(`0x51e5e0`, with `0x51eab0`): a square of cells from `reach` half
+cells before the half cell it is in along x and z, every other half
+cell, `reach` and one more of them each way, a row along x after another
+along z, for the first that holds an enemy. In a cell
 not all sea every person is gone through, then, if the person watching
 is in a state with flag 8 of its row (at rest, as for looking up at a
 building), whether a building of another tribe stands there. An enemy

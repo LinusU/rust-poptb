@@ -176,9 +176,10 @@ fn tell(person: &mut pop_world::Person, order: Order) {
 }
 
 /// Looks through the cells about one for an enemy of a tribe's
-/// (`0x51eab0`): the square `reach` half cells about it, a row of cells
-/// along x after another along z, for the first that holds an enemy
-/// person, or with `buildings` an enemy's building.
+/// (`0x51eab0`): from `reach` half cells before it, a cell every two
+/// half cells, `reach` and one more of them each way, a row along x after
+/// another along z, for the first that holds an enemy person, or with
+/// `buildings` an enemy's building.
 fn search(
     world: &World,
     kind: PersonKind,
@@ -188,7 +189,7 @@ fn search(
     buildings: bool,
 ) -> Option<Seen> {
     let reach = reach as u8;
-    let steps = reach / 2 + 1;
+    let steps = reach + 1;
     for row in 0..steps {
         let hz = z.wrapping_sub(reach).wrapping_add(2 * row);
         for column in 0..steps {
