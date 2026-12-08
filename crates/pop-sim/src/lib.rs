@@ -63,6 +63,8 @@ pub mod packet {
     pub const SELECT: u8 = 0x7b;
     /// A cheat the original still handles: charges every spell full.
     pub const FILL_SPELLS: u8 = 0x76;
+    /// Another: gives the tribe every spell that charges.
+    pub const ALL_SPELLS: u8 = 0x44;
     pub const CAST: u8 = 0x6e;
     /// A debug packet the original still handles: makes a thing.
     pub const MAKE: u8 = 0x86;
@@ -135,6 +137,10 @@ pub enum Command {
     FillSpells {
         tribe: Tribe,
     },
+    /// Gives a tribe every spell of sort 1 (`0x4c2c40` for each).
+    AllSpells {
+        tribe: Tribe,
+    },
     /// Raise or lower the land around a point. Placeholder for the land
     /// altering spells; lets the renderer's reaction to deformation be
     /// exercised before any spell exists.
@@ -189,6 +195,7 @@ impl Command {
                 at: WorldPos::new(b as u16, (b >> 16) as u16),
             }),
             packet::FILL_SPELLS => Some(Self::FillSpells { tribe }),
+            packet::ALL_SPELLS => Some(Self::AllSpells { tribe }),
             packet::CAST => Some(Self::Cast {
                 tribe,
                 spell: a as u8,
@@ -371,6 +378,13 @@ pub fn apply(world: &mut World, command: &Command) {
         Command::GiveUp { at, .. } => build::give_up(world, at),
         Command::Make { tribe, class, at } => make(world, tribe, class, at),
         Command::FillSpells { tribe } => mana::fill(world, tribe),
+        Command::AllSpells { tribe } => {
+            for (model, spell) in world.rules.spells.iter().enumerate().skip(1) {
+                if spell.sort == 1 {
+                    world.tribes[tribe.index()].spells |= 1 << model;
+                }
+            }
+        }
         Command::Cast { tribe, spell, at } => spells::cast(world, tribe, spell, at),
         Command::AdjustLand {
             at,
