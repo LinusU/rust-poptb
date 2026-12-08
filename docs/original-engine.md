@@ -4266,7 +4266,10 @@ turn first, then the other:
   and running at a speed drawn (`0x4d5010`). Every turn it is sent
   straight at the other; at 0 the fight is over. Within `0x13a` of it,
   with the other standing, a charge swings, and a close brings them hand
-  to hand.
+  to hand. With fights quick (flag `0x40` of `0x89d17c`, which script
+  command `0xb0` sets with OFF and clears with ON; level 1's red player
+  turns it on), either brings them hand to hand within `0x13a`, standing
+  or not.
 * **6**, swinging: newly begun, frame `0x78` for 6 turns, speed 0,
   facing the other, its route given up. When 2 turns are left the other
   is knocked back (stage 7); at the end it closes.
@@ -4339,7 +4342,8 @@ waits for the next turn. Each turn:
     turns; at the end the strike (`0x4a39c0`): each hurts the other by
     its kind's strength times its life over its most, at least `0x20`,
     a blow only one way. A ready other is struck: reeling (5) from a
-    swing unless a shaman, else struck (6), facing the striker. Then
+    swing unless a shaman or fights are quick (above), else struck (6),
+    facing the striker. Then
     back to 0.
   * **5**: frame `0x70` for 4 turns, then 7. **6**: frame `0x70` for 7
     turns, then 0.

@@ -666,8 +666,9 @@ fn strike(world: &mut World, me: &mut Thing) {
     hurt_each_other(world, &mut other, me, my_stage == stage::BLOW);
     let theirs = other.person.unwrap();
     if theirs.state == State::MELEE && theirs.stage == stage::READY {
-        let reels =
-            other.class != ThingClass::Person(PersonKind::Shaman) && my_stage == stage::SWING;
+        let reels = other.class != ThingClass::Person(PersonKind::Shaman)
+            && !world.quick_fights
+            && my_stage == stage::SWING;
         set_stage(
             &mut other,
             if reels { stage::REELING } else { stage::STRUCK },

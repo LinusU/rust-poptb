@@ -1588,11 +1588,16 @@ fn take_turns(
                 if person.countdown <= 0 {
                     return false;
                 }
-                if within(other_pos, one.pos, AT_HAND + 1) && other_stage == stage::STAND {
-                    if person.stage == stage::CLOSE {
+                // Fights quick, they close as soon as it gets there.
+                if within(other_pos, one.pos, AT_HAND + 1) {
+                    if world.quick_fights {
                         *close = true;
-                    } else {
-                        swings = true;
+                    } else if other_stage == stage::STAND {
+                        if person.stage == stage::CLOSE {
+                            *close = true;
+                        } else {
+                            swings = true;
+                        }
                     }
                 }
             }

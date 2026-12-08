@@ -268,6 +268,11 @@ pub struct World {
     /// Armageddon, once it has begun (`0x96aa70`, with flag 2 of
     /// `0x89d17c`).
     pub armageddon: Option<ThingId>,
+    /// Fights are quick (flag `0x40` of `0x89d17c`, set by script command
+    /// `0xb0` off and cleared by it on): one running at the other closes
+    /// to fight hand to hand without first swinging at it, and nobody is
+    /// struck reeling hand to hand.
+    pub quick_fights: bool,
     /// The player has won, and its people celebrate (bit `0x2000000` of
     /// `0x89c661`).
     pub won: bool,
@@ -726,6 +731,7 @@ impl World {
             wild_men_at_start,
             last_wild_man: None,
             armageddon: None,
+            quick_fights: false,
             won: false,
             scripts: std::array::from_fn(|index| {
                 let script = index

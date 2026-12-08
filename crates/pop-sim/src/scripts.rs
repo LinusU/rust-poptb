@@ -560,6 +560,16 @@ impl Run<'_> {
                     _ => {}
                 }
             }
+            // Whether fights are quick: off, they are.
+            0xb0 => {
+                let on = self.next();
+                self.at += 1;
+                match on {
+                    ON => self.world.quick_fights = false,
+                    OFF => self.world.quick_fights = true,
+                    _ => {}
+                }
+            }
             // Use the buckets or not.
             0x90 => {
                 let on = self.next();
