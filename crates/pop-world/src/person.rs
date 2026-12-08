@@ -86,6 +86,12 @@ impl State {
         matches!(self.0, 10 | 22 | 40)
     }
 
+    /// Whether one leaving the state watches for enemies there and then
+    /// (bit 1 at `0x5a6f7a` of the state's row, `0x4d27cb`).
+    pub fn watches_on_leaving(self) -> bool {
+        matches!(self.0, 10 | 23 | 25 | 36 | 43)
+    }
+
     /// Whether a person in the state stops to look up when a building is
     /// laid out near it (flag 8 of the state's row at `0x5a6f79`): one
     /// standing about, resting or inside.
@@ -206,6 +212,9 @@ pub struct Person {
     /// Kept for work it was sent to on its own (bit 1 of `0x14`): set as
     /// it looks for work, cleared as an order is done or it is picked.
     pub kept: bool,
+    /// It watches for enemies at the end of this turn, whatever its age
+    /// (bit `0x800` of `0x14`): set as it leaves some states.
+    pub watch_now: bool,
     /// Held to a task of its player's (`0xaf`, 99 when it is sent on
     /// one): while it is not 0 the person never counts as free.
     pub held: u8,

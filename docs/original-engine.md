@@ -3884,8 +3884,11 @@ of a tribe watches for enemies (`0x4d4690`). It does so on the turns
 whose age (`0x2e`) has none of the bits of `0x2b` of its row in the
 people table: every fourth turn, every other for a preacher. (Flag
 `0x800` of `0x14` asks for it; it is set on those turns and cleared as
-it is looked at, and nothing else seen yet sets it.) It does not
-watch:
+it is looked at. Leaving state 10, 23, 25, 36 or 43 for another sets it
+too, bit 1 at `0x5a6f7a` of the state's row, `0x4d27cb`: one whose
+orders are done watches as it goes to rest. Going near the place of an
+order, `0x4339ab`, and `0x56cdb0` set it as well; not ported.) It does
+not watch:
 
 * when its reach (below) is 0;
 * in a state with flag `0x40` of its row at `0x5a6f79` (2, 3, 5, 6, 9,

@@ -111,9 +111,13 @@ pub(crate) fn watch(world: &mut World, thing: &mut Thing) {
     let (ThingClass::Person(kind), Some(tribe)) = (thing.class, thing.tribe) else {
         return;
     };
-    if thing.age & WATCH_EVERY[kind as usize] != 0 {
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    if thing.age & WATCH_EVERY[kind as usize] != 0 && !person.watch_now {
         return;
     }
+    person.watch_now = false;
     if reach(thing, kind) == 0 || !may_watch(thing) {
         return;
     }

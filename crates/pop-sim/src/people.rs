@@ -571,6 +571,9 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     };
     person.came_from = person.state;
     person.state = state;
+    if person.came_from != state && person.came_from.watches_on_leaving() {
+        person.watch_now = true;
+    }
     // Out of waiting for a task, it is no longer picked (`0x445750`).
     if person.came_from == State::TO_TASK {
         thing.selected = false;

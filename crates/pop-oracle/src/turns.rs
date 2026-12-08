@@ -327,6 +327,7 @@ impl Raw<'_> {
             inside: self.0[0xe] & 0x80 != 0,
             busy: (self.u16_at(0x76) >> 12) as u8 & 7,
             kept: self.u32_at(0x14) & 1 != 0,
+            watch_now: self.u32_at(0x14) & 0x800 != 0,
             held: self.0[0xaf],
             until_tree: self.0[0x7b],
             until_water: self.0[0x7c],
