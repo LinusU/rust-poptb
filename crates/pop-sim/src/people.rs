@@ -79,6 +79,14 @@ pub fn update(world: &mut World, id: ThingId) {
             go_to(world, &mut thing, person.goal);
         }
     }
+    // Jolted where it cannot stand, it loses its footing (`0x4e9050`).
+    let footing = pass(world, &thing);
+    if let Some(motion) = thing.motion.as_mut()
+        && motion.jolted()
+        && world.land.is_too_steep(thing.pos, footing)
+    {
+        motion.lost_footing = true;
+    }
     if !thing.motion.is_some_and(|motion| motion.held) {
         let pass = pass(world, &thing);
         let way_out = build::way_out(world, &thing, pass);

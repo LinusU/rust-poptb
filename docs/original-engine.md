@@ -2466,6 +2466,11 @@ goes into its default state. One on its feet that is still marked in the
 air when it moves on the ground (thrown, and come down in the throw)
 raises dust the same way, and takes no hurt.
 
+A person on its feet that the ground under it has been jolted (flags
+`0x2004` of `0x0c`, as Earthquake and Volcano leave them) loses its
+footing at the start of its turn (`0x4e9050`) if where it stands is too
+steep for it, by what it may go into.
+
 A person fidgeting (`0x7e`, the frames of the idle it shows: 8, 9 and 7
 for frames `0x180`, `0x188` and `0x190`) counts down after the check for
 new orders and is posed at 0. Meanwhile it turns by the difference over
