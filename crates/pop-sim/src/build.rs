@@ -3079,7 +3079,8 @@ const MARK_LEFT: i16 = 0x10;
 /// average, and at least 1; those two also set the cells to be levelled
 /// (bit `0x40000`). Then the ground of the cells about the cell it was
 /// placed by is judged afresh, as far as half the longer side of its
-/// footprint.
+/// footprint. The heights are written straight in: the cells keep their
+/// folds until the land is set up at the end of the turn.
 fn level_footing(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -3139,12 +3140,13 @@ fn level_footing(world: &mut World, id: ThingId) {
         }
         for ((dx, dz), height) in [(0, 0), (0, 1), (1, 1), (1, 0)].into_iter().zip(set) {
             if world.land.height(x + dx, z + dz) as i32 != height {
-                world.land.set_height(x + dx, z + dz, height as u16);
+                world.land.write_height(x + dx, z + dz, height as u16);
             }
         }
     }
     let (cx, cz) = record.corner.cell();
     world.land.look_again_about(cx as i32, cz as i32, reach);
+    world.land.set_up_later(cx as i32, cz as i32, reach);
 }
 
 /// The shape a building of a kind would have, standing by a corner and

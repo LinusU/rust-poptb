@@ -4756,7 +4756,10 @@ Those two (bit `0x40000`) also set the corners of the cells to be
 cleared of trees. For the boat huts, a cell with bit 8 in its byte has
 the two corners on the side the building faces one lower. Then the cells within half the footprint's longer side of the
 cell it was placed by are queued to be set up again (`0x44ddf0`), which
-judges their ground afresh. Levelling usually leaves the corners at one
+judges their ground afresh. The heights are written straight into the
+height map, so the cells keep their folds until the land is set up at
+the end of the turn: a thing that settles on the ground later in the
+same turn finds it by the old folds. Levelling usually leaves the corners at one
 height already; the spy trainer's levelling leaves one at 255 and the
 rest at 256, and they all come to 255 here. Last, `0x40afd0` queues
 the points within half the footprint's longer side, rounded up, of the
