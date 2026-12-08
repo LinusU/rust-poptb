@@ -1522,14 +1522,17 @@ fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
                 (site.origin.1.wrapping_add(print.origin.1) as u16) << 8,
             )
         });
+    // It faces the way the shape was laid out (the shape itself is left
+    // at angle 0).
+    let angle = (site.facing as i32 & 3) << 9;
     let pos = shapes
-        .position(site.kind, tribe, look, placed, shape.angle)
+        .position(site.kind, tribe, look, placed, angle)
         .unwrap_or(placed);
     let building = world
         .things
         .make(ThingClass::Building(site.kind), shape.tribe, pos)?;
     building.look = look;
-    building.angle = shape.angle;
+    building.angle = angle;
     building.height = shape.height;
     building.building = Some(Building {
         under_way: true,
