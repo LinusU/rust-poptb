@@ -28,6 +28,9 @@ pub struct Rules {
     /// How much wood each building takes in all, by
     /// [`BuildingKind::number`].
     pub building_wood: [i16; 16],
+    /// How much wood a boat and a balloon take to make, in their huts
+    /// (`0x5a794b`, by the vehicle's model).
+    pub vehicle_wood: [i16; 2],
     /// How many turns' worth a hut counts up to before it makes a brave,
     /// by its [`BuildingKind::number`] (`0x3c` of the building's row), as
     /// it is for the first band of the tribe's numbers.
@@ -110,6 +113,7 @@ impl Default for Rules {
             carries: [0, 100, 0, 0, 0, 0, 0, 0],
             tree_wood: [400; 6],
             tree_growth: [2; 6],
+            vehicle_wood: [600, 1000],
             building_wood: [
                 0, 300, 300, 300, 500, 800, 800, 800, 800, 0, 0, 0, 0, 500, 0, 1100,
             ],
@@ -206,6 +210,14 @@ impl Rules {
                 rules.building_wood.get_mut(kind.number() as usize),
             ) {
                 *row = wood as i16;
+            }
+        }
+        for (index, name) in ["WOOD_VEHICLE_BOAT1", "WOOD_VEHICLE_AIRSHIP_1"]
+            .iter()
+            .enumerate()
+        {
+            if let Some(wood) = constants.get(name) {
+                rules.vehicle_wood[index] = wood as i16;
             }
         }
         for hut in 1..4 {
