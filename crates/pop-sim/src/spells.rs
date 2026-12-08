@@ -1,0 +1,375 @@
+//! Spells: a shaman told to cast one goes until she is near enough, and
+//! casts it, which makes a thing of the spell's own where it is cast; that
+//! thing sends a shot from her to there. See "Spells" in
+//! `docs/original-engine.md`.
+
+use pop_world::{Aim, Cast, PersonKind, State, Thing, ThingClass, ThingId, Tribe, World, WorldPos};
+
+use crate::build::go_straight;
+use crate::fights::distance;
+use crate::motion::bearing;
+use crate::people::{self, cell_middle, default_state, settle};
+
+/// A tribe's player is a computer (`0xc1f`).
+const COMPUTER: u8 = 1;
+
+/// The flag of the packet's spell that has the shaman cast it once near
+/// enough. Without it she only goes there.
+const AND_CAST: u8 = 0x80;
+
+/// The stages of a shaman's going to cast (`0x2d`, state 38).
+mod going {
+    /// On her way until she is near enough.
+    pub const ON_HER_WAY: u8 = 0;
+    /// Done: she stands a while and is then herself again.
+    pub const DONE: u8 = 1;
+    /// Near enough: she casts.
+    pub const CASTING: u8 = 2;
+}
+
+/// How long she stands with her arms up as she casts (`0x70`), before
+/// the turn's count.
+const ARMS_UP: i16 = 8;
+/// The same as the state of casting begins, which the cast cuts short.
+const CASTING: i16 = 10;
+/// How long she stands, done, before she is herself again: with an order
+/// to go on with, and without.
+const STANDS_WITH_ORDER: i16 = 8;
+const STANDS: i16 = 2;
+
+/// Turns before a person who plays a tribe may have its shaman cast
+/// again.
+const CAST_WAIT: u8 = 12;
+
+/// The stages of a spell (`0x2d`).
+pub(crate) mod stage {
+    /// It waits a while before it sends its shot.
+    pub const WAITING: u8 = 3;
+    /// Its tribe has no shaman: nothing more happens.
+    pub const NO_SHAMAN: u8 = 4;
+}
+
+/// How long a spell waits before it sends its shot.
+const BEFORE_SENDING: i16 = 6;
+
+/// How far a spell reaches, by its caster's height, in 256ths of the
+/// spell's own reach (`0x5aa538`), from each 128 units of height to the
+/// next. Built in, the same for every height.
+const REACH_BY_HEIGHT: [i32; 9] = [256; 9];
+
+/// A tribe's shaman (the tribe's `0x89d`), if she is in the world.
+pub(crate) fn shaman(world: &World, tribe: Tribe) -> Option<ThingId> {
+    world
+        .things
+        .iter()
+        .find(|thing| {
+            thing.class == ThingClass::Person(PersonKind::Shaman)
+                && thing.tribe == Some(tribe)
+                && !thing.dormant
+        })
+        .map(|thing| thing.id)
+}
+
+/// The command to cast a spell at a place (packet `0x6e`, `0x43e8e0`):
+/// the tribe's shaman is told where and what, and goes to cast it.
+pub fn cast(world: &mut World, tribe: Tribe, spell: u8, at: WorldPos) {
+    let Some(id) = shaman(world, tribe) else {
+        return;
+    };
+    let Some(mut thing) = world.things.get(id).cloned() else {
+        return;
+    };
+    if let Some(person) = thing.person.as_mut() {
+        person.goal = at;
+        person.activity = spell;
+    }
+    people::enter(world, &mut thing, State::TO_CAST);
+    world.things.put_back(thing);
+}
+
+/// What a tribe's shaman can do with a spell cast at a place
+/// (`0x4c24f0`): whether she is near enough to cast it. She cannot while
+/// she casts, dies or is in the air, nor before the tribe's wait is
+/// over. (Nor with bit 1 or 2 of her `0x0c`: not understood.)
+fn near_enough(world: &World, tribe: Tribe, spell: u8, at: WorldPos, me: &Thing) -> bool {
+    let state = &world.tribes[tribe.index()];
+    let Some(person) = me.person else {
+        return false;
+    };
+    if matches!(person.state, State::CASTING | State::DYING) || state.cast_wait != 0 {
+        return false;
+    }
+    if me.motion.is_some_and(|motion| motion.airborne) {
+        return false;
+    }
+    // (A computer player's shaman may also be kept from it by the
+    // tribe's `0x5bd`: not ported, nor Swarm's own rule.)
+    reach(world, spell, me) >= distance(me.pos, at) as i32
+}
+
+/// How far a shaman can cast a spell (`0x4c2e30`): its reach, more the
+/// higher she stands. (A third more from a guard tower: not ported.)
+fn reach(world: &World, spell: u8, me: &Thing) -> i32 {
+    let range = world.rules.spells[spell as usize].range;
+    let band = (me.height as i32 / 128).clamp(0, 7) as usize;
+    let by_height = if band >= 7 {
+        REACH_BY_HEIGHT[band]
+    } else {
+        let into = ((me.height as i32 - band as i32 * 0x80) * 0x100) / 0x80;
+        REACH_BY_HEIGHT[band] + (into * (REACH_BY_HEIGHT[band + 1] - REACH_BY_HEIGHT[band])) / 0x100
+    };
+    (by_height * range) >> 8
+}
+
+/// A turn of a shaman going to cast (state 38, `0x4df670`).
+pub(crate) fn going_to_cast(world: &mut World, thing: &mut Thing) -> Option<State> {
+    let ThingClass::Person(kind) = thing.class else {
+        return None;
+    };
+    let tribe = thing.tribe?;
+    let person = thing.person?;
+    let spell = person.activity & !AND_CAST;
+    let and_cast = person.activity & AND_CAST != 0;
+    match person.stage {
+        going::ON_HER_WAY => {
+            if person.entered {
+                thing.person.as_mut()?.entered = false;
+                let speed = world.rules.roll_speed(kind, &mut world.random);
+                thing.motion.as_mut()?.speed = speed;
+                go_straight(world, thing, person.goal);
+            }
+            // She looks every fourth turn of hers.
+            if thing.age & 3 == 0 && near_enough(world, tribe, spell, person.goal, thing) {
+                let person = thing.person.as_mut()?;
+                person.stage = if and_cast {
+                    going::CASTING
+                } else {
+                    going::DONE
+                };
+                person.entered = true;
+            }
+            None
+        }
+        going::CASTING => {
+            if person.entered {
+                thing.person.as_mut()?.entered = false;
+                let charges = world.tribes[tribe.index()].charges[spell as usize];
+                if charges & 0xf != 0 {
+                    let at = WorldPos::new(
+                        ((person.goal.x >> 8 & 0xfe) + 1) << 8,
+                        ((person.goal.z >> 8 & 0xfe) + 1) << 8,
+                    );
+                    make(world, thing, tribe, spell, at);
+                    take_charge(world, tribe, spell);
+                }
+                thing.person.as_mut()?.countdown = ARMS_UP;
+            }
+            let person = thing.person.as_mut()?;
+            person.countdown -= 1;
+            if person.countdown == 0 {
+                person.stage = going::DONE;
+                person.entered = true;
+            }
+            None
+        }
+        going::DONE => {
+            if person.entered {
+                thing.person.as_mut()?.entered = false;
+                if person.order().is_some() {
+                    thing.person.as_mut()?.countdown = STANDS_WITH_ORDER;
+                    thing.motion.as_mut()?.speed = 0;
+                } else {
+                    // With nothing to go on with she is herself again
+                    // there and then, resting where she stands and facing
+                    // as she faces. (The count goes on, in that state.)
+                    thing.person.as_mut()?.countdown = STANDS;
+                    let here = thing.pos;
+                    rest_here(thing, here);
+                    people::enter(world, thing, default_state(kind));
+                    thing.motion.as_mut()?.speed = 0;
+                    go_straight(world, thing, here);
+                    let heading = thing.motion?.heading;
+                    face(world, thing, heading);
+                }
+            }
+            let person = thing.person.as_mut()?;
+            person.countdown -= 1;
+            (person.countdown == 0).then(|| default_state(kind))
+        }
+        _ => None,
+    }
+}
+
+/// A spell's charge is spent (`0x4c2b60`), and one of those given it
+/// for once (`0x4c2a50`, the high four bits).
+fn take_charge(world: &mut World, tribe: Tribe, spell: u8) {
+    let charges = &mut world.tribes[tribe.index()].charges[spell as usize];
+    let left = (*charges & 0xf).saturating_sub(1);
+    *charges = *charges & 0xf0 | left;
+    let given = *charges >> 4;
+    if given != 0 {
+        *charges = (given - 1) << 4 | *charges & 0xf;
+    }
+}
+
+/// A turn of a shaman casting (state 22, in `0x4d32b0`): she stands with
+/// her arms up, and is then herself again, resting where she stands and
+/// facing as she faced.
+pub(crate) fn casting(world: &mut World, thing: &mut Thing) -> Option<State> {
+    let ThingClass::Person(kind) = thing.class else {
+        return None;
+    };
+    let person = thing.person.as_mut()?;
+    person.countdown -= 1;
+    if person.countdown > 0 {
+        return None;
+    }
+    let motion = thing.motion.as_mut()?;
+    motion.velocity[0] = 0;
+    motion.velocity[2] = 0;
+    motion.velocity[1] = motion.velocity[1].max(0);
+    motion.speed = 0;
+    let here = thing.pos;
+    go_straight(world, thing, here);
+    if thing.person?.activity != 0 {
+        rest_here(thing, here);
+        let heading = thing.motion?.heading;
+        face(world, thing, heading);
+    }
+    // Herself again (`0x4d3e30`), with what she knew of going round
+    // things forgotten (`0x4e9b40`).
+    let motion = thing.motion.as_mut()?;
+    settle(motion);
+    motion.among = false;
+    Some(default_state(kind))
+}
+
+/// What a person in the state of casting starts with (`0x4d2740`): she
+/// stops where she is.
+pub(crate) fn begin_casting(thing: &mut Thing) {
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.speed = 0;
+        motion.velocity[0] = 0;
+        motion.velocity[2] = 0;
+        motion.velocity[1] = motion.velocity[1].max(0);
+    }
+    if let Some(person) = thing.person.as_mut() {
+        person.countdown = CASTING;
+    }
+}
+
+/// She is to rest in the cell she stands in (`0x402e70`), on no spot of
+/// it yet.
+fn rest_here(thing: &mut Thing, here: WorldPos) {
+    if let Some(person) = thing.person.as_mut() {
+        person.rest = cell_middle(here);
+        person.spot_slot = 0;
+        person.spot_sharers = 0;
+    }
+}
+
+/// Has a person face a way where it stands (`0x4d3e00`), its route given
+/// up.
+fn face(world: &mut World, thing: &mut Thing, angle: i32) {
+    crate::routes::give_up(&mut world.routes, thing);
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.aim = Aim::Facing(angle);
+        motion.re_aim = true;
+    }
+}
+
+/// Makes a spell where a shaman casts it (`0x4ed8a0` with type 11, set up
+/// by `0x4c14c0` and `0x4c1b80`). She casts it: she stops and turns to
+/// it. It waits a while before it sends its shot.
+fn make(world: &mut World, me: &mut Thing, tribe: Tribe, spell: u8, at: WorldPos) {
+    let height = world.land.height_at(at);
+    let class = ThingClass::Marker(11, spell);
+    let Some(made) = world.things.make(class, Some(tribe), at) else {
+        return;
+    };
+    made.height = height;
+    made.cast = Some(Cast {
+        stage: stage::WAITING,
+        entered: true,
+        wait: 0,
+        shot: None,
+        target: None,
+        to: at,
+        to_height: height,
+        from: WorldPos::default(),
+        from_height: 0,
+    });
+    // A person who plays the tribe waits before the shaman casts again.
+    // (A computer player's tribe counts how often it has cast each
+    // spell, and the other tribes take note: not ported.)
+    let state = &mut world.tribes[tribe.index()];
+    if state.player != COMPUTER {
+        state.cast_wait = CAST_WAIT;
+    }
+    people::enter(world, me, State::CASTING);
+    let (dx, dz) = me.pos.delta_to(at);
+    let angle = bearing(dx, dz) & 0x7ff;
+    if let Some(motion) = me.motion.as_mut() {
+        if let Aim::Facing(_) = motion.aim {
+            motion.aim = Aim::Facing(angle);
+        }
+        motion.heading = angle;
+        me.angle = if motion.faces_backwards {
+            (angle + 0x400) & 0x7ff
+        } else {
+            angle
+        };
+    }
+}
+
+/// At the start of every turn the tribes' waits to cast go down.
+pub fn count_down(world: &mut World) {
+    for state in world.tribes.iter_mut() {
+        if state.in_play && state.cast_wait != 0 {
+            state.cast_wait -= 1;
+        }
+    }
+}
+
+/// A spell's turn (`0x4c1940`, `0x4c1d10`). A spell that follows what it
+/// is cast at goes where that is.
+pub fn update(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let (Some(mut cast), Some(tribe), ThingClass::Marker(_, spell)) =
+        (thing.cast, thing.tribe, thing.class)
+    else {
+        return;
+    };
+    let caster = shaman(world, tribe);
+    if caster.is_none() {
+        // (Unless the tribe's `0x93f` has bit 8: not ported.)
+        world.things.remove(id);
+        return;
+    }
+    if world.rules.spells[spell as usize].follows
+        && let Some(target) = cast.target.and_then(|target| world.things.get(target))
+    {
+        cast.to = target.pos;
+        cast.to_height = target.height;
+    }
+    let done = match cast.stage {
+        stage::WAITING => {
+            if cast.entered {
+                cast.wait = BEFORE_SENDING;
+                cast.entered = false;
+            }
+            cast.wait -= 1;
+            // (Sending its shot is not ported yet.)
+            false
+        }
+        stage::NO_SHAMAN => true,
+        _ => false,
+    };
+    if done {
+        world.things.remove(id);
+    } else if let Some(thing) = world.things.get_mut(id) {
+        thing.cast = Some(cast);
+    }
+}

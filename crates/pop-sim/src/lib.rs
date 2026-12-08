@@ -31,6 +31,7 @@ pub mod routes;
 pub mod shots;
 pub mod site;
 pub mod souls;
+pub mod spells;
 pub mod train;
 pub mod vehicles;
 pub mod wild;
@@ -55,6 +56,7 @@ pub mod packet {
     pub const SELECT: u8 = 0x7b;
     /// A cheat the original still handles: charges every spell full.
     pub const FILL_SPELLS: u8 = 0x76;
+    pub const CAST: u8 = 0x6e;
     /// A debug packet the original still handles: makes a thing.
     pub const MAKE: u8 = 0x86;
     /// The kind of order that a click on the ground gives.
@@ -111,6 +113,14 @@ pub enum Command {
     Make {
         tribe: Tribe,
         class: ThingClass,
+        at: WorldPos,
+    },
+    /// Has the tribe's shaman cast a spell at a place: the spell's model,
+    /// with bit `0x80` set for her to cast it once near enough rather
+    /// than only go there.
+    Cast {
+        tribe: Tribe,
+        spell: u8,
         at: WorldPos,
     },
     /// Charges all the tribe's spells full at once, as the original's
@@ -172,6 +182,11 @@ impl Command {
                 at: WorldPos::new(b as u16, (b >> 16) as u16),
             }),
             packet::FILL_SPELLS => Some(Self::FillSpells { tribe }),
+            packet::CAST => Some(Self::Cast {
+                tribe,
+                spell: a as u8,
+                at: WorldPos::new(b as u16, (b >> 16) as u16),
+            }),
             _ => None,
         }
     }
@@ -218,6 +233,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     for command in commands {
         apply(world, command);
     }
+    spells::count_down(world);
     // The original counts at the end of every turn; the count at the start
     // is for the first.
     census::count(world);
@@ -257,6 +273,7 @@ pub fn take_turn(world: &mut World, id: ThingId) {
         ThingClass::Person(_) => people::update(world, id),
         ThingClass::Marker(7, _) => effects::update(world, id),
         ThingClass::Marker(8, _) => shots::update(world, id),
+        ThingClass::Marker(11, _) => spells::update(world, id),
         ThingClass::Scenery(SceneryKind::ReincarnationPillar) => site::stone_turn(world, id),
         ThingClass::Shape => build::shape_turn(world, id),
         ThingClass::Building(_) => huts::turn(world, id),
@@ -345,6 +362,7 @@ pub fn apply(world: &mut World, command: &Command) {
         Command::GiveUp { at, .. } => build::give_up(world, at),
         Command::Make { tribe, class, at } => make(world, tribe, class, at),
         Command::FillSpells { tribe } => mana::fill(world, tribe),
+        Command::Cast { tribe, spell, at } => spells::cast(world, tribe, spell, at),
         Command::AdjustLand {
             at,
             radius_cells,

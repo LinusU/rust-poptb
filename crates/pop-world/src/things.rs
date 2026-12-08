@@ -245,6 +245,7 @@ impl Things {
             wants: None,
             fight: None,
             melee: None,
+            cast: None,
         });
         self.slots[slot as usize].as_mut()
     }

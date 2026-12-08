@@ -160,7 +160,7 @@ injecting the packet and watching the result:
 | `0x1e` | | Deselect everyone. Sent by a right click. |
 | `0x48` | `a` = 0 | Select all people but the shaman. |
 | `0x57` | `a` = order kind, its thing in the high half; `b` = cell, flags from bit 16 up | Give the selected people one order, replacing what they were doing. A click on the ground sends kind 3 with `b` = `0x30000 \| cell`: walk there. The target is the middle of the 256-unit square, `byte << 8 \| 0x80`. Kind 8 with a building's slot sends them into it. Without flag `0x20000` in `b` nobody is selected afterwards. |
-| `0x6e` | `a` = spell model + `0x80`, `b` = point | Cast a spell. Seen from a click with Blast (`a` = `0x82`), and injected: the shaman walks into range (state 38), then a `Spell` thing appears on the target's cell centre, followed by its effects. Nothing happens while the spell has no charge. |
+| `0x6e` | `a` = spell model + `0x80`, `b` = point | Cast a spell. Seen from a click with Blast (`a` = `0x82`), and injected: the shaman walks into range (state 38), then a `Spell` thing appears on the target's cell centre, followed by its effects. Nothing happens while the spell has no charge. See "Casting". |
 | `0x76` | | Cheat: every spell fully charged (`0x41aeb0`). Each spell the tribe has (sort not 0, its bit in the tribe's spells) has its stored mana (`0x969 + 4 × model`) set to 0 and its charges to the most it can have (`0x4c2d50`, capped at 15 by `0x4c2b60`); the tribe's mana (`0x959`) is then the sum of what its spells store, so 0. A computer player's tribe (`0xc1f` = 1) instead has its mana (`0x94d`) set to the most there can be (`0x5aa408`). |
 | `0x7a` | | Sent when a building is picked in the panel; restarts the count that lets several placements queue up. |
 | `0x7b` | `b` = thing slot, `a` ≠ 0 to add to the selection | Select a thing. Sent by a click on a person. |
@@ -550,6 +550,7 @@ command packets, in the order blue, red, yellow, green. Found by recording
 | `0xc20` | 1 | Non-zero when the tribe is playing |
 | `0xc22` | 1 | The tribe's number |
 | `0xc5c` | 1 | Buildings laid out one after another for the same people |
+| `0xc5e` | 1 | Turns until the shaman may cast again (see "Spells") |
 
 The three counts sit in what is probably a table of counts per person
 model; at turn 0 the same numbers are 18 bytes earlier and move when the
@@ -1915,6 +1916,79 @@ for a wild man to come back in its place.
 Checked with `pop-oracle turns` on `fight-braves`: a warrior of the
 blue tribe set upon by red braves near their huts, the melee, joiners,
 deaths and souls over 400 turns, and with `play`.
+
+## Spells
+
+### Casting
+
+Packet `0x6e` (`a` = the spell's model, with `0x80` set to cast it; `b`
+= the point) tells the tribe's shaman (the tribe's `0x89d`, unless bit
+`0x80` of her `0x10`) what to cast and where: the point goes to her goal
+(`0x4f`), the spell to `0xa8`, and she goes into state 38 the way any
+state is entered (`0x4ed640`, `0x4d2740`), so with a new speed. Its
+entry clears her waiting order (bit `0x10` of `0x0c`) and begins stage
+0.
+
+**State 38**, going to cast (`0x4df670`):
+
+* **0**, on her way. Newly begun, she draws a speed (`0x4d6660`, as for
+  walking) and is sent straight to the goal (`0x4e9dd0`; with something
+  at `0x9f`, by route instead). Every fourth turn of hers (`0x2e`) she
+  looks whether she is near enough (`0x4c24f0`); if so the stage
+  becomes 2 with bit `0x80` of the spell, 1 without.
+* **2**, casting. Newly begun, if the spell may be cast (`0x4c29a0`)
+  and has a charge (`0x4c2b40`), a spell (type 11, its model the
+  spell's) is made on the middle of the two-cell square of the goal
+  (`((byte & 0xfe) + 1) << 8` of x and of z), at the ground's height
+  there; the tribe's `0xa09` is set to her cell (not ported); one charge is taken
+  (`0x4c2b60`) and one of the high four bits of the charges' byte, if
+  any (`0x4c2a50`). Making the spell puts her in state 22 (below), and
+  she then counts 8 (`0x70`), one already this turn. (Were the count
+  to end in this state, the stage would become 1.)
+* **1**, done. Newly begun, with an order where her queue is she counts
+  8 at speed 0; without one she rests in the cell she stands in
+  (`0x402e70`), goes into the default state of her kind there and then,
+  is stopped, sent to where she stands and turned to her heading
+  (`0x4d3e00`), and the count of 2 goes on in that state. At 0 she goes
+  into the default state.
+
+**Near enough** (`0x4c24f0`, with no special mode): the tribe has a
+shaman, not in state 22 or 3, the tribe's wait (`0xc5e`) is 0, she is
+not in the air (`0x400` of `0x10`) nor has bit 1 or 2 of `0x0c` (not
+understood, not ported), and for a
+computer player the tribe's `0x5bd` is 0; and her distance (`0x4503f0`)
+to the point is no more than her reach (`0x4c2e30`). The reach is the
+spell's (the `i32` at `0x1e` of its row) times a factor by her height,
+interpolated between the `i32`s at `0x5aa538` for each 128 of height,
+over 256; built in they are all 256. From a guard tower (bit `0x80` of
+`0x0e`, the building of her cell a tower in state 2) a third more.
+Swarm (12) also looks at the land; not ported.
+
+**The spell** is set up by `0x4c14c0` (and `0x4c1b80` for models 1 to
+21): its state is its model, `0x6c` (x, z) and `0x70` (height) where it
+is. With a shaman, she goes into **state 22**: its entry (`0x4d2740`)
+stops her (speed 0, the velocity along x and z 0 and upward no less
+than 0) and counts 10; she is turned to the spell (`0x586074` of the
+difference), her heading, the angle shown and, if she aims by a
+direction, her aim. The spell begins stage 3. A tribe a person plays
+(`0xc1f` not 1) then has to wait 12 turns to cast again (`0xc5e`,
+counted down for every tribe in play at the start of every world update,
+`0x461510`). Also the tribe's count of casts of the spell
+(`0xc26 + model`) goes up, a computer player's tribe counts its charges
+(`0x89d706 + 4 × model`), and the computer players take note of the
+cast (`0x4f3ef0`); not ported.
+
+In **state 22** (case 21 of `0x4d32b0`) she counts down; at 0 she is
+stopped as at its entry, sent to where she stands (`0x4e9dd0`), and,
+with a spell at `0xa8`, rests in her cell and turns to her heading;
+then she forgets going round things (`0x4e9b40`) and goes into the
+default state of her kind (`0x4d3e30`).
+
+A spell's turn (`0x4c1940`, `0x4c1d10` for models 1 to 21) removes it
+when its tribe has no shaman (unless the tribe's `0x93f` has bit 8). A
+spell whose row has flag `0x40` at `0x1b` follows the thing it is cast
+at (`0x6a`), if any. In stage 3 it counts 6 (`0x68`) and then sends its
+shot.
 
 ## The reincarnation site
 

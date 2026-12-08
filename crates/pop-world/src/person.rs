@@ -40,6 +40,8 @@ impl State {
     pub const AT_EASE: State = State(19);
     /// Inside a building.
     pub const INSIDE: State = State(21);
+    /// A shaman casting a spell, standing with her arms up.
+    pub const CASTING: State = State(22);
     /// Turned to something that caught its eye.
     /// Fighting another hand to hand.
     pub const MELEE: State = State(25);
@@ -49,6 +51,8 @@ impl State {
     /// Stopped to look at the player, a building having been laid out
     /// near it.
     pub const LOOKING_UP: State = State(35);
+    /// A shaman told to cast a spell, going until she is near enough.
+    pub const TO_CAST: State = State(38);
 
     /// Whether going into the state leaves the speed as it was. Every
     /// other state begins with a fresh draw of it.

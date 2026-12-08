@@ -508,6 +508,8 @@ pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
         }
         State::AT_EASE => at_ease(world, thing),
         State::MELEE | State::FIGHTING => fights::in_fight(world, thing),
+        State::TO_CAST => crate::spells::going_to_cast(world, thing),
+        State::CASTING => crate::spells::casting(world, thing),
         State::INSIDE => {
             huts::inside(thing);
             None

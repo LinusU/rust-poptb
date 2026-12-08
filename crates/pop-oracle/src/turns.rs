@@ -24,10 +24,10 @@ use pop_assets::{Constants, GameDir};
 use pop_world::thing::{effect, unseen};
 use pop_world::wood::{Place, Search};
 use pop_world::{
-    Aim, Brings, Building, BuildingKind, BuildingShapes, Burning, DeadEnd, Effect, Entering, Fight,
-    Flame, GROUP_SIZE, Group, MOST_WORKERS, Melee, Motion, Order, Person, Pools, Quarter, Route,
-    Routes, Rules, SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass, ThingId,
-    Things, Timber, Tribe, TribeState, Want, WoodFinder, WoodWanted, World, WorldPos,
+    Aim, Brings, Building, BuildingKind, BuildingShapes, Burning, Cast, DeadEnd, Effect, Entering,
+    Fight, Flame, GROUP_SIZE, Group, MOST_WORKERS, Melee, Motion, Order, Person, Pools, Quarter,
+    Route, Routes, Rules, SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass,
+    ThingId, Things, Timber, Tribe, TribeState, Want, WoodFinder, WoodWanted, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -471,6 +471,22 @@ impl Raw<'_> {
             attacked_for: self.0[0x32],
             beset: self.u32_at(0x10) & 0x10_0000 != 0,
         });
+        // While it waits the count is where its shot is kept after.
+        let cast = (kind == 11).then(|| {
+            let stage = self.0[0x2d];
+            let sent = stage == 2;
+            Cast {
+                stage,
+                entered: has(flag::ENTERED),
+                wait: if sent { 0 } else { self.i16_at(0x68) },
+                shot: if sent { self.id_at(0x68) } else { None },
+                target: self.id_at(0x6a),
+                to: place(0x6c),
+                to_height: self.i16_at(0x70),
+                from: place(0x72),
+                from_height: self.i16_at(0x76),
+            }
+        });
         Some(but_for_show(Thing {
             id: ThingId(slot),
             class,
@@ -504,6 +520,7 @@ impl Raw<'_> {
             wants,
             fight,
             melee,
+            cast,
         }))
     }
 }
@@ -858,6 +875,7 @@ impl Row {
             }
             state.owed_wait = raw.i16_at(0xa05);
             state.owed_a_turn = raw.i16_at(0xa07);
+            state.cast_wait = raw.0[0xc5e];
         }
         for (state, raw) in tribes.iter_mut().zip(&self.spells) {
             let raw = Raw(raw);
@@ -871,12 +889,14 @@ impl Row {
 
 /// A thing without what only shows: out of orders, how far a person is
 /// into what it does goes by how it is drawn, and by random numbers of
-/// their own.
+/// their own. A shaman casting keeps the spell there instead.
 fn but_for_show(mut thing: Thing) -> Thing {
     if let Some(person) = thing.person.as_mut()
         && person.state != State::UNDER_ORDERS
     {
-        person.activity = 0;
+        if !matches!(person.state, State::TO_CAST | State::CASTING) {
+            person.activity = 0;
+        }
         person.fresh = false;
         person.settling = 0;
     }
@@ -1016,6 +1036,7 @@ pub fn turns(
                 pop_sim::apply(&mut world, &command);
             }
         }
+        pop_sim::spells::count_down(&mut world);
 
         let mut all_ported = true;
         let made_before: Vec<ThingId> = world.things().map(|thing| thing.id).collect();
@@ -1071,7 +1092,8 @@ pub fn turns(
                 || thing.flame.is_some()
                 || thing.wants.is_some()
                 || thing.fight.is_some()
-                || thing.melee.is_some();
+                || thing.melee.is_some()
+                || thing.cast.is_some();
             all_ported &= ported;
             if !ported {
                 continue;

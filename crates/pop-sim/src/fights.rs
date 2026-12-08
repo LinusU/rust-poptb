@@ -510,7 +510,7 @@ fn square_root(n: u32) -> u32 {
 }
 
 /// How far apart two places are (`0x4503f0`), the shorter way round.
-fn distance(a: WorldPos, b: WorldPos) -> u32 {
+pub(crate) fn distance(a: WorldPos, b: WorldPos) -> u32 {
     let (dx, dz) = a.delta_to(b);
     square_root((dx * dx + dz * dz) as u32)
 }

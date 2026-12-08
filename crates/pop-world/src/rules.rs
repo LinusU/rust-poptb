@@ -112,6 +112,16 @@ pub struct Spell {
     /// The most charges it can have (the byte at `0x2d`, or at `0x2e`
     /// when bit `0x20` of `0x89d17c` is set, which is not ported).
     pub most: u8,
+    /// How far from the shaman it can be cast (the `i32` at `0x1e`), in
+    /// world units on the level.
+    pub range: i32,
+    /// It follows the thing it is cast at (flag `0x40` of `0x1b`).
+    pub follows: bool,
+    /// The model of the shot it sends (`0x27`).
+    pub shot: u8,
+    /// The models of the effects it makes where its shot lands (`0x28`
+    /// to `0x2c`, 0 for none).
+    pub effects: [u8; 5],
 }
 
 impl Default for Rules {
@@ -153,9 +163,21 @@ impl Default for Rules {
                     461000, 600000, 680000, 760000, 840000, 920000, 12000, 999999, 18100, 999999,
                     999999,
                 ];
+                let ranges = [
+                    0, 2048, 2048, 6144, 4096, 6144, 4096, 4096, 6144, 4096, 4096, 4096, 5120,
+                    3072, 4096, 4096, 3072, 8192, 8192, 2048, 2048, 10240,
+                ];
+                let effects = [
+                    0, 0, 0, 17, 20, 21, 13, 16, 22, 12, 23, 18, 24, 19, 26, 31, 15, 73, 86, 82,
+                    87, 88,
+                ];
                 let mut spells = [Spell::default(); SPELLS];
                 for (model, spell) in spells.iter_mut().enumerate().skip(1) {
                     spell.cost = costs[model];
+                    spell.range = ranges[model];
+                    spell.follows = matches!(model, 1..=7 | 9 | 17 | 19 | 20);
+                    spell.shot = 1;
+                    spell.effects = [effects[model], 0, 0, 0, 0];
                     spell.most = if matches!(model, 17 | 18) { 1 } else { 4 };
                     spell.sort = match model {
                         1 | 9 => 0,
@@ -163,6 +185,10 @@ impl Default for Rules {
                         _ => 1,
                     };
                 }
+                // Burn and Blast make more where they land.
+                spells[1].effects = [5, 3, 39, 0, 0];
+                spells[2].shot = 4;
+                spells[2].effects = [5, 3, 78, 38, 0];
                 spells
             },
             near_buildings: 3,

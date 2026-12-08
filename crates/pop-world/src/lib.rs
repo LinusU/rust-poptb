@@ -27,9 +27,9 @@ pub use random::Random;
 pub use route::{DeadEnd, Route, Routes};
 pub use rules::Rules;
 pub use thing::{
-    Aim, Brings, Building, BuildingKind, Effect, Fight, GROUP_SIZE, Group, MOST_WORKERS, Melee,
-    Motion, PersonKind, SceneryKind, Shape, Shot, Soul, Stone, Thing, ThingClass, ThingId, Tribe,
-    VehicleKind,
+    Aim, Brings, Building, BuildingKind, Cast, Effect, Fight, GROUP_SIZE, Group, MOST_WORKERS,
+    Melee, Motion, PersonKind, SceneryKind, Shape, Shot, Soul, Stone, Thing, ThingClass, ThingId,
+    Tribe, VehicleKind,
 };
 pub use things::{Pools, Things};
 pub use wood::{Burning, Flame, Stump, Timber, Want, WoodFinder, WoodWanted};
@@ -178,6 +178,9 @@ pub struct TribeState {
     /// The charges of each spell, by model, in the low four bits (`0x14`
     /// there).
     pub charges: [u8; 32],
+    /// Turns until its shaman may cast again (`0xc5e`): set when she
+    /// casts, if a person plays the tribe.
+    pub cast_wait: u8,
 }
 
 /// The room every tribe has for people before it builds any huts.

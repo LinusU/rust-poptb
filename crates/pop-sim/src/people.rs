@@ -413,6 +413,8 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
             motion.speed = 0;
             person.countdown = LOOKING_UP;
         }
+        // Told to cast, a new order is no longer waiting.
+        State::TO_CAST => person.new_order = false,
         _ => {}
     }
     thing.person = Some(person);
@@ -427,6 +429,9 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
         && let Some(tree) = person.target
     {
         wood::change(world, tree, -1);
+    }
+    if state == State::CASTING {
+        crate::spells::begin_casting(thing);
     }
     followers::leave_spot(world, thing, state);
     let next = followers::begin(world, thing, state);

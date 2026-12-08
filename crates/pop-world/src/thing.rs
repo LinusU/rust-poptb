@@ -504,6 +504,28 @@ pub enum Brings {
     Stone { index: u8, at: WorldPos },
 }
 
+/// A spell being cast (type 11; its model is the spell's): what it is in
+/// the middle of, and where it is cast from and at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Cast {
+    /// How far it has come (`0x2d`), the numbers being the original's.
+    pub stage: u8,
+    /// The stage has just begun.
+    pub entered: bool,
+    /// Turns left of the stage's wait (`0x68`), while it waits.
+    pub wait: i16,
+    /// The shot it has sent (`0x68` too), once it has.
+    pub shot: Option<ThingId>,
+    /// What it is cast at (`0x6a`), if a thing, which it follows.
+    pub target: Option<ThingId>,
+    /// Where it is cast at, and how high (`0x6c`, `0x70`).
+    pub to: WorldPos,
+    pub to_height: i16,
+    /// Where its shot sets off from, and how high (`0x72`, `0x76`).
+    pub from: WorldPos,
+    pub from_height: i16,
+}
+
 /// The models of the things nobody sees that the simulation knows how to
 /// run.
 pub mod unseen {
@@ -781,6 +803,8 @@ pub struct Thing {
     pub wants: Option<WoodWanted>,
     pub fight: Option<Fight>,
     pub melee: Option<Melee>,
+    /// For a spell being cast.
+    pub cast: Option<Cast>,
 }
 
 impl Thing {
@@ -819,6 +843,7 @@ impl Thing {
             wants: None,
             fight: None,
             melee: None,
+            cast: None,
         })
     }
 }
