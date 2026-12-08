@@ -411,6 +411,7 @@ impl Raw<'_> {
                 | effect::GUST
                 | effect::SHIMMER
                 | effect::SCORCH
+                | effect::SPLASH
                 | effect::BLAZE
                 | effect::EMBER
                 | effect::IMPACT,

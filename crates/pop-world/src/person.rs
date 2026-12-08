@@ -20,6 +20,8 @@ impl State {
     pub const WAITING: State = State(1);
     /// Dying: gone on its next turn, leaving its soul.
     pub const DYING: State = State(3);
+    /// Drowning in the sea.
+    pub const DROWNING: State = State(2);
     /// Walking one way and then another, for good.
     pub const STROLLING: State = State(4);
     /// A wild man on his way to a tree.

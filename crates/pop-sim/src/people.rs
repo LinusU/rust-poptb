@@ -244,22 +244,51 @@ fn looks_to_life(state: State) -> bool {
     !matches!(state.0, 2 | 3 | 22 | 24 | 27 | 28 | 37 | 40 | 42 | 44)
 }
 
-/// A person looks to its life (`0x4d43a0`): with none left it dies, and
-/// every eighth turn of the game one of a kind that heals gets some back.
-/// Scorched, it catches fire. Not while it is off its feet. Gives the
-/// state it goes into. (The original also has it drown in the sea, and
-/// notes when it is weak.)
-fn live(world: &World, thing: &mut Thing) -> Option<State> {
+/// How long the splash where one goes under lasts.
+const SPLASH_FOR: i16 = 16;
+
+/// Whether a person drowns (`0x4eeff0`): on its feet, no higher than the
+/// ground, where there is no ground to stand on. (The original spares
+/// one in a boat, `0x9f`, and one with flag `0x1000000` of `0x10` on the
+/// shore, which no recording has shown.)
+fn drowns(world: &World, thing: &Thing) -> bool {
+    thing.motion.is_some_and(|motion| !motion.lost_footing)
+        && thing.height <= world.land.height_at(thing.pos)
+        && !world.land.is_ground(thing.pos)
+}
+
+/// A person looks to its life (`0x4d43a0`): in the sea it drowns (state
+/// 2, which stops it and makes a splash, type 7 model `0x41`, there for
+/// 16 turns); then, unless it is off its feet, with no life left it
+/// dies, and every eighth turn of the game one of a kind that heals gets
+/// some back. Scorched, it catches fire. Gives the state it goes into
+/// after that. (The original also notes when it is weak.)
+fn live(world: &mut World, thing: &mut Thing) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {
         return None;
     };
+    if !looks_to_life(thing.person?.state) {
+        return None;
+    }
+    if drowns(world, thing) {
+        enter(world, thing, State::DROWNING);
+        if let Some(motion) = thing.motion.as_mut() {
+            motion.speed = 0;
+        }
+        let place = (thing.pos, thing.height);
+        effects::passing(
+            world,
+            pop_world::thing::effect::SPLASH,
+            thing.tribe,
+            place,
+            SPLASH_FOR,
+            false,
+        );
+    }
     if thing.motion.is_some_and(|motion| motion.lost_footing) {
         return None;
     }
     let person = thing.person.as_mut()?;
-    if !looks_to_life(person.state) {
-        return None;
-    }
     if person.life <= 0 {
         return Some(State::DYING);
     }

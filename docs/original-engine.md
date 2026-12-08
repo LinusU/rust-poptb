@@ -2535,8 +2535,14 @@ turns left a glow (model 10) beside it, held too; then a turn less is
 left. That is all `0x4d9200` does.
 
 Every turn, after its state's code, a person looks to its life
-(`0x4d43a0`), but not off its feet or in states 2, 3, 22, 24, 27, 28,
-37, 40, 42 and 44. With none left it dies (state 3, which sets its life
+(`0x4d43a0`), but not in states 2, 3, 22, 24, 27, 28, 37, 40, 42 and
+44. First, on its feet, no higher than the ground and where there is no
+ground to stand on (`0x4eeff0`, `0x44f980`), it drowns: state 2, which
+stops it and makes a splash (type 7, model `0x41`, of its tribe, there
+for 16 turns; `0x4d295f`). The original spares one in a boat (`0x9f`)
+and one on the shore with flag `0x1000000` of `0x10`, which no
+recording has shown. What state 2 does on its turn (`0x4d5b60`) is not
+ported. Then, not off its feet, with no life left it dies (state 3, which sets its life
 to 0). Going into state 2, 3 or 27 sets flag `0x100000` of `0x0c`: past
 saving, the person is not put in its default state again by a new order
 (flag `0x10`, `0x4d42a0`) or by finding its feet (`0x4e9160`), nor set
@@ -2547,7 +2553,7 @@ firewarriors, 32 for the shaman, up to its most.
 The soul of one of a tribe's people who fell on land (`0x4eeff0`: not in
 the sea) does not rise at once. Stage 0 (4 turns), it falls; 1 (`0x80`
 turns), it lies on the ground; 2 (3 turns), it fades, and in the sea
-makes a splash (type 7, model `0x41`; not ported). Then it rises as a
+makes a splash (type 7, model `0x41`; not ported here). Then it rises as a
 wild man's does. What the person carried is dropped as piles of wood once
 the soul is `0x200` above the ground (not ported). Done waiting, a
 shaman's comes back (not ported); any other's goes when there is no room

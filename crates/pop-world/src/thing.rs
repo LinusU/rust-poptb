@@ -455,6 +455,8 @@ pub mod effect {
     pub const CRACK: u8 = 40;
     pub const VENT: u8 = 34;
     pub const SHIMMER: u8 = 64;
+    /// Where one goes under in the sea.
+    pub const SPLASH: u8 = 65;
     /// Volcano, and the model 35 it makes as it opens, which is gone as
     /// it is made.
     pub const VOLCANO: u8 = 15;
