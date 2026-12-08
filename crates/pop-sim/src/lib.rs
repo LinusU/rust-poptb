@@ -78,10 +78,13 @@ pub enum Command {
         tribe: Tribe,
         to: WorldPos,
     },
-    /// Sends the picked people into a building.
+    /// Sends the picked people into a building. Unless they are to stay
+    /// picked (flag `0x20000` of the packet's second argument, which a
+    /// click on the ground sends with a walk), nobody is picked after.
     Enter {
         tribe: Tribe,
         building: ThingId,
+        keep_picked: bool,
     },
     /// Lays out a building for the picked people to build, on a cell
     /// given in half cells, facing one of four ways.
@@ -149,6 +152,7 @@ impl Command {
             packet::ORDER if a & 0xffff == packet::ENTER => Some(Self::Enter {
                 tribe,
                 building: ThingId(a >> 16),
+                keep_picked: b & 0x20000 != 0,
             }),
             packet::MAKE => Some(Self::Make {
                 tribe,
@@ -298,7 +302,16 @@ pub fn apply(world: &mut World, command: &Command) {
             followers(world, tribe).for_each(|follower| follower.selected = false);
         }
         Command::Walk { tribe, to } => tell(world, tribe, Order::Walk(to)),
-        Command::Enter { tribe, building } => tell(world, tribe, Order::Enter(building)),
+        Command::Enter {
+            tribe,
+            building,
+            keep_picked,
+        } => {
+            tell(world, tribe, Order::Enter(building));
+            if !keep_picked {
+                followers(world, tribe).for_each(|follower| follower.selected = false);
+            }
+        }
         Command::Build {
             tribe,
             kind,
