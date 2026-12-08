@@ -1002,6 +1002,14 @@ impl Raw<'_> {
                 life: self.i16_at(0x98),
                 until_off: self.i16_at(0x9a),
                 last_in: Tribe::from_owner(self.0[0xa1] as i8),
+                heading: self.u16_at(0x5d) as i32,
+                speed: self.i16_at(0x5f),
+                swing: self.i16_at(0x9c),
+                lean: self.u16_at(0x6e),
+                landing: WorldPos::new(self.u16_at(0x57), self.u16_at(0x59)),
+                holding_back: self.0[0x9f],
+                swung: self.0[0xa4],
+                asked_lately: self.i16_at(0xa6),
             }),
         }))
     }
@@ -1631,6 +1639,7 @@ pub fn turns(
                 || thing.post.is_some()
                 || thing.cast.is_some()
                 || thing.figure.is_some()
+                || thing.vehicle.is_some()
                 // A stone head only once it sinks.
                 || thing.head.is_some_and(|head| head.sinking);
             all_ported &= ported;

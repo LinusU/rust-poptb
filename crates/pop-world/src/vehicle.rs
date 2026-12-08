@@ -1,6 +1,6 @@
 //! Boats and balloons: what a vehicle keeps of itself.
 
-use crate::{ThingId, Tribe, VehicleKind};
+use crate::{ThingId, Tribe, VehicleKind, WorldPos};
 
 /// The most a vehicle seats: a boat's five.
 pub const MOST_SEATS: usize = 5;
@@ -25,20 +25,46 @@ pub struct Vehicle {
     /// The tribe of the last to get in (`0xa1`), at first the tribe it
     /// was made for.
     pub last_in: Option<Tribe>,
+    /// The way it goes (`0x5d`); the way it faces is the thing's angle.
+    pub heading: i32,
+    /// How fast it goes (`0x5f`).
+    pub speed: i16,
+    /// How far it swings each turn to get round something in its way
+    /// (`0x9c`), 0 when nothing is.
+    pub swing: i16,
+    /// How far it leans as it turns (`0x6e`), shown.
+    pub lean: u16,
+    /// Where it comes in to land (`0x57`), with [`flag::LANDING`].
+    pub landing: WorldPos,
+    /// Turns it holds back after nearly running into another vehicle
+    /// (`0x9f`).
+    pub holding_back: u8,
+    /// Turns it has swung round something (`0xa4`).
+    pub swung: u8,
+    /// Turns before those aboard may ask the way again for having swung
+    /// round something (`0xa6`).
+    pub asked_lately: i16,
 }
 
 /// Flags of a vehicle (`0x92`), by who sets them.
 pub mod flag {
-    /// Set as someone gets in (`0x4657d0`).
+    /// Coming in to land at [`super::Vehicle::landing`], the last place
+    /// of the driver's route near.
+    pub const LANDING: u32 = 0x1;
+    /// Those aboard are to be put in their seats again; set as someone
+    /// gets in (`0x4657d0`).
     pub const GOT_IN: u32 = 0x2;
     /// Set by the hut that makes it, with [`NEW`].
     pub const FROM_HUT: u32 = 0x4;
     /// Set as it is set up (`0x463ba0`).
     pub const SET_UP: u32 = 0x80;
+    /// Coming in to land, in the cell it lands in already.
+    pub const IN_LANDING_CELL: u32 = 0x100;
     /// Cleared as someone gets in.
     pub const EMPTY: u32 = 0x200;
-    /// Set as it comes to rest, idle on the shore (`0x463370`).
-    pub const AT_REST: u32 = 0x4000;
+    /// Set as it stands still (`0x463370`), and every 64 turns after
+    /// (`0x463cb0`): it looks whether it is beached or deserted.
+    pub const LOOK_ROUND: u32 = 0x4000;
     /// Set by the hut that makes it.
     pub const NEW: u32 = 0x8000;
     /// Set as it is set up when it is made by a hut (`0x4631b0`).

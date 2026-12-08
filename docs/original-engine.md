@@ -5674,8 +5674,7 @@ there is reached within a quarter. One in a vehicle is routed from
 the vehicle, with no shift inland (`0x4ea6b0`).
 
 The vehicle's own turn (`0x463780`) does not come on the turn it is
-made; on its next, `0x9a` counts down by two a turn, and in state 3 it
-sets off.
+made; see "Vehicles" for what it does after.
 
 ### What is not ported
 
@@ -5798,9 +5797,152 @@ and on turn 805 sends four braves into it. They go in on turns 807 to
 wood, the first on turn 815. With the first 100 wood in, on turn 1022,
 the boat being made shows; on turn 1443 the hut has the 400 it takes.
 Recorded for 2300 turns, on turn 1443 the boat is made with one of
-them at the helm and comes out the same, as does every thing before;
-the driver's own turn aboard differs from that turn on, and the boat's
-own turns, setting off on turn 1447, are left for the vehicles.
+them at the helm and sent off; see "Vehicles" for the rest.
+
+## Vehicles
+
+A vehicle (type 4: model 1 a boat, 2 a balloon) keeps, besides what a
+hut sets up (see "The vehicle a hut makes"):
+
+| Offset | What |
+| --- | --- |
+| `0x26` | The way it faces |
+| `0x2c` | Its state: 1 standing (a balloon 2), 3 going |
+| `0x57` | Where it comes in to land, with flag 1 |
+| `0x5d` | The way it goes |
+| `0x5f` | Its speed |
+| `0x6e` | How far it leans, shown |
+| `0x7a` | Who sits in each seat, the first the driver |
+| `0x92` | Flags: 1 coming in to land, 2 put those aboard in their seats again, `0x80` just set up, `0x100` in the cell it lands in, `0x4000` look round, `0x8000` take a step though standing |
+| `0x98` | Its life |
+| `0x9a` | Turns before it sets off |
+| `0x9c` | How far it swings a turn to get round something |
+| `0x9e` | How many are aboard |
+| `0x9f` | Turns it holds back, having nearly run into another vehicle |
+| `0xa4` | Turns it has swung round something |
+| `0xa6` | Turns before those aboard may ask the way again for that |
+
+The row of the movement table is `0x30`: 12 for a boat, 13 for a
+balloon; a boat's top speed is 110 and its least 12.
+
+### Its turn
+
+The vehicle's turn (`0x463780`):
+
+1. Knocked about (`0x49` to `0x4d`, or a spin at `0x61`), it is moved by
+   that first (`0x4ebec0`; not ported).
+2. Standing (states 1 and 2): with flag `0x8000` it is cleared, the
+   vehicle takes its step (below; standing still, that is only its
+   height), and everyone aboard is put in their seat again. `0x9a`
+   counts down. Then (`0x463e80`) the driver is looked for: those gone
+   from the seats are let go, and with the first seat empty, the next
+   one sitting moves up to it (`0x466760`, `0x4668b0`). With a driver
+   that has a speed and is not fidgeting, `0x9a` counts down once more,
+   and at 0 the vehicle goes into state 3, unless someone of its side
+   is walking to get in within 6 rings (`0x465c50`; not ported), when
+   it waits 20 more. So it sets off on the fifth of its turns. Flag 2
+   puts everyone in their seats (`0x465ea0`). Every 32nd turn of its
+   own (`0x466d90`), standing still, it settles into a cell it may rest
+   in (below) and turns towards the land there, 11 a turn; moving, it
+   stops.
+3. Going (state 3, `0x463f20`): flag `0x8000` and `0x9a` as standing;
+   `0x9f` counts down, and at 0 the driver asks the way again. With a
+   driver that has a speed, or a speed of its own of 2 or more, it
+   gathers way (`0x466a20`): held back it slows to 24/32 of its speed,
+   no less than 6; with a driver that means to go it goes from 10 by
+   56/32 a turn up to its top speed (a balloon to a quarter of it while
+   the way to the driver's next place is `0x38` or more off the way it
+   faces); with none it slows by 22/32 a turn, to 1 once it is 5 or
+   less. Then it takes its step. Otherwise, at the middle of a cell it
+   may rest in (no building, no other vehicle, and the sea all over
+   only with someone aboard) it stops and goes into state 1; elsewhere
+   it moves 12 a turn towards the middle of the nearest such cell,
+   within 16 rings (`0x466fc0`, `0x4651b0`). Everyone aboard is put in
+   their seat.
+4. Every turn (`0x463cb0`) its life counts down, but is the model's
+   again while it moves or has someone aboard; at none it goes to
+   pieces (not ported). Every 64th turn of its own it gets flag
+   `0x4000`, with which one with nobody aboard goes into state 7, and
+   one on land all over into state 8 (neither ported).
+5. Flags 4 and `0x2000` of `0x0c` are cleared.
+
+Going into state 1 (`0x463370`) the speed and `0x9f` go to 0, flags 1
+and `0x100` are cleared and `0x4000` set; into state 3, `0x9c` goes to
+0, flags 1 and `0x100` are cleared, and the way it goes is the way it
+faces, or with flag `0x80` (cleared then) the other way.
+
+### Its step
+
+With a speed of 2 or more and a driver (`0x4e7fb0`): `0xa4` counts down
+every eighth turn, `0xa6` every turn. The step is its speed along the
+way it goes. A step into a cell of land all over is in the way, and so
+is one within `0x180` of another boat that is going and not holding
+back, in the cells about (`0x517b10`). Then: near another vehicle
+`0xa4` and `0x9c` go to 0; into land the step is halved until it can
+be taken. Coming in to land, already in the cell, a step out of the
+cell counts as one into land, and the speed is what was left of it.
+Otherwise, with `0x9c` at 0, it looks a sixteenth either way at a time
+for a way round, swings that way `0x44` a turn and loses a quarter of
+its speed; near another vehicle it holds back 12 turns, 38 within 64 of
+where it lands. It moves (`0x4ee580`).
+
+Swinging, both its ways turn by `0x9c`, and every 25 turns with no
+holding back those aboard with a route ask the way again (`0xa6` then
+32). Otherwise the way it goes turns towards the driver's next place
+(`0x53`), by 7/32 of how far off it is, at least `0x11`; the way it
+faces follows by 10/32, at least `0xb`. Coming in to land it steers to
+`0x110` past where it lands, the way to the land there, at most `0x4f`
+a turn, and turns to face that way, at most `0x38` (with no shore there,
+it faces `0xaa` more). As the two differ it leans half as far, up to
+`0xaa`. Then the driver's route goes on (below), and its height is the
+ground's.
+
+The player's own vehicles uncover the land ahead (`0x450610`; not
+ported).
+
+### The driver's route
+
+A person in a vehicle is held, and does not walk; the vehicle takes its
+route on for it (`0x4eadc0`). Each place of a route says whether it is
+over water; with the vehicle within `0xe0` (on both axes) of a place
+over water whose next is too, the driver goes on to the next. Before
+the last, and while it is within `0x280`, the vehicle comes in to land
+at the middle of its cell (`0x57`, flag 1, and `0x100` once in that
+cell). Within `0x240` of it, if it may land there (`0x4650d0`: no
+building, no other vehicle, and sea all over or shallows with one or
+two corners near land) the route is done with and the driver's goal is
+that place; if not (looked at every fourth turn on the way too) another
+is looked for and everyone aboard asks the way again. Getting in and
+out on the way, at places over land, is not ported.
+
+With the route done the driver's order is done as ever, and it rests:
+going into state 17 one in a vehicle goes on to state 30 (`0x4d6f90`),
+in which it has its spot (bit 1 of `0x76`), a speed of 0 and no route,
+and does nothing more.
+
+### What is not ported
+
+* Being knocked about and spun (`0x4ebec0`), going to pieces, being
+  beached (state 8), left empty (state 7), sinking and rising (5, 6).
+* A balloon going anywhere; a vehicle going with nobody aboard.
+* Waiting for others walking to get in (`0x465c50`); handing the helm
+  to one with an order of its own (`0x466760`); getting in and out on
+  the way, and the person's moves between land and water in the finder.
+* Those aboard shown as they go (`0x4d3ea0`) and bobbing (`0xa0`).
+* A second boat from the same hut, with the first still lying off the
+  shore: the original sends it to the cell beside where ours does, by a
+  search fewer, and why is not found.
+
+### How this is checked
+
+`scenarios/boat-work.jsonl` recorded for 2300 turns has the boat made
+on turn 1443 with one of the hut's braves at the helm; it sets off on
+turn 1447, gathers way to 110, goes by the two places of its driver's
+route, comes in to land and creeps the last of the way, and from turn
+1491 stands. Every turn of every thing comes out the same in `turns` up
+to turn 1897; on turn 1898 the hut makes a second boat (see above).
+`play` keeps every thing in its place until that boat's driver is off
+the mark, on turn 1904.
 
 ## Loading a level
 

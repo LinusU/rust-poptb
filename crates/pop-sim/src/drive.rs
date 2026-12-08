@@ -1,0 +1,761 @@
+//! A vehicle's own turn (`0x463780`): standing at the shore until its
+//! driver means to go, then going the way the driver's route takes it,
+//! and coming in to land at its end.
+//!
+//! Only what a boat does with a driver aboard and nothing in its way is
+//! checked; see "Vehicles" in the doc for what is not ported.
+
+use pop_world::vehicle::{self, flag};
+use pop_world::{ThingClass, ThingId, VehicleKind, World, WorldPos};
+
+use crate::motion::bearing;
+use crate::vehicles::{lands_fit, seat};
+
+/// The vehicle's states (`0x2c`).
+const STANDING: u8 = 1;
+const AFLOAT: u8 = 2;
+const GOING: u8 = 3;
+
+/// Of a boat's row of the movement table (12, at `0x5a7b94`): its top
+/// speed, and its least.
+const TOP_SPEED: i16 = 110;
+const LEAST_SPEED: i16 = 12;
+
+/// How far apart the vehicle's heading and the way to the driver's next
+/// place may be before it slows to a quarter (`0x466a20`).
+const SHARP_TURN: i32 = 0x38;
+
+/// How near the next place of the route a vehicle has to come for its
+/// driver to go on to the one after (`0x4eadc0`), and to the last.
+const NEAR_PLACE: i32 = 0xe0;
+const NEAR_LAST: i32 = 0x240;
+
+/// How near the last place the vehicle begins to come in to land there.
+const LANDING_NEAR: i32 = 0x280;
+
+/// How far past the place it lands at it steers, out from the shore.
+const LANDING_REACH: i32 = 0x110;
+
+/// How far a vehicle that is not at the middle of a cell it may stop in
+/// moves towards one each turn (`0x466fc0`).
+const SETTLE_STEP: i32 = 12;
+
+/// The vehicle's turn.
+pub(crate) fn turn(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let (ThingClass::Vehicle(kind), Some(record)) = (thing.class, thing.vehicle) else {
+        return;
+    };
+    // A balloon's way of going is not ported.
+    if kind != VehicleKind::Boat {
+        return;
+    }
+    match record.state {
+        STANDING | AFLOAT => stand(world, id),
+        GOING => go(world, id),
+        _ => {}
+    }
+    look_round(world, id);
+}
+
+fn record_of(world: &mut World, id: ThingId) -> Option<&mut vehicle::Vehicle> {
+    world.things.get_mut(id)?.vehicle.as_mut()
+}
+
+/// States 1 and 2: it stands where it is until its driver means to go.
+fn stand(world: &mut World, id: ThingId) {
+    if let Some(record) = record_of(world, id)
+        && record.flags & flag::NEW != 0
+    {
+        record.flags &= !flag::NEW;
+        step(world, id);
+        if let Some(record) = record_of(world, id) {
+            record.flags |= flag::GOT_IN;
+        }
+    }
+    if let Some(record) = record_of(world, id) {
+        record.until_off = (record.until_off - 1).max(0);
+    }
+    wait_for_driver(world, id);
+    face_the_shore(world, id);
+}
+
+/// Once the driver means to go (has a speed and is not fidgeting), and
+/// has had a while to settle in, the vehicle goes too (`0x463e80`).
+/// (Waiting longer for others walking to it, `0x465c50`, is not ported.)
+fn wait_for_driver(world: &mut World, id: ThingId) {
+    let going = driver(world, id).is_some_and(|driver| {
+        world.things.get(driver).is_some_and(|thing| {
+            thing.motion.is_some_and(|motion| motion.speed != 0)
+                && thing.person.is_some_and(|person| person.fidgeting == 0)
+        })
+    });
+    if going && let Some(record) = record_of(world, id) {
+        if record.until_off != 0 {
+            record.until_off -= 1;
+        } else {
+            set_state(world, id, GOING);
+        }
+    }
+    if let Some(record) = record_of(world, id)
+        && record.flags & flag::GOT_IN != 0
+    {
+        record.flags &= !flag::GOT_IN;
+        seat(world, id);
+    }
+}
+
+/// Every 32nd turn of its own, one standing still settles into a cell it
+/// may stop in and turns to face the land (`0x466d90`).
+fn face_the_shore(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let Some(record) = thing.vehicle else {
+        return;
+    };
+    if thing.age & 0x1f != 0 {
+        return;
+    }
+    if record.speed != 0 {
+        if let Some(record) = record_of(world, id) {
+            record.speed = 0;
+        }
+        return;
+    }
+    let mut moved = settle(world, id);
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    let way = crate::vehicles::shore_way(
+        crate::vehicles::world_shore(&world.land, thing.pos),
+        thing.angle & 0x7ff,
+    );
+    if thing.angle != way {
+        moved = true;
+        let short = short_way(thing.angle, way);
+        thing.angle = if short.abs() >= 12 {
+            (thing.angle + short.signum() * 11) & 0x7ff
+        } else {
+            way
+        };
+    }
+    if moved {
+        seat(world, id);
+    }
+}
+
+/// State 3: it goes the way its driver's route takes it (`0x463f20`).
+fn go(world: &mut World, id: ThingId) {
+    let Some(record) = record_of(world, id) else {
+        return;
+    };
+    if record.flags & flag::NEW != 0 {
+        record.flags &= !flag::NEW;
+        step(world, id);
+        if let Some(record) = record_of(world, id) {
+            record.flags |= flag::GOT_IN;
+        }
+    }
+    let Some(record) = record_of(world, id) else {
+        return;
+    };
+    record.until_off = (record.until_off - 1).max(0);
+    let mut held_back_over = false;
+    if record.holding_back != 0 {
+        record.holding_back -= 1;
+        held_back_over = record.holding_back == 0;
+    }
+    let driver = driver(world, id);
+    let driving = driver
+        .and_then(|driver| world.things.get(driver))
+        .and_then(|thing| thing.motion)
+        .map_or(0, |motion| motion.speed);
+    if let Some(driver) = driver
+        && held_back_over
+        && driving != 0
+        && let Some(motion) = world
+            .things
+            .get_mut(driver)
+            .and_then(|thing| thing.motion.as_mut())
+    {
+        motion.asks_again = true;
+    }
+    let speed = world
+        .things
+        .get(id)
+        .and_then(|thing| thing.vehicle)
+        .map_or(0, |record| record.speed);
+    if driving != 0 || speed >= 2 {
+        // Those aboard are shown as they go (`0x4d3ea0`; not kept).
+        throttle(world, id, driver, driving);
+        step(world, id);
+    } else {
+        stop_or_settle(world, id);
+    }
+    seat(world, id);
+}
+
+/// With no one driving it on and barely moving: at the middle of a cell
+/// it may stop in, it stops and stands; otherwise it moves towards one.
+fn stop_or_settle(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let at = thing.pos;
+    let middle = at.x & 0x1ff == 0x100 && at.z & 0x1ff == 0x100;
+    let (cx, cz) = at.cell();
+    if middle && lands_fit(world, id, cx as i32, cz as i32) {
+        if let Some(record) = record_of(world, id) {
+            record.speed = 0;
+        }
+        set_state(world, id, STANDING);
+    } else {
+        settle(world, id);
+    }
+}
+
+/// The vehicle's speed (`0x466a20`): held back after nearly running into
+/// another, it slows; with a driver who means to go it gathers way up to
+/// the top speed (a balloon a quarter of it while it turns sharply
+/// towards the driver's next place); with none it slows to a stop.
+fn throttle(world: &mut World, id: ThingId, driver: Option<ThingId>, driving: i32) {
+    let waypoint = driver
+        .and_then(|driver| world.things.get(driver))
+        .and_then(|thing| thing.motion)
+        .map(|motion| motion.waypoint);
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    let (pos, angle) = (thing.pos, thing.angle);
+    let ThingClass::Vehicle(kind) = thing.class else {
+        return;
+    };
+    let Some(record) = thing.vehicle.as_mut() else {
+        return;
+    };
+    let mut top = TOP_SPEED;
+    if record.holding_back != 0 {
+        record.speed = (record.speed as i32 * 24 / 32) as i16;
+        record.speed = record.speed.max(LEAST_SPEED / 2);
+    } else if driving != 0 {
+        if kind == VehicleKind::Balloon
+            && let Some(waypoint) = waypoint
+        {
+            let (dx, dz) = pos.delta_to(waypoint);
+            if short_way(angle, bearing(dx, dz) & 0x7ff).abs() >= SHARP_TURN {
+                top /= 4;
+            }
+        }
+        let speed = record.speed;
+        if top != speed {
+            if speed < 10 {
+                record.speed = 10;
+            } else if top <= speed {
+                record.speed = ((speed as i32 * 22) / 32) as i16;
+                record.speed = record.speed.max(top);
+            } else {
+                record.speed = ((speed as i32 * 56) / 32) as i16;
+                record.speed = record.speed.min(top);
+            }
+        }
+    } else if record.speed >= 2 {
+        record.speed = ((record.speed as i32 * 22) / 32) as i16;
+        if record.speed <= 5 {
+            record.speed = 1;
+        }
+    }
+}
+
+/// The vehicle's step (`0x4e7fb0`): along its heading at its speed, the
+/// heading turning towards where the driver's route goes next, the way it
+/// faces following more slowly; it leans as the two differ. Coming in to
+/// land it steers to just off the shore where it lands and turns its back
+/// to it. Then its height is the ground's (the sea's).
+fn step(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let Some(record) = thing.vehicle else {
+        return;
+    };
+    let speed = record.speed as i32;
+    if speed >= 2 {
+        // Going on with no one aboard is not ported.
+        if let Some(driver) = record.aboard[0] {
+            drive(world, id, driver);
+        }
+    }
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    thing.height = world.land.height_at(thing.pos);
+}
+
+/// A step with someone at the helm.
+fn drive(world: &mut World, id: ThingId, driver: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let Some(mut record) = thing.vehicle else {
+        return;
+    };
+    let (pos, age) = (thing.pos, thing.age);
+    let landing = record.flags & flag::LANDING != 0;
+    let in_cell = landing && record.flags & flag::IN_LANDING_CELL != 0;
+    if record.swung != 0 && age & 7 == 0 {
+        record.swung -= 1;
+    }
+    if record.asked_lately != 0 {
+        record.asked_lately -= 1;
+    }
+    let mut speed = record.speed as i32;
+    let ahead = |speed: i32| crate::angel::along(pos, record.heading, speed);
+    let leaves_cell = |to: WorldPos| {
+        (record.landing.x ^ to.x) & 0xfe00 != 0 || (record.landing.z ^ to.z) & 0xfe00 != 0
+    };
+    let mut to = ahead(speed);
+    let mut blocked = in_way(world, id, to);
+    if in_cell && blocked == Way::Clear && leaves_cell(to) {
+        blocked = Way::Land;
+    }
+    let mut swung = false;
+    if blocked == Way::Clear {
+        record.swing = 0;
+    } else {
+        if blocked == Way::Vehicle && record.holding_back == 0 {
+            record.swung = 0;
+            record.swing = 0;
+        }
+        let mut now = blocked;
+        while now == Way::Land && speed > 0 {
+            speed /= 2;
+            to = ahead(speed);
+            now = in_way(world, id, to);
+            if in_cell && now == Way::Clear && leaves_cell(to) {
+                now = Way::Land;
+            }
+        }
+        if in_cell {
+            record.swing = 0;
+            record.speed = speed as i16;
+        } else if record.swing == 0 {
+            // Looks for a way round, a sixteenth to one side and the
+            // other, then two, and so on.
+            let angle = world.things.get(id).map_or(0, |thing| thing.angle);
+            record.heading = angle;
+            let mut side = 1;
+            let mut tries = 0;
+            let mut way;
+            loop {
+                tries += 1;
+                way = ((tries / 2) * side * 0x80 + angle) & 0x7ff;
+                let past = crate::angel::along(to, way, record.speed as i32);
+                if in_way(world, id, past) == Way::Clear || tries >= 16 {
+                    break;
+                }
+                side = -side;
+            }
+            let towards = if way == record.heading {
+                1
+            } else {
+                -short_way(way, record.heading).signum()
+            };
+            record.swing = (towards * 0x44) as i16;
+            record.speed = (record.speed as i32 * 24 / 32) as i16;
+            if blocked == Way::Vehicle {
+                record.swung = 0;
+                record.holding_back = 0xc;
+                if distance_squared(pos, record.landing) <= 0x1000 {
+                    record.holding_back = 0x26;
+                }
+            }
+        }
+    }
+    world.things.move_to(id, to);
+    let waypoint = world
+        .things
+        .get(driver)
+        .and_then(|thing| thing.motion)
+        .map_or(to, |motion| motion.waypoint);
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    if record.swing != 0 {
+        record.heading = (record.heading + record.swing as i32) & 0x7ff;
+        thing.angle = record.heading;
+        if record.holding_back == 0
+            && record.asked_lately == 0
+            && (record.swung == 0 || record.swung >= 25)
+        {
+            record.swung = 0;
+            swung = true;
+        }
+        record.swung = record.swung.wrapping_add(1);
+    } else {
+        let (target, face) = if landing {
+            let shore = crate::vehicles::world_shore(&world.land, record.landing);
+            let mut way = crate::vehicles::shore_way(shore, record.heading) & 0x7ff;
+            let target = crate::angel::along(record.landing, way, LANDING_REACH);
+            if shore.is_none() {
+                way = (way + 0xaa) & 0x7ff;
+            }
+            (target, Some(way))
+        } else {
+            (waypoint, None)
+        };
+        let (dx, dz) = to.delta_to(target);
+        let towards = bearing(dx, dz) & 0x7ff;
+        if towards != record.heading {
+            let short = short_way(record.heading, towards);
+            let most = if landing {
+                0x4f
+            } else {
+                (short.abs() * 7 / 32).max(0x11)
+            };
+            record.heading = (record.heading + short.signum() * short.abs().min(most)) & 0x7ff;
+        }
+        let towards = face.unwrap_or(towards);
+        if towards != thing.angle {
+            let short = short_way(thing.angle, towards);
+            let most = if landing {
+                0x38
+            } else {
+                (short.abs() * 10 / 32).max(0xb)
+            };
+            thing.angle = (thing.angle + short.signum() * short.abs().min(most)) & 0x7ff;
+        }
+    }
+    if thing.angle != record.heading && record.speed != 0 {
+        let short = short_way(record.heading, thing.angle);
+        let lean = (short.abs() / 2).clamp(0, 0xaa);
+        record.lean = ((short.signum() * lean) & 0x7ff) as u16;
+    }
+    thing.vehicle = Some(record);
+    if swung {
+        if let Some(record) = record_of(world, id) {
+            record.asked_lately = 0x20;
+        }
+        for person in record.aboard.into_iter().flatten() {
+            if let Some(motion) = world
+                .things
+                .get_mut(person)
+                .and_then(|thing| thing.motion.as_mut())
+                .filter(|motion| motion.route != 0)
+            {
+                motion.asks_again = true;
+            }
+        }
+    } else {
+        follow(world, driver, id);
+    }
+}
+
+/// What a step would run into (`0x517b10`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Way {
+    Clear,
+    /// Land all over the cell.
+    Land,
+    /// Another vehicle going its way, close by.
+    Vehicle,
+}
+
+fn in_way(world: &World, id: ThingId, to: WorldPos) -> Way {
+    let (cx, cz) = to.cell();
+    let (cx, cz) = (cx as i32, cz as i32);
+    if world.land.land_corners(cx, cz) == 4 {
+        return Way::Land;
+    }
+    for dz in -1..=1 {
+        for dx in -1..=1 {
+            let (x, z) = ((cx + dx).rem_euclid(128), (cz + dz).rem_euclid(128));
+            let near = world.things.in_cell(x as usize, z as usize).any(|other| {
+                other != id
+                    && world.things.get(other).is_some_and(|thing| {
+                        thing.class == ThingClass::Vehicle(VehicleKind::Boat)
+                            && thing
+                                .vehicle
+                                .is_some_and(|record| record.holding_back == 0 && record.speed >= 2)
+                            && distance_squared(to, thing.pos) <= 0x24000
+                    })
+            });
+            if near {
+                return Way::Vehicle;
+            }
+        }
+    }
+    Way::Clear
+}
+
+fn distance_squared(a: WorldPos, b: WorldPos) -> i32 {
+    let (dx, dz) = a.delta_to(b);
+    dx * dx + dz * dz
+}
+
+/// The shorter way from one angle to another, -0x400 to 0x400.
+fn short_way(from: i32, to: i32) -> i32 {
+    let mut way = (to - from) & 0x7ff;
+    if way > 0x400 {
+        way -= 0x800;
+    }
+    way
+}
+
+/// Who drives it: the one in the first seat, the first of the others
+/// moving up to it if it is empty (`0x466760`, `0x4668b0`). Those gone
+/// from it are let go. (Handing the helm to another with an order of
+/// its own is not ported.)
+fn driver(world: &mut World, id: ThingId) -> Option<ThingId> {
+    let aboard = world.things.get(id)?.vehicle?.aboard;
+    let mut fidgeting = false;
+    for (seat, person) in aboard.iter().enumerate() {
+        let Some(person) = *person else {
+            continue;
+        };
+        match world.things.get(person).and_then(|thing| thing.person) {
+            Some(record) => fidgeting |= record.fidgeting != 0,
+            None => {
+                let record = record_of(world, id)?;
+                record.aboard[seat] = None;
+                record.got_in = record.got_in.wrapping_sub(1);
+            }
+        }
+    }
+    let record = record_of(world, id)?;
+    if fidgeting {
+        record.flags |= flag::GOT_IN;
+    }
+    if record.got_in == 0 {
+        return None;
+    }
+    if record.aboard[0].is_none()
+        && let Some(seat) = record.aboard[1..].iter().position(Option::is_some)
+    {
+        record.aboard[0] = record.aboard[seat + 1].take();
+    }
+    record.aboard[0]
+}
+
+/// The vehicle goes into a state (`0x463370`).
+fn set_state(world: &mut World, id: ThingId, state: u8) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    let angle = thing.angle;
+    let Some(record) = thing.vehicle.as_mut() else {
+        return;
+    };
+    record.state = state;
+    record.flags &= !0x1_0000;
+    match state {
+        STANDING => {
+            record.speed = 0;
+            record.holding_back = 0;
+            record.flags &= !(flag::LANDING | flag::IN_LANDING_CELL);
+            record.flags |= flag::LOOK_ROUND;
+        }
+        GOING => {
+            record.swing = 0;
+            record.flags &= !(flag::LANDING | flag::IN_LANDING_CELL);
+            record.heading = if record.flags & flag::SET_UP != 0 {
+                record.flags &= !flag::SET_UP;
+                angle
+            } else {
+                (angle + 0x400) & 0x7ff
+            };
+        }
+        _ => {}
+    }
+    let ground = world.land.height_at(thing.pos);
+    thing.height = thing.height.max(ground);
+}
+
+/// Moves a vehicle that stands still towards the middle of a cell it may
+/// stop in (`0x466fc0`), `SETTLE_STEP` at a time: its own, if it may,
+/// else the nearest within 16 rings. Whether it moved.
+fn settle(world: &mut World, id: ThingId) -> bool {
+    let Some(thing) = world.things.get(id) else {
+        return false;
+    };
+    let at = thing.pos;
+    let place = landing_place(world, id, at).unwrap_or(at);
+    let middle = WorldPos::new((place.x & 0xfe00) + 0x100, (place.z & 0xfe00) + 0x100);
+    if at == middle {
+        return false;
+    }
+    let (dx, dz) = at.delta_to(middle);
+    let to = if dx.abs() > SETTLE_STEP || dz.abs() > SETTLE_STEP {
+        crate::angel::along(at, bearing(dx, dz) & 0x7ff, SETTLE_STEP)
+    } else {
+        middle
+    };
+    if let Some(record) = record_of(world, id) {
+        record.flags |= flag::NEW;
+    }
+    world.things.move_to(id, to);
+    true
+}
+
+/// The place a vehicle may come to rest in (`0x4651b0`): where it is, if
+/// its cell will do, else the middle of the nearest cell that will,
+/// within 16 rings.
+fn landing_place(world: &World, id: ThingId, at: WorldPos) -> Option<WorldPos> {
+    let (cx, cz) = at.cell();
+    let (cx, cz) = (cx as i32, cz as i32);
+    if lands_fit(world, id, cx, cz) {
+        return Some(at);
+    }
+    crate::rings::cells_from(0, 0, 16)
+        .map(|(dx, dz)| ((cx + dx).rem_euclid(128), (cz + dz).rem_euclid(128)))
+        .find(|&(x, z)| lands_fit(world, id, x, z))
+        .map(|(x, z)| WorldPos::new(((x * 2 + 1) << 8) as u16, ((z * 2 + 1) << 8) as u16))
+}
+
+/// Every turn: while it has someone aboard or is moving it keeps its
+/// life; every 64th turn of its own it looks round (`0x463cb0`). (Going
+/// to pieces once it has none left, being beached, and being left
+/// empty, are not ported.)
+fn look_round(world: &mut World, id: ThingId) {
+    let life = world.rules.vehicle_life[VehicleKind::Boat as usize];
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    let age = thing.age;
+    let Some(record) = thing.vehicle.as_mut() else {
+        return;
+    };
+    if record.life == 0 {
+        return;
+    }
+    record.life -= 1;
+    if record.life >= 1 && (record.speed != 0 || record.got_in != 0) {
+        record.life = life;
+    }
+    if record.flags & 0x2_0000 == 0 && age & 0x3f == 0 {
+        record.flags |= flag::LOOK_ROUND;
+    }
+}
+
+/// The driver goes on along its route as the vehicle comes near each
+/// place (`0x4eadc0`, for one in a vehicle). The places are all over
+/// water: getting in and out on the way is not ported. Near the last, the
+/// vehicle comes in to land at its middle, once it is a cell it may land
+/// in (`0x4650d0`); there the route is done with.
+fn follow(world: &mut World, driver: ThingId, id: ThingId) {
+    let Some(motion) = world.things.get(driver).and_then(|thing| thing.motion) else {
+        return;
+    };
+    if motion.route == 0 {
+        return;
+    }
+    let Some(route) = world.routes.get(motion.route) else {
+        return;
+    };
+    let at = motion.route_at as usize;
+    let last = at + 1 >= route.places.len();
+    let place = route.places.get(at).unwrap_or(&route.from).cell_middle();
+    let next = route
+        .places
+        .get(at + 1)
+        .map(|quarter| quarter.cell_middle());
+    let Some(vehicle) = world.things.get_mut(id) else {
+        return;
+    };
+    let (from, age) = (vehicle.pos, vehicle.age);
+    let Some(record) = vehicle.vehicle.as_mut() else {
+        return;
+    };
+    record.flags &= !(flag::LANDING | flag::IN_LANDING_CELL);
+    let (dx, dz) = from.delta_to(place);
+    if last && dx.abs() <= LANDING_NEAR && dz.abs() <= LANDING_NEAR {
+        record.landing = place;
+        record.flags |= flag::LANDING;
+        if (from.x ^ place.x) & 0xfe00 == 0 && (from.z ^ place.z) & 0xfe00 == 0 {
+            record.flags |= flag::IN_LANDING_CELL;
+        }
+    }
+    let near = if last { NEAR_LAST } else { NEAR_PLACE };
+    let (cx, cz) = place.cell();
+    let lands = |world: &World| lands_at(world, id, cx as i32, cz as i32);
+    if dx.abs() > near || dz.abs() > near {
+        // Asking the way again to somewhere else it may land is not
+        // checked.
+        if last && age & 3 == 0 && !lands(world) {
+            ask_again(world, id);
+        }
+        return;
+    }
+    if last && !lands(world) {
+        ask_again(world, id);
+        return;
+    }
+    let Some(thing) = world.things.get_mut(driver) else {
+        return;
+    };
+    let (Some(motion), Some(person)) = (thing.motion.as_mut(), thing.person.as_mut()) else {
+        return;
+    };
+    match next {
+        Some(next) => {
+            motion.route_at += 1;
+            motion.waypoint = next;
+        }
+        None => {
+            world.routes.leave(motion.route);
+            motion.route = 0;
+            motion.route_at = 0;
+            person.goal = place;
+            motion.waypoint = place;
+        }
+    }
+    motion.aim = pop_world::thing::Aim::Point(motion.waypoint);
+    motion.re_aim = true;
+}
+
+/// Everyone aboard asks the way again.
+fn ask_again(world: &mut World, id: ThingId) {
+    let aboard = world
+        .things
+        .get(id)
+        .and_then(|thing| thing.vehicle)
+        .map_or([None; vehicle::MOST_SEATS], |record| record.aboard);
+    for person in aboard.into_iter().flatten() {
+        if let Some(motion) = world
+            .things
+            .get_mut(person)
+            .and_then(|thing| thing.motion.as_mut())
+        {
+            motion.asks_again = true;
+        }
+    }
+}
+
+/// Whether a vehicle may land in a cell (`0x4650d0`): one no building
+/// stands on, with no other vehicle in it, of open sea or of shallows
+/// with one or two corners near land.
+fn lands_at(world: &World, id: ThingId, cx: i32, cz: i32) -> bool {
+    if world.land.standing(cx, cz) {
+        return false;
+    }
+    let other = world
+        .things
+        .in_cell(cx.rem_euclid(128) as usize, cz.rem_euclid(128) as usize)
+        .any(|other| {
+            other != id
+                && world
+                    .things
+                    .get(other)
+                    .is_some_and(|thing| matches!(thing.class, ThingClass::Vehicle(_)))
+        });
+    if other {
+        return false;
+    }
+    match world.land.land_corners(cx, cz) {
+        0 => true,
+        4 => false,
+        corners => world.land.is_shallows(cx, cz) && corners != 3,
+    }
+}

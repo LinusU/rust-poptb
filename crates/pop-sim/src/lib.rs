@@ -23,6 +23,7 @@ pub mod charms;
 pub mod convert;
 pub mod defeat;
 pub mod downfall;
+pub mod drive;
 pub mod effects;
 pub mod fetch;
 pub mod fights;
@@ -364,6 +365,7 @@ pub fn take_turn(world: &mut World, id: ThingId) {
         ThingClass::Marker(10, unseen::PIECE) => pieces::turn(world, id),
         ThingClass::Marker(10, unseen::RUIN) => downfall::ruin_turn(world, id),
         ThingClass::Marker(10, unseen::WOOD_WANTED) => fetch::marker_turn(world, id),
+        ThingClass::Vehicle(_) => drive::turn(world, id),
         _ => {}
     }
 }

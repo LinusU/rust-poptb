@@ -385,6 +385,7 @@ fn launch(world: &mut World, hut: ThingId, kind: VehicleKind, driver: ThingId, a
         thing.height = ground;
         thing.angle = (shore_way(world_shore(&world.land, at), thing.angle) + 0x400) & 0x7ff;
         if let Some(record) = thing.vehicle.as_mut() {
+            record.heading = thing.angle;
             record.flags |= flag::FROM_HUT | flag::NEW;
         }
     }
@@ -443,14 +444,14 @@ fn walk_to(world: &World, at: WorldPos) -> WorldPos {
 
 /// The way from the water to the land in a cell as it was last set up,
 /// or `otherwise` where there is no shore (`0x465580`).
-fn shore_way(shore: Option<pop_world::Shore>, otherwise: i32) -> i32 {
+pub(crate) fn shore_way(shore: Option<pop_world::Shore>, otherwise: i32) -> i32 {
     shore.map_or(otherwise & 0x7ff, |shore| {
         (shore.towards_water + 0x400) & 0x7ff
     })
 }
 
 /// The shore of the cell a place is in, as it was last set up.
-fn world_shore(land: &pop_world::Land, at: WorldPos) -> Option<pop_world::Shore> {
+pub(crate) fn world_shore(land: &pop_world::Land, at: WorldPos) -> Option<pop_world::Shore> {
     let (cx, cz) = at.cell();
     land.set_up_shore(cx as i32, cz as i32)
 }
@@ -482,7 +483,7 @@ fn set_up(
     thing.angle = angle;
     thing.vehicle = Some(Vehicle {
         state: 1,
-        flags: flag::MADE_BY_HUT | flag::SET_UP | flag::AT_REST,
+        flags: flag::MADE_BY_HUT | flag::SET_UP | flag::LOOK_ROUND,
         life,
         last_in: tribe,
         ..Vehicle::default()
@@ -644,9 +645,35 @@ fn board(world: &mut World, person: &mut Thing, id: ThingId) {
     }
 }
 
+/// Whether a vehicle may come to rest in a cell (`0x4651b0`): one no
+/// building stands on, with no other vehicle in it, and, unless someone
+/// is aboard, not of open sea. (Nor where scenery fills the cell, flag 2;
+/// not kept.)
+pub(crate) fn lands_fit(world: &World, id: ThingId, cx: i32, cz: i32) -> bool {
+    if world.land.standing(cx, cz) {
+        return false;
+    }
+    let other = world
+        .things
+        .in_cell(cx.rem_euclid(128) as usize, cz.rem_euclid(128) as usize)
+        .any(|other| {
+            other != id
+                && world
+                    .things
+                    .get(other)
+                    .is_some_and(|thing| matches!(thing.class, ThingClass::Vehicle(_)))
+        });
+    let manned = world
+        .things
+        .get(id)
+        .and_then(|thing| thing.vehicle)
+        .is_some_and(|record| record.got_in != 0);
+    !other && (manned || world.land.land_corners(cx, cz) != 0)
+}
+
 /// Those in a vehicle are put in their seats (`0x465ea0`), facing the
 /// way it does.
-fn seat(world: &mut World, id: ThingId) {
+pub(crate) fn seat(world: &mut World, id: ThingId) {
     let Some(vehicle) = world.things.get(id) else {
         return;
     };
