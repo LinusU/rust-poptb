@@ -824,7 +824,8 @@ Too steep for a rock (`0x4e90e0`) is the highest corner of the
 triangle under it more than 24 above the lowest (`0x44f750`).
 
 Its row of movement (11 of `0x5a7b94`) has pace 4, step 192, fall 512,
-pull down 32 and slowing 8, or 72 on the shore. Rolling, it moves
+pull down 32 and slowing 8 on a cell of land all over, or 72 on any
+other kind of cell (`0x5aa328`), the sea among them. Rolling, it moves
 (`0x4e7a80`): not sliding, it heads at its speed for the corner of the
 map at height 0 (its `0x57`, never set), keeping its last rise or fall
 and half the step, less the pull down, and is slowed by 2; on the

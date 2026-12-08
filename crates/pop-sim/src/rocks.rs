@@ -11,7 +11,8 @@ use crate::motion::{self, bearing, cosine, sine};
 /// slowly it slides before it lies still, how far it moves in a turn at
 /// most, how fast it falls at most, how uneven the ground under it can
 /// be before it slides, how hard it is pulled down, and how much the
-/// ground slows it, on land all over or at sea and on the shore.
+/// ground slows it, on land all over and on any other kind of cell
+/// (`0x5aa328`), the sea among them.
 const PACE: i32 = 4;
 const LONGEST_STEP: i32 = 192;
 const FASTEST_FALL: i32 = 512;
@@ -251,8 +252,7 @@ fn roll(world: &World, rock: &mut Rock, at: WorldPos, height: i16) -> (WorldPos,
             velocity[0] += down_x;
             velocity[2] += down_z;
             let (cx, cz) = at.cell();
-            let (cx, cz) = (cx as i32, cz as i32);
-            let friction = if land.is_all_land(cx, cz) || land.is_sea(cx, cz) {
+            let friction = if land.is_all_land(cx as i32, cz as i32) {
                 FRICTION
             } else {
                 SHORE_FRICTION
