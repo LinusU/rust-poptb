@@ -697,6 +697,10 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
         Order::Guard { cell, reach, .. } => (cell, reach.0, false, false, true),
         _ => return true,
     };
+    let reaches = match order {
+        Order::Guard { reach, .. } => reach,
+        _ => (reach, reach),
+    };
     let ThingClass::Person(kind) = thing.class else {
         return true;
     };
@@ -715,10 +719,8 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
         if person.entered {
             look = true;
             thing.person.as_mut().unwrap().entered = false;
-            // It makes for the middle of the cell. (Where buildings
-            // cover all the cells about it, the original makes for one of
-            // them instead; not ported.)
-            go_to(world, thing, middle(cell));
+            let to = make_for(world, thing, cell, reaches);
+            go_to(world, thing, to);
             if !in_area(thing, kind, cell, reach) {
                 walk(world, thing);
             }
@@ -881,6 +883,73 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
         start(world, thing, defender, on_building);
     }
     done
+}
+
+/// Where one under an order to fight first makes for (`0x51c110`): the
+/// middle of the order's cell, or, where it may not stand, of the
+/// nearest cell about it where it may (rings 0 to 16, mode 2 of
+/// `0x49a2f0`). Where buildings stand on every cell about it, as far as
+/// the order reaches either way, the yard of the building on the first
+/// of them, at the least x and z. (The original then also sets flag `0x80000` of `0x10`, meaning
+/// unknown; not ported.)
+fn make_for(
+    world: &World,
+    thing: &Thing,
+    (x, z): (u8, u8),
+    (reach_x, reach_z): (u8, u8),
+) -> WorldPos {
+    let (cx, cz) = ((x >> 1) as i32, (z >> 1) as i32);
+    let (first_x, first_z) = (
+        (x.wrapping_sub(reach_x) >> 1) as i32,
+        (z.wrapping_sub(reach_z) >> 1) as i32,
+    );
+    let open = (0..=reach_z as i32).any(|j| {
+        (0..=reach_x as i32).any(|i| world.land.built(first_x + i, first_z + j).is_none())
+    });
+    if !open {
+        if let Some(yard) = world
+            .land
+            .taken_by(first_x, first_z)
+            .and_then(|building| crate::build::building_yard(world, building))
+        {
+            return yard;
+        }
+        return middle((x, z));
+    }
+    if !shut(world, thing, cx, cz) {
+        return middle((x, z));
+    }
+    crate::rings::cells_from(0, 0, 16)
+        .map(|(dx, dz)| ((cx + dx).rem_euclid(128), (cz + dz).rem_euclid(128)))
+        .find(|&(cx, cz)| !shut(world, thing, cx, cz))
+        .map_or(middle((x, z)), |(cx, cz)| {
+            middle(((cx * 2) as u8, (cz * 2) as u8))
+        })
+}
+
+/// How steep a cell may be, from its lowest corner to its highest, for
+/// one to make for it (`0x5aa450`).
+const STEEPEST: i32 = 0x180;
+
+/// Whether one may not make for a cell (`0x518070`), as one who goes
+/// into no building: a building stands on it, but for the one it is
+/// among the cells of itself; or the cell is too steep or not land all
+/// over. (Its flag 4 stops it too, and one who may go into buildings
+/// judges them otherwise; not ported.)
+fn shut(world: &World, thing: &Thing, cx: i32, cz: i32) -> bool {
+    if let Some(built) = world.land.built(cx, cz) {
+        let (own_x, own_z) = thing.pos.cell();
+        let among = thing
+            .motion
+            .is_some_and(|motion| motion.among)
+            .then(|| world.land.built(own_x as i32, own_z as i32))
+            .flatten();
+        return among.is_none_or(|own| own.building != built.building);
+    }
+    let corners =
+        [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(i, j)| world.land.height(cx + i, cz + j) as i32);
+    let spread = corners.iter().max().unwrap() - corners.iter().min().unwrap();
+    spread > STEEPEST || !world.land.is_all_land(cx, cz)
 }
 
 /// How going for one at a building ends for the turn.

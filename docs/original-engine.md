@@ -4089,10 +4089,18 @@ begun by flag `0x40000000` of `0x0c`):
 
 * Newly at any stage, it may go into no building (flags 7 and `0x10000`
   of `0x10` cleared).
-* **0**, on the way. Newly begun it is sent to the middle of the
-  order's cell and, unless it is already about it, walks (a speed drawn,
-  `0x4d4f40`). (Where buildings cover every cell about it, the original
-  sends it to one of them instead; not ported.) It walks in company. On
+* **0**, on the way. Newly begun it is sent (`0x51c110`) to the middle
+  of the order's cell and, unless it is already about it, walks (a speed
+  drawn, `0x4d4f40`). Where it may not make for that cell (`0x518070`:
+  for one who goes into no building, a building stands on it, but for
+  the one whose cells it is among; or the corners of the cell are more
+  than `0x180` apart in height (`0x44f600`, `0x5aa450`), the cell is not
+  land all over, or has flag 4), it is sent to the middle of the nearest
+  cell where it may (rings 0 to 16 from angle 0, `0x49a2f0` mode 2).
+  Where buildings stand on every cell as far as the order reaches (bytes
+  8 and 9, in half cells, either way), it is sent to the yard of the
+  building on the cell at the least x and z, and flag `0x80000` of
+  `0x10` is set (meaning unknown; not ported). It walks in company. On
   that turn and every fourth after, if it is about the place
   (`0x438af0`: within the order's reach of the cell's middle, and a cell
   more, on both axes) it chooses what to go for there (below); failing
