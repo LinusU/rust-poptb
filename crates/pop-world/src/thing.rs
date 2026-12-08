@@ -406,6 +406,8 @@ impl Motion {
 pub mod effect {
     pub const DEBRIS: u8 = 3;
     pub const PUFF: u8 = 4;
+    /// What follows a shot that flies at its own speed.
+    pub const FOLLOWING: u8 = 10;
     pub const RAISING: u8 = 7;
     pub const LEVELLING: u8 = 8;
     pub const BURST: u8 = 9;
@@ -477,7 +479,12 @@ pub enum Effect {
 pub mod shot {
     /// What a shaman sends to where a stone of her site is to stand.
     pub const CALL: u8 = 1;
+    /// Blast's.
+    pub const BLAST: u8 = 4;
 }
+
+/// How many things a shot that flies at its own speed has following it.
+pub const TRAIL: usize = 4;
 
 /// Something sent through the air from one place to another, which does
 /// what it was sent to do where it lands.
@@ -494,6 +501,30 @@ pub struct Shot {
     /// How long the puffs it trails last before they fade.
     pub trail_life: i16,
     pub brings: Option<Brings>,
+    /// For a shot that flies at a speed of its own with things following
+    /// it, as Blast's does.
+    pub flight: Option<Flight>,
+}
+
+/// How a shot that flies at a speed of its own goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Flight {
+    /// How far it goes in a turn (`0x5f`).
+    pub speed: i16,
+    /// It has got where it was going, and goes on its next turn (stage
+    /// 2 of `0x2d`).
+    pub arrived: bool,
+    /// What follows it (`0x88`), as many as `0x6a`, and how far apart
+    /// (`0x6c`).
+    pub trail: [Option<ThingId>; TRAIL],
+    pub trailing: u8,
+    pub spacing: i16,
+    /// It leaves debris behind it as it goes (bit 1 of `0x6e`).
+    pub debris: bool,
+    /// The thing it goes for (`0x98`), and whether it follows it there
+    /// (bit 4 of `0x6e`).
+    pub target: Option<ThingId>,
+    pub follows: bool,
 }
 
 /// What a shot does where it lands.

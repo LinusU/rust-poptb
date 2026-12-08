@@ -4,9 +4,10 @@
 //! flies in a straight line at the place, many small steps a turn,
 //! trailing puffs, and does what it was sent to do where it lands.
 
-use pop_world::thing::shot;
-use pop_world::{Brings, Shot, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::thing::{TRAIL, effect, shot};
+use pop_world::{Brings, Effect, Flight, Shot, ThingClass, ThingId, Tribe, World, WorldPos};
 
+use crate::fights::square_root;
 use crate::motion::{bearing, cosine, sine};
 use crate::{effects, site};
 
@@ -41,7 +42,221 @@ pub fn call(
         flying: false,
         trail_life: 0,
         brings: Some(brings),
+        flight: None,
     });
+}
+
+/// How far Blast's shot goes in a turn, how many things follow it and
+/// how far apart, and how high it waits before it sets off.
+const BLAST_SPEED: i16 = 1000;
+const BLAST_TRAILING: u8 = 4;
+const BLAST_SPACING: i16 = 0x50;
+const WAITING_HEIGHT: i16 = 0xa80;
+/// How high above the ground those following it are made.
+const TRAIL_HEIGHT: i16 = 700;
+/// Within this of where it is going, along x, along z and in height,
+/// such a shot may arrive.
+const NEAR: i32 = 0x407;
+
+/// Sends a spell's shot from where its caster stands to where it is cast
+/// (`0x4c21e0`, with the shot set up by `0x4bab10`): it sets off on its
+/// first turn, and until then waits high above the cell the caster last
+/// cast from. Only Blast's is ported. The shot, if one was made.
+pub fn send(
+    world: &mut World,
+    model: u8,
+    tribe: Tribe,
+    from: WorldPos,
+    from_height: i16,
+    to: WorldPos,
+    to_height: i16,
+    target: Option<ThingId>,
+    follows: bool,
+) -> Option<ThingId> {
+    if model != shot::BLAST {
+        return None;
+    }
+    let (x, z) = world.tribes[tribe.index()].cast_from;
+    let above = WorldPos::new(((x & 0xfe) as u16 + 1) << 8, ((z & 0xfe) as u16 + 1) << 8);
+    let id = world
+        .things
+        .make(ThingClass::Marker(8, model), Some(tribe), from)?
+        .id;
+    world.things.move_to(id, above);
+    let thing = world.things.get_mut(id)?;
+    thing.height = WAITING_HEIGHT;
+    thing.shot = Some(Shot {
+        from,
+        from_height,
+        to,
+        to_height,
+        flying: false,
+        trail_life: 0,
+        brings: None,
+        flight: Some(Flight {
+            speed: BLAST_SPEED,
+            arrived: false,
+            trail: [None; TRAIL],
+            trailing: BLAST_TRAILING,
+            spacing: BLAST_SPACING,
+            debris: true,
+            target,
+            follows: follows && target.is_some(),
+        }),
+    });
+    Some(id)
+}
+
+/// How far apart two places are, in height too (`0x450520`), the
+/// shorter way round the map.
+fn distance(a: WorldPos, a_height: i16, b: WorldPos, b_height: i16) -> u32 {
+    let along = |a: u16, b: u16| {
+        let apart = (b as i32 - a as i32).abs();
+        if apart > 0x8000 {
+            0x10000 - apart
+        } else {
+            apart
+        }
+    };
+    let (dx, dz) = (along(a.x, b.x), along(a.z, b.z));
+    let dh = b_height as i32 - a_height as i32;
+    square_root((dx * dx + dz * dz + dh * dh) as u32)
+}
+
+/// Moves a place a distance the way a yaw and a pitch point
+/// (`0x4e6ac0`): half of it counts for the height.
+fn stepped(at: WorldPos, height: i16, yaw: i32, pitch: i32, distance: i32) -> (WorldPos, i16) {
+    if distance == 0 {
+        return (at, height);
+    }
+    let height = height.wrapping_add(((cosine(pitch) * (distance >> 1)) >> 16) as i16);
+    let along = (sine(pitch) * distance) >> 16;
+    if along == 0 {
+        return (at, height);
+    }
+    (
+        at.offset((sine(yaw) * along) >> 16, (cosine(yaw) * along) >> 16),
+        height,
+    )
+}
+
+/// A turn of a shot that flies at its own speed (`0x4bb440`). On its
+/// first it sets off from where it was sent, with the things that follow
+/// it. It goes straight at where it is going, and arrives once that is
+/// nearer than a turn's flight; those following it are then gone, and so
+/// is the shot on its next turn. Otherwise they follow it along its way,
+/// each further behind, but none further back than where it set off, and
+/// after its first turn it leaves debris behind it.
+fn fly(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let (Some(mut shot), tribe) = (thing.shot, thing.tribe) else {
+        return;
+    };
+    let Some(mut flight) = shot.flight else {
+        return;
+    };
+    let (mut at, mut height) = (thing.pos, thing.height);
+    if flight.follows {
+        match flight.target.and_then(|target| world.things.get(target)) {
+            Some(target) => (shot.to, shot.to_height) = (target.pos, target.height),
+            None => flight.target = None,
+        }
+    }
+    if flight.arrived {
+        world.things.remove(id);
+        return;
+    }
+    let first = !shot.flying;
+    if first {
+        shot.flying = true;
+        (at, height) = (shot.from, shot.from_height);
+        world.things.move_to(id, at);
+        flight.trailing = flight.trailing.min(TRAIL as u8);
+        for index in 0..flight.trailing as usize {
+            flight.trail[index] = trail(world, tribe, at);
+        }
+    }
+    let speed = flight.speed as i32;
+    // Without regard for the map going round, as the original has it.
+    let apart = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs();
+    let near = apart(shot.to.x, at.x) <= NEAR
+        && apart(shot.to_height as u16, height as u16) <= NEAR
+        && apart(shot.to.z, at.z) <= NEAR;
+    let (mut yaw, mut pitch) = (0, 0);
+    if near && (distance(at, height, shot.to, shot.to_height) as i32) < speed {
+        flight.arrived = true;
+        (at, height) = (shot.to, shot.to_height);
+    } else {
+        let (dx, dz) = at.delta_to(shot.to);
+        yaw = bearing(dx, dz) & 0x7ff;
+        let rise = shot.to_height as i32 - height as i32;
+        pitch = bearing(dx.abs().max(dz.abs()), 2 * rise) & 0x7ff;
+        (at, height) = stepped(at, height, yaw, pitch, speed);
+    }
+    height = height.max(world.land.height_at(at));
+    world.things.move_to(id, at);
+    if flight.arrived {
+        // (Where it lands it makes nothing; the spell that sent it does
+        // what is done there.)
+        for follower in flight.trail.iter().take(flight.trailing as usize).flatten() {
+            world.things.remove(*follower);
+        }
+    } else {
+        let from_start = distance(at, height, shot.from, shot.from_height) as i32;
+        let spacing = flight.spacing as i32;
+        let mut behind = 0;
+        for (index, follower) in flight
+            .trail
+            .iter()
+            .take(flight.trailing as usize)
+            .enumerate()
+        {
+            let Some(follower) = follower.filter(|&id| world.things.get(id).is_some()) else {
+                continue;
+            };
+            behind += spacing;
+            let (there, there_height) =
+                stepped(at, height, yaw, pitch, -((index as i32 + 1) * spacing));
+            if behind < from_start {
+                world.things.move_to(follower, there);
+                if let Some(thing) = world.things.get_mut(follower) {
+                    thing.height = there_height;
+                }
+            }
+        }
+        if !first && flight.debris {
+            for step in 1..=4 {
+                behind += spacing * 2;
+                let (there, there_height) = stepped(at, height, yaw, pitch, -(spacing * step * 2));
+                if behind < from_start {
+                    let aside = |draw: u32| 8 - (draw & 0xf) as i32;
+                    let dx = aside(world.random.next());
+                    let dz = aside(world.random.next());
+                    effects::left_behind(world, tribe, there.offset(dx, dz), there_height);
+                }
+            }
+        }
+    }
+    if let Some(thing) = world.things.get_mut(id) {
+        thing.height = height;
+        shot.flight = Some(flight);
+        thing.shot = Some(shot);
+    }
+}
+
+/// Makes one of the things that follow a flying shot (effect model 10,
+/// set up at `0x50cea0`), high above the ground; it is there until the
+/// shot takes it away. (Its own turn is not ported.)
+fn trail(world: &mut World, tribe: Option<Tribe>, at: WorldPos) -> Option<ThingId> {
+    let ground = world.land.height_at(at);
+    let thing = world
+        .things
+        .make(ThingClass::Marker(7, effect::FOLLOWING), tribe, at)?;
+    thing.height = ground + TRAIL_HEIGHT;
+    thing.effect = Some(Effect::Passing { life: -1 });
+    Some(thing.id)
 }
 
 /// Takes a shot through one turn.
@@ -52,6 +267,10 @@ pub fn update(world: &mut World, id: ThingId) {
     let Some(mut shot) = thing.shot else {
         return;
     };
+    if shot.flight.is_some() {
+        fly(world, id);
+        return;
+    }
     let (tribe, mut at, mut height) = (thing.tribe, thing.pos, thing.height);
     if !shot.flying {
         shot.flying = true;

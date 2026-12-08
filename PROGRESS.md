@@ -444,8 +444,8 @@ Each step is checked against the oracle.
    cast Blast). Ported: the charging cheat (`Command::FillSpells`), and
    casting (`Command::Cast`, `pop-sim::spells`): the shaman going until
    she is near enough, the spell made, her standing with her arms up,
-   the tribe's wait to cast again; `turns` and `play` match through
-   turn 96, when the spell would send its shot. The site's
+   the tribe's wait to cast again, and Blast's shot; `turns` and `play`
+   match through turn 99, when Blast's effects begin. The site's
    levelling in `effects.rs` and its shots in `shots.rs` are effects and
    shots of the same machinery, and the pattern to follow.
 8. Vehicles, towers, stone heads, vaults, triggers. Triggers come first:

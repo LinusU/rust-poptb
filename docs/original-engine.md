@@ -523,6 +523,46 @@ once. Then the shot is removed. The shaman's makes effect model 7.
 
 The 16 shots on the opening of map 84 come out the same step for step.
 
+### Blast's shot
+
+Model 4 (set up at `0x4bb350`, turn `0x4bb440` in state 4). It is made
+where its caster stands, and set up to wait above the middle of the
+two-cell square of the cell its tribe last cast from (the tribe's
+`0xa09`), at height `0xa80`, which is where it is until its first turn;
+it is given speed 1000 (`0x5f`), 4 things to follow it (`0x6a`) `0x50`
+apart (`0x6c`), and bit 1 of `0x6e` (debris). The spell that sends it
+(`0x4c21e0`) then sets where it sets off from to the caster's place
+(`0x70`) and height plus `0x60` and her perch (`0x74`), where it goes to
+the spell's place and height (`0x76`, `0x7a`), and what it goes for
+(`0x98`), with bit 4 of `0x6e` if the spell follows what it is cast at.
+
+A turn: with bit 4 of `0x6e` it goes where its thing is, or forgets the
+thing if it has gone. In stage 2 it is removed. In stage 0, its first
+turn, it becomes stage 1, is put where it sets off from and makes the
+things that follow it (effect model 10, `0x50cea0`, 700 above the
+ground; their slots at `0x88`; as many as `0x6a`, kept within 0 to
+4), and with bit 2 of `0x6e` an effect 79 (not for
+Blast). Then, if it is within `0x407` of where it goes along x, along z
+and in height (plain differences) and nearer than its speed
+(`0x450520`, the distance in three dimensions, the short way round the
+map), it is put there and its stage goes up: it has arrived. Otherwise
+it moves its speed straight at the place (`0x4e6ac0`, yaw and pitch as
+for the other shots). It is kept no lower than the ground. On arriving
+it lands (`0x4bb290`, which for Blast's makes nothing) and those that
+follow it are removed (`0x4ef180`), and so are any effects at `0x94`
+and `0x96`. Otherwise those that follow it are put behind it along its
+way, the n-th n × `0x6c` back, but only while `0x6c` × n is less than
+how far it is from where it set off; and after its first turn it leaves
+4 pieces of debris (effect model 3, count 0, so speed 20 straight up)
+2 × n × `0x6c` back for n of 1 to 4, on the same condition counted on
+from the last of those following it, each with two draws: up to 8 to
+either side along x and then z.
+
+Over the 904 from the shaman to where she cast Blast in
+`spawn-blast.jsonl` the shot arrives on its first turn, so the things
+that follow it are made and removed in the one turn. Their own turns
+are not ported.
+
 ## Tribes
 
 Four records of 3173 (`0xc65`) bytes at `0x89d1c8`, straight after the
@@ -1988,7 +2028,13 @@ A spell's turn (`0x4c1940`, `0x4c1d10` for models 1 to 21) removes it
 when its tribe has no shaman (unless the tribe's `0x93f` has bit 8). A
 spell whose row has flag `0x40` at `0x1b` follows the thing it is cast
 at (`0x6a`), if any. In stage 3 it counts 6 (`0x68`) and then sends its
-shot.
+shot (`0x4c21e0`, the shot's model at `0x27` of the spell's row, only
+Blast's ported): the spell keeps where it set off from (`0x72`, `0x76`),
+what it was sent at (`0x57`), the shot's slot (`0x68`), and goes to
+stage 2. The shot lifts the shaman 48 (`0x30` onto her height), unless
+she has something at `0x9f` or stands in a building's cell
+(`0x40a3f0`); she then falls as anyone in the air does. If no shot is
+made the spell is removed. In stage 2 it waits while its shot is there.
 
 ## The reincarnation site
 

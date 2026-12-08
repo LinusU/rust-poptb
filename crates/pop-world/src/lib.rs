@@ -27,9 +27,9 @@ pub use random::Random;
 pub use route::{DeadEnd, Route, Routes};
 pub use rules::Rules;
 pub use thing::{
-    Aim, Brings, Building, BuildingKind, Cast, Effect, Fight, GROUP_SIZE, Group, MOST_WORKERS,
-    Melee, Motion, PersonKind, SceneryKind, Shape, Shot, Soul, Stone, Thing, ThingClass, ThingId,
-    Tribe, VehicleKind,
+    Aim, Brings, Building, BuildingKind, Cast, Effect, Fight, Flight, GROUP_SIZE, Group,
+    MOST_WORKERS, Melee, Motion, PersonKind, SceneryKind, Shape, Shot, Soul, Stone, Thing,
+    ThingClass, ThingId, Tribe, VehicleKind,
 };
 pub use things::{Pools, Things};
 pub use wood::{Burning, Flame, Stump, Timber, Want, WoodFinder, WoodWanted};
@@ -181,6 +181,9 @@ pub struct TribeState {
     /// Turns until its shaman may cast again (`0xc5e`): set when she
     /// casts, if a person plays the tribe.
     pub cast_wait: u8,
+    /// The cell its shaman last cast from (`0xa09`), in half cells: what
+    /// the shot of the spell sets out above.
+    pub cast_from: (u8, u8),
 }
 
 /// The room every tribe has for people before it builds any huts.

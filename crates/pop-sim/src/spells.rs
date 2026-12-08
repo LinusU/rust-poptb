@@ -43,6 +43,8 @@ const CAST_WAIT: u8 = 12;
 
 /// The stages of a spell (`0x2d`).
 pub(crate) mod stage {
+    /// Its shot is on its way.
+    pub const SENT: u8 = 2;
     /// It waits a while before it sends its shot.
     pub const WAITING: u8 = 3;
     /// Its tribe has no shaman: nothing more happens.
@@ -159,6 +161,8 @@ pub(crate) fn going_to_cast(world: &mut World, thing: &mut Thing) -> Option<Stat
                         ((person.goal.x >> 8 & 0xfe) + 1) << 8,
                         ((person.goal.z >> 8 & 0xfe) + 1) << 8,
                     );
+                    let (x, z) = thing.pos.cell();
+                    world.tribes[tribe.index()].cast_from = ((x as u8) << 1, (z as u8) << 1);
                     make(world, thing, tribe, spell, at);
                     take_charge(world, tribe, spell);
                 }
@@ -322,6 +326,48 @@ fn make(world: &mut World, me: &mut Thing, tribe: Tribe, spell: u8, at: WorldPos
     }
 }
 
+/// How much higher than its caster a spell's shot sets off, and how far
+/// sending it lifts her.
+const ABOVE_CASTER: i16 = 0x60;
+const LIFTED: i16 = 0x30;
+
+/// A spell sends its shot from its caster to where it is cast
+/// (`0x4c21e0`), and the shot lifts her off her feet, unless she stands
+/// in a building's cell. Whether a shot was made.
+fn send(world: &mut World, cast: &mut Cast, tribe: Tribe, spell: u8, caster: ThingId) -> bool {
+    let Some(me) = world.things.get(caster) else {
+        return false;
+    };
+    let (from, perch) = (me.pos, me.person.map_or(0, |person| person.perch));
+    let from_height = me.height + ABOVE_CASTER + perch;
+    let rules = world.rules.spells[spell as usize];
+    let Some(shot) = crate::shots::send(
+        world,
+        rules.shot,
+        tribe,
+        from,
+        from_height,
+        cast.to,
+        cast.to_height,
+        cast.target,
+        rules.follows,
+    ) else {
+        return false;
+    };
+    cast.from = from;
+    cast.from_height = from_height;
+    cast.stage = stage::SENT;
+    cast.entered = true;
+    cast.shot = Some(shot);
+    let (cx, cz) = from.cell();
+    if world.land.built(cx as i32, cz as i32).is_none()
+        && let Some(me) = world.things.get_mut(caster)
+    {
+        me.height += LIFTED;
+    }
+    true
+}
+
 /// At the start of every turn the tribes' waits to cast go down.
 pub fn count_down(world: &mut World) {
     for state in world.tribes.iter_mut() {
@@ -342,12 +388,11 @@ pub fn update(world: &mut World, id: ThingId) {
     else {
         return;
     };
-    let caster = shaman(world, tribe);
-    if caster.is_none() {
+    let Some(caster) = shaman(world, tribe) else {
         // (Unless the tribe's `0x93f` has bit 8: not ported.)
         world.things.remove(id);
         return;
-    }
+    };
     if world.rules.spells[spell as usize].follows
         && let Some(target) = cast.target.and_then(|target| world.things.get(target))
     {
@@ -361,9 +406,14 @@ pub fn update(world: &mut World, id: ThingId) {
                 cast.entered = false;
             }
             cast.wait -= 1;
-            // (Sending its shot is not ported yet.)
-            false
+            // With no shot made it is gone.
+            cast.wait <= 0 && !send(world, &mut cast, tribe, spell, caster)
         }
+        // It waits for its shot to land. (What it does then is not
+        // ported yet.)
+        stage::SENT => cast
+            .shot
+            .is_none_or(|shot| world.things.get(shot).is_none()),
         stage::NO_SHAMAN => true,
         _ => false,
     };

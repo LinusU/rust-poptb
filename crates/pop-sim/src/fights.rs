@@ -490,7 +490,7 @@ fn within(a: WorldPos, b: WorldPos, reach: i32) -> bool {
 /// The integer square root as the original works it out (`0x586000`):
 /// a guess from the highest bit set, then Newton's steps until they no
 /// longer go down.
-fn square_root(n: u32) -> u32 {
+pub(crate) fn square_root(n: u32) -> u32 {
     const GUESSES: [u32; 32] = [
         1, 2, 2, 4, 5, 8, 0xb, 0x10, 0x16, 0x20, 0x2d, 0x40, 0x5a, 0x80, 0xb5, 0x100, 0x16a, 0x200,
         0x2d4, 0x400, 0x5a8, 0x800, 0xb50, 0x1000, 0x16a0, 0x2000, 0x2d41, 0x4000, 0x5a82, 0x8000,

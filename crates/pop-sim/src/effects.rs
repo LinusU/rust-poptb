@@ -140,6 +140,21 @@ pub fn landing_dust(world: &mut World, tribe: Option<Tribe>, at: WorldPos, heigh
     }
 }
 
+/// Leaves debris behind a shot that flies at its own speed: it rises
+/// straight up, and fades at once.
+pub fn left_behind(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16) {
+    let (things, land) = (&mut world.things, &world.land);
+    if let Some(debris) = make(things, land, effect::DEBRIS, tribe, at, height) {
+        debris.effect = Some(Effect::Particle {
+            yaw: 0,
+            pitch: 0,
+            speed: LANDING_DUST_SPEED,
+            life: 0,
+            fading: false,
+        });
+    }
+}
+
 /// Leaves a puff in the air, as a shot does along its way.
 pub fn puff(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16, life: i16) {
     let (things, land) = (&mut world.things, &world.land);

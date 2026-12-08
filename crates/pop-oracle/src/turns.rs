@@ -25,9 +25,10 @@ use pop_world::thing::{effect, unseen};
 use pop_world::wood::{Place, Search};
 use pop_world::{
     Aim, Brings, Building, BuildingKind, BuildingShapes, Burning, Cast, DeadEnd, Effect, Entering,
-    Fight, Flame, GROUP_SIZE, Group, MOST_WORKERS, Melee, Motion, Order, Person, Pools, Quarter,
-    Route, Routes, Rules, SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass,
-    ThingId, Things, Timber, Tribe, TribeState, Want, WoodFinder, WoodWanted, World, WorldPos,
+    Fight, Flame, Flight, GROUP_SIZE, Group, MOST_WORKERS, Melee, Motion, Order, Person, Pools,
+    Quarter, Route, Routes, Rules, SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing,
+    ThingClass, ThingId, Things, Timber, Tribe, TribeState, Want, WoodFinder, WoodWanted, World,
+    WorldPos,
 };
 use serde_json::Value;
 
@@ -283,13 +284,34 @@ impl Raw<'_> {
                 reach: self.i16_at(0x6c),
                 widening: self.i16_at(0x70),
             }),
-            (7, effect::BURST | effect::DUST | effect::MARK) => Some(Effect::Passing {
-                life: self.i16_at(0x6c),
-            }),
+            (7, effect::BURST | effect::DUST | effect::MARK | effect::FOLLOWING) => {
+                Some(Effect::Passing {
+                    life: self.i16_at(0x6c),
+                })
+            }
             _ => None,
         };
         let place = |offset: usize| WorldPos::new(self.u16_at(offset), self.u16_at(offset + 2));
-        let shot = (class == ThingClass::Marker(8, pop_world::thing::shot::CALL)).then(|| Shot {
+        let blast = class == ThingClass::Marker(8, pop_world::thing::shot::BLAST);
+        let flight = blast.then(|| {
+            let trailing = self.0[0x6a];
+            Flight {
+                speed: self.i16_at(0x5f),
+                arrived: self.0[0x2d] == 2,
+                trail: std::array::from_fn(|index| {
+                    (index < trailing as usize)
+                        .then(|| self.id_at(0x88 + 2 * index))
+                        .flatten()
+                }),
+                trailing,
+                spacing: self.i16_at(0x6c),
+                debris: self.0[0x6e] & 1 != 0,
+                target: self.id_at(0x98),
+                follows: self.0[0x6e] & 4 != 0,
+            }
+        });
+        let called = class == ThingClass::Marker(8, pop_world::thing::shot::CALL);
+        let shot = (called || blast).then(|| Shot {
             from: place(0x70),
             from_height: self.i16_at(0x74),
             to: place(0x76),
@@ -302,6 +324,7 @@ impl Raw<'_> {
                 index: self.0[0x80],
                 at: place(0x82),
             }),
+            flight,
         });
         // One that is sinking is not known to the simulation.
         let stone = (class == ThingClass::Scenery(SceneryKind::ReincarnationPillar)
@@ -876,6 +899,7 @@ impl Row {
             state.owed_wait = raw.i16_at(0xa05);
             state.owed_a_turn = raw.i16_at(0xa07);
             state.cast_wait = raw.0[0xc5e];
+            state.cast_from = (raw.0[0xa09], raw.0[0xa0a]);
         }
         for (state, raw) in tribes.iter_mut().zip(&self.spells) {
             let raw = Raw(raw);
