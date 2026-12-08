@@ -993,6 +993,11 @@ pub fn turns(
                 took_turn.push((id, key));
             }
         }
+        // The end of the turn: the tribes are counted and their mana
+        // shared out, the trainers' first, and the land is set up.
+        pop_sim::census::count(&mut world);
+        pop_sim::mana::end_turn(&mut world);
+        world.land.set_up_changed();
         // A thing is compared once the turn is over, since those after it
         // may have moved it. So are the things ours made.
         let made = world
@@ -1041,9 +1046,6 @@ pub fn turns(
             }
         }
         // So are the routes, which only people make and give up.
-        pop_sim::census::count(&mut world);
-        pop_sim::mana::end_turn(&mut world);
-        world.land.set_up_changed();
         pop_sim::routes::end_turn(&mut world.routes);
         if let Some(theirs) = &now.routes {
             let same = routes_agree(&world.routes, theirs);
