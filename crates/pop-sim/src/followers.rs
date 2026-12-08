@@ -407,7 +407,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 Order::Build(shape) | Order::Enter(shape) => {
                     thing.person.as_mut()?.target = Some(shape)
                 }
-                Order::MakeSite(_) => {}
+                Order::MakeSite(_) | Order::Fight { .. } => {}
             }
             huts::leave_for_order(world, thing);
             None
@@ -550,6 +550,7 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
             let done = huts::go_in(world, thing, building);
             (done.then(|| huts::rest_after(world, thing)), done)
         }
+        Order::Fight { .. } => (None, false),
     };
     // One whose order was cancelled does not look for company first.
     if thing.person?.groups && !cancelled {

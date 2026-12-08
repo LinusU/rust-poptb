@@ -1603,6 +1603,64 @@ put in stage 9, just begun, facing her.
 
 Not ported: the search for a route.
 
+## Fighting
+
+### Watching for enemies
+
+At the end of its turn, after its state's code (`0x4d32b0`), a person
+of a tribe watches for enemies (`0x4d4690`). It does so on the turns
+whose age (`0x2e`) has none of the bits of `0x2b` of its row in the
+people table: every fourth turn, every other for a preacher. (Flag
+`0x800` of `0x14` asks for it; it is set on those turns and cleared as
+it is looked at, and nothing else seen yet sets it.) It does not
+watch:
+
+* when its reach (below) is 0;
+* in a state with flag `0x40` of its row at `0x5a6f79` (2, 3, 5, 6, 9,
+  11, 14 to 16, 20, 22 to 29, 31, 36 to 42 and 44): fighting, dying,
+  inside a vehicle and so on;
+* under an order to fight already (kind 21, or 11), or one of kind 19
+  or 21 at stage 1, or at stage 3 with `0xa8` 46 or 53 (`0x4d44e0`).
+
+How far it looks (`0x51ff60`, in half cells) is `0x14` of its row
+(5 for braves and warriors, 3 for preachers and the shaman, 11 for
+firewarriors, 0 for spies), or under an order of a kind whose byte
+before its row at `0x5a7dc4` is 2, `0x15` (1, 5 for firewarriors), and
+for 3, that and 2. An order with flag `0x20`, which the game gives of
+itself rather than the player, counts as none. (A firewarrior's reach
+goes by its height too; not ported.) The reach is made even.
+
+A brave, warrior or spy (or the angel of death) looks about
+(`0x51e5e0`, with `0x51eab0`): the square of cells `reach` half cells
+about the cell it is in, a row along x after another along z from the
+corner of least x and z, for the first that holds an enemy. In a cell
+not all sea every person is gone through, then, if the person watching
+is in a state with flag 8 of its row (at rest, as for looking up at a
+building), whether a building of another tribe stands there. An enemy
+person is one of another tribe, not a wild man, not inside a building,
+with life left, in no state with flag `0x400` (3, 23, 24, 26, 27, 31,
+37, 39 to 42 and 44). A preacher sees only preachers and shamans as
+enemies, and nobody but a firewarrior sees the angel of death as one.
+(Alliances, a spy's disguise, people in vehicles and a few flags not yet
+seen are not ported; nor are the shapes of buildings an enemy lays out,
+flag `0x400` of a cell, nor the things of type 10 model 8 that also
+count.)
+
+Seeing one, it is given an order of kind 21 (`0x438730`) for its cell,
+in half cells and even, and the reach twice over. The flags are
+`0x20`, `0x10` if it looked for buildings, and 2 if a building is what
+it saw. The order goes before its queue, at `0x9b` (`0x436d00` with
+place -1), and it is to drop what it was doing (flag `0x10` of `0x0c`).
+The half cell it is in, plus one, goes at `0x83`. Then everyone in its
+cell of the same model, tribe and state, without an order at `0x9b` and
+carrying out the same kind of order (`0xa7`, 0 for none) is given the
+same order the same way (`0x520480`).
+
+In `pop-sim` the order takes the place of the queue the person is at,
+and walks, buildings and goings in are taken for the player's. Preachers,
+firewarriors and the shaman watch in their own ways (`0x51e7b0`,
+`0x51e9a0`); not ported.
+
 ## The reincarnation site
 
 A shaman's opening order (kind 18; `0x433a10`) makes her tribe's site

@@ -11,7 +11,7 @@ use pop_world::{
     ThingId, Tribe, World, WorldPos,
 };
 
-use crate::{build, census, followers, groups, huts, motion, routes, souls, wild, wood};
+use crate::{build, census, fights, followers, groups, huts, motion, routes, souls, wild, wood};
 
 /// Turns one who stopped to look up at a building laid out stands
 /// looking.
@@ -94,6 +94,7 @@ pub fn update(world: &mut World, id: ThingId) {
     if let Some(state) = next {
         enter(world, &mut thing, state);
     }
+    fights::watch(world, &mut thing);
     followers::look_for_work(world, &mut thing);
     if let Some(motion) = thing.motion.as_mut() {
         motion.shaken = false;

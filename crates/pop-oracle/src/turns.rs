@@ -117,6 +117,12 @@ impl Raw<'_> {
                 18 => Some(Order::MakeSite(place)),
                 6 => Some(Order::Build(thing)),
                 8 => Some(Order::Enter(thing)),
+                21 => Some(Order::Fight {
+                    cell: (record[6], record[7]),
+                    reach: record[8],
+                    buildings: record[1] & 0x10 != 0,
+                    building: record[1] & 2 != 0,
+                }),
                 7 => Some(Order::Fetch(
                     place,
                     Some(ThingId(u16::from_le_bytes([record[4], record[5]]) as u32))

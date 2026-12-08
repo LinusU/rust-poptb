@@ -248,6 +248,16 @@ pub enum Order {
     /// take the wood in after, the order comes to know what asks where
     /// it is wanted (the thing at `0x04` of the order's record).
     Fetch(WorldPos, Option<ThingId>),
+    /// Fight the enemies about a cell (kind 21), given by the cell in
+    /// half cells and how far about it, the same. One who watched at
+    /// rest looked for buildings too (flag `0x10`), and what it saw may
+    /// have been one (flag 2).
+    Fight {
+        cell: (u8, u8),
+        reach: u8,
+        buildings: bool,
+        building: bool,
+    },
 }
 
 impl Order {
@@ -256,7 +266,20 @@ impl Order {
     pub fn about(self) -> Option<ThingId> {
         match self {
             Self::Build(thing) | Self::Enter(thing) => Some(thing),
-            Self::Walk(_) | Self::MakeSite(_) | Self::Fetch(..) => None,
+            Self::Walk(_) | Self::MakeSite(_) | Self::Fetch(..) | Self::Fight { .. } => None,
+        }
+    }
+
+    /// How far one carrying it out watches for enemies: 1 as far as one
+    /// with nothing to do, 2 less far (the byte before the kind's row at
+    /// `0x5a7dc4`). An order the game gave of itself (flag `0x20` of the
+    /// order's) counts as 1 whatever its kind. Which of them a walk, a
+    /// building or a going in is is not kept here: they are taken for
+    /// the player's.
+    pub fn watch_sort(self) -> u8 {
+        match self {
+            Self::Walk(_) | Self::Build(_) | Self::Enter(_) => 2,
+            Self::MakeSite(_) | Self::Fetch(..) | Self::Fight { .. } => 1,
         }
     }
 
