@@ -11,8 +11,9 @@ use crate::fights::distance;
 use crate::motion::{bearing, cosine, sine};
 use crate::people::{self, cell_middle, default_state, settle};
 
-/// A tribe's player is a computer (`0xc1f`).
+/// A tribe's player is a computer, or a person (`0xc1f`).
 const COMPUTER: u8 = 1;
+const HUMAN: u8 = 2;
 
 /// The flag of the packet's spell that has the shaman cast it once near
 /// enough. Without it she only goes there.
@@ -321,11 +322,24 @@ fn make(
         aim_height: 0,
     });
     // A person who plays the tribe waits before the shaman casts again.
-    // (A computer player's tribe counts how often it has cast each
-    // spell, and the other tribes take note: not ported.)
     let state = &mut world.tribes[tribe.index()];
     if state.player != COMPUTER {
         state.cast_wait = CAST_WAIT;
+    }
+    // A tribe a person does not play, using its buckets, counts the
+    // casts of the spell, up to as many as it can hold charges, and the
+    // bucket begins to empty if it was not. (The other tribes' players
+    // take note of it too, `0x4f3ef0`: not ported.)
+    if state.player != HUMAN && state.computer.flags & pop_world::computer::flags::BUCKETS != 0 {
+        let most = world.rules.spells[spell as usize].most;
+        if let Some(bucket) = state.computer.buckets.get_mut(spell as usize) {
+            if bucket.times < most {
+                bucket.times += 1;
+            }
+            if bucket.left == 0 {
+                bucket.left = (bucket.size as u16) << 6;
+            }
+        }
     }
     people::enter(world, me, State::CASTING);
     let (dx, dz) = me.pos.delta_to(at);

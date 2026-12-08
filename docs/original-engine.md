@@ -4743,9 +4743,13 @@ direction, her aim. The spell begins stage 3. A tribe a person plays
 (`0xc1f` not 1) then has to wait 12 turns to cast again (`0xc5e`,
 counted down for every tribe in play at the start of every world update,
 `0x461510`). Also the tribe's count of casts of the spell
-(`0xc26 + model`) goes up, a computer player's tribe counts its charges
-(`0x89d706 + 4 × model`), and the computer players take note of the
-cast (`0x4f3ef0`); not ported.
+(`0xc26 + model`) goes up and the computer players take note of the
+cast (`0x4f3ef0`), not ported; and a tribe a person does not play
+(`0xc1f` not 2), with flag `0x40000` of `0x596`, counts the casts of the
+spell (`0x89d706 + 4 × model`) up to the most charges it can have, and
+if its bucket was not emptying (`0x89d708`) it starts to, from its size
+times 64 (`0x4f20b0`). A cost handed to it (`0x892443`) is taken from
+the tribe's mana (`0x41a4f0`), unless bit 8 of `0x93d`.
 
 In **state 22** (case 21 of `0x4d32b0`) she counts down; at 0 she is
 stopped as at its entry, sent to where she stands (`0x4e9dd0`), and,
