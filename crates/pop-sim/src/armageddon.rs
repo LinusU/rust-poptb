@@ -461,8 +461,8 @@ const GUARD_REACH: u8 = 0xe;
 /// otherwise. Then the shaman of the tribe with the fewest is cast at,
 /// by the one after her in the order of the tribes, counted on from the
 /// Armageddon's `0x89` (always 0): with Blast if she is shielded,
-/// Lightning if not. (An unshielded one that was shielded gets 1 at
-/// `0x6e`: not understood, not ported.)
+/// Lightning if not. One whose shield is taken away so is left with 1
+/// life (`0x6e`), for the Lightning to kill.
 fn stir(world: &mut World, armageddon: &mut Armageddon) {
     armageddon.stirring -= 1;
     if armageddon.stirring > 0 {
@@ -487,7 +487,14 @@ fn stir(world: &mut World, armageddon: &mut Armageddon) {
             .get_mut(shaman)
             .and_then(|it| it.person.as_mut())
         {
-            person.shielded = if everyone >= 2 { SHIELDED } else { 0 };
+            if everyone >= 2 {
+                person.shielded = SHIELDED;
+            } else {
+                if person.shielded != 0 {
+                    person.life = 1;
+                }
+                person.shielded = 0;
+            }
         }
     }
     let mut weakest = None;

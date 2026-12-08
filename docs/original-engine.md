@@ -1334,8 +1334,9 @@ draw (a sound).
 that have one (`0x89d`) are taken in the tribes' order with how many
 people each tribe has (`0x91d`). With two or more: each is shielded,
 `0xa5` 100 and flags `0x28000` of `0x14` set, while her tribe has two
-people or more, and otherwise has `0xa5` 0 and those flags cleared (and
-`0x6e` 1 if she was shielded; not understood, not ported). Then the one
+people or more, and otherwise has `0xa5` 0 and those flags cleared; one
+who was shielded (flag `0x8000`) is then left with 1 life (`0x6e`), for
+the Lightning cast at her next to kill. Then the one
 whose tribe has the fewest (the first such) is cast at by the next after
 the one counted from Armageddon's `0x89` (never set: 0), skipping her: a
 spell is made where she stands (`0x4ed8a0` with type 11) with nothing to
