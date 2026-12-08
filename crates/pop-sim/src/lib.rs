@@ -37,6 +37,7 @@ pub mod spells;
 pub mod swarm;
 pub mod train;
 pub mod vehicles;
+pub mod volcano;
 pub mod whirlwind;
 pub mod wild;
 pub mod wood;

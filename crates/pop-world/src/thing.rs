@@ -455,6 +455,10 @@ pub mod effect {
     pub const CRACK: u8 = 40;
     pub const VENT: u8 = 34;
     pub const SHIMMER: u8 = 64;
+    /// Volcano, and the model 35 it makes as it opens, which is gone as
+    /// it is made.
+    pub const VOLCANO: u8 = 15;
+    pub const OPENING: u8 = 35;
     /// Firestorm, raining fireballs down round it; where one comes down,
     /// and the glow that goes along with one.
     pub const FIRESTORM: u8 = 22;
@@ -557,6 +561,8 @@ pub enum Effect {
     /// An earthquake, with so many turns left (`0x6c`) and the way it
     /// splits the land (`0x74`, 0 to 3).
     Quake { turns: i16, way: u8 },
+    /// A volcano, with so many turns left (`0x6c`).
+    Volcano { turns: i16 },
     /// A crack where an earthquake split the land, its cell held hot.
     Crack,
     /// A vent heating the land round it.

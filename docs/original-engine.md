@@ -774,6 +774,43 @@ turn 159 beside the shaman's braves: the cracks scorch three of them,
 who run about on fire, and a vent opens at one end, throwing up two gusts
 and a model 64.
 
+**Volcano** (model 15, state 16; set up at `0x509c10`, turn at
+`0x50e060`) is made where the spell comes down, with `0xa0` turns
+(`0x6c`), and works from its half cell rounded down to a grid point.
+Each turn the turns go down; at 0 it is removed. For its first 80 turns
+it only rumbles (sounds and the screen shaking, which are the
+interface's), and in its last 20 it does nothing. In between, on the
+`n`th turn it works (1 to 59):
+
+* Each grid point of the 14 by 14 from 14 half cells before its own
+  that is nearer than `0xa00` to it (`0x450370`) is brought nearer the
+  cone's height there by the difference over `60 - n`, rounded towards
+  0, kept within 0 and `0x400` and written straight into the height
+  map. From `0x500` out the cone falls straight from `0x400` to 0 at
+  `0xa00`, and a point is only ever raised to it; within that it is
+  `0x400` times the cosine of the way in from `0x500` (a quarter turn
+  at `0x280` in), and 1 nearer than that, and a point is raised or
+  lowered to it.
+* From turn 25 to 50 it throws a rock (scenery model 13) `0x600` to
+  `0x9fe` away; from 35 to 70 a shot (model 8, `+100` high, or a few of
+  model 7) up to `0xfe` away; and from 40 on a model 64 that flows (bit
+  `0x400000` at `0x10`). Two draws give how far (`& 0x1ff` or `& 0x7f`,
+  doubled) and which way (`& 0x7ff`, `0x4e6a70`). Not ported yet.
+* On turn 30 each person in the 6 by 6 cells from 3 before its own (but
+  its tribe's shaman) is scorched (flag 8, `0x4da0d0`), and each building
+  there falls (state 3, stage 1).
+* From turn 30 on its own cell is 10 hotter (held, at most 255). Then
+  each of the eight round it (`(-1, +1)`, `(0, +1)`, `(+1, +1)`,
+  `(+1, 0)`, `(+1, -1)`, `(0, -1)`, `(-1, -1)`, `(-1, 0)`) and last its
+  own that is lower than `0x3b0 * (n - 30) / 30` is raised to
+  that and is `0x10` hotter, held. On turn 30 a vent (model 34) opens
+  where it is, and a model 35, which is gone as soon as it is made.
+* The land 7 round it is set up at the end of the turn and jolted
+  (flag 1).
+
+The volcano itself, the cone, the mouth and the vent come out the same
+in `cast-volcano`; what it throws up does not yet.
+
 **Whirlwind** (model 20, state 21; set up at `0x50f270`, turn at
 `0x50f490`) is made where the spell comes down, with the place it was
 cast from at `0x57`. As it is set up it draws how many turns before it

@@ -342,6 +342,9 @@ impl Raw<'_> {
                 way: self.0[0x74],
             }),
             (7, effect::CRACK) => Some(Effect::Crack),
+            (7, effect::VOLCANO) => Some(Effect::Volcano {
+                turns: self.i16_at(0x6c),
+            }),
             (7, effect::VENT) => Some(Effect::Vent {
                 cooling: self.0[0x2d] != 0,
                 turns: self.i16_at(0x70),

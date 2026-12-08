@@ -269,6 +269,11 @@ pub fn crack_turn(world: &mut World, id: ThingId) {
     }
 }
 
+/// Opens a vent as a volcano does, heating for its whole time.
+pub(crate) fn open_vent(world: &mut World, tribe: Option<Tribe>, at: WorldPos) {
+    vent(world, tribe, at, VENT_TURNS);
+}
+
 /// Opens a vent (`0x512a00`) on the ground: it reaches 3 cells round,
 /// heats for so many turns and has heated nothing yet.
 fn vent(world: &mut World, tribe: Option<Tribe>, at: WorldPos, turns: i16) {
