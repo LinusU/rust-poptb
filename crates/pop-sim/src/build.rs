@@ -222,10 +222,14 @@ pub fn take_cells(world: &mut World) {
         }
         mark_yard(world, &shape, true);
     }
-    // A building whose shape is gone has its cells by its own record.
+    // A building whose shape is gone has its cells by its own record. A
+    // cell two cover is the newer's, which took it last.
     let buildings: Vec<(ThingId, Option<Tribe>, Building)> = world
         .things
-        .iter()
+        .turn_order()
+        .into_iter()
+        .rev()
+        .filter_map(|id| world.things.get(id))
         .filter_map(|thing| Some((thing.id, thing.tribe, thing.building?)))
         .filter(|(_, _, building)| {
             building

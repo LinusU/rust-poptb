@@ -4772,6 +4772,10 @@ it stands at `0x78`, 0 to begin with. Its front (`0x404420`) and yard
 the corner plus 64 for each step the footprint names, less 256 for each
 half cell of the footprint's origin.
 
+A cell two buildings cover is the one's whose cells were set last
+(`0x403a00` writes the building's slot into the cell record whatever is
+there).
+
 ### Finishing the building
 
 Wood brought to a shape (`0x4ba2c0`) is added to what it has at `0x96`.
