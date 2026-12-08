@@ -572,12 +572,17 @@ Each step is checked against the oracle.
    (`pop-sim::busy`), gathers them and sends them to guard or walk
    there. Its ideas for new tasks (`pop-sim::ideas`) make tasks of the
    kinds it is to be doing, and the land its tribe may build on, which
-   its buildings reach, is marked (`pop-sim::territory`); on level 1
-   both match the original, and everything matches to turn 62. Not
-   ported: the steps of the other 22 kinds of task (the first met are
-   kinds 9 and 3, made on turn 62 of level 1), the other commands that
-   act (training, attacking, messages), and the rest of the player's
-   turn (`0x4615f0`).
+   its buildings reach, is marked (`pop-sim::territory`). Tasks of
+   kinds 3 (someone idle into a hut, `pop-sim::to_hut`) and 9 (watching
+   its land for enemies, `pop-sim::watch`) take their steps, and its
+   shaman goes to defend where the script says (`pop-sim::defend`). A
+   level's own buildings are set up as it loads. On level 1 `turns` and
+   `play` match the original on all 1000 turns. Not ported: the steps
+   of the other 20 kinds of task (kind 8, sending people after an enemy
+   found, is the next), the other commands that act (training,
+   attacking, messages), and the rest of the player's turn (`0x4c6a20`,
+   `0x4c6760`, `0x4c6680`, `0x4d0860` and the people sent to tasks every
+   16 turns).
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
    nobody's, its ghosts and its shaman's soul go), and a shaman's death
