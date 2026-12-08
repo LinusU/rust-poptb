@@ -1208,11 +1208,9 @@ fn victim(world: &mut World, thing: &Thing) -> Option<ThingId> {
             _ => 4,
         };
         let beset = |id: ThingId| {
-            world
-                .things
-                .get(id)
-                .and_then(|other| other.person)
-                .is_some_and(|them| them.beset)
+            world.things.get(id).is_some_and(|other| {
+                other.person.is_some_and(|them| them.beset) || crate::siege::beset(other, false)
+            })
         };
         let first = |pick: &dyn Fn(ThingId) -> bool| {
             (0..5).find_map(|at| {
@@ -1225,7 +1223,9 @@ fn victim(world: &mut World, thing: &Thing) -> Option<ThingId> {
         first(&|id| !beset(id)).or_else(|| first(&|_| true))
     })?;
     let chosen_class = class(chosen)?;
-    if let Some(them) = world
+    if matches!(chosen_class, ThingClass::Building(_)) {
+        crate::siege::count_coming(world, chosen, false);
+    } else if let Some(them) = world
         .things
         .get_mut(chosen)
         .and_then(|it| it.person.as_mut())
