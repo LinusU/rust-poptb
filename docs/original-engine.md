@@ -2354,7 +2354,9 @@ takes its turn in the world update before the things take theirs
 game (`0x96eabf`) that is not out (`0x419480`: in play, `0x949` at most
 `0x60`) and has no bit `0x40` in its `0x941`, `0x4615f0` if the computer
 plays it, otherwise `0x4f6c20`. (Before that, every tribe in play has its
-wait to cast, `0xc5e`, counted down; see "Spells".) `0x4615f0` is the
+wait to cast, `0xc5e`, counted down; see "Spells". None of this while
+Armageddon is on: the interface sets bit `0x100000` of `0x895da4` with
+flag 2 of `0x89d17c`, `0x427b74`.) `0x4615f0` is the
 whole computer player. In order:
 
 1. Its wait at `0x5bd` goes down, if not 0.

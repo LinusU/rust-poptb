@@ -50,6 +50,10 @@ const ATTRIBUTES: i32 = 1000;
 /// a computer player's turn round it, not ported): for each tribe in the
 /// game not beaten that the computer plays.
 pub fn turn(world: &mut World) {
+    // While Armageddon is on nobody plays (bit `0x100000` of `0x895da4`).
+    if world.armageddon.is_some() {
+        return;
+    }
     for tribe in Tribe::ALL {
         let state = &world.tribes[tribe.index()];
         let beaten = !state.in_play || state.out > 0x60;
