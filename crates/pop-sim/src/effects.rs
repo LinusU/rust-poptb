@@ -1421,6 +1421,7 @@ pub fn update(world: &mut World, id: ThingId) {
         Some(Effect::Halo { .. }) => crate::convert::halo_turn(world, id),
         Some(Effect::Vent { .. }) => crate::quake::vent_turn(world, id),
         Some(Effect::Whirlwind { .. }) => crate::whirlwind::turn(world, id),
+        Some(Effect::Leaves { .. }) => crate::whirlwind::leaves_turn(world, id),
         Some(Effect::Swarm { .. }) => crate::swarm::turn(world, id),
         Some(Effect::Flattening { .. }) => flatten(world, id),
         Some(Effect::Strike { .. }) => strike(world, id),

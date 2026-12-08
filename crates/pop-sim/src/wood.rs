@@ -16,10 +16,12 @@
 
 use pop_world::wood::{MOST_PLACES, Place, SEARCHES, Search};
 use pop_world::{
-    Pass, Quarter, SceneryKind, Slope, Stump, Thing, ThingClass, ThingId, Timber, World, WorldPos,
+    Aloft, Pass, Quarter, SceneryKind, Slope, Stump, Thing, ThingClass, ThingId, Timber, World,
+    WorldPos,
 };
 
-use crate::{build, people, rings, routes};
+use crate::whirlwind::Whirl;
+use crate::{build, motion, people, rings, routes};
 
 /// The rings of cells a search goes through at each of its goes.
 const RINGS: [(usize, usize); 5] = [(0, 6), (7, 10), (11, 13), (14, 15), (16, 16)];
@@ -29,7 +31,7 @@ const MOST_AT_A_GO: usize = 0x80;
 /// dropped.
 const FORGOTTEN: i16 = 0x141;
 /// A tree with less wood than a log is gone.
-const A_LOG: i16 = 100;
+pub(crate) const A_LOG: i16 = 100;
 /// How long a tree remembers those on their way to it.
 const REMEMBERS: u8 = 0x40;
 /// Every so many turns a tree grows.
@@ -901,11 +903,55 @@ pub(crate) fn tree_turn(world: &mut World, id: ThingId) {
     }
 }
 
-/// A pile of wood lying where it was put down (state 4, `0x4a73d0`):
-/// shaken, it comes down a little at a time to the ground, which may have
-/// sunk under it. Hot ground does not set it alight. (What is then not on
-/// land sinks; not ported.)
+/// A pile of wood lying where it was put down (state 4, `0x4a73d0`).
+/// Off the ground, it goes round in the whirlwind it is caught up in, if
+/// any, and flies; once down its stage is back at 0. On the ground and
+/// shaken, it comes down a little at a time to the ground, which may
+/// have sunk under it. Hot ground does not set it alight. (What is then
+/// not on land sinks; not ported.)
 fn lie(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let Some(timber) = thing.timber else {
+        return;
+    };
+    if timber.aloft.airborne {
+        let (mut aloft, mut at, mut height, mut angle) =
+            (timber.aloft, thing.pos, thing.height, thing.angle);
+        if let Some(whirlwind) = aloft.whirled_by {
+            match crate::whirlwind::whirl(world, whirlwind, &mut aloft.stage, at, height) {
+                Whirl::Round(place, lift) => {
+                    (at, height) = (place, lift);
+                    aloft.held = true;
+                }
+                Whirl::Past => {}
+                Whirl::Thrown(velocity) => {
+                    aloft.whirled_by = None;
+                    aloft.held = false;
+                    aloft.thrown = true;
+                    aloft.sliding = true;
+                    aloft.velocity = velocity;
+                }
+            }
+        }
+        if !aloft.held {
+            fly(world, &mut aloft, &mut at, &mut height, &mut angle);
+        }
+        if !aloft.airborne {
+            aloft.stage = 0;
+        }
+        let Some(thing) = world.things.get_mut(id) else {
+            return;
+        };
+        thing.height = height;
+        thing.angle = angle;
+        if let Some(timber) = thing.timber.as_mut() {
+            timber.aloft = aloft;
+        }
+        world.things.move_to(id, at);
+        return;
+    }
     let Some(thing) = world.things.get_mut(id) else {
         return;
     };
@@ -921,6 +967,108 @@ fn lie(world: &mut World, id: ThingId) {
         }
     }
 }
+
+/// Moves a pile of wood off the ground (`0x4e6d00`, by row 0 of the
+/// table of movement). Thrown, it first moves by its velocity, kept to
+/// what a thrown thing may go at, is pulled down, and is backed out of
+/// any building it has come into (`0x4e9be0`). Sliding, then: come down
+/// to the ground, it raises dust as it lands, the ground pushes it
+/// downhill (`0x4ebc20`) and, where it may stand, slows it, harder on
+/// the shore, and it moves, heading the way it has gone this turn; above
+/// the ground it is pulled down and slowed by 2, and moves, turning.
+/// Either way it is backed out of any building it has come into, turning
+/// back, and stops sliding where it may stand once it slides no faster
+/// than its pace and a quarter (`0x4e9160`). It is kept up out of the
+/// ground.
+fn fly(world: &mut World, aloft: &mut Aloft, at: &mut WorldPos, height: &mut i16, angle: &mut i32) {
+    let land = &world.land;
+    let from = *at;
+    let mut up = *height as i32;
+    let mut velocity = aloft.velocity;
+    if aloft.thrown {
+        velocity = kept_to(velocity, PILE_LONGEST_THROWN_STEP, PILE_FASTEST_THROWN_FALL);
+        *at = at.offset(velocity[0], velocity[2]);
+        up += velocity[1];
+        velocity[1] -= PILE_PULL_DOWN;
+        motion::back_out_of(land, at, &mut velocity, false);
+    }
+    let mut dust = None;
+    if aloft.sliding {
+        if up <= land.height_at(*at) as i32 {
+            if aloft.airborne {
+                dust = Some((*at, up as i16));
+            }
+            aloft.airborne = false;
+            let (down_x, down_z) = motion::downhill(land, *at);
+            velocity[0] += down_x;
+            velocity[2] += down_z;
+            if !land.is_too_steep(*at, Pass::NONE) {
+                let (cx, cz) = at.cell();
+                let (cx, cz) = (cx as i32, cz as i32);
+                let friction = if land.is_all_land(cx, cz) || land.is_sea(cx, cz) {
+                    PILE_FRICTION
+                } else {
+                    PILE_SHORE_FRICTION
+                };
+                velocity[0] = motion::slowed(velocity[0], friction);
+                velocity[2] = motion::slowed(velocity[2], friction);
+            }
+            velocity = kept_to(velocity, PILE_LONGEST_STEP, PILE_FASTEST_FALL);
+            *at = at.offset(velocity[0], velocity[2]);
+            up += velocity[1];
+            let (dx, dz) = from.delta_to(*at);
+            *angle = motion::bearing(dx, dz) & 0x7ff;
+        } else {
+            aloft.airborne = true;
+            velocity[1] -= PILE_PULL_DOWN;
+            velocity[0] = motion::slowed(velocity[0], PILE_DRAG);
+            velocity[2] = motion::slowed(velocity[2], PILE_DRAG);
+            velocity = kept_to(velocity, PILE_LONGEST_STEP, PILE_FASTEST_FALL);
+            *at = at.offset(velocity[0], velocity[2]);
+            up += velocity[1];
+            *angle = (*angle + PILE_SPIN) & 0x7ff;
+        }
+        motion::back_out_of(land, at, &mut velocity, true);
+        let [along_x, _, along_z] = velocity;
+        if !aloft.airborne
+            && !land.is_too_steep(*at, Pass::NONE)
+            && along_x * along_x + along_z * along_z <= PILE_PACE * PILE_PACE + PILE_PACE / 4
+        {
+            aloft.sliding = false;
+        }
+    }
+    aloft.velocity = velocity;
+    *height = up.max(land.height_at(*at) as i32) as i16;
+    if let Some((at, height)) = dust {
+        crate::effects::landing_dust(world, None, at, height);
+    }
+}
+
+/// Keeps a velocity to so far along the land, and so fast up or down.
+fn kept_to(velocity: [i32; 3], longest: i32, fastest: i32) -> [i32; 3] {
+    [
+        velocity[0].clamp(-longest, longest),
+        velocity[1].clamp(-fastest, fastest),
+        velocity[2].clamp(-longest, longest),
+    ]
+}
+
+/// Row 0 of the table of movement at `0x5a7b90`, by which a pile of wood
+/// flies: how slowly it slides before it finds its footing; how far it
+/// goes in a turn, and how fast it falls; the same thrown; how hard it is
+/// pulled down; and how much the ground slows it, where it may stand and
+/// on the shore. What a step loses in the air, and how far it turns in a
+/// turn there.
+const PILE_PACE: i32 = 40;
+const PILE_LONGEST_STEP: i32 = 192;
+const PILE_FASTEST_FALL: i32 = 2048;
+const PILE_LONGEST_THROWN_STEP: i32 = 192;
+const PILE_FASTEST_THROWN_FALL: i32 = 512;
+const PILE_PULL_DOWN: i32 = 32;
+const PILE_FRICTION: i32 = 28;
+const PILE_SHORE_FRICTION: i32 = 72;
+const PILE_DRAG: i32 = 2;
+const PILE_SPIN: i32 = 0x93;
 
 /// How far a shaken pile of wood comes down in a turn.
 const PILE_SETTLES: i16 = 0x50;

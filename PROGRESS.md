@@ -510,12 +510,15 @@ Each step is checked against the oracle.
    cells);
    Whirlwind on an enemy hut (`scenarios/cast-whirlwind-hut.jsonl`:
    the hut torn at, its pieces caught up and thrown out, and the hut gone
-   with no wood left);
+   with no wood left); Whirlwind on a tree and a pile of wood
+   (`scenarios/cast-whirlwind-tree.jsonl`: leaves torn from the tree
+   caught up and thrown out, the tree losing its wood, and the pile
+   caught up and thrown into the sea);
    `turns`
    and `play` match on every turn, but for the original's query marker
    under the mouse in `cast-erosion`, which is the interface's. Not
    yet:
-   what Whirlwind does to trees and other scenery, Swarm
+   a pile of wood sinking off land, Swarm
    going after buildings, rocks bouncing off buildings, what
    else a ghost or a hypnotised person does differently, the Angel of
    death attacking another angel or being struck down,

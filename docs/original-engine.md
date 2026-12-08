@@ -1686,8 +1686,44 @@ was, the faces of the stage it was at break off (`0x407860` with the
 whirlwind as `a4`, see "Pieces"), caught up in the whirlwind, and a
 sound is played.
 
-What it does to trees and other scenery under its funnel, to vehicles
-(a wave, as Lightning's) and to a swarm, is not ported.
+A tree (scenery models 1 to 6) draws, and on `& 7` of 3 or less is
+torn at: with a log or more of wood (`0x84` at least 100) leaves are
+made at it (model 57, of no tribe, set up at `0x4ed8a0` on the ground,
+with a sound), caught up in the whirlwind (`0x72`, and off the ground,
+`0x400` of `0x10`), and it loses a log (`0x4a79f0`, see "Wood"), which
+with no log left leaves a stump. Plants (models 7 and 8) are removed
+(`0x4ef180`). A pile of wood (model 11) not already caught up in a
+whirlwind that is still there is caught up in this one (`0x91`) and is
+off the ground.
+
+The leaves (state 44, turn at `0x513930`) and a pile caught up (its own
+turn, `0x4a73d0`, while it is off the ground) go round in the whirlwind
+and are thrown out of it as a piece is (`0x4a8220`, see "Pieces"); held,
+they do not move, but otherwise the person's mover moves them
+(`0x4e6d00`, by rows 10 and 0 of the table of movement at `0x5a7b90`:
+192 along and 512 down at most, or 2048 down for a pile in the air, and
+pulled down by 32). Thrown, it moves them first by their velocity, pulls
+them down and backs them out of a building's cells (`0x4e9be0`); then,
+sliding: above the ground they are pulled down again, slowed by 2, move
+and turn by `0x93`; come down they raise dust (model 3) where they are,
+the ground pushes them downhill (`0x4ebc20`) and slows them where they
+may stand (28, or 72 on the shore), they move and head the way they have
+gone in the turn. Either way they are backed out of a building's cells,
+turning back, stop sliding where they may stand once no faster than
+their pace (40 for a pile) and a quarter (`0x4e9160`), and are kept out
+of the ground. Leaves that have come down are removed (`0x4edcf0`); a
+pile lies where it came down with its stage 0 (and, off land, should
+sink, state 2, which is not ported). Thrown out past the stage at which
+it is thrown, a pile in the whirlwind's way is caught up again, but goes
+on flying as it was.
+
+What a whirlwind does to vehicles (a wave, as Lightning's) and to a
+swarm is not ported.
+
+In `cast-whirlwind-tree` the whirlwind tears at a tree twice; the leaves
+go round in it and are thrown out, and a pile of wood made near the tree
+is caught up, thrown out and comes down in the sea. All of it comes out
+the same.
 
 In `cast-whirlwind-hut` the whirlwind tears at a hut of another tribe
 three times, the pieces of each go round in it and are thrown out, some
@@ -5142,7 +5178,7 @@ before that first turn get a speed of `0x20`, a rise of `(r & 0x1f) +
 `r & 0x15`. A piece with a whirlwind does not move by itself
 (`0x4a8220`): while the whirlwind is there and its stage is below
 `0x13`, it is put round it as a person caught up in it is (`0x49bcf0`,
-see "Whirlwind") and its stage goes on; past that it stays. At stage
+see "Whirlwind") and its stage goes on; past that nothing is done. At stage
 `0x13`, or once the whirlwind is gone (when it first draws a stage, `&
 7`), it is thrown out: flags `0x82000` of `0x0c`, a way drawn (`& 0x7ff`)
 and pushed `0xc0` that way from standing (`0x4e93f0`), rising at `0xe6`,

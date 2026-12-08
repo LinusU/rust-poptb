@@ -152,6 +152,30 @@ pub struct Timber {
     /// For a pile, the turns it has lain (`0x99`): it rots away when they
     /// come to 10800.
     pub lain: i32,
+    /// For a pile, how it is caught up in a whirlwind, or flies after
+    /// being thrown out of one.
+    pub aloft: Aloft,
+}
+
+/// A pile of wood off the ground: caught up in a whirlwind, and thrown
+/// out of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Aloft {
+    /// The whirlwind it is caught up in (`0x91`), and how far round in it
+    /// it has gone (`0x2d`).
+    pub whirled_by: Option<ThingId>,
+    pub stage: u8,
+    /// It is off the ground (flag `0x400` at `0x10`), held where the
+    /// whirlwind puts it (flag `0x4000` at `0x0c`), thrown out of it (flag
+    /// `0x2000`), and slides about until it finds its footing (flag
+    /// `0x80000`).
+    pub airborne: bool,
+    pub held: bool,
+    pub thrown: bool,
+    pub sliding: bool,
+    /// How far it moved in its last turn, along x, up and along z
+    /// (`0x49`).
+    pub velocity: [i32; 3],
 }
 
 /// Scenery on fire (state 5): it makes a fire where it stands, and then

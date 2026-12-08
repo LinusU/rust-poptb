@@ -25,11 +25,12 @@ use pop_assets::{Constants, GameDir};
 use pop_world::thing::{effect, unseen};
 use pop_world::wood::{Place, Search};
 use pop_world::{
-    Aim, Brings, Building, BuildingKind, BuildingShapes, Burning, Cast, DeadEnd, Drift, Effect,
-    Entering, Fight, Figure, Flame, Flight, GROUP_SIZE, Group, GuardPost, Head, MOST_WORKERS,
-    Melee, Motion, Order, Person, Piece, Pools, Quarter, Rock, RockState, Route, Routes, Ruin,
-    Rules, SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass, ThingId, Things,
-    Timber, Tribe, TribeState, Want, Wings, WoodFinder, WoodWanted, World, WorldPos,
+    Aim, Aloft, Brings, Building, BuildingKind, BuildingShapes, Burning, Cast, DeadEnd, Drift,
+    Effect, Entering, Fight, Figure, Flame, Flight, GROUP_SIZE, Group, GuardPost, Head,
+    MOST_WORKERS, Melee, Motion, Order, Person, Piece, Pools, Quarter, Rock, RockState, Route,
+    Routes, Ruin, Rules, SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass,
+    ThingId, Things, Timber, Tribe, TribeState, Want, Wings, WoodFinder, WoodWanted, World,
+    WorldPos,
 };
 use serde_json::Value;
 
@@ -544,6 +545,16 @@ impl Raw<'_> {
                 begun: self.0[0x7c] != 0,
                 knocks: self.0[0x7a] & 1 != 0,
             }),
+            (7, effect::LEAVES) => Some(Effect::Leaves {
+                whirled_by: self.id_at(0x72),
+                stage: self.0[0x2d],
+                velocity: [
+                    self.i16_at(0x49) as i32,
+                    self.i16_at(0x4b) as i32,
+                    self.i16_at(0x4d) as i32,
+                ],
+                thrown: self.u32_at(0x0c) & 0x2000 != 0,
+            }),
             (7, effect::SPARK) if self.state() == SPARKLING => Some(Effect::Passing {
                 life: self.i16_at(0x6c),
             }),
@@ -742,6 +753,23 @@ impl Raw<'_> {
                 self.u32_at(0x99) as i32
             } else {
                 0
+            },
+            aloft: if class == ThingClass::Scenery(SceneryKind::WoodPile) {
+                Aloft {
+                    whirled_by: self.id_at(0x91),
+                    stage: self.0[0x2d],
+                    airborne: self.u32_at(0x10) & 0x400 != 0,
+                    held: self.u32_at(0x0c) & 0x4000 != 0,
+                    thrown: self.u32_at(0x0c) & 0x2000 != 0,
+                    sliding: self.u32_at(0x0c) & 0x8_0000 != 0,
+                    velocity: [
+                        self.i16_at(0x49) as i32,
+                        self.i16_at(0x4b) as i32,
+                        self.i16_at(0x4d) as i32,
+                    ],
+                }
+            } else {
+                Aloft::default()
             },
         });
         let flame = (class == ThingClass::Scenery(SceneryKind::Fire)).then(|| Flame {

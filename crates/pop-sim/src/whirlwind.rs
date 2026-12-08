@@ -3,10 +3,12 @@
 
 use pop_world::person::State;
 use pop_world::thing::effect;
-use pop_world::{Effect, PersonKind, Thing, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::{
+    Effect, PersonKind, SceneryKind, Thing, ThingClass, ThingId, Tribe, World, WorldPos,
+};
 
 use crate::motion::{bearing, cosine, sine};
-use crate::{build, people, queue};
+use crate::{build, people, queue, wood};
 
 /// How many turns a whirlwind goes about before it dies down, and how
 /// many it takes to die down.
@@ -217,9 +219,33 @@ fn catch(world: &mut World, id: ThingId, at: WorldPos) {
         let Some(mut thing) = world.things.get(other).cloned() else {
             continue;
         };
-        if let ThingClass::Building(_) = thing.class {
-            build::torn(world, other, tribe, id);
-            continue;
+        match thing.class {
+            ThingClass::Building(_) => {
+                build::torn(world, other, tribe, id);
+                continue;
+            }
+            ThingClass::Scenery(SceneryKind::Tree(_)) => {
+                tear_at(world, &thing, id);
+                continue;
+            }
+            ThingClass::Scenery(SceneryKind::Plant(_)) => {
+                world.things.remove(other);
+                continue;
+            }
+            ThingClass::Scenery(SceneryKind::WoodPile) => {
+                let caught = thing.timber.and_then(|timber| timber.aloft.whirled_by);
+                if caught.is_none_or(|caught| world.things.get(caught).is_none())
+                    && let Some(timber) = world
+                        .things
+                        .get_mut(other)
+                        .and_then(|pile| pile.timber.as_mut())
+                {
+                    timber.aloft.whirled_by = Some(id);
+                    timber.aloft.airborne = true;
+                }
+                continue;
+            }
+            _ => {}
         }
         let ThingClass::Person(kind) = thing.class else {
             continue;
@@ -238,6 +264,152 @@ fn catch(world: &mut World, id: ThingId, at: WorldPos) {
         world.things.put_back(thing);
     }
 }
+
+/// A whirlwind tears at a tree in its way, at a draw from the game's
+/// seed of one in two: with a log of wood or more left, leaves come off
+/// it, caught up in the whirlwind, and it loses a log.
+fn tear_at(world: &mut World, tree: &Thing, whirlwind: ThingId) {
+    if world.random.next() & 7 > 3 {
+        return;
+    }
+    if tree.timber.is_some_and(|timber| timber.wood >= wood::A_LOG)
+        && let Some(leaves) = crate::effects::make(
+            &mut world.things,
+            &world.land,
+            effect::LEAVES,
+            None,
+            tree.pos,
+            0,
+        )
+    {
+        leaves.effect = Some(Effect::Leaves {
+            whirled_by: Some(whirlwind),
+            stage: 0,
+            velocity: [0; 3],
+            thrown: false,
+        });
+    }
+    wood::change(world, tree.id, -wood::A_LOG);
+}
+
+/// A turn of leaves torn from a tree (`0x513930`): they go round in the
+/// whirlwind until they are thrown out of it, and then fly (`0x4e6d00`,
+/// by row 10 of the table of movement), gone where they come down.
+pub(crate) fn leaves_turn(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let Some(Effect::Leaves {
+        mut whirled_by,
+        mut stage,
+        mut velocity,
+        mut thrown,
+    }) = thing.effect
+    else {
+        return;
+    };
+    let (mut at, mut height, mut angle) = (thing.pos, thing.height, thing.angle);
+    let mut flies = true;
+    if let Some(whirlwind) = whirled_by {
+        match whirl(world, whirlwind, &mut stage, at, height) {
+            Whirl::Round(place, lift) => {
+                (at, height) = (place, lift);
+                flies = false;
+            }
+            Whirl::Past => {}
+            Whirl::Thrown(throw) => {
+                whirled_by = None;
+                thrown = true;
+                velocity = throw;
+            }
+        }
+    }
+    if flies
+        && !fly(
+            world,
+            &mut at,
+            &mut height,
+            &mut angle,
+            &mut velocity,
+            thrown,
+        )
+    {
+        crate::effects::landing_dust(world, None, at, height);
+        world.things.remove(id);
+        return;
+    }
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    thing.height = height;
+    thing.angle = angle;
+    thing.effect = Some(Effect::Leaves {
+        whirled_by,
+        stage,
+        velocity,
+        thrown,
+    });
+    world.things.move_to(id, at);
+}
+
+/// Moves leaves thrown out of a whirlwind through the air. Thrown, they
+/// first move by their velocity, kept to what a thrown thing may go at,
+/// are pulled down, and are backed out of any building they have come
+/// into (`0x4e9be0`). Then, still above the ground, they are pulled
+/// down again and slowed by 2, move, turning, and are backed out of any
+/// building again, turning back; and are kept up out of the ground. Says
+/// whether they are still in the air: come down, they are gone.
+fn fly(
+    world: &World,
+    at: &mut WorldPos,
+    height: &mut i16,
+    angle: &mut i32,
+    velocity: &mut [i32; 3],
+    thrown: bool,
+) -> bool {
+    let land = &world.land;
+    let mut up = *height as i32;
+    if thrown {
+        *velocity = kept_to(*velocity);
+        *at = at.offset(velocity[0], velocity[2]);
+        up += velocity[1];
+        velocity[1] -= LEAVES_PULL_DOWN;
+        crate::motion::back_out_of(land, at, velocity, false);
+    }
+    *height = up as i16;
+    if up <= land.height_at(*at) as i32 {
+        return false;
+    }
+    velocity[1] -= LEAVES_PULL_DOWN;
+    velocity[0] = crate::motion::slowed(velocity[0], LEAVES_DRAG);
+    velocity[2] = crate::motion::slowed(velocity[2], LEAVES_DRAG);
+    *velocity = kept_to(*velocity);
+    *at = at.offset(velocity[0], velocity[2]);
+    up += velocity[1];
+    *angle = (*angle + LEAVES_SPIN) & 0x7ff;
+    crate::motion::back_out_of(land, at, velocity, true);
+    *height = up.max(land.height_at(*at) as i32) as i16;
+    true
+}
+
+/// Keeps the velocity of leaves to what they may go at.
+fn kept_to(velocity: [i32; 3]) -> [i32; 3] {
+    [
+        velocity[0].clamp(-LEAVES_LONGEST_STEP, LEAVES_LONGEST_STEP),
+        velocity[1].clamp(-LEAVES_FASTEST_FALL, LEAVES_FASTEST_FALL),
+        velocity[2].clamp(-LEAVES_LONGEST_STEP, LEAVES_LONGEST_STEP),
+    ]
+}
+
+/// How far leaves go in a turn, and how fast they fall, thrown or not
+/// (row 10 of the table of movement at `0x5a7b90`); how hard they are
+/// pulled down, and what a step loses in the air; and how far they turn
+/// in a turn in the air.
+const LEAVES_LONGEST_STEP: i32 = 192;
+const LEAVES_FASTEST_FALL: i32 = 512;
+const LEAVES_PULL_DOWN: i32 = 32;
+const LEAVES_DRAG: i32 = 2;
+const LEAVES_SPIN: i32 = 0x93;
 
 /// What becomes of something caught up in a whirlwind in a turn.
 pub(crate) enum Whirl {

@@ -452,6 +452,8 @@ pub mod effect {
     /// What a whirlwind stirs up at the foot of its funnel, for a few
     /// turns.
     pub const GUST: u8 = 43;
+    /// What a whirlwind tears from a tree it passes, for a few turns.
+    pub const LEAVES: u8 = 57;
     /// Land bridge, raising a way of land.
     pub const BRIDGE: u8 = 24;
     /// Earthquake; the cracks it leaves where it splits the land, the
@@ -827,6 +829,20 @@ pub enum Effect {
     /// Something only to be seen, for so many turns: the burst where a
     /// stone comes out of the ground, the dust round its foot.
     Passing { life: i16 },
+    /// Leaves a whirlwind tears from a tree (model 57, state 44): they go
+    /// round in it, are thrown out, and are gone where they come down.
+    Leaves {
+        /// The whirlwind they are caught up in (`0x72`), and how far round
+        /// in it they have gone (`0x2d`).
+        whirled_by: Option<ThingId>,
+        stage: u8,
+        /// How far they moved in their last turn, along x, up and along z
+        /// (`0x49`).
+        velocity: [i32; 3],
+        /// They were thrown out of the whirlwind (flag `0x2000` at
+        /// `0x0c`).
+        thrown: bool,
+    },
     /// Thrown up by a volcano, it flies until it comes down (a shot of
     /// model 7 or 8, state 7).
     Lobbed {
