@@ -548,6 +548,35 @@ shot, which is sent `0x600` short of where it is cast, `0x400` up):
 
 All of this comes out the same in `cast-lightning`.
 
+**Flatten** (model 31, state 31; set up at `0x5126a0`, turn at
+`0x512700`) is made where the spell is cast, with 15 turns to run
+(`0x6c`), the ground's height there as the height to bring the land to
+(`0x76`, an `i32`) and `0x1400` for its reach to grow by (`0x7a`).
+
+* On its first turn (stage 0 at `0x2d`, then 1) its reach (`0x72`)
+  becomes `0x17c` and it makes 32 sparks (model 60, state 11) where it
+  is, at its height, as a levelling's (each spark's `0x57` 64 on from the
+  last; the slot of the first at `0x6e`, of the next at each spark's
+  `0x6e`; every fifth also gets a light, `0x4010b0`, which is only
+  seen).
+* Every turn it takes the grid points of the cells of rings 0 to 3 round
+  its own (`0x49c7a0`, the first of each ring but the last twice). Each
+  whose corner is within its reach (squared, `0x450450`) and not at its
+  height is brought nearer it by the difference over the turns left,
+  rounded towards 0, and kept within 0 and `0x400`. It is written
+  straight into the height map: the land 6 cells round its own is queued
+  to be set up at the end of the turn (`0x44ddf0`, kind 1), and jolted
+  (`0x44f2f0`, reach 6), whether any point moved or not.
+* Each spark leaves a trail (model 61, `0x5f` `0x30` and the spark's
+  `0x57`) where it is, which unlike a levelling's stays on the ground,
+  and is put on the circle of the sparks (`0x74`) round it at its height,
+  its `0x57` going on by `0x5b` and its `0x59` by `0xd8`.
+* Then what is left of `0x7a` over the turns left is added to the reach
+  and to the circle, and taken from `0x7a`; and the turns left go down.
+  At 0 the sparks are removed, and so is it.
+
+All of this comes out the same in `cast-flatten`.
+
 **A burst** (model 9, state 8; set up at `0x50ccd0`) is put 90 above
 where it was made and at once makes 32 pieces of debris there. For each
 one that there was a slot for, three draws: the count is 1 or 2, then

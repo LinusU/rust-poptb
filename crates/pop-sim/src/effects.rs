@@ -221,6 +221,15 @@ pub fn spell_effect(
     let (things, land) = (&mut world.things, &world.land);
     let effect = match model {
         effect::BOLT => Effect::Bolt { aim, aim_height },
+        effect::FLATTENING => Effect::Flattening {
+            begun: false,
+            turns: FLATTENING_TURNS,
+            reach: 0,
+            orbit: 0,
+            height: land.height_at(at) as i32,
+            growth: FLATTENING_GROWTH,
+            sparks: None,
+        },
         effect::KINDLING => Effect::Kindling,
         // It rises the way the place it was cast at says, read as a
         // direction.
@@ -250,6 +259,149 @@ pub fn spell_effect(
         thing.height = land.height_at(at) + BOLT_ABOVE;
     }
     thing.effect = Some(effect);
+}
+
+/// How many turns Flatten works for, how far out it reaches on its
+/// first, what its reach grows by over them all, and how far round the
+/// cells it changes and jolts are (set up at `0x5126a0`, turn at
+/// `0x512700`).
+const FLATTENING_TURNS: i16 = 15;
+const FLATTENING_REACH: i16 = 0x17c;
+const FLATTENING_GROWTH: i32 = 0x1400;
+const FLATTENING_RINGS: usize = 3;
+const FLATTENING_JOLT: i32 = 6;
+/// The heights it keeps the land within.
+const LOWEST: i32 = 0;
+const HIGHEST: i32 = 0x400;
+
+/// A turn of Flatten (`0x512700`). On its first it makes 32 sparks where
+/// it is, evenly round the circle. Every turn each grid point of the
+/// cells within three rings of its own (the first of a ring but the last
+/// twice), if within its reach, is brought nearer its height by what is
+/// left over the turns left; the land six cells round is set up again at
+/// the end of the turn, and jolted. Each spark leaves a trail and moves
+/// on round the circle. Then the reach and the circle grow by what they
+/// have left to grow over the turns left. At the end the sparks go, and
+/// so does it.
+fn flatten(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let Some(Effect::Flattening {
+        begun,
+        turns,
+        mut reach,
+        mut orbit,
+        height,
+        mut growth,
+        mut sparks,
+    }) = thing.effect
+    else {
+        return;
+    };
+    let (at, own_height, tribe) = (thing.pos, thing.height, thing.tribe);
+    if !begun {
+        reach = FLATTENING_REACH;
+        let mut last: Option<ThingId> = None;
+        for spark in 0..SPARKS {
+            let class = ThingClass::Marker(7, effect::SPARK);
+            let Some(made) = world.things.make(class, tribe, at) else {
+                continue;
+            };
+            made.height = own_height;
+            made.effect = Some(Effect::Spark {
+                bearing: (spark * 0x40) & 0x7ff,
+                next: None,
+            });
+            let made = made.id;
+            match last.and_then(|last| world.things.get_mut(last)) {
+                Some(Thing {
+                    effect: Some(Effect::Spark { next, .. }),
+                    ..
+                }) => *next = Some(made),
+                _ => sparks = Some(made),
+            }
+            last = Some(made);
+        }
+    }
+
+    let (cx, cz) = at.cell();
+    for (dx, dz) in rings::cells(0, FLATTENING_RINGS) {
+        let (x, z) = (cx as i32 + dx, cz as i32 + dz);
+        let corner = WorldPos::new(
+            (x as u32 * CELL_UNITS) as u16,
+            (z as u32 * CELL_UNITS) as u16,
+        );
+        let (far_x, far_z) = at.delta_to(corner);
+        if far_x * far_x + far_z * far_z > reach as i32 * reach as i32 {
+            continue;
+        }
+        let now = world.land.height(x, z) as i32;
+        if now != height {
+            let next = (now + (height - now) / turns as i32).clamp(LOWEST, HIGHEST);
+            world.land.set_height(x, z, next as u16);
+        }
+    }
+    world
+        .land
+        .set_up_later(cx as i32, cz as i32, FLATTENING_JOLT);
+    shake_within(world, cx as i32, cz as i32, FLATTENING_JOLT);
+
+    // Each spark leaves a trail where it is and moves on round the circle.
+    let mut next_spark = sparks;
+    while let Some(spark) = next_spark {
+        let Some(&Thing {
+            pos,
+            effect: Some(Effect::Spark { bearing, next }),
+            ..
+        }) = world.things.get(spark)
+        else {
+            break;
+        };
+        leave_trail(world, tribe, pos, bearing);
+        let to = at.offset(
+            ((motion::sine(bearing) * orbit as i32) >> 16) as i16 as i32,
+            ((motion::cosine(bearing) * orbit as i32) >> 16) as i16 as i32,
+        );
+        let bearing = (bearing + SPARK_TURN) & 0x7ff;
+        if let Some(thing) = world.things.get_mut(spark) {
+            thing.effect = Some(Effect::Spark { bearing, next });
+            thing.height = own_height;
+        }
+        world.things.move_to(spark, to);
+        next_spark = next;
+    }
+
+    let grows = growth / turns as i32;
+    reach = reach.wrapping_add(grows as i16);
+    orbit = orbit.wrapping_add(grows as i16);
+    growth -= grows;
+    let turns = turns - 1;
+    if turns == 0 {
+        let mut next_spark = sparks.take();
+        while let Some(spark) = next_spark {
+            next_spark = match world.things.remove(spark) {
+                Some(Thing {
+                    effect: Some(Effect::Spark { next, .. }),
+                    ..
+                }) => next,
+                _ => None,
+            };
+        }
+        world.things.remove(id);
+        return;
+    }
+    if let Some(thing) = world.things.get_mut(id) {
+        thing.effect = Some(Effect::Flattening {
+            begun: true,
+            turns,
+            reach,
+            orbit,
+            height,
+            growth,
+            sparks,
+        });
+    }
 }
 
 /// How high above the ground Lightning's bolt is (set up at `0x511ef0`),
@@ -613,6 +765,7 @@ pub fn update(world: &mut World, id: ThingId) {
         Some(Effect::Particle { .. }) => drift(world, id),
         Some(Effect::Kindling) => kindle(world, id),
         Some(Effect::Bolt { .. }) => bolt(world, id),
+        Some(Effect::Flattening { .. }) => flatten(world, id),
         Some(Effect::Strike { .. }) => strike(world, id),
         Some(Effect::Blast { .. }) => blast(world, id),
         Some(Effect::Channel { .. }) => crate::build::dig_channel(world, id),
@@ -840,13 +993,9 @@ fn level(world: &mut World, id: ThingId) {
         else {
             break;
         };
-        let class = ThingClass::Marker(7, effect::TRAIL);
-        if let Some(trail) = world.things.make(class, tribe, pos) {
+        // It is put at the spark's height after it is set up.
+        if let Some(trail) = leave_trail(world, tribe, pos, bearing) {
             trail.height = spark_height;
-            trail.effect = Some(Effect::Trail {
-                life: TRAIL_LIFE,
-                bearing,
-            });
         }
         let bearing = (bearing + SPARK_TURN) & 0x7ff;
         let to = at.offset(
@@ -889,6 +1038,24 @@ fn level(world: &mut World, id: ThingId) {
             sparks,
         });
     }
+}
+
+/// Leaves the trail of a spark where it is, on the ground (model 61, set
+/// up in `0x509c10`).
+fn leave_trail(
+    world: &mut World,
+    tribe: Option<Tribe>,
+    at: WorldPos,
+    bearing: i32,
+) -> Option<&mut Thing> {
+    let class = ThingClass::Marker(7, effect::TRAIL);
+    let trail = world.things.make(class, tribe, at)?;
+    trail.height = world.land.height_at(at);
+    trail.effect = Some(Effect::Trail {
+        life: TRAIL_LIFE,
+        bearing,
+    });
+    Some(trail)
 }
 
 /// Tells everyone in the cells round a grid point that the ground there

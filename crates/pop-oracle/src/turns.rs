@@ -284,6 +284,15 @@ impl Raw<'_> {
                 },
             }),
             (7, effect::KINDLING) => Some(Effect::Kindling),
+            (7, effect::FLATTENING) => Some(Effect::Flattening {
+                begun: self.0[0x2d] != 0,
+                turns: self.i16_at(0x6c),
+                reach: self.i16_at(0x72),
+                orbit: self.i16_at(0x74),
+                height: self.u32_at(0x76) as i32,
+                growth: self.u32_at(0x7a) as i32,
+                sparks: self.id_at(0x6e),
+            }),
             (7, effect::BOLT) => Some(Effect::Bolt {
                 aim: WorldPos::new(self.u16_at(0x57), self.u16_at(0x59)),
                 aim_height: self.i16_at(0x5b),

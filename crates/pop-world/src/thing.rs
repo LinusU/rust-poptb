@@ -428,6 +428,8 @@ pub mod effect {
     pub const STRIKE: u8 = 30;
     pub const STREAK: u8 = 42;
     pub const LIGHTNING_WAVE: u8 = 1;
+    /// What Flatten brings the land round it level with.
+    pub const FLATTENING: u8 = 31;
     /// The mark a fire leaves on the ground.
     pub const MARK: u8 = 76;
     pub const SPARK: u8 = 60;
@@ -496,6 +498,25 @@ pub enum Effect {
     },
     /// Sets alight what burns in its cell, and goes, on its first turn.
     Kindling,
+    /// Flatten bringing the land round it to its own height, a little
+    /// further out every turn, with a ring of sparks circling it.
+    Flattening {
+        /// It has had a turn (`0x2d`).
+        begun: bool,
+        /// Turns left (`0x6c`).
+        turns: i16,
+        /// How far out the land is brought nearer (`0x72`), and how far
+        /// out the sparks circle (`0x74`).
+        reach: i16,
+        orbit: i16,
+        /// The height it brings the land to (`0x76`): the ground's where
+        /// it was made.
+        height: i32,
+        /// What its reach and orbit are yet to grow by, all told (`0x7a`).
+        growth: i32,
+        /// The first of its sparks (`0x6e`); each names the next.
+        sparks: Option<ThingId>,
+    },
     /// Lightning's bolt, high above where it is to strike: on its first
     /// turn it makes the strike, and goes. It is aimed where the spell
     /// was (`0x57`, `0x5b`).

@@ -22,6 +22,7 @@ cargo run -p pop-oracle -- record --level 84 --turns 420 \
 | `build-hut.jsonl`, grow | 5000 | The same run on further (`--turns 5000 --out target/oracle/build-hut-grow.jsonl`): the hut sends a brave for wood on turn 1944, who takes its log where it is wanted from turn 2588; the hut grows into a medium hut on turn 4119, and a stump grows into a tree again on turn 4505. |
 | `spawn-blast.jsonl` | 130 | A warrior is made out of nothing, the spells are charged and the shaman casts Blast. |
 | `cast-lightning.jsonl` | 200 | As `spawn-blast.jsonl`, but the shaman casts Lightning. It strikes the cell she cast at three turns running from turn 100, starts a fire there and throws the debris round it. |
+| `cast-flatten.jsonl` | 200 | As `spawn-blast.jsonl`, but the shaman casts Flatten, which brings the land round the cell she cast at level from turn 99 to 113. |
 | `cast-reach.jsonl` | 140 | The spells are charged and the shaman is told to cast Burn at a tree 3584 away. She walks until she is within reach, which goes by the balance file's range and her height, on turn 110, and casts nothing: Burn is not a spell her tribe has. |
 | `build-on-tree.jsonl` | 700 | Everyone is selected and a small hut is placed over a tree. The ground is levelled under it, three braves fell it and take the wood to the yard, and the building is begun on turn 408. |
 | `build-refused.jsonl` | 600 | A small hut is laid out by the shore, where not all the land round it is land: it is refused. |
