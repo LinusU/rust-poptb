@@ -1273,6 +1273,7 @@ pub fn turns(
                 || thing.stump.is_some()
                 || thing.soul.is_some()
                 || thing.flame.is_some()
+                || thing.rock.is_some()
                 || thing.wants.is_some()
                 || thing.fight.is_some()
                 || thing.melee.is_some()
