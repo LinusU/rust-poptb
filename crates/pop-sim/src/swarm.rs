@@ -51,11 +51,17 @@ pub(crate) fn make(world: &mut World, tribe: Tribe, at: WorldPos, aim: WorldPos)
     if let Some(thing) = world.things.get_mut(id) {
         thing.effect = Some(Effect::Swarm {
             turns: SWARM_TURNS,
-            begun: false,
+            stage: 0,
             until_turning,
             heading,
             home: at,
             insects: None,
+            goes_its_way: true,
+            aim: WorldPos::default(),
+            held: false,
+            after: None,
+            step: 0,
+            went_after: [None; 10],
         });
     }
 }
@@ -94,6 +100,9 @@ fn make_insects(world: &mut World, id: ThingId) -> Option<ThingId> {
                 lift,
                 stage: 0,
                 about,
+                front: WorldPos::default(),
+                yard: WorldPos::default(),
+                there: false,
                 next: None,
             });
         }
@@ -109,60 +118,118 @@ fn make_insects(world: &mut World, id: ThingId) -> Option<ThingId> {
     first
 }
 
-/// A swarm's turn (`0x510120`). On its first it makes its insects. Then,
-/// gone too far from where it was made, it turns back that way, give or
-/// take a little; else now and then it turns any way. Every eighth turn
-/// it stings the people about it. It goes on its way, and its insects
-/// keep with it. Each turn the insects whose number ends in the turns it
-/// has left go, and at the end it is gone with the rest.
+/// A swarm's turn (`0x510120`). On its first it makes its insects. Going
+/// about, gone too far from where it was made it turns back that way,
+/// give or take a little; else now and then it turns any way; and every
+/// 64th turn it looks for a building of another tribe round where it was
+/// made, to go after. Every eighth turn it stings the people about it.
+/// Unless held, it goes on its way, or to where it is aimed. Its insects
+/// keep with it, or go about the building. Each turn the insects whose
+/// number ends in the turns it has left go, and at the end it is gone
+/// with the rest.
 ///
-/// (Every 64th turn it looks for a building of another tribe within six
-/// cells, to fly about and spoil; that, and what Whirlwind does to it,
-/// are not ported.)
+/// (What Whirlwind does to it is not ported.)
 pub(crate) fn turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
     };
     let Some(Effect::Swarm {
         turns,
-        begun,
+        mut stage,
         mut until_turning,
         mut heading,
         home,
         mut insects,
+        mut goes_its_way,
+        mut aim,
+        mut held,
+        mut after,
+        mut step,
+        mut went_after,
     }) = thing.effect
     else {
         return;
     };
     let (at, tribe) = (thing.pos, thing.tribe);
-    if !begun {
-        insects = make_insects(world, id);
-    } else if melee::distance_squared(home, at) > LEASH {
-        until_turning = (world.random.next() & 0x1f) as i16;
-        let (dx, dz) = at.delta_to(home);
-        let off = (world.random.next() & 0x7f) as i32 - 0x40;
-        heading = (bearing(dx, dz) + off) & 0x7ff;
-    } else {
-        until_turning -= 1;
-        if until_turning < 0 {
-            until_turning = (world.random.next() & 0x1f) as i16;
-            heading = (world.random.next() & 0x7ff) as i32;
+    match stage {
+        0 => {
+            insects = make_insects(world, id);
+            stage = 1;
         }
+        1 => {
+            goes_its_way = true;
+            if melee::distance_squared(home, at) > LEASH {
+                until_turning = (world.random.next() & 0x1f) as i16;
+                let (dx, dz) = at.delta_to(home);
+                let off = (world.random.next() & 0x7f) as i32 - 0x40;
+                heading = (bearing(dx, dz) + off) & 0x7ff;
+            } else {
+                until_turning -= 1;
+                if until_turning < 0 {
+                    until_turning = (world.random.next() & 0x1f) as i16;
+                    heading = (world.random.next() & 0x7ff) as i32;
+                }
+            }
+            if turns & 0x3f == 0
+                && let Some(building) = look_for_building(world, home, tribe, &went_after)
+            {
+                after = Some(building);
+                let slot = match went_after.iter().position(Option::is_none) {
+                    Some(slot) => slot,
+                    None => (world.random.next() % 10) as usize,
+                };
+                went_after[slot] = Some(building);
+                stage = 2;
+                step = 0;
+            }
+        }
+        2 => match after.filter(|&building| world.things.get(building).is_some()) {
+            Some(building) => {
+                let mut raid = Raid {
+                    step,
+                    aim,
+                    goes_its_way,
+                    held,
+                    until_turning,
+                };
+                if go_after(world, building, (at, tribe), insects, &mut raid) {
+                    stage = 1;
+                }
+                Raid {
+                    step,
+                    aim,
+                    goes_its_way,
+                    held,
+                    until_turning,
+                } = raid;
+            }
+            None => stage = 1,
+        },
+        _ => {}
     }
 
     if turns & 7 == 0 {
         sting(world, at, tribe);
     }
 
-    let to = queue::moved(at, heading, SPEED);
-    let height = world.land.height_at(to) + LIFT;
-    if let Some(thing) = world.things.get_mut(id) {
-        thing.pos = to;
-        thing.height = height;
+    let mut to = at;
+    if !held {
+        let way = if goes_its_way {
+            heading
+        } else {
+            let (dx, dz) = at.delta_to(aim);
+            bearing(dx, dz) & 0x7ff
+        };
+        to = queue::moved(at, way, SPEED);
+        let height = world.land.height_at(to) + LIFT;
+        if let Some(thing) = world.things.get_mut(id) {
+            thing.pos = to;
+            thing.height = height;
+        }
+        world.things.move_to(id, to);
     }
-    world.things.move_to(id, to);
 
-    // Its insects keep with it, and some go.
+    // Its insects keep with it, or go about the building, and some go.
     let mut before: Option<ThingId> = None;
     let mut insect = insects;
     while let Some(this) = insect {
@@ -172,8 +239,9 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
         let Some(Effect::Insect { stage, next, .. }) = thing.effect else {
             break;
         };
-        if stage == 0 {
-            keep_with(world, &mut thing, to);
+        match stage {
+            0 => keep_with(world, &mut thing, to),
+            _ => go_about(world, &mut thing),
         }
         world.things.put_back(thing);
         if (this.0 & 0xf) as i16 == turns {
@@ -208,13 +276,333 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
     if let Some(thing) = world.things.get_mut(id) {
         thing.effect = Some(Effect::Swarm {
             turns,
-            begun: true,
+            stage,
             until_turning,
             heading,
             home,
             insects,
+            goes_its_way,
+            aim,
+            held,
+            after,
+            step,
+            went_after,
         });
     }
+}
+
+/// How far round where it was made a swarm looks for a building to go
+/// after: the first so many cells of the square rings round its cell.
+const LOOKS_ROUND: u32 = 167;
+
+/// The first building of another tribe a swarm finds round where it was
+/// made, but for the last ten it went after: in the cells of the square
+/// rings round that cell, not the cell itself.
+fn look_for_building(
+    world: &World,
+    home: WorldPos,
+    tribe: Option<Tribe>,
+    went_after: &[Option<ThingId>; 10],
+) -> Option<ThingId> {
+    let (cx, cz) = home.cell();
+    (0..LOOKS_ROUND).find_map(|index| {
+        let (dx, dz) = rings::square(index);
+        let cell = (
+            (cx as i32 + dx).rem_euclid(128) as usize,
+            (cz as i32 + dz).rem_euclid(128) as usize,
+        );
+        world.things.in_cell(cell.0, cell.1).find(|&other| {
+            world.things.get(other).is_some_and(|thing| {
+                matches!(thing.class, ThingClass::Building(_)) && thing.tribe != tribe
+            }) && !went_after.contains(&Some(other))
+        })
+    })
+}
+
+/// How far a swarm going after a building has got with it.
+struct Raid {
+    step: u8,
+    aim: WorldPos,
+    goes_its_way: bool,
+    held: bool,
+    until_turning: i16,
+}
+
+/// How near a swarm comes to a building's yard, along each axis, before
+/// it sends its insects about the building; and how many turns it waits
+/// after they have stung those inside.
+const NEAR_YARD: i32 = 0x6f;
+const WAITS: i16 = 4;
+
+/// A swarm goes after a building (stage 2), a step a turn as each is
+/// done: it flies to the building's yard (`0x4044b0`); there it stops,
+/// and its insects fly to it and on to its front (`0x404420`); once they
+/// are all there, those inside come out stung; it waits; its insects fly
+/// back, each drawing where it then is about the building; once they are
+/// all back they draw how they set off, and it goes about again. Says
+/// whether it is done.
+fn go_after(
+    world: &mut World,
+    building: ThingId,
+    (at, tribe): (WorldPos, Option<Tribe>),
+    insects: Option<ThingId>,
+    raid: &mut Raid,
+) -> bool {
+    let swarm = insect_ids(world, insects);
+    let there = |world: &World, id: ThingId| {
+        matches!(
+            world.things.get(id).and_then(|thing| thing.effect),
+            Some(Effect::Insect { there: true, .. })
+        )
+    };
+    match raid.step {
+        0 => raid.step = 1,
+        1 => {
+            if let Some(yard) = crate::build::building_yard(world, building) {
+                raid.aim = yard;
+            }
+            raid.goes_its_way = false;
+            raid.step = 2;
+        }
+        2 => {
+            let apart = |to: u16, from: u16| (to as i16 as i32 - from as i16 as i32).abs();
+            if apart(raid.aim.x, at.x) <= NEAR_YARD && apart(raid.aim.z, at.z) <= NEAR_YARD {
+                raid.step = 3;
+            }
+        }
+        3 => {
+            let front = crate::build::building_front_and_yard(world, building)
+                .map_or(WorldPos::default(), |(front, _)| front);
+            for insect in &swarm {
+                if let Some(Effect::Insect {
+                    stage,
+                    front: to,
+                    yard,
+                    ..
+                }) = world
+                    .things
+                    .get_mut(*insect)
+                    .and_then(|thing| thing.effect.as_mut())
+                {
+                    *stage = 1;
+                    *yard = raid.aim;
+                    *to = front;
+                }
+            }
+            raid.held = true;
+            raid.step = 4;
+        }
+        4 => {
+            if swarm.iter().all(|&insect| there(world, insect)) {
+                raid.step = 5;
+            }
+        }
+        5 => {
+            sting_inside(world, building, tribe);
+            raid.step = 6;
+            raid.until_turning = WAITS;
+        }
+        6 => {
+            raid.until_turning -= 1;
+            if raid.until_turning <= 0 {
+                raid.step = 7;
+            }
+        }
+        7 => {
+            for insect in &swarm {
+                let about: [i16; 10] = std::array::from_fn(|_| spread(world, SPREAD));
+                if let Some(Effect::Insect {
+                    stage, about: was, ..
+                }) = world
+                    .things
+                    .get_mut(*insect)
+                    .and_then(|thing| thing.effect.as_mut())
+                {
+                    *stage = 3;
+                    *was = about;
+                }
+            }
+            raid.step = 8;
+        }
+        8 => {
+            if !swarm.iter().any(|&insect| there(world, insect)) {
+                raid.step = 9;
+            }
+        }
+        9 => {
+            for insect in &swarm {
+                let set_off: [i16; 3] =
+                    std::array::from_fn(|_| (world.random.next() & 0x7f) as i16);
+                if let Some(Effect::Insect { velocity, .. }) = world
+                    .things
+                    .get_mut(*insect)
+                    .and_then(|thing| thing.effect.as_mut())
+                {
+                    *velocity = set_off;
+                }
+            }
+            raid.held = false;
+            return true;
+        }
+        _ => {}
+    }
+    false
+}
+
+/// The insects of a swarm, the first first.
+fn insect_ids(world: &World, first: Option<ThingId>) -> Vec<ThingId> {
+    let mut ids = Vec::new();
+    let mut insect = first;
+    while let Some(this) = insect {
+        ids.push(this);
+        insect = match world.things.get(this).and_then(|thing| thing.effect) {
+            Some(Effect::Insect { next, .. }) => next,
+            _ => None,
+        };
+    }
+    ids
+}
+
+/// Those inside a building a swarm has gone after come out of it, one at
+/// a time (`0x407490`), stung, and lose life as one stung outside does.
+/// (One with flag `0x800` of `0x10` is removed instead, and what more is
+/// done to one of model 5, `0x4de7f0`, is not ported; nobody inside has
+/// been seen.)
+fn sting_inside(world: &mut World, building: ThingId, tribe: Option<Tribe>) {
+    let Some(record) = world.things.get(building).and_then(|thing| thing.building) else {
+        return;
+    };
+    for person in record.inside.into_iter().flatten() {
+        let Some(mut thing) = world.things.get(person).cloned() else {
+            continue;
+        };
+        crate::huts::leave(world, &mut thing, building);
+        if thing
+            .person
+            .is_some_and(|person| !people::past_saving(person.state))
+        {
+            people::enter(world, &mut thing, State::STUNG);
+        }
+        melee::hurt(
+            &world.rules,
+            &mut thing,
+            tribe,
+            world.rules.swarm_hurt,
+            true,
+        );
+        world.things.put_back(thing);
+    }
+}
+
+/// An insect goes about a building its swarm has gone after: to the
+/// building's yard, where the swarm is (stage 1, its speed first set to
+/// half the way there; the places it is about the building at come in by
+/// 2 each turn), on to its front, noting once it is there (stage 2), and
+/// back to the yard (stage 3), where it keeps with the swarm again.
+fn go_about(world: &mut World, thing: &mut Thing) {
+    let Some(Effect::Insect {
+        mut stage,
+        mut about,
+        front,
+        yard,
+        mut there,
+        ..
+    }) = thing.effect
+    else {
+        return;
+    };
+    match stage {
+        1 => {
+            // (`0x5112d0`.)
+            for place in &mut about {
+                if *place != 0 {
+                    *place = (*place - 2).max(0);
+                }
+            }
+            if fly_to(world, thing, yard, true) {
+                stage = 2;
+            }
+        }
+        2 => {
+            if fly_to(world, thing, front, false) {
+                there = true;
+            }
+        }
+        3 => {
+            if fly_to(world, thing, yard, false) {
+                there = false;
+                stage = 0;
+            }
+        }
+        _ => {}
+    }
+    if let Some(Effect::Insect {
+        stage: was,
+        about: was_about,
+        there: was_there,
+        ..
+    }) = thing.effect.as_mut()
+    {
+        *was = stage;
+        *was_about = about;
+        *was_there = there;
+    }
+}
+
+/// How near an insect comes to where it flies about a building, along
+/// both axes together; and how fast it may go there along either.
+const INSECT_REACH: i32 = 200;
+const ABOUT_SPEED: i16 = 0x40;
+
+/// An insect flies towards a place (`0x511180`): unless it is near
+/// enough, which it says, it speeds up towards it, the more along the
+/// axis it is further off on, up to a limit, moves, and comes down
+/// towards the height it keeps above the ground, but never below the
+/// ground. Set `from_half`, its speed is first half the way there.
+fn fly_to(world: &mut World, thing: &mut Thing, to: WorldPos, from_half: bool) -> bool {
+    let Some(Effect::Insect {
+        mut velocity, lift, ..
+    }) = thing.effect
+    else {
+        return false;
+    };
+    let dx = to.x as i16 as i32 - thing.pos.x as i16 as i32;
+    let dz = to.z as i16 as i32 - thing.pos.z as i16 as i32;
+    if from_half {
+        velocity[0] = (dx / 2) as i16;
+        velocity[2] = (dz / 2) as i16;
+    }
+    let far = dx.abs() + dz.abs();
+    let near = far < INSECT_REACH;
+    if !near {
+        let speed_up = |speed: i16, along: i32| {
+            speed
+                .wrapping_add(((along << 5) / far) as i16)
+                .clamp(-ABOUT_SPEED, ABOUT_SPEED)
+        };
+        velocity[0] = speed_up(velocity[0], dx);
+        velocity[2] = speed_up(velocity[2], dz);
+        let to = thing.pos.offset(velocity[0] as i32, velocity[2] as i32);
+        let ground = world.land.height_at(to);
+        let keep = lift + ground;
+        let mut height = thing.height;
+        if keep < height {
+            height -= SINKING;
+            if height < keep {
+                height = keep;
+            }
+        }
+        if ground > height {
+            height = ground + ABOVE_GROUND;
+        }
+        thing.pos = to;
+        thing.height = height;
+        world.things.move_to(thing.id, to);
+    }
+    if let Some(Effect::Insect { velocity: kept, .. }) = thing.effect.as_mut() {
+        *kept = velocity;
+    }
+    near
 }
 
 /// An insect keeps with its swarm (`0x511020`): it speeds up towards it,

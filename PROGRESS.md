@@ -513,14 +513,16 @@ Each step is checked against the oracle.
    with no wood left); Whirlwind on a tree and a pile of wood
    (`scenarios/cast-whirlwind-tree.jsonl`: leaves torn from the tree
    caught up and thrown out, the tree losing its wood, and the pile
-   caught up and thrown into the sea);
+   caught up and thrown into the sea); Swarm on an enemy hut
+   (`scenarios/cast-swarm-hut.jsonl`: the swarm finding the hut and its
+   insects flying about it);
    `turns`
    and `play` match on every turn, but for the original's query marker
    under the mouse in `cast-erosion`, which is the interface's. Not
    yet:
-   a pile of wood sinking off land, Swarm
-   going after buildings, rocks bouncing off buildings, what
-   else a ghost or a hypnotised person does differently, the Angel of
+   a pile of wood sinking off land, Swarm stinging those inside a
+   building it goes after (ported, never seen), rocks bouncing off
+   buildings, what else a ghost or a hypnotised person does differently, the Angel of
    death attacking another angel or being struck down,
    and the other spells. The site's
    levelling in `effects.rs` and its shots in `shots.rs` are effects and

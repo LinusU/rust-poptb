@@ -1755,9 +1755,26 @@ in order:
   `0x450450`), it draws how long before it turns again, `& 0x1f`, and
   goes the way back there plus `(draw & 0x7f) - 0x40`. Otherwise the
   turns before it turns go down, and past 0 it draws them again,
-  `& 0x1f`, and a new way, `& 0x7ff`. (Every 64th turn it also looks for
-  a building of another tribe in the first 167 cells of the square rings
-  round it, to fly about and spoil in stage 2: not ported.)
+  `& 0x1f`, and a new way, `& 0x7ff`. Every 64th turn (its turns left
+  `& 0x3f` 0) it also looks for a building of another tribe in the first
+  167 cells of the square rings round where it was made (`0x49c890`, not
+  that cell itself), but for the last ten it went after (`0x79`): the
+  first it finds it goes after (`0x73`), noted in the first free place of
+  the ten or, with none free, one drawn `% 10`; stage 2.
+* Stage 2, going after the building, while it is there (else stage 1),
+  a step a turn (`0x8d`): 0, nothing; 1, it is aimed at the building's
+  yard (`0x4f`, `0x4044b0`) and no longer goes its way (flag `0x80` of
+  `0x0c` cleared; in stage 1 it is set every turn); 2, once it is within
+  `0x6f` of there along both axes, on; 3, every insect goes into its stage
+  1, to fly from there (`0x53`) to the building's front (`0x4f`,
+  `0x404420`), and the swarm is held (flag `0x4000`); 4, once every insect
+  is there (flag `0x10` of `0x35`), on; 5, those inside the building come
+  out (`0x407490`) stung (state 26, unless past saving) and lose
+  `SWARM_PERSON_DAMAGE` life, and it waits 4 (`0x70`); 6, the wait goes
+  down, on at 0; 7, every insect goes into its stage 3 and draws ten
+  `(draw & 0x1ff) - 0x100` (`0x76` on); 8, once no insect is there, on;
+  9, every insect draws its velocity again as when made, the swarm is no
+  longer held, and stage 1.
 * Every eighth turn (its turns left `& 7` 0) it stings in its own cell
   and the first seven cells of the square ring round it (`0x49c890`: from
   the cell one before along x and one after along z, on along x and
@@ -1765,13 +1782,23 @@ in order:
   inside, not in state 23, and not a shaman or the angel of death (flag
   `0x100` of the kind's row at `0x5a7090`), goes into state 26 again or
   anew and loses `SWARM_PERSON_DAMAGE` (100) life.
-* It goes its way, 200 above the ground.
+* Unless held, it goes its way, or to where it is aimed, 200 above the
+  ground.
 * Each insect in stage 0 keeps with it (`0x511020`): its velocity along
   each axis goes on by 32 times the distance to the swarm along it over
   the distance along both, and is kept within `0x80` either way; it
   moves by that, and if above the height it keeps above the ground it
   comes down by `0x23`, no further; below the ground, it is put 2 above
-  it. An insect whose number ends in the turns the swarm has left
+  it. Each insect in another stage flies to a place (`0x511180`): unless
+  within 200 of it (along both axes together), its velocity along each
+  axis goes on by 32 times the distance along it over the distance along
+  both, kept within `0x40` either way, and it moves and comes down as
+  above. In stage 1 the places it is about (`0x76` on) first come in by
+  2, no further than 0 (`0x5112d0`), and its velocity is set to half the
+  way to the yard before that; there, stage 2. In stage 2 it flies to the
+  front, and is there once near it. In stage 3 it flies back to the
+  yard, and once near it is there no longer, in stage 0. An insect whose
+  number ends in the turns the swarm has left
   (`& 0xf` against the whole count) goes.
 * The turns left go down; at 0 the swarm and its insects are gone.
 
@@ -1782,7 +1809,8 @@ meaning to rest in the middle of the cell it is in. (One in a cell of a
 building is also put by it: not ported.)
 
 All of this comes out the same in `cast-swarm`, where the swarm stings a
-wild man to death on turn 123. Nobody there lives through a sting, so
+wild man to death on turn 123, and in `cast-swarm-hut`, where it goes
+after a hut of another tribe with nobody inside. Nobody there lives through a sting, so
 the running about of one stung is not checked.
 
 **On fire.** A person with flag 8 at `0x0c` (from a jolt with flag 2)

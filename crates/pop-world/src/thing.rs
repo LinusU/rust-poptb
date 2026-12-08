@@ -773,16 +773,27 @@ pub enum Effect {
     Swarm {
         /// How many turns it has left (`0x6c`).
         turns: i16,
-        /// It has made its insects (stage 1 at `0x2d`).
-        begun: bool,
-        /// How many turns before it turns again (`0x70`), and the way it
-        /// goes (`0x57`).
+        /// What it is doing (`0x2d`): 0 before it has made its insects, 1
+        /// going about, 2 going after a building.
+        stage: u8,
+        /// How many turns before it turns again, or, going after a
+        /// building, to wait (`0x70`); and the way it goes (`0x57`).
         until_turning: i16,
         heading: i32,
         /// Where it was made, which it keeps near (`0x75`).
         home: WorldPos,
         /// The first of its insects; each names the next (`0x6e`).
         insects: Option<ThingId>,
+        /// It goes its way (flag `0x80` of `0x0c`), not to where it is
+        /// aimed (`0x4f`); it is held where it is (flag `0x4000`).
+        goes_its_way: bool,
+        aim: WorldPos,
+        held: bool,
+        /// The building it goes after (`0x73`), how far it has got with
+        /// it (`0x8d`), and the last ten it went after (`0x79`).
+        after: Option<ThingId>,
+        step: u8,
+        went_after: [Option<ThingId>; 10],
     },
     /// One of a swarm's insects.
     Insect {
@@ -795,6 +806,12 @@ pub enum Effect {
         /// Where about the building the swarm goes after it flies
         /// (`0x76`, five pairs).
         about: [i16; 10],
+        /// Where it goes to and comes back from about a building the
+        /// swarm goes after: its front (`0x4f`) and its yard (`0x53`);
+        /// and that it has got there (flag `0x10` of `0x35`).
+        front: WorldPos,
+        yard: WorldPos,
+        there: bool,
         /// The next insect of the swarm (`0x6e`).
         next: Option<ThingId>,
     },
