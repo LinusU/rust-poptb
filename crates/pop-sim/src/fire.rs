@@ -8,7 +8,8 @@
 
 use pop_world::thing::effect;
 use pop_world::{
-    Burning, Drift, Effect, Flame, SceneryKind, Thing, ThingClass, ThingId, Tribe, World,
+    Burning, Drift, Effect, Flame, SceneryKind, State, Thing, ThingClass, ThingId, Tribe, World,
+    WorldPos,
 };
 
 use crate::build;
@@ -231,4 +232,60 @@ fn smoke(world: &mut World, at: pop_world::WorldPos, height: i16) {
 /// Whether a thing is on fire.
 pub(crate) fn burning(thing: &Thing) -> bool {
     thing.timber.is_some_and(|timber| timber.burning.is_some())
+}
+
+/// How long one on fire runs about, how fast, and how long it is kept
+/// burning (set up at `0x4d8fc0`).
+const BURNING_TURNS: i16 = 0x46;
+const BURNING_SPEED: i32 = 0x6e;
+const KEPT_BURNING: u8 = 4;
+
+/// Going into state 31, on fire (`0x4d8fc0`): as one stung, it runs off a
+/// way drawn from the game's seed and gives up the route it was walking,
+/// for 70 turns. (One with flag `0x800` at `0x10` is removed instead: not
+/// understood, not ported.)
+pub(crate) fn catch_fire(world: &mut World, thing: &mut Thing) {
+    let angle = (world.random.next() & 0x7ff) as i32;
+    crate::routes::give_up(&mut world.routes, thing);
+    if let Some(person) = thing.person.as_mut() {
+        person.countdown = BURNING_TURNS;
+    }
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.speed = BURNING_SPEED;
+        crate::people::face(motion, angle);
+    }
+}
+
+/// A turn of one on fire (state 31, `0x4d9080`). Every eighth turn of its
+/// own it runs off another way drawn from the game's seed, giving up its
+/// route. It is kept burning, and loses a 32nd of the life its kind is
+/// made with. When its time is up it is back in its kind's default
+/// state, meaning to rest in the middle of the cell it is in. (A building
+/// there, `0x4044b0`, or a shield, flag 8 of `0x16`, are not ported.)
+pub(crate) fn on_fire(world: &mut World, thing: &mut Thing) -> Option<State> {
+    let ThingClass::Person(kind) = thing.class else {
+        return None;
+    };
+    if thing.age & 7 == 0 {
+        let angle = (world.random.next() & 0x7ff) as i32;
+        crate::routes::give_up(&mut world.routes, thing);
+        if let Some(motion) = thing.motion.as_mut() {
+            crate::people::face(motion, angle);
+        }
+    }
+    let loses = (world.rules.life[kind as usize] >> 5) as i16;
+    let person = thing.person.as_mut()?;
+    person.burning = KEPT_BURNING;
+    person.life = person.life.wrapping_sub(loses);
+    person.countdown -= 1;
+    if person.countdown >= 0 {
+        return None;
+    }
+    person.rest = WorldPos::new(
+        (thing.pos.x & 0xfe00) + 0x100,
+        (thing.pos.z & 0xfe00) + 0x100,
+    );
+    person.spot_slot = 0;
+    person.spot_sharers = 0;
+    Some(crate::people::default_state(kind))
 }

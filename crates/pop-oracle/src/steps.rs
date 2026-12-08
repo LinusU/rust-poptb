@@ -159,6 +159,7 @@ impl Recorded {
                 airborne: false,
                 knocked: false,
                 shaken: false,
+                scorched: false,
                 thrown: false,
                 held: false,
                 entering: pop_world::Entering::No,

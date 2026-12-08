@@ -38,6 +38,7 @@ use crate::{AnyResult, layout};
 /// The flags of a person at `0x0c`.
 mod flag {
     pub const SHAKEN: u32 = 4;
+    pub const SCORCHED: u32 = 8;
     /// A new order is waiting.
     pub const NEW_ORDER: u32 = 0x10;
     pub const FACING_HELD: u32 = 0x20;
@@ -204,6 +205,7 @@ impl Raw<'_> {
             airborne: self.u32_at(0x10) & 0x400 != 0,
             knocked: self.u32_at(0x10) & 0x2000 != 0,
             shaken: has(flag::SHAKEN),
+            scorched: has(flag::SCORCHED),
             thrown: has(flag::THROWN),
             held: has(flag::HELD),
         });

@@ -349,6 +349,9 @@ pub struct Motion {
     pub knocked: bool,
     /// The ground under it has just changed. Lasts until its turn is over.
     pub shaken: bool,
+    /// The hot ground under it has scorched it (flag 8 at `0x0c`). A
+    /// person catches fire as it next looks to its life.
+    pub scorched: bool,
     /// Something has just thrown it. Lasts until its turn is over.
     pub thrown: bool,
     /// It is kept where it stands: the walking step passes it by.
@@ -396,6 +399,7 @@ impl Motion {
             airborne: false,
             knocked: false,
             shaken: false,
+            scorched: false,
             thrown: false,
             held: false,
             entering: Entering::No,

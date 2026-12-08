@@ -815,6 +815,18 @@ All of this comes out the same in `cast-swarm`, where the swarm stings a
 wild man to death on turn 123. Nobody there lives through a sting, so
 the running about of one stung is not checked.
 
+**On fire.** A person with flag 8 at `0x0c` (from a jolt with flag 2)
+has it taken off as it looks to its life (`0x4d43a0`, after it heals),
+and goes into state 31 unless it is in it already or in the middle of
+dying (flag `0x100000`). There (set up at `0x4d8fc0`) it runs as one
+stung, but for 70 turns. Every eighth turn of its own (`0x2e & 7`) it
+draws another way and gives up its route; every turn it is kept burning
+(`0xa4` = 4, so it smokes) and loses its kind's life (`0x0c` of its
+row) `>> 5`, less with a shield (bit 8 of `0x16`, not ported). Then it
+is back in its kind's default state, as one stung. (One with flag
+`0x800` at `0x10` is removed as it goes into state 31: not understood,
+not ported.) All of it comes out the same in `cast-quake`.
+
 **A burst** (model 9, state 8; set up at `0x50ccd0`) is put 90 above
 where it was made and at once makes 32 pieces of debris there. For each
 one that there was a slot for, three draws: the count is 1 or 2, then

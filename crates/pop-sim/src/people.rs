@@ -125,6 +125,7 @@ pub fn update(world: &mut World, id: ThingId) {
         }
         Some(State::WHIRLED) => crate::whirlwind::whirled(world, &mut thing),
         Some(State::STUNG) => crate::swarm::stung(&mut thing),
+        Some(State::BURNING) => crate::fire::on_fire(world, &mut thing),
         _ if kind == PersonKind::Wild => wild::turn(world, &mut thing),
         _ => followers::turn(world, &mut thing),
     };
@@ -223,9 +224,9 @@ fn looks_to_life(state: State) -> bool {
 
 /// A person looks to its life (`0x4d43a0`): with none left it dies, and
 /// every eighth turn of the game one of a kind that heals gets some back.
-/// Not while it is off its feet. Gives the state it goes into.
-/// (The original also has it drown in the sea, and notes when it is
-/// weak.)
+/// Scorched, it catches fire. Not while it is off its feet. Gives the
+/// state it goes into. (The original also has it drown in the sea, and
+/// notes when it is weak.)
 fn live(world: &World, thing: &mut Thing) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {
         return None;
@@ -245,6 +246,14 @@ fn live(world: &World, thing: &mut Thing) -> Option<State> {
     let turn = world.tick + 1;
     if kind.life_varies() && turn & 7 == 0 && person.life < person.most_life {
         person.life += world.rules.heals[kind as usize] as i16;
+    }
+    // Scorched, it catches fire, unless it is on fire already or in the
+    // middle of dying (state 27, flag `0x100000`).
+    let motion = thing.motion.as_mut()?;
+    if std::mem::take(&mut motion.scorched)
+        && !matches!(thing.person?.state, State::BURNING | State(27))
+    {
+        return Some(State::BURNING);
     }
     None
 }
@@ -460,6 +469,9 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     }
     if state == State::STUNG {
         crate::swarm::begin_stung(world, thing);
+    }
+    if state == State::BURNING {
+        crate::fire::catch_fire(world, thing);
     }
     followers::leave_spot(world, thing, state);
     let next = followers::begin(world, thing, state);
