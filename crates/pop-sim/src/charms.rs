@@ -8,17 +8,10 @@ use pop_world::{Effect, PersonKind, Thing, ThingClass, ThingId, Tribe, World, Wo
 
 use crate::fights::distance;
 
-/// How many cells across the square is that a charm looks through, and
-/// how many of the people in it Invisibility takes (`0x5aa4d8`).
+/// How many cells across the square is that a charm looks through. How
+/// many people each takes and for how long are the balance file's
+/// (`0x5aa4d8`, `0x5aa4dc`; `0x5aa4f0`, `0x5aa4f8`).
 const CELLS: i32 = 3;
-const INVISIBLE_MOST: usize = 10;
-/// How long one made invisible stays so, in eighths of its turns
-/// (`0x5aa4f0`).
-const INVISIBLE_FOR: u8 = 180;
-/// How many Shield takes (`0x5aa4dc`), and for how long, in eighths of
-/// their turns (`0x5aa4f8`).
-const SHIELDED_MOST: usize = 10;
-const SHIELDED_FOR: u8 = 180;
 
 /// Makes a charm where the spell comes down; it works on its first turn.
 pub fn make(world: &mut World, model: u8, tribe: Tribe, at: WorldPos, height: i16) {
@@ -43,13 +36,14 @@ pub fn turn(world: &mut World, id: ThingId) {
         return;
     };
     if model == effect::INVISIBILITY {
-        let chosen = pick(world, tribe, at, INVISIBLE_MOST, |other| {
+        let chosen = pick(world, tribe, at, world.rules.charm_people[0], |other| {
             other.class != ThingClass::Person(PersonKind::Shaman)
                 && other.person.is_some_and(|person| person.invisible == 0)
         });
+        let turns = world.rules.charm_for[0];
         for other in chosen {
             if let Some(person) = world.things.get_mut(other).and_then(|o| o.person.as_mut()) {
-                person.invisible = INVISIBLE_FOR;
+                person.invisible = turns;
             }
         }
     }
@@ -57,7 +51,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     // death and those shielded already (`0x5156b0`; and with flags `0x800`
     // or `0x4000` of `0x10`, not seen).
     if model == effect::SHIELD {
-        let chosen = pick(world, tribe, at, SHIELDED_MOST, |other| {
+        let chosen = pick(world, tribe, at, world.rules.charm_people[1], |other| {
             !matches!(
                 other.class,
                 ThingClass::Person(
@@ -65,9 +59,10 @@ pub fn turn(world: &mut World, id: ThingId) {
                 )
             ) && other.person.is_some_and(|person| person.shielded == 0)
         });
+        let turns = world.rules.charm_for[1];
         for other in chosen {
             if let Some(person) = world.things.get_mut(other).and_then(|o| o.person.as_mut()) {
-                person.shielded = SHIELDED_FOR;
+                person.shielded = turns;
             }
         }
     }

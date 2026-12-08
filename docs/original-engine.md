@@ -901,10 +901,11 @@ most every eighth turn.
 
 **Invisibility** (model 13, state 14; turn at `0x50a89d`) is made where
 the spell comes down and works on its first turn, the turn after: it
-picks (`0x515e30`, below) up to 10 (`0x5aa4d8`) of its tribe's people
+picks (`0x515e30`, below) up to `INVIS_NUM_PEOPLE` (`0x5aa4d8`; 6 in
+the balance file, 10 before it is read) of its tribe's people
 but the shaman that are not invisible already (`0x50d890`), and makes
 each invisible (`0x50d8c0`): flag `0x1000` of `0x10`, and `0xa3` set
-to 180 (`0x5aa4f0`); the rest is how it is drawn, by whether the one
+to `INVISIBLE_COUNT_X8` (`0x5aa4f0`, 180); the rest is how it is drawn, by whether the one
 playing here owns it. With any made so a sound is played. Then it is
 removed.
 
@@ -917,11 +918,11 @@ whom to go for (`0x51c4c0`); further readers of the flag (the computer
 players, buildings, the shaman's and preacher's ways) are not ported.
 
 **Shield** (model 82, state 68; turn at `0x50aed7`) works the same way
-on its first turn: up to 10 (`0x5aa4dc`) of its tribe's people that
+on its first turn: up to `SHIELD_NUM_PEOPLE` (`0x5aa4dc`, 6) of its tribe's people that
 are not the shaman, the angel of death or a wild man, are not shielded
 already and have neither flag `0x800` nor `0x4000` of `0x10`
 (`0x5156b0`) are shielded (`0x5156f0`): flag `0x8000` of `0x14`, and
-`0xa5` set to 180 (`0x5aa4f8`). It is then removed. At the end of a
+`0xa5` set to `SHIELD_COUNT_X8` (`0x5aa4f8`, 180). It is then removed. At the end of a
 person's turn, after the invisibility, `0xa5` goes down every eighth
 turn of its own as `0xa3` does, and at 0 the flag is cleared.
 

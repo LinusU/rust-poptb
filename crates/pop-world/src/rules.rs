@@ -33,6 +33,11 @@ pub struct Rules {
     pub swarm_hurt: i32,
     /// How many turns Firestorm lasts (`0x5aa590`).
     pub firestorm_turns: i16,
+    /// How many of a tribe's people Invisibility and Shield each take at
+    /// most, and how long each lasts, in eighths of their turns
+    /// (`INVIS_NUM_PEOPLE` and so on, `INVISIBLE_COUNT_X8` and so on).
+    pub charm_people: [usize; 2],
+    pub charm_for: [u8; 2],
     /// How many turns Land bridge lasts (`0x5aa5a8`), and the most it
     /// moves a grid point's height from where it is towards the height
     /// it raises it to (`0x5aa518`).
@@ -177,6 +182,8 @@ impl Default for Rules {
             fight_damage: [0, 60, 180, 60, 60, 180, 60, 60],
             swarm_hurt: 100,
             firestorm_turns: 300,
+            charm_people: [10; 2],
+            charm_for: [180, 180],
             bridge_turns: 64,
             bridge_most_change: 256,
             heals: [0, 4, 6, 4, 4, 6, 32, 0],
@@ -311,6 +318,20 @@ impl Rules {
         }
         if let Some(hurt) = constants.get("SWARM_PERSON_DAMAGE") {
             rules.swarm_hurt = hurt as i32;
+        }
+        for (index, (people, turns)) in [
+            ("INVIS_NUM_PEOPLE", "INVISIBLE_COUNT_X8"),
+            ("SHIELD_NUM_PEOPLE", "SHIELD_COUNT_X8"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            if let Some(people) = constants.get(people) {
+                rules.charm_people[index] = people as usize;
+            }
+            if let Some(turns) = constants.get(turns) {
+                rules.charm_for[index] = turns as u8;
+            }
         }
         if let Some(turns) = constants.get("FIRESTORM_DURATION") {
             rules.firestorm_turns = turns as i16;
