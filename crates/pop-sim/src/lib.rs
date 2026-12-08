@@ -391,6 +391,7 @@ pub fn begin(world: &mut World) {
     for &id in &buildings {
         build::set_ground(world, id);
     }
+    world.land.judge_all_footing();
     build::stand_all(world);
     census::count(world);
     // Its huts get their head start, as one finished does.

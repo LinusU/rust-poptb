@@ -1724,6 +1724,11 @@ pub fn turns(
         let now = before.as_ref().expect("just put there");
         if let Some((heights, folds)) = &was.land {
             land = land.reshaped(heights.clone(), folds.clone());
+            // The first is of the ground the level's buildings set, which
+            // the original judged as the level was loaded.
+            if turn == 0 {
+                land.judge_all_footing();
+            }
         }
         if let Some(theirs) = &was.builders {
             land.set_builders(theirs);
@@ -2002,7 +2007,7 @@ pub fn turns(
         // What the turn put right of the gentle ground, and what it
         // judged of the shallows and the slopes, is kept: the recording
         // does not have it.
-        land.mistaken_as(&world.land);
+        land.footing_as(&world.land);
         land.shallows_as(&world.land);
         land.slopes_as(&world.land);
         land.standing_as(&world.land);

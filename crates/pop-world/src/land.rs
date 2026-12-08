@@ -45,9 +45,10 @@ pub struct Land {
     /// Per cell, a bit for each tribe whose buildings reach it, the land
     /// it may build on (the high four bits of `0x0f`).
     builders: Vec<u8>,
-    /// The quarters of cells that the search for the gentler way takes
-    /// for too steep although they are not. See [`Land::footing`].
-    mistaken: Vec<bool>,
+    /// Per quarter of a cell, whether the ground there can be walked on
+    /// (bit 1, the map at `0x96aaba`) and whether it is gentle (bit 2,
+    /// `0x96caba`), as last judged. See [`Land::footing`].
+    fit: Vec<u8>,
     /// Per cell, how steep it is (`0x0a`): the highest of its corner and
     /// the eight round it less the lowest, over 8, at least 1 and at most
     /// 127; 0 if all nine are at sea level. Worked out as it is set up,
@@ -217,6 +218,12 @@ pub enum Slope {
 const MISTAKEN_FROM: usize = 8 * 256 + 192;
 const MISTAKEN: usize = 2048;
 
+/// The bits of [`Land::fit`].
+const FIT_ANY: u8 = 1;
+const FIT_GENTLE: u8 = 2;
+/// How many quarters of cells there are.
+const QUARTERS: usize = 4 * MAP_SIZE * MAP_SIZE;
+
 impl Land {
     /// The land of a level, set up the way the original does it on loading.
     pub fn from_heights(heights: Vec<u16>) -> Self {
@@ -234,7 +241,7 @@ impl Land {
             standing: vec![false; MAP_SIZE * MAP_SIZE],
             moved_under: vec![false; MAP_SIZE * MAP_SIZE],
             builders: vec![0; MAP_SIZE * MAP_SIZE],
-            mistaken: vec![true; MISTAKEN],
+            fit: vec![0; QUARTERS],
             steepness: vec![0; MAP_SIZE * MAP_SIZE],
             held: vec![false; MAP_SIZE * MAP_SIZE],
             lowest: vec![0; MAP_SIZE * MAP_SIZE],
@@ -252,6 +259,7 @@ impl Land {
         land.lift_inland_points();
         land.judge_all_shallows();
         land.judge_all_kinds();
+        land.judge_all_footing();
         land
     }
 
@@ -289,7 +297,7 @@ impl Land {
             standing: vec![false; MAP_SIZE * MAP_SIZE],
             moved_under: vec![false; MAP_SIZE * MAP_SIZE],
             builders: vec![0; MAP_SIZE * MAP_SIZE],
-            mistaken: vec![true; MISTAKEN],
+            fit: vec![0; QUARTERS],
             steepness: vec![0; MAP_SIZE * MAP_SIZE],
             held: vec![false; MAP_SIZE * MAP_SIZE],
             lowest: vec![0; MAP_SIZE * MAP_SIZE],
@@ -305,7 +313,40 @@ impl Land {
         }
         land.judge_all_shallows();
         land.judge_all_kinds();
+        land.judge_all_footing();
         land
+    }
+
+    /// Judges every quarter of every cell fit to walk on or not, as a
+    /// level is loaded (`0x422a60` over the whole map, from `0x484ccc`,
+    /// once its buildings have set their ground), and wipes the stretch
+    /// of the gentle map the original wipes.
+    pub fn judge_all_footing(&mut self) {
+        for qz in 0..2 * MAP_SIZE as i32 {
+            for qx in 0..2 * MAP_SIZE as i32 {
+                self.judge_footing(qx, qz);
+            }
+        }
+        for fit in &mut self.fit[MISTAKEN_FROM..MISTAKEN_FROM + MISTAKEN] {
+            *fit &= !FIT_GENTLE;
+        }
+    }
+
+    /// Judges a quarter of a cell by its ground (`0x422bd0`), for either
+    /// steepness.
+    fn judge_footing(&mut self, qx: i32, qz: i32) {
+        let at = Quarter {
+            x: qx.rem_euclid(256) as u8,
+            z: qz.rem_euclid(256) as u8,
+        };
+        let mut fit = 0;
+        if self.ground_fit(at, Slope::Any) {
+            fit |= FIT_ANY;
+        }
+        if self.ground_fit(at, Slope::Gentle) {
+            fit |= FIT_GENTLE;
+        }
+        self.fit[at.z as usize * 256 + at.x as usize] = fit;
     }
 
     /// This land with other heights and folds, taken as they are. What
@@ -325,15 +366,15 @@ impl Land {
             standing: self.standing.clone(),
             moved_under: self.moved_under.clone(),
             builders: self.builders.clone(),
-            mistaken: self.mistaken.clone(),
+            fit: self.fit.clone(),
             ..Self::from_parts(heights, folds)
         }
     }
 
-    /// Takes what another copy of the land has put right of what was
-    /// mistaken about the gentle ground.
-    pub fn mistaken_as(&mut self, other: &Land) {
-        self.mistaken.clone_from(&other.mistaken);
+    /// Takes what another copy of the land has judged of the ground
+    /// that can be walked on.
+    pub fn footing_as(&mut self, other: &Land) {
+        self.fit.clone_from(&other.fit);
     }
 
     /// Takes which cells another copy of the land has buildings stand
@@ -517,7 +558,9 @@ impl Land {
     pub fn set_blocked(&mut self, cx: i32, cz: i32, blocked: bool) {
         if self.blocked[index(cx, cz)] != blocked {
             self.blocked[index(cx, cz)] = blocked;
-            self.look_again(cx, cz);
+            // As flag `0x80000` changes (`0x44fad0`), the quarters two
+            // either side of the cell's middle are judged afresh.
+            self.look_again_round_quarter(2 * cx + 1, 2 * cz + 1, 1);
             self.revision += 1;
         }
     }
@@ -530,7 +573,6 @@ impl Land {
         }
         if self.built[index(cx, cz)] != built {
             self.built[index(cx, cz)] = built;
-            self.look_again(cx, cz);
             self.revision += 1;
         }
     }
@@ -633,47 +675,17 @@ impl Land {
         }
     }
 
-    /// Has the ground of the cells within a number of cells of one, on
-    /// both axes, judged afresh (`0x44ddf0`).
-    pub fn look_again_about(&mut self, cx: i32, cz: i32, reach: i32) {
-        for dz in -reach..=reach {
-            for dx in -reach..=reach {
-                self.look_again(cx + dx, cz + dz);
-            }
-        }
-    }
-
     /// Has the ground judged afresh in the square of quarters `2 * reach`
-    /// either side of a grid point's (`0x422a60`, as a jolt has it),
-    /// which puts right what was mistaken about it.
+    /// either side of a grid point's (`0x422a60`, as a jolt has it).
     pub fn look_again_round(&mut self, x: i32, z: i32, reach: i32) {
-        for qz in 2 * z - 2 * reach..=2 * z + 2 * reach {
-            for qx in 2 * x - 2 * reach..=2 * x + 2 * reach {
-                let at = (qz.rem_euclid(256) * 256 + qx.rem_euclid(256)) as usize;
-                if let Some(mistaken) = at
-                    .checked_sub(MISTAKEN_FROM)
-                    .and_then(|at| self.mistaken.get_mut(at))
-                {
-                    *mistaken = false;
-                }
-            }
-        }
+        self.look_again_round_quarter(2 * x, 2 * z, reach);
     }
 
-    /// Has the ground of a cell judged afresh, which puts right what was
-    /// mistaken about it.
-    fn look_again(&mut self, cx: i32, cz: i32) {
-        let (x, z) = (
-            cx.rem_euclid(MAP_SIZE as i32),
-            cz.rem_euclid(MAP_SIZE as i32),
-        );
-        for (dx, dz) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
-            let at = ((2 * z + dz) * 256 + 2 * x + dx) as usize;
-            if let Some(mistaken) = at
-                .checked_sub(MISTAKEN_FROM)
-                .and_then(|at| self.mistaken.get_mut(at))
-            {
-                *mistaken = false;
+    /// The same about a quarter of a cell.
+    fn look_again_round_quarter(&mut self, qx: i32, qz: i32, reach: i32) {
+        for qz in qz - 2 * reach..=qz + 2 * reach {
+            for qx in qx - 2 * reach..=qx + 2 * reach {
+                self.judge_footing(qx, qz);
             }
         }
     }
@@ -820,9 +832,6 @@ impl Land {
             .collect();
         for (x, z) in lifted {
             self.heights[index(x, z)] = 1;
-            for (cx, cz) in [(x - 1, z - 1), (x, z - 1), (x - 1, z), (x, z)] {
-                self.look_again(cx, cz);
-            }
             self.revision += 1;
         }
     }
@@ -854,9 +863,6 @@ impl Land {
         // The cells round it are folded as the land is set up, or not
         // at all.
         self.heights[index(x, z)] = next as u16;
-        for (cx, cz) in [(x - 1, z - 1), (x, z - 1), (x - 1, z), (x, z)] {
-            self.look_again(cx, cz);
-        }
         self.revision += 1;
         if set_up {
             self.set_up_later(x, z, 2);
@@ -869,7 +875,6 @@ impl Land {
         self.heights[index(x, z)] = height;
         for (cx, cz) in [(x - 1, z - 1), (x, z - 1), (x - 1, z), (x, z)] {
             self.folds[index(cx, cz)] = self.fold_of(cx, cz);
-            self.look_again(cx, cz);
         }
         self.revision += 1;
     }
@@ -1184,18 +1189,22 @@ impl Land {
         {
             return false;
         }
+        let bit = match slope {
+            Slope::Gentle => FIT_GENTLE,
+            Slope::Any => FIT_ANY,
+        };
+        self.fit[at.z as usize * 256 + at.x as usize] & bit != 0
+    }
+
+    /// Whether the ground of a quarter is gentle enough, by the heights
+    /// as they are now: by the three corners of the triangle the quarter
+    /// lies in, or by all four if the fold runs through it.
+    fn ground_fit(&self, at: Quarter, slope: Slope) -> bool {
+        let (cx, cz) = at.cell();
         let steepest = match slope {
             Slope::Gentle => 210,
             Slope::Any => 384,
         };
-        if slope == Slope::Gentle
-            && (at.z as usize * 256 + at.x as usize)
-                .checked_sub(MISTAKEN_FROM)
-                .and_then(|at| self.mistaken.get(at))
-                .is_some_and(|&mistaken| mistaken)
-        {
-            return false;
-        }
         let (far_x, far_z) = (at.x & 1 != 0, at.z & 1 != 0);
         let h00 = self.height(cx, cz) as i32;
         let h10 = self.height(cx + 1, cz) as i32;

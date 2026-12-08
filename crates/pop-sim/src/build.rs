@@ -3312,7 +3312,6 @@ fn level_footing(world: &mut World, id: ThingId) {
         }
     }
     let (cx, cz) = record.corner.cell();
-    world.land.look_again_about(cx as i32, cz as i32, reach);
     world.land.set_up_later(cx as i32, cz as i32, reach);
 }
 
