@@ -12,7 +12,8 @@
 
 use pop_world::route::{DEAD_ENDS, LONGEST_ROUTE};
 use pop_world::{
-    Aim, DeadEnd, FULL_TURN, Land, Pass, Quarter, Route, Routes, Slope, Thing, World, WorldPos,
+    Aim, DeadEnd, FULL_TURN, Land, Pass, Quarter, Route, Routes, Slope, Thing, ThingClass, ThingId,
+    VehicleKind, World, WorldPos,
 };
 
 use crate::motion::{cosine, sine};
@@ -138,6 +139,9 @@ struct Tracer {
 struct Search<'a> {
     land: &'a Land,
     pass: Pass,
+    /// For a way over the water, the cells of the other vehicles, which
+    /// a boat does not go into.
+    afloat: Option<&'a [(i32, i32)]>,
     slope: Slope,
     to: Spot,
     /// The way so far: the spots where it turns.
@@ -145,12 +149,32 @@ struct Search<'a> {
 }
 
 impl Search<'_> {
-    /// Whether one can step from a spot: the ground there is fit to walk
-    /// on, and all land.
+    /// Whether one can step from a spot (`0x422020`): the ground there is
+    /// fit to walk on, and all land. Afloat, the water there is open sea
+    /// or along a shore with no more than two corners near land, and no
+    /// other vehicle is in it.
     fn open(&self, from: Spot, way: i32) -> bool {
         let at = from.step(way).quarter();
         let (cx, cz) = at.cell();
-        self.land.footing_for(at, self.slope, self.pass) && self.land.is_all_land(cx, cz)
+        if !self.land.footing_for(at, self.slope, self.pass) {
+            return false;
+        }
+        match self.afloat {
+            None => self.land.is_all_land(cx, cz),
+            Some(others) => {
+                let cell = (cx.rem_euclid(128), cz.rem_euclid(128));
+                self.land.land_corners(cx, cz) <= 2 && !others.contains(&cell)
+            }
+        }
+    }
+
+    /// Whether a spot is where the search is going: afloat, within a
+    /// quarter of it is near enough.
+    fn there(&self, at: Spot) -> bool {
+        match self.afloat {
+            None => at == self.to,
+            Some(_) => (at.x - self.to.x).abs() <= 1 && (at.z - self.to.z).abs() <= 1,
+        }
     }
 
     /// Whether one can walk the straight line between two spots.
@@ -258,7 +282,7 @@ impl Search<'_> {
                         last = Some(corner);
                     }
                     at = *self.path.last().expect("just added to");
-                    if at == self.to {
+                    if self.there(at) {
                         self.path.push(at);
                         return true;
                     }
@@ -408,6 +432,7 @@ fn ways_round(from: Spot, to: Spot) -> Vec<Spot> {
 fn way(
     land: &Land,
     pass: Pass,
+    afloat: Option<&[(i32, i32)]>,
     from: Quarter,
     to: Quarter,
     searches: &mut u16,
@@ -417,7 +442,7 @@ fn way(
         return Some((from_spot, Vec::new()));
     }
     let (cx, cz) = to.cell();
-    if land.is_sea(cx, cz) {
+    if afloat.is_none() && land.is_sea(cx, cz) {
         return None;
     }
     let from = from_spot;
@@ -426,6 +451,7 @@ fn way(
             let mut search = Search {
                 land,
                 pass,
+                afloat,
                 slope,
                 to,
                 path: Vec::new(),
@@ -448,11 +474,12 @@ fn way(
 fn find(
     land: &Land,
     pass: Pass,
+    afloat: Option<&[(i32, i32)]>,
     from: Quarter,
     to: Quarter,
     searches: &mut u16,
 ) -> Option<Vec<Quarter>> {
-    let (from, path) = way(land, pass, from, to, searches)?;
+    let (from, path) = way(land, pass, afloat, from, to, searches)?;
     // A long stretch gets a place in its middle.
     let mut places = Vec::new();
     let mut last = from;
@@ -487,7 +514,7 @@ pub(crate) fn measure(
     let searches = tribe.map_or(&mut unowned, |tribe| {
         &mut world.routes.searches[tribe.index()]
     });
-    let (from, path) = way(&world.land, pass, from, to, searches)?;
+    let (from, path) = way(&world.land, pass, None, from, to, searches)?;
     let mut last = from;
     let mut steps = 0;
     for spot in path {
@@ -527,11 +554,43 @@ fn shared(routes: &Routes, held: u16, from: Quarter, to: Quarter) -> Option<u16>
     })
 }
 
+/// The boat in the cell of a quarter, if it is not land all over
+/// (`0x4665c0`): a way from there is looked for over the water.
+fn boat_at(world: &World, at: Quarter) -> Option<ThingId> {
+    let (cx, cz) = at.cell();
+    if world.land.is_all_land(cx, cz) {
+        return None;
+    }
+    world
+        .things
+        .in_cell(cx.rem_euclid(128) as usize, cz.rem_euclid(128) as usize)
+        .find(|&id| {
+            world
+                .things
+                .get(id)
+                .is_some_and(|thing| thing.class == ThingClass::Vehicle(VehicleKind::Boat))
+        })
+}
+
+/// The cells of the vehicles but one.
+fn others(world: &World, but: ThingId) -> Vec<(i32, i32)> {
+    world
+        .things
+        .iter()
+        .filter(|thing| matches!(thing.class, ThingClass::Vehicle(_)) && thing.id != but)
+        .map(|thing| {
+            let (cx, cz) = thing.pos.cell();
+            (cx as i32, cz as i32)
+        })
+        .collect()
+}
+
 /// Makes a route between two places, if there is a way. A search that
 /// finds none is remembered for a while, and not made again meanwhile.
 fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Option<u16> {
     let cells = |quarter: Quarter| Quarter::new(quarter.x & 0xfe, quarter.z & 0xfe);
     let pass = people::pass(world, thing);
+    let afloat = boat_at(world, from).map(|boat| others(world, boat));
     let motion = thing.motion.as_mut()?;
     let routes = &mut world.routes;
     motion.no_way = false;
@@ -548,7 +607,7 @@ fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Opt
     let searches = thing
         .tribe
         .map_or(&mut unowned, |tribe| &mut routes.searches[tribe.index()]);
-    match find(&world.land, pass, from, to, searches) {
+    match find(&world.land, pass, afloat.as_deref(), from, to, searches) {
         Some(places) => {
             routes.set(
                 slot,
@@ -584,28 +643,52 @@ fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Opt
 /// is a way, as though it were to go there, but does not send it
 /// (`0x4ea6b0`, `0x4ea970`). From a building's cell the way is looked
 /// for from its yard, and to one it may not go into, to its yard; from
-/// and to the shore, the land beside it. With no way found it is not
-/// marked as having none.
+/// and to the shore, the land beside it. One in a vehicle looks for its
+/// way from where the vehicle is, and to the place itself. With no way
+/// found it is not marked as having none.
 pub(crate) fn try_way(world: &mut World, thing: &mut Thing, to: WorldPos) {
-    let (cx, cz) = thing.pos.cell();
+    let from = thing.pos;
+    try_way_from(world, thing, from, to);
+}
+
+/// The same from somewhere else than where the person is. Whether a way
+/// was found.
+pub(crate) fn try_way_from(
+    world: &mut World,
+    thing: &mut Thing,
+    from: WorldPos,
+    to: WorldPos,
+) -> bool {
+    let (cx, cz) = from.cell();
     let (gx, gz) = to.cell();
     let pass = people::pass(world, thing);
     let yard_of = |built: Option<pop_world::Built>| {
         built.and_then(|built| build::building_yard(world, built.building))
     };
-    let from = yard_of(world.land.built(cx as i32, cz as i32)).unwrap_or(thing.pos);
+    let from = yard_of(world.land.built(cx as i32, cz as i32)).unwrap_or(from);
     let barred = world
         .land
         .built(gx as i32, gz as i32)
         .filter(|&built| !pass.lets_in(built));
     let to = yard_of(barred).unwrap_or(to);
-    let from = inland(&world.land, from).unwrap_or(from);
-    let to = inland(&world.land, to).unwrap_or(to);
-    if make(world, thing, Quarter::of(from), Quarter::of(to)).is_none()
-        && let Some(motion) = thing.motion.as_mut()
-    {
+    let (from, to) = match vehicle_at(world, thing) {
+        Some(at) => (at, to),
+        None => (
+            inland(&world.land, from).unwrap_or(from),
+            inland(&world.land, to).unwrap_or(to),
+        ),
+    };
+    let found = make(world, thing, Quarter::of(from), Quarter::of(to)).is_some();
+    if !found && let Some(motion) = thing.motion.as_mut() {
         motion.no_way = false;
     }
+    found
+}
+
+/// Where the vehicle is that a person is in, if it is in one.
+fn vehicle_at(world: &World, thing: &Thing) -> Option<WorldPos> {
+    let vehicle = thing.person?.vehicle?;
+    world.things.get(vehicle).map(|vehicle| vehicle.pos)
 }
 
 /// Has a person give up the route it is walking.
@@ -635,7 +718,9 @@ fn inland(land: &Land, at: WorldPos) -> Option<WorldPos> {
 ///
 /// A place on the shore is not walked to but the land beside it, and if
 /// that is where the person was sent, there is where it goes. So is the
-/// yard of a building that the person may not go into. One in a building
+/// yard of a building that the person may not go into. One in a vehicle
+/// looks for its way from where the vehicle is, and not from or to the
+/// land beside the shore. One in a building
 /// looks for its way from the building's yard, and one going from a cell
 /// of a building or shape to another of the same looks for none. During
 /// Armageddon nobody looks for a way (flag `0x400000` of `0x895da4`).
@@ -655,15 +740,21 @@ pub(crate) fn send(world: &mut World, thing: &mut Thing, to: WorldPos) {
         .built(gx as i32, gz as i32)
         .filter(|&built| !pass.lets_in(built));
     let barred = yard_of(barred);
+    let vehicle = vehicle_at(world, thing);
     let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) else {
         return;
     };
     person.goal = to;
     motion.no_way = false;
     if motion.finds_way && !within && !routes_off {
-        let from = inland(&world.land, start).unwrap_or(start);
         let goal = barred.unwrap_or(to);
-        let moved = inland(&world.land, goal).or(barred);
+        let (from, moved) = match vehicle {
+            Some(at) => (at, barred),
+            None => (
+                inland(&world.land, start).unwrap_or(start),
+                inland(&world.land, goal).or(barred),
+            ),
+        };
         if let Some(moved) = moved {
             person.goal = moved;
         }

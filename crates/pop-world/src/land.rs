@@ -967,6 +967,15 @@ impl Land {
         self.kinds[index(cx, cz)] == [true; 4]
     }
 
+    /// How many corners of a cell were near land when it was last set
+    /// up.
+    pub fn land_corners(&self, cx: i32, cz: i32) -> usize {
+        self.kinds[index(cx, cz)]
+            .iter()
+            .filter(|&&near| near)
+            .count()
+    }
+
     /// How far the highest corner of a cell is above the lowest.
     pub fn spread(&self, cx: i32, cz: i32) -> i32 {
         let corners = [
