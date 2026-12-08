@@ -2202,6 +2202,16 @@ with the limit 210: the gentle ground, where a way is looked for first
 level is loaded, around a change to the land, and for a cell whose flag
 `0x80000` changes.
 
+The port works the footing out from the heights instead, but for the
+gentle stretch below. Where the original leaves a stale answer they
+differ: a red hut made by the debug packet at `0x31003100` levels its
+ground, which lowers the corners along its edge, and the map is not
+filled again as far as the next row of cells, so a cell of it stays fit
+to walk on that the heights say is too steep (416 against 860). Torn at
+by a whirlwind, the hut's pile of wood falls in that cell in the
+original and in the next one in the port. Which change to the land fills
+the maps for which square is not worked out.
+
 Flag `0x80000` is worked out from the things in a cell (`0x44fad0`): it
 is set if one of them is scenery whose model has `0x100000` among its
 flags (the `u32` at the start of its 24 bytes in the table at
