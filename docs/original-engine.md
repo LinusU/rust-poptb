@@ -4130,7 +4130,9 @@ begun by flag `0x40000000` of `0x0c`):
     the yard on either axis, and goes straight nearer. There within
     `0x70`: with nobody inside (`0x51e300`) it goes to `0x17`; with
     someone inside an unfinished building it gives up; else `0x25`.
-  * `0x25`, at the door: countdown `0x10` and speed 0, then waits for
+  * `0x25`, at the door: countdown `0x10` and speed 0, shown standing
+    to fight (`0x4d50d0`: row 6 of `0x5a6d50`, which is `0x58` for
+    every kind but the shaman's `0x1a8`), then waits for
     the building to be empty, to go to `0x17`. (With bit 4 of the
     building's `0x9c` the original pulls someone out to fight,
     `0x407490`; not ported.)

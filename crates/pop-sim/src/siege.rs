@@ -6,7 +6,7 @@ use pop_world::thing::{BuildingKind, PersonKind, Thing, ThingClass, ThingId};
 use pop_world::{Tribe, World};
 
 use crate::build;
-use crate::fights::{self, anim};
+use crate::fights;
 use crate::people;
 use crate::queue::moved;
 
@@ -323,13 +323,24 @@ fn mark(world: &mut World, id: ThingId) {
     }
 }
 
-/// Stands still where it is, shown standing (`0x4d50d0`).
+/// How one is shown standing still to fight (row 6 of `0x5a6d50`): the
+/// same for every kind but the shaman.
+const STANDS_STILL: u16 = 0x58;
+const SHAMAN_STANDS_STILL: u16 = 0x1a8;
+
+/// Stands still where it is, shown standing to fight (`0x4d50d0`). (Off
+/// its feet it is shown otherwise; not ported.)
 fn stand(thing: &mut Thing) {
     if let Some(motion) = thing.motion.as_mut() {
         motion.speed = 0;
     }
+    let shaman = thing.class == ThingClass::Person(PersonKind::Shaman);
     if let Some(person) = thing.person.as_mut() {
-        person.anim = anim::STAND;
+        person.anim = if shaman {
+            SHAMAN_STANDS_STILL
+        } else {
+            STANDS_STILL
+        };
     }
 }
 
