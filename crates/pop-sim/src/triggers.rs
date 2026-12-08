@@ -328,14 +328,16 @@ fn go_off(world: &mut World, id: ThingId, record: &mut trigger::Trigger) {
         let Some(copy) = world.things.make(template.class, tribe, template.pos) else {
             continue;
         };
-        let new = copy.id;
+        let (new, age) = (copy.id, copy.age);
+        // It keeps the age it was made with.
         *copy = Thing {
             id: new,
             tribe,
+            age,
             dormant: false,
             ..template
         };
-        crate::take_turn(world, new);
+        crate::update(world, new);
         // A discovery is found there and then by the tribe that set the
         // trigger off, if it is to be.
         if let Some(found) = world

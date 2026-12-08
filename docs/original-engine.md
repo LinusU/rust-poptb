@@ -489,7 +489,11 @@ Its turn:
 * Going off, each thing it is linked to is copied out where it is
   (`0x4ed8a0`, then the template's first `0xb0` bytes by `0x4ede10`), the
   setter's if `0x71` says so, and takes a turn there and then
-  (`0x4ed700`). A discovery or trigger is not copied if another like it
+  (`0x4ed700`, which does not count its age up). The copy keeps the
+  age byte it was made with (`0x4ede10` copies all but the slot, the
+  links, the place, the height and a few flags), that is the count of
+  things of its type made (`0x96eac1`, see "Things"). A discovery or
+  trigger is not copied if another like it
   stands in the template's cell (`0x4f0d20`, `0x4f0d50`); a trigger
   there is armed instead, and this copy made all the same. A discovery
   with 1 at `0x7d` is found there and then by the tribe counted most:

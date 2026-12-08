@@ -370,6 +370,15 @@ pub fn take_turn(world: &mut World, id: ThingId) {
         return;
     }
     thing.age = thing.age.wrapping_add(1);
+    update(world, id);
+}
+
+/// Updates a thing by its type (`0x4ed700`), without counting its age up
+/// as its turn does.
+pub(crate) fn update(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
     match thing.class {
         ThingClass::Person(_) => people::update(world, id),
         ThingClass::Marker(7, _) => effects::update(world, id),
