@@ -2983,6 +2983,58 @@ removed.
 
 `pop-sim` shows the smoke for the tribe a human plays.
 
+### Boat and balloon huts
+
+One sent into a building whose row has bit `0x40` at `0x48`, a boat or
+a balloon hut, goes in as into a hut (`0x407150`), but keeps its orders
+and stays on the map, as one going into a trainer does (`0x4d80e0` with
+3). Reaching the door in stage 5 it goes on to stage 10, which clears
+`0xa9`, sets bit `0x100` of `0x76` (what it does there begins anew) and
+goes on to stage 11 (`0x4da5b0`) in the same turn. In stage 11 the
+order is done only once the hut is gone.
+
+With `0xa9` clear it works at the vehicle. Beginning anew it goes to
+activity `0x2f`, with `0x70` at 0, and may walk into finished buildings
+(2 at the bottom of `0x10`). Every turn it stands `0x26` of the hut's
+row above the ground (`0x1c`; 70 in a boat hut, 116 in a balloon hut).
+
+* `0x2f`: new, it sets off (a speed is drawn) straight for the hull
+  (`0x409f90`): the hut's front (`0x404420`) moved the way the hut
+  faces by `0x200` in a boat hut, and a quarter turn less by `0x500` in
+  a balloon hut. Within `0x238` of it on both axes (every other turn):
+  `0x30`.
+* `0x30`: new, it draws a direction and goes straight to the place
+  `0x80` from the hull that way (`0x24` of the row), facing that way
+  at once; no speed is drawn. Within `0x70` (every other turn): `0x31`.
+* `0x31`, hammering: new, it stands, with `0xaa` at 16 plus a draw's
+  low five bits. Each turn `0x70` goes up by one and `0xaa` down by
+  one; used up, `0x2f`.
+* `0x1f`, sent out: new, it sets off straight for the front. Within
+  `0x70` (every other turn) it sets `0xa9` to 1 and begins anew.
+
+With `0xa9` at 1 it is out for wood. Beginning anew it stands at the
+ground (`0x1c` 0), goes to activity 2 and may walk into no building;
+then it fetches wood for the hut as stage 7 of building does for a
+shape (`0x496750`, see "Fetching wood"), the building begun, the yard
+and front the hut's, the search the hut's `0x66`, and on the way to the
+front it may walk into the hut (4 at the bottom of `0x10`). Having
+handed the wood over it clears `0xa9` and begins anew. The wood goes to
+`0xa4` of the hut (`0x4a7860`), as far as the vehicle wants more: the
+word at `0x5a794b` of its model's 23 bytes, the model at `0x31` of the
+hut's row. The balance file sets those (`WOOD_VEHICLE_BOAT1`, 400, and
+`WOOD_VEHICLE_AIRSHIP_1`, 300) over the exe's 600 and 1000.
+
+The hut's turn (`0x406600`) counts those inside and those of them out
+for wood. With two or more, and fewer than half of them (rounded up)
+out, the first that is not is sent out (`0xa8` to `0x1f`, new). With
+only one, it is sent out once its `0x70` is `0x50` or more and it is
+not out already. With two or more, one of them not out, some wood at `0xa4`
+and nothing at `0x84`, the hut puts up what shows the vehicle being
+made: a thing of type 6 and model 7 at the hull, of no tribe, its slot
+kept at `0x84`; standing in a building's cell it is as high as those
+at work there (`0x4fc200`). Should that thing be gone, `0x84` is
+cleared.
+
 ### What is not ported
 
 None of this has been read closely; the addresses are where to start.
@@ -3033,6 +3085,9 @@ None of this has been read closely; the addresses are where to start.
   training (`0x509290`, `0x504060`), a thing of type 10 and model 3 that
   takes a slot, so that `play` has one thing fewer than the original
   while its trainer trains.
+* Of boat and balloon huts: the vehicle made once there is wood enough
+  (the rest of `0x406600`), and the dead taken out of the hut
+  (`0x407490` from its turn).
 * The puffs of a full building's smoke, which draw from the sounds'
   seed (`0x89bc72`), so that `play` has one thing fewer than the
   original for 16 turns at a time once a building is full.

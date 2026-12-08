@@ -15,7 +15,7 @@ pub(crate) const IN_LINE: u8 = 3;
 const STEP: i32 = 0x80;
 
 /// Moves a place a distance the way an angle points (`0x4e6a70`).
-fn moved(at: WorldPos, angle: i32, distance: i32) -> WorldPos {
+pub(crate) fn moved(at: WorldPos, angle: i32, distance: i32) -> WorldPos {
     at.offset(
         (sine(angle) * distance) >> 16,
         (cosine(angle) * distance) >> 16,

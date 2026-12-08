@@ -232,6 +232,10 @@ impl Raw<'_> {
             in_line: self.u32_at(0x14) & 0x20 != 0,
             behind: self.id_at(0x85),
             moving_up: self.0[0xa9],
+            // The bit is the boat and balloon huts' only while one works
+            // in one (stage 11; stage 10 sets it); others use it
+            // otherwise, and leave it set.
+            anew: self.state() == 10 && self.0[0x2d] == 11 && self.0[0x77] & 1 != 0,
         });
         let effect = match (kind, model) {
             (7, effect::LEVELLING) => Some(Effect::Levelling {
@@ -367,6 +371,11 @@ impl Raw<'_> {
             next_in: self.0[0xab],
             line_broken: self.0[0x9c + 1] & 0x20 != 0,
             broken_at: self.0[0xac],
+            hull: if matches!(class, ThingClass::Building(kind) if kind.makes().is_some()) {
+                self.id_at(0x84)
+            } else {
+                None
+            },
         });
         let timber = matches!(
             class,

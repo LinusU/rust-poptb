@@ -686,7 +686,7 @@ fn rest_by(thing: &mut Thing, place: WorldPos) {
 }
 
 /// Turns a person to an angle there and then.
-fn turn_at_once(thing: &mut Thing, angle: i32) {
+pub(crate) fn turn_at_once(thing: &mut Thing, angle: i32) {
     let Some(motion) = thing.motion.as_mut() else {
         return;
     };
@@ -1601,6 +1601,7 @@ fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
         next_in: 0,
         line_broken: false,
         broken_at: 0,
+        hull: None,
     });
     let id = building.id;
     // From now on the cells are the building's, and only those who may
@@ -2165,6 +2166,19 @@ impl WoodFor {
             begun: site.building.is_some(),
             angle,
             entering: Entering::Building,
+        })
+    }
+
+    /// For a building.
+    pub(crate) fn building(world: &World, at: ThingId) -> Option<Self> {
+        let (front, yard) = building_front_and_yard(world, at)?;
+        Some(Self {
+            at,
+            yard,
+            front,
+            begun: true,
+            angle: world.things.get(at)?.angle,
+            entering: Entering::Its,
         })
     }
 
@@ -3223,6 +3237,7 @@ pub(crate) fn grow_hut(world: &mut World, id: ThingId, next: BuildingKind) {
         next_in: 0,
         line_broken: false,
         broken_at: 0,
+        hull: None,
     });
     let new = building.id;
     world.things.move_to(new, pos);

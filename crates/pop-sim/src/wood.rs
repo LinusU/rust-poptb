@@ -780,14 +780,22 @@ pub(crate) fn take(world: &mut World, thing: &mut Thing, from: ThingId) {
 }
 
 /// Has a person give the wood it carries to the building it is helping
-/// to build, as far as that wants any more.
+/// to build, or to the boat or balloon hut it works in, as far as that
+/// wants any more (`0x4a7860`).
 pub(crate) fn give(world: &mut World, thing: &mut Thing, to: ThingId) {
-    let wanted = world
-        .things
-        .get(to)
-        .and_then(|site| site.shape.as_ref())
-        .map(|shape| world.rules.wood_for(shape.kind) - shape.wood);
-    let (Some(person), Some(wanted)) = (thing.person.as_mut(), wanted) else {
+    let Some(site) = world.things.get(to) else {
+        return;
+    };
+    let to_shape = site.shape.is_some();
+    let wanted = match (site.shape.as_ref(), site.building.as_ref(), site.class) {
+        (Some(shape), _, _) => world.rules.wood_for(shape.kind) - shape.wood,
+        (None, Some(record), ThingClass::Building(kind)) => match kind.makes() {
+            Some(vehicle) => world.rules.vehicle_wood[vehicle as usize] - record.sprog,
+            None => return,
+        },
+        _ => return,
+    };
+    let Some(person) = thing.person.as_mut() else {
         return;
     };
     let given = person.wood.min(wanted);
@@ -795,7 +803,15 @@ pub(crate) fn give(world: &mut World, thing: &mut Thing, to: ThingId) {
         return;
     }
     person.wood -= given;
-    build::add_wood(world, to, given);
+    if to_shape {
+        build::add_wood(world, to, given);
+    } else if let Some(record) = world
+        .things
+        .get_mut(to)
+        .and_then(|site| site.building.as_mut())
+    {
+        record.sprog += given;
+    }
 }
 
 /// A tree's turn, or a plant's (`0x4a6f40`): it is put back on the

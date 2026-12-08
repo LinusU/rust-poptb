@@ -30,6 +30,7 @@ pub mod shots;
 pub mod site;
 pub mod souls;
 pub mod train;
+pub mod vehicles;
 pub mod wild;
 pub mod wood;
 

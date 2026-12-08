@@ -14,7 +14,7 @@ use crate::build::{
 };
 use crate::motion::{cosine, sine};
 use crate::people::{self, cell_middle, go_to};
-use crate::{build, census, effects, groups, queue, routes, train, wood};
+use crate::{build, census, effects, groups, queue, routes, train, vehicles, wood};
 
 /// A hut looks for braves to call in every this many turns of its own.
 const CALLS_EVERY: u8 = 16;
@@ -115,6 +115,8 @@ pub fn turn(world: &mut World, id: ThingId) {
     }
     if kind.trains().is_some() {
         train::turn(world, id, kind);
+    } else if kind.makes().is_some() {
+        vehicles::turn(world, id, kind);
     } else if kind.is_hut() {
         if age % CALLS_EVERY == 0 {
             call_in(world, id, kind);
@@ -877,11 +879,26 @@ pub(crate) fn go_in(world: &mut World, thing: &mut Thing, building: ThingId) -> 
                     thing.person.as_mut().unwrap().stage = stage::TAKEN;
                     return false;
                 }
+                // One that goes into a boat or balloon hut keeps its
+                // order while it works there.
+                if kind.makes().is_some() {
+                    take_in(world, thing, building);
+                    thing.person.as_mut().unwrap().stage = vehicles::stage::IN;
+                    return false;
+                }
                 take_in(world, thing, building);
                 return true;
             }
             false
         }
+        vehicles::stage::IN => {
+            let person = thing.person.as_mut().unwrap();
+            person.moving_up = 0;
+            person.anew = true;
+            person.stage = vehicles::stage::AT_WORK;
+            vehicles::work(world, thing, building)
+        }
+        vehicles::stage::AT_WORK => vehicles::work(world, thing, building),
         stage::TAKEN => {
             thing.person.as_mut().unwrap().stage = stage::IN_TRAINING;
             if let Some(motion) = thing.motion.as_mut() {
@@ -1005,11 +1022,19 @@ fn take_in(world: &mut World, thing: &mut Thing, building: ThingId) {
     };
     *place = Some(thing.id);
     groups::leave(thing, &world.rules, &mut world.random);
-    if let Some(motion) = thing.motion.as_mut() {
-        motion.held = true;
-    }
     if let Some(person) = thing.person.as_mut() {
         person.inside = true;
+    }
+    // One going into a boat or balloon hut stays on the map, to work on
+    // the vehicle.
+    let works_on = world.things.get(building).is_some_and(
+        |target| matches!(target.class, ThingClass::Building(kind) if kind.makes().is_some()),
+    );
+    if works_on {
+        return;
+    }
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.held = true;
     }
     if let Some((at, height)) = perch(world, building) {
         // One going up a guard tower stays on the map, on watch at the

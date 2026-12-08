@@ -622,7 +622,8 @@ pub struct Building {
     pub coming_for: u8,
     /// More came than it holds (bit `0x40` of `0x14`).
     pub crowded: bool,
-    /// How far a hut has come towards making a brave (`0xa4`).
+    /// How far a hut has come towards making a brave (`0xa4`). In a boat
+    /// or balloon hut, the wood brought in for the next vehicle.
     pub sprog: i16,
     /// How far a hut has come towards growing (`0xa0`).
     pub growth: i16,
@@ -662,6 +663,9 @@ pub struct Building {
     /// first of them from this place (`0xac`).
     pub line_broken: bool,
     pub broken_at: u8,
+    /// In a boat or balloon hut, what shows the vehicle being made
+    /// (`0x84`).
+    pub hull: Option<ThingId>,
 }
 
 impl Building {

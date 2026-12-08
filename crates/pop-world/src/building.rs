@@ -9,7 +9,7 @@ use pop_assets::footprint::Footprints;
 use pop_assets::object3d::ModelBank;
 use pop_assets::smoke::SmokeOffsets;
 
-use crate::{BuildingKind, CELL_UNITS, FULL_TURN, PersonKind, WorldPos};
+use crate::{BuildingKind, CELL_UNITS, FULL_TURN, PersonKind, VehicleKind, WorldPos};
 
 /// How many looks a hut can have; one is drawn at random when it is made.
 pub const HUT_LOOKS: u32 = 3;
@@ -36,6 +36,16 @@ impl BuildingKind {
 
     pub fn is_hut(self) -> bool {
         matches!(self, Self::SmallHut | Self::MediumHut | Self::LargeHut)
+    }
+
+    /// The vehicle a building makes, from the wood its workers bring in
+    /// (bit `0x40` at `0x48` of its row; the model is at `0x31`).
+    pub fn makes(self) -> Option<VehicleKind> {
+        match self {
+            Self::BoatHut => Some(VehicleKind::Boat),
+            Self::BalloonHut => Some(VehicleKind::Balloon),
+            _ => None,
+        }
     }
 
     /// A building of the player's smokes while people are in it (bit

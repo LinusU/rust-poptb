@@ -146,8 +146,12 @@ pub struct Person {
     pub in_line: bool,
     pub behind: Option<ThingId>,
     /// Turns until it moves up to its right place in the line, the one
-    /// ahead having gone (`0xa9`); 0 for none.
+    /// ahead having gone (`0xa9`); 0 for none. In a boat or balloon hut
+    /// the same byte is 1 while it is out for wood.
     pub moving_up: u8,
+    /// In a boat or balloon hut, what it does there begins anew (bit
+    /// `0x100` of `0x76`).
+    pub anew: bool,
 }
 
 /// How many orders a person's queue holds.
