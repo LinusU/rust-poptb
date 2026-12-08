@@ -220,10 +220,7 @@ fn search(
                     return Some(Seen::Person);
                 }
             }
-            if buildings
-                && let Some(built) = world.land.built(cx, cz)
-                && built.tribe.is_some_and(|owner| owner != tribe)
-            {
+            if buildings && crate::siege::seen(world, tribe, cx, cz) {
                 return Some(Seen::Building);
             }
         }
@@ -273,7 +270,7 @@ pub(crate) fn search_for_post(
 /// Whether one of a tribe's people of a kind sees another as an enemy.
 /// While Armageddon is on (flag 2 of `0x89d17c`) a preacher sees anyone,
 /// and a firewarrior not shamans.
-fn is_enemy(world: &World, kind: PersonKind, tribe: Tribe, other: &Thing) -> bool {
+pub(crate) fn is_enemy(world: &World, kind: PersonKind, tribe: Tribe, other: &Thing) -> bool {
     let (ThingClass::Person(their_kind), Some(person)) = (other.class, other.person) else {
         return false;
     };
@@ -303,6 +300,8 @@ mod order_stage {
     pub const MELEE: u8 = 1;
     /// Going for an enemy person.
     pub const PERSON: u8 = 2;
+    /// Going for an enemy's building.
+    pub const BUILDING: u8 = 3;
     /// Failed to join the melee it was at.
     pub const JOINED: u8 = 7;
     /// Going to join a fight its enemy is in.
@@ -676,14 +675,14 @@ pub(crate) fn face_now(thing: &mut Thing, angle: i32) {
 /// without looking about itself, and it does not now and then look in
 /// its own cell for one to go for instead.
 pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> bool {
-    let (cell, reach, buildings, guarding) = match order {
+    let (cell, reach, buildings, building, guarding) = match order {
         Order::Fight {
             cell,
             reach,
             buildings,
-            ..
-        } => (cell, reach, buildings, false),
-        Order::Guard { cell, reach, .. } => (cell, reach.0, false, true),
+            building,
+        } => (cell, reach, buildings, building, false),
+        Order::Guard { cell, reach, .. } => (cell, reach.0, false, false, true),
         _ => return true,
     };
     let ThingClass::Person(kind) = thing.class else {
@@ -712,8 +711,10 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
             // Failing any about where it was told, it looks about itself.
             let own = own_cell(thing);
             let around = (self::reach(thing, kind) & 0xfe) as u8;
-            let found = choose(world, thing, kind, cell, reach, buildings)
-                .or_else(|| (!guarding).then(|| choose(world, thing, kind, own, around, false))?);
+            let found =
+                choose(world, thing, kind, cell, reach, buildings, building).or_else(|| {
+                    (!guarding).then(|| choose(world, thing, kind, own, around, false, false))?
+                });
             match found {
                 Some(target) => go_for(world, thing, target),
                 None => done = true,
@@ -726,7 +727,7 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
     // Now and then it looks for one in its own cell to go for instead.
     if thing.age & 3 == 0
         && !guarding
-        && let Some(target) = choose(world, thing, kind, own_cell(thing), 0, false)
+        && let Some(target) = choose(world, thing, kind, own_cell(thing), 0, false, false)
     {
         go_for(world, thing, target);
     }
@@ -744,6 +745,14 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
                     thing.person.as_mut().unwrap().stage = order_stage::JOINED;
                 }
             }
+        }
+        return done;
+    }
+    if person.stage == order_stage::BUILDING {
+        if let crate::siege::Siege::GiveUp = crate::siege::turn(world, thing) {
+            let person = thing.person.as_mut().unwrap();
+            person.stage = order_stage::BEGIN;
+            person.entered = true;
         }
         return done;
     }
@@ -806,7 +815,7 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
                 if again {
                     let own = own_cell(thing);
                     let around = (self::reach(thing, kind) & 0xfe) as u8;
-                    match choose(world, thing, kind, own, around, false) {
+                    match choose(world, thing, kind, own, around, false, false) {
                         Some(next) => go_for(world, thing, next),
                         None => give_up = true,
                     }
@@ -849,6 +858,7 @@ fn go_for(world: &mut World, thing: &mut Thing, chosen: Chosen) {
     let (stage, target) = match chosen {
         Chosen::Melee(id) => (order_stage::MELEE, id),
         Chosen::Person(id) => (order_stage::PERSON, id),
+        Chosen::Building(id) => (order_stage::BUILDING, id),
     };
     if let Some(person) = thing.person.as_mut() {
         person.stage = stage;
@@ -936,6 +946,8 @@ enum Chosen {
     Melee(ThingId),
     /// An enemy person.
     Person(ThingId),
+    /// An enemy's building.
+    Building(ThingId),
 }
 
 /// Chooses what to go for about a place (`0x51c4c0`): of the enemy
@@ -953,6 +965,7 @@ fn choose(
     (x, z): (u8, u8),
     reach: u8,
     any_melee: bool,
+    buildings: bool,
 ) -> Option<Chosen> {
     let tribe = thing.tribe?;
     let mut found: Vec<(ThingId, u32)> = Vec::new();
@@ -976,6 +989,18 @@ fn choose(
                     }
                 }
             }
+            // An enemy's building there, once.
+            if buildings
+                && let Some(built) = world.land.built(cx as i32, cz as i32)
+                && built.tribe.is_some_and(|owner| owner != tribe)
+                && !found.iter().any(|&(id, _)| id == built.building)
+                && let Some(building) = world.things.get(built.building)
+            {
+                found.push((built.building, distance(thing.pos, building.pos)));
+                if found.len() >= 64 {
+                    break 'cells;
+                }
+            }
         }
     }
     // Sorted by how far, those as far kept in the order found.
@@ -984,10 +1009,13 @@ fn choose(
     let mut joinable = Vec::new();
     let mut people = Vec::new();
     let mut full = Vec::new();
+    let mut standing = Vec::new();
     for &(id, far) in &found {
         let band = (far - nearest) >> 9;
         let other = world.things.get(id).unwrap();
-        if other.melee.is_none() {
+        if other.building.is_some() {
+            standing.push((id, band));
+        } else if other.melee.is_none() {
             people.push((id, band));
         } else if melee::slot(world, other, thing) != 0 {
             joinable.push((id, band));
@@ -1004,18 +1032,20 @@ fn choose(
                 (Some(melee), _) => !fire && melee.beset,
                 (_, Some(person)) if fire => person.beset_by_fire,
                 (_, Some(person)) => person.beset,
-                _ => false,
+                _ => crate::siege::beset(other, fire),
             })
     };
-    let chosen = if !joinable.is_empty() || !people.is_empty() {
+    let chosen = if !joinable.is_empty() || !people.is_empty() || !standing.is_empty() {
         let last = found.last().map_or(0, |&(_, far)| (far - nearest) >> 9);
         let first = |pick: &dyn Fn(ThingId) -> bool| {
             (0..=last).find_map(|band| {
                 let melee = joinable.iter().find(|&&(id, at)| at == band && pick(id));
                 let person = people.iter().find(|&&(id, at)| at == band && pick(id));
+                let building = standing.iter().find(|&&(id, at)| at == band && pick(id));
                 melee
                     .map(|&(id, _)| Chosen::Melee(id))
                     .or(person.map(|&(id, _)| Chosen::Person(id)))
+                    .or(building.map(|&(id, _)| Chosen::Building(id)))
             })
         };
         first(&|id| !beset(id)).or_else(|| first(&|_| true))?
@@ -1029,6 +1059,7 @@ fn choose(
     };
     match chosen {
         Chosen::Melee(id) => count_coming(world, id),
+        Chosen::Building(id) => crate::siege::count_coming(world, id, fire),
         Chosen::Person(id) => {
             let person = world.things.get_mut(id)?.person.as_mut()?;
             // Set on by one more (`0x51fe40`).

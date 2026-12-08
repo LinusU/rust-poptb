@@ -4114,6 +4114,38 @@ begun by flag `0x40000000` of `0x0c`):
   the fight its target is in is no longer one between two, or the
   countdown is out, it chooses again about itself.
 * **1**, joining a melee: see "Fighting hand to hand".
+* **3**, going for a building (`0x438f20` on, by `0xa8` through the
+  table at `0x51bebd`). Newly begun, `0xa8` is `0x1e` (`0x34` for a
+  prison, which has its own way; not ported). It gives up when the
+  building is gone or of its own tribe.
+  * `0x1e`, to the yard: countdown `0x40`; it is sent to the yard by its
+    way and turned to face it. There within `0x70` of the yard on both
+    axes, it goes on to `0x1f`.
+  * `0x1f`, to the front (`0x439030`): countdown `0x40`; flag 4 of the
+    order (going in). It finds its way there from `0x138` or more from
+    the yard on either axis, and goes straight nearer. There within
+    `0x70`: with nobody inside (`0x51e300`) it goes to `0x17`; with
+    someone inside an unfinished building it gives up; else `0x25`.
+  * `0x25`, at the door: countdown `0x10` and speed 0, then waits for
+    the building to be empty, to go to `0x17`. (With bit 4 of the
+    building's `0x9c` the original pulls someone out to fight,
+    `0x407490`; not ported.)
+  * `0x17`, to a spot: the building's front (`0x404420`) moved by an
+    angle drawn up to its spread (`0x5a724a` of its row; the shaman
+    goes to the front itself), gone to straight, facing that angle at
+    once. There within `0x70`, `0x2e`.
+  * `0x2e`, beating: speed 0 and a countdown of 8 to 23, drawn. Every
+    turn, unless it is a ghost, the building takes damage of the
+    person's row at `0x5a7076` over 4 (`0x409140`), with `0xaf` set to
+    the beater's tribe, and is marked as fought at. (It shakes,
+    `0x407810`; not ported.) At 0 it goes to another spot, `0x17`.
+  * Under `0x1f`, `0x25`, `0x17` and `0x2e` the building is marked as
+    fought at (bit `0x10` of `0x9c`, `0x40bae0`) every turn. Every fourth
+    turn of its own, the building clears the mark unless an enemy
+    person, not fighting hand to hand, stands on one of its cells
+    (`0x408ed0`; the building's model is taken for a person's kind there).
+    Watching sees a tribe's own building while it is so marked, so its
+    people come to fight there.
 
 The order is given up, back to stage 0 and newly begun, when what it goes
 for is gone, of its own tribe or dead, or when going for it fails. Done,
@@ -4125,11 +4157,12 @@ things, every melee (type 10, model 8) and every enemy person (as
 watching sees them) who is not fighting hand to hand. They are sorted by
 how far they are (`0x4503f0`, a stable bubble sort) and put in bands of
 `0x200` from the nearest. A melee it could join (`0x51dcc0`, below) goes
-in one list, one it could not in another, the people in a third. (Two
-more, buildings, when flag 2 of the order says to look for them, and
-creatures, are not ported.) From the nearest band out, the first of the
-joinable melees, else of the people, that is not beset; failing any, the
-same again beset or not. With neither joinable melees nor people, the
+in one list, one it could not in another, the people in a third. When
+flag 2 of the order says to, enemy buildings go in a fourth: those whose
+cells are in the square (flag `0x200` of the cell), each once. (A fifth,
+creatures, is not ported.) From the nearest band out, the first of the
+joinable melees, else of the people, else of the buildings, that is not
+beset; failing any, the same again beset or not. With neither joinable melees nor people, the
 first other melee not beset, or with flag `0x10` of the order the first
 of them. The orders it chooses with about itself and in its own cell
 carry no flags.
@@ -4143,7 +4176,11 @@ at 0 it is no longer beset; and `0x32` counts down, and at 0 both go. A
 melee: with `0x31` at the strength (below) of its middle's kind over a
 brave's, plus 4, it is beset; else `0x32` is `0x20` and `0x31` goes up. A
 melee is made with `0x31` at 1 (`0x518620`), and never forgets: the
-forgetting passes type 10 by.
+forgetting passes type 10 by. A building counts as a person does, but
+it is beset at the count of the byte at `0x49` of its row (4, 5 and 6
+for the huts, 2 for the guard tower, 6 for the temple and the trainers,
+9 for the boat and balloon huts), and it forgets in its own turns, after
+those coming to live there are forgotten (`0x403280`).
 
 ### A fight between two
 

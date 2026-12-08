@@ -51,6 +51,7 @@ pub mod rocks;
 pub mod routes;
 pub mod scripts;
 pub mod shots;
+mod siege;
 pub mod site;
 pub mod souls;
 pub mod spells;

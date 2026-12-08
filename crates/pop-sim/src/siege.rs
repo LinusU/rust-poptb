@@ -1,0 +1,454 @@
+//! Fighting at an enemy's building: one under an order to fight that
+//! chose a building goes to it and beats at it, and the building keeps
+//! count of who comes for it.
+
+use pop_world::thing::{BuildingKind, PersonKind, Thing, ThingClass, ThingId};
+use pop_world::{Tribe, World};
+
+use crate::build;
+use crate::fights::{self, anim};
+use crate::people;
+use crate::queue::moved;
+
+/// What one fighting at a building is at (`0xa8`).
+mod step {
+    /// Going about its front, to a place drawn there.
+    pub const TO_SPOT: u8 = 0x17;
+    /// Going to its yard.
+    pub const TO_YARD: u8 = 0x1e;
+    /// Going on to its front.
+    pub const TO_FRONT: u8 = 0x1f;
+    /// Waiting at its front for someone to come out.
+    pub const AT_DOOR: u8 = 0x25;
+    /// Beating at it.
+    pub const BEATING: u8 = 0x2e;
+    /// Going to a prison (model 19), its own way; not ported.
+    pub const TO_PRISON: u8 = 0x34;
+}
+
+/// How many turns one has to get to the yard, and on to the front.
+const GOING_FOR: i16 = 0x40;
+/// How long one waits at the door.
+const WAITS: i16 = 0x10;
+/// How near its yard, more than this, one is there along both axes.
+const AT_YARD: i32 = 0x38;
+/// How near the place it goes to one is there along both axes.
+const THERE: i32 = 0x70;
+/// Further than this from the yard along either, one finds its way to
+/// the front; nearer, it goes straight.
+const STRAIGHT: i32 = 0x138;
+
+/// How hard each kind of person beats at a building, by [`PersonKind`]
+/// (`0x1a` of the people table's row), four times over.
+const BEATS: [i16; 8] = [0, 30, 50, 30, 30, 65, 40, 127];
+
+/// How many coming for a building of a kind it takes to beset it (`0x49`
+/// of its row).
+fn enough(kind: BuildingKind) -> u8 {
+    match kind {
+        BuildingKind::SmallHut => 4,
+        BuildingKind::MediumHut => 5,
+        BuildingKind::LargeHut => 6,
+        BuildingKind::GuardTower => 2,
+        BuildingKind::Temple
+        | BuildingKind::SpyTrainer
+        | BuildingKind::WarriorTrainer
+        | BuildingKind::FirewarriorTrainer => 6,
+        BuildingKind::BoatHut | BuildingKind::BalloonHut => 9,
+        BuildingKind::VaultOfKnowledge => 0,
+        BuildingKind::Prison => 0,
+    }
+}
+
+/// One more is coming for a building (`0x51fe40`): one sent by a
+/// firewarrior's choosing has it beset by fire at once; otherwise, unless
+/// it is beset already, it counts one more, and with enough it is.
+pub(crate) fn count_coming(world: &mut World, id: ThingId, fire: bool) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    let ThingClass::Building(kind) = thing.class else {
+        return;
+    };
+    let Some(record) = thing.building.as_mut() else {
+        return;
+    };
+    if fire {
+        record.attacked_for = 0x30;
+        record.beset_by_fire = true;
+        return;
+    }
+    if record.beset {
+        return;
+    }
+    record.attackers = record.attackers.wrapping_add(1);
+    record.attacked_for = 0x30;
+    if record.attackers >= enough(kind) {
+        record.beset = true;
+    }
+}
+
+/// Whether a building is beset, for one choosing what to go for.
+pub(crate) fn beset(thing: &Thing, fire: bool) -> bool {
+    thing.building.is_some_and(|record| {
+        if fire {
+            record.beset_by_fire
+        } else {
+            record.beset
+        }
+    })
+}
+
+/// A building forgets, little by little, those who came for it
+/// (`0x51fed0`), every turn of its own.
+pub(crate) fn forget(thing: &mut Thing) {
+    let age = thing.age;
+    let Some(record) = thing.building.as_mut() else {
+        return;
+    };
+    if !record.beset {
+        return;
+    }
+    if age & 1 == 0 {
+        if record.attackers != 0 {
+            record.attackers -= 1;
+        } else {
+            record.beset = false;
+            record.beset_by_fire = false;
+        }
+    }
+    if record.attacked_for != 0 {
+        record.attacked_for -= 1;
+        if record.attacked_for == 0 {
+            record.attackers = 0;
+            record.beset = false;
+            record.beset_by_fire = false;
+        }
+    }
+}
+
+/// Every fourth turn of a building that has been fought at
+/// (`0x408ed0`), it looks over its cells for an enemy standing there,
+/// and with none it is no longer fought at. (A sound is played now and
+/// then; not ported.)
+pub(crate) fn look_over(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    if thing.age & 3 != 0 || !thing.building.is_some_and(|record| record.attacked) {
+        return;
+    }
+    let ThingClass::Building(kind) = thing.class else {
+        return;
+    };
+    // The original takes the building's model for a person's here.
+    let as_kind = match kind.number() {
+        4 => PersonKind::Preacher,
+        6 => PersonKind::Firewarrior,
+        8 => PersonKind::AngelOfDeath,
+        _ => PersonKind::Brave,
+    };
+    let Some(tribe) = thing.tribe else {
+        return;
+    };
+    let enemy = build::building_cells(world, id)
+        .into_iter()
+        .any(|(cx, cz)| {
+            world
+                .things
+                .in_cell(cx as usize, cz as usize)
+                .filter_map(|other| world.things.get(other))
+                .any(|other| {
+                    other.person.is_some_and(|person| person.fight.is_none())
+                        && fights::is_enemy(world, as_kind, tribe, other)
+                })
+        });
+    if !enemy
+        && let Some(record) = world
+            .things
+            .get_mut(id)
+            .and_then(|thing| thing.building.as_mut())
+    {
+        record.attacked = false;
+    }
+}
+
+/// How it goes with one fighting at a building.
+pub(crate) enum Siege {
+    Going,
+    GiveUp,
+}
+
+/// Takes a turn of one under an order to fight that goes for a building
+/// (stage 3 of `0x51a2a0`). It gives up when the building is gone or its
+/// own tribe's.
+pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> Siege {
+    let Some(person) = thing.person else {
+        return Siege::GiveUp;
+    };
+    let Some(building) = person
+        .work
+        .and_then(|id| world.things.get(id))
+        .filter(|building| building.building.is_some() && building.tribe != thing.tribe)
+        .cloned()
+    else {
+        return Siege::GiveUp;
+    };
+    let ThingClass::Building(kind) = building.class else {
+        return Siege::GiveUp;
+    };
+    if person.entered {
+        let person = thing.person.as_mut().unwrap();
+        person.entered = false;
+        person.fresh = true;
+        person.activity = if kind == BuildingKind::Prison {
+            step::TO_PRISON
+        } else {
+            step::TO_YARD
+        };
+    }
+    let fresh = thing.person.unwrap().fresh;
+    match thing.person.unwrap().activity {
+        step::TO_YARD => {
+            if fresh {
+                thing.person.as_mut().unwrap().countdown = GOING_FOR;
+            }
+            if !counted_down(thing) {
+                return Siege::GiveUp;
+            }
+            if to_yard(world, thing, &building) {
+                set(thing, step::TO_FRONT);
+            }
+        }
+        step::TO_FRONT => {
+            if fresh {
+                thing.person.as_mut().unwrap().countdown = GOING_FOR;
+            }
+            mark(world, building.id);
+            if !counted_down(thing) {
+                return Siege::GiveUp;
+            }
+            if to_front(world, thing, &building) {
+                if !someone_there(&building) {
+                    set(thing, step::TO_SPOT);
+                } else if building.building.unwrap().under_way {
+                    return Siege::GiveUp;
+                } else {
+                    set(thing, step::AT_DOOR);
+                }
+            }
+        }
+        step::AT_DOOR => {
+            if fresh {
+                let person = thing.person.as_mut().unwrap();
+                person.countdown = WAITS;
+                person.fresh = false;
+                stand(thing);
+            }
+            mark(world, building.id);
+            let person = thing.person.as_mut().unwrap();
+            if person.countdown >= 1 {
+                person.countdown -= 1;
+            } else if !someone_there(&building) {
+                set(thing, step::TO_SPOT);
+            }
+            // With someone inside, the original may pull one out to
+            // fight (`0x407490`, by bit 4 of the building's `0x9c`); not
+            // ported.
+        }
+        step::TO_SPOT => {
+            if fresh {
+                to_spot(world, thing, &building, kind);
+            }
+            mark(world, building.id);
+            if arrived(world, thing) {
+                set(thing, step::BEATING);
+            }
+        }
+        step::BEATING => {
+            if fresh {
+                thing.person.as_mut().unwrap().fresh = false;
+                stand(thing);
+                let turns = (world.random.next() & 0xf) as i16 + 8;
+                thing.person.as_mut().unwrap().countdown = turns;
+            }
+            mark(world, building.id);
+            if !thing.person.unwrap().ghost {
+                beat(world, building.id, thing);
+            }
+            let person = thing.person.as_mut().unwrap();
+            person.countdown -= 1;
+            if person.countdown <= 0 {
+                set(thing, step::TO_SPOT);
+            }
+        }
+        // A prison is gone for its own way; not ported.
+        _ => {}
+    }
+    Siege::Going
+}
+
+/// Moves on to a step, newly begun.
+fn set(thing: &mut Thing, to: u8) {
+    let person = thing.person.as_mut().unwrap();
+    person.activity = to;
+    person.fresh = true;
+}
+
+/// Counts a turn off the time it has. Whether time is left.
+fn counted_down(thing: &mut Thing) -> bool {
+    let person = thing.person.as_mut().unwrap();
+    person.countdown -= 1;
+    person.countdown >= 0
+}
+
+/// Whether anyone is in a building, for one come to its front
+/// (`0x51e300`). (Of one still being built, the original looks for an
+/// enemy among its cells instead; not ported, and taken for none.)
+fn someone_there(building: &Thing) -> bool {
+    building
+        .building
+        .is_some_and(|record| !record.under_way && record.inside.iter().any(Option::is_some))
+}
+
+/// Marks a building as fought at (`0x40bae0`). (It shakes too, as it is
+/// drawn, `0x407810`; not ported.)
+fn mark(world: &mut World, id: ThingId) {
+    if let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+    {
+        record.attacked = true;
+    }
+}
+
+/// Stands still where it is, shown standing (`0x4d50d0`).
+fn stand(thing: &mut Thing) {
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.speed = 0;
+    }
+    if let Some(person) = thing.person.as_mut() {
+        person.anim = anim::STAND;
+    }
+}
+
+/// Turns one there and then to face a place.
+fn face(thing: &mut Thing, to: pop_world::WorldPos) {
+    let (dx, dz) = thing.pos.delta_to(to);
+    build::turn_at_once(thing, crate::motion::bearing(dx, dz) & 0x7ff);
+}
+
+/// Goes to a building's yard (`0x438f20` with `0x38`): newly begun it is
+/// sent there, finding its way, facing it, and walks. Whether it is
+/// there.
+fn to_yard(world: &mut World, thing: &mut Thing, building: &Thing) -> bool {
+    if thing.person.unwrap().fresh {
+        thing.person.as_mut().unwrap().fresh = false;
+        let yard = build::building_yard(world, building.id).unwrap_or(building.pos);
+        people::go_to(world, thing, yard);
+        face(thing, yard);
+        fights::walk(world, thing);
+    }
+    near_goal(thing, AT_YARD + 0x38)
+}
+
+/// Goes on to a building's front (`0x439030`): newly begun it may walk
+/// into the building's cells, and is sent there, finding its way when
+/// it is far from the yard, else straight; facing it, it walks. Whether
+/// it is there.
+fn to_front(world: &mut World, thing: &mut Thing, building: &Thing) -> bool {
+    if thing.person.unwrap().fresh {
+        thing.person.as_mut().unwrap().fresh = false;
+        let Some((front, yard)) = build::building_front_and_yard(world, building.id) else {
+            return false;
+        };
+        if let Some(motion) = thing.motion.as_mut() {
+            motion.entering = pop_world::land::Entering::Its;
+        }
+        let (dx, dz) = (
+            (yard.x as i16 as i32 - thing.pos.x as i16 as i32).abs(),
+            (yard.z as i16 as i32 - thing.pos.z as i16 as i32).abs(),
+        );
+        if dx >= STRAIGHT || dz >= STRAIGHT {
+            people::go_to(world, thing, front);
+        } else {
+            build::go_straight(world, thing, front);
+        }
+        face(thing, front);
+        fights::walk(world, thing);
+    }
+    near_goal(thing, THERE)
+}
+
+/// Goes about a building's front, to a place drawn its spread from it
+/// (the shaman to the front itself), straight there and facing the way
+/// drawn.
+fn to_spot(world: &mut World, thing: &mut Thing, building: &Thing, kind: BuildingKind) {
+    let Some((front, _)) = build::building_front_and_yard(world, building.id) else {
+        return;
+    };
+    let angle = (world.random.next() & 0x7ff) as i32;
+    let spot = if thing.class == ThingClass::Person(PersonKind::Shaman) {
+        front
+    } else {
+        moved(front, angle, kind.plan().spread)
+    };
+    build::go_straight(world, thing, spot);
+    build::turn_at_once(thing, angle);
+}
+
+/// Walks on towards where it is going (`0x439480`): newly begun it sets
+/// off. Whether it is there.
+fn arrived(world: &mut World, thing: &mut Thing) -> bool {
+    if thing.person.unwrap().fresh {
+        thing.person.as_mut().unwrap().fresh = false;
+        fights::walk(world, thing);
+    }
+    near_goal(thing, THERE)
+}
+
+/// Whether one is within a reach of where it is going, along both axes.
+fn near_goal(thing: &Thing, reach: i32) -> bool {
+    let goal = thing.person.unwrap().goal;
+    let apart = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs();
+    apart(goal.x, thing.pos.x) < reach && apart(goal.z, thing.pos.z) < reach
+}
+
+/// One beats at a building (`0x409140`): it is damaged by a quarter of
+/// how hard the one beating it does, and the one beating it is of the
+/// tribe that last struck it. (While the world's flag 4 at `0x895da7`
+/// is set, or the building's bit `0x80` at `0x14`, nothing; and when it
+/// is the player's own, the player is told; not ported.)
+fn beat(world: &mut World, id: ThingId, by: &Thing) {
+    let ThingClass::Person(kind) = by.class else {
+        return;
+    };
+    let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+    else {
+        return;
+    };
+    record.damage = record.damage.wrapping_add(BEATS[kind as usize] >> 2);
+    if let Some(tribe) = by.tribe {
+        record.burned_by = Some(tribe);
+    }
+}
+
+/// Whether a building of a tribe's stands in a cell for one of another
+/// tribe to fight at: an enemy's always, its own while it is fought at.
+pub(crate) fn seen(world: &World, tribe: Tribe, cx: i32, cz: i32) -> bool {
+    let Some(built) = world.land.built(cx, cz) else {
+        return false;
+    };
+    match built.tribe {
+        Some(owner) if owner != tribe => true,
+        _ => world
+            .things
+            .get(built.building)
+            .and_then(|thing| thing.building)
+            .is_some_and(|record| record.attacked),
+    }
+}

@@ -103,6 +103,10 @@ pub fn turn(world: &mut World, id: ThingId) {
     build::keep_ground(world, id);
     blaze::catch_fire(world, id);
     forget_the_coming(world, id);
+    if let Some(thing) = world.things.get_mut(id) {
+        crate::siege::forget(thing);
+    }
+    crate::siege::look_over(world, id);
     fall(world, id);
     wear(world, id, kind, age);
     // Those who no longer belong in the line at its door are taken out

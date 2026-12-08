@@ -444,8 +444,12 @@ Each step is checked against the oracle.
    between two with its charge, swing and knock back, the melee with its
    places, blows and joiners, being knocked off one's feet, life,
    healing and dying, and the soul of one who fell. `turns` and `play`
-   match on every turn. Left: fights at buildings and in vehicles, the
-   firewarrior's, preacher's and shaman's own ways of fighting and
+   match on every turn. Fighting at a building (`fight-hut`, 600 turns,
+   `pop-sim::siege`): choosing one, going to its yard and front, waiting
+   at the door, beating at it from spots about it, its being beset and
+   marked as fought at; the hut matches on every turn, the warriors'
+   routes do not quite. Left: pulling someone out of a building to
+   fight, a prison, fights in vehicles, the firewarrior's, preacher's and shaman's own ways of fighting and
    watching, and a preacher's converting. (Coming back from a soul, the
    shaman at her site and anyone else as a wild man, is under spells:
    Angel of death.)
