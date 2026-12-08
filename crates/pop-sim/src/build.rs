@@ -3388,8 +3388,9 @@ fn make_shape(world: &mut World, id: ThingId, stirred: bool) -> Option<ThingId> 
         (((site.origin.1 & 0xfe) as u16) << 8).wrapping_add((print.depth as u16) << 8),
     );
     let height = level(world, &site);
+    // The shape is made facing no way of its own: its angle stays 0,
+    // whichever way the building faces.
     let shape = world.things.make(ThingClass::Shape, tribe, middle)?;
-    shape.angle = angle;
     shape.height = height;
     shape.shape = Some(site);
     let shape = shape.id;

@@ -6437,7 +6437,11 @@ sixteen). The hut is then removed (`0x403860`, which removes what stands
 at `0x82`, `0x84`, `0x92` and `0x94`): unless it was crowded, those
 inside come out first, and its cells are freed. The new building's shape
 is made (`0x498140`) with its workers stirred, its yard marked, the cells
-are the building's, and it has a log to begin with. The braves who were
+are the building's, and it has a log to begin with. The shape's set-up
+is handed the footprint, first cell, model and the way it faces, but
+leaves its own angle (`0x26`) at 0, as every shape's is, whichever way
+the hut faced: so the search for wood at its yard begins its rings at
+angle 0 (in level 3 a hut facing `0x400` grows at turn 3862). The braves who were
 inside are told to build it. A builder told to build a medium or large
 hut while standing on it (bit 1 at `0x49` of the building's row, `0x35`
 for these) goes to its front rather than its yard, and is no longer
