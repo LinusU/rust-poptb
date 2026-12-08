@@ -35,5 +35,5 @@ cargo run -p pop-oracle -- record --level 84 --turns 420 \
 | `build-spy.jsonl` | 1600 | A spy trainer (model 6): begun on turn 329, when its ground is set to the lowest of its corners, and finished on turn 902. |
 | `build-warrior.jsonl` | 1500 | A warrior trainer (model 7): begun on turn 457, finished on turn 1110. |
 | `build-firewarrior.jsonl` | 1600 | A firewarrior trainer (model 8): begun on turn 585, finished on turn 1290. |
-| `build-balloon.jsonl` | 1600 | A balloon hut (model 15), which takes 1100 wood: begun on turn 665. |
+| `build-balloon.jsonl` | 2600 | A balloon hut (model 15), which takes 1100 wood: begun on turn 665, finished on turn 1616 (`--out target/oracle/build-balloon-long.jsonl`). |
 | `pile-rots.jsonl` | 10850 | A pile of wood is made (debug packet `0x86`) on turn 2 and lies untouched until it rots away on turn 10802 or so. |

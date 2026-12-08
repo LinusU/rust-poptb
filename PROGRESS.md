@@ -390,13 +390,23 @@ Each step is checked against the oracle.
    `build-send-off`, `build-on-plant`, `build-joined`, `build-two` and
    `build-given-up` come out the same on every turn, and so does
    `pile-rots`, 10850 turns of a pile of wood lying until it rots.
+   So do the guard tower, the temple, the three trainers and the
+   balloon hut, each laid out where the small hut is and built to the
+   end (`build-tower`, `build-temple`, `build-spy`, `build-warrior`,
+   `build-firewarrior`, `build-balloon`): a new building sets its
+   ground as it is set up, and the balloon hut takes the 1100 wood the
+   executable has, as the balance file's number goes to another row.
+   What they do once finished (training, the tower's watchman, the
+   balloon) is not ported and none of these runs shows any of it.
 
    Left, in the order to take it (the list with addresses is "What is
    not ported" under "Building" in the doc):
-   1. The other buildings. Their numbers are in the tables already
-      (`BuildingKind::plan`, `Rules::wood_for`); each wants a run of the
-      scenario with its model to see what differs (the boat hut stands
-      in water, the tower has people on it).
+   1. The boat hut. On map 84 the original refuses it everywhere tried
+      along the shore east of the site: facing 2 it sets no reason bit
+      but makes no shape. Wants `0x44ebe0` (its cells in the water) and
+      a place it accepts; then the cells below the water and its
+      corners set a little lower (`0x403f00`).
+   2. What the finished buildings do: training (step 6), the tower.
 6. Combat, training, conversion. Nothing read yet. Wants the training
    huts of step 5 standing, then: a person's life and the states of
    fighting, braves becoming warriors, firewarriors, preachers and
