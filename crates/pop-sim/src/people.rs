@@ -82,7 +82,17 @@ pub fn update(world: &mut World, id: ThingId) {
         let pass = pass(world, &thing);
         let way_out = build::way_out(world, &thing, pass);
         let among = thing.motion.is_some_and(|motion| motion.among);
-        let moved = motion::advance(&mut thing, &world.land, Pass { among, ..pass }, way_out);
+        let pace = match thing.class {
+            ThingClass::Person(kind) => world.rules.pace[kind as usize],
+            _ => 0,
+        };
+        let moved = motion::advance(
+            &mut thing,
+            &world.land,
+            pace,
+            Pass { among, ..pass },
+            way_out,
+        );
         if let Some(landing) = moved.landed {
             came_down(world, &mut thing, landing);
         }

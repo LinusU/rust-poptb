@@ -349,10 +349,6 @@ pub struct Gait {
     pub longest_step: i32,
     /// The fastest it rises or falls.
     pub fastest_fall: i32,
-    /// Its walking pace (the default of [`crate::Rules::pace`]): knocked
-    /// off its feet, it finds them again once it slides no faster than
-    /// this.
-    pub pace: i32,
 }
 
 impl Gait {
@@ -362,12 +358,10 @@ impl Gait {
             PersonKind::AngelOfDeath => (2048, 256),
             _ => (256, 512),
         };
-        let pace = [40, 64, 48, 48, 64, 32, 56, 140][kind as usize];
         Self {
             turn,
             longest_step: 192,
             fastest_fall,
-            pace,
         }
     }
 }

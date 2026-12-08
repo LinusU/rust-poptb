@@ -277,7 +277,8 @@ pub fn steps(game: &GameDir, recording: &Path, show: usize) -> AnyResult<()> {
             }
             let mut thing = was.thing(kind);
             thing.age = is.raw[0x2e];
-            motion::advance(&mut thing, &land, pop_world::Pass::NONE, None);
+            // No one counted here is off its feet, so the pace is not needed.
+            motion::advance(&mut thing, &land, 0, pop_world::Pass::NONE, None);
             let (ours, theirs) = (outcome_of(&thing), is.outcome());
             let tally = by_state.entry(was.state()).or_default();
             if was.pos() != is.pos() {

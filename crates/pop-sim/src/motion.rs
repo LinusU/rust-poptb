@@ -298,7 +298,9 @@ fn downhill(land: &Land, at: WorldPos) -> (i32, i32) {
 /// Moves a person that has lost its footing: on the ground it slides
 /// downhill and slows, facing the way it slides; in the air it falls,
 /// spinning. Back on the ground it gets up when it slides no faster than
-/// it walks. Says whether it did.
+/// `pace`, its kind's walking pace (the first field of its row of
+/// movement, which the original fills from the balance file). Says
+/// whether it did.
 ///
 /// (The original also has it bounce off buildings, and slide further on
 /// some kinds of ground.)
@@ -306,6 +308,7 @@ fn tumble(
     thing: &mut Thing,
     motion: &mut Motion,
     gait: Gait,
+    pace: i32,
     land: &Land,
     moved: &mut Moved,
 ) -> bool {
@@ -355,7 +358,7 @@ fn tumble(
 
     // Finding its feet (`0x4e9160`).
     let [along_x, _, along_z] = motion.velocity;
-    let slow = along_x * along_x + along_z * along_z <= gait.pace * gait.pace + gait.pace / 4;
+    let slow = along_x * along_x + along_z * along_z <= pace * pace + pace / 4;
     if motion.airborne || !land.is_ground(thing.pos) || !slow {
         return false;
     }
@@ -389,8 +392,14 @@ pub struct Moved {
 
 /// Moves a person through one turn: turns it towards its aim and steps it
 /// forward over the land. [`Thing::age`] is to have been counted up for
-/// the turn already.
-pub fn advance(thing: &mut Thing, land: &Land, pass: Pass, way_out: Option<WayOut>) -> Moved {
+/// the turn already. `pace` is its kind's walking pace.
+pub fn advance(
+    thing: &mut Thing,
+    land: &Land,
+    pace: i32,
+    pass: Pass,
+    way_out: Option<WayOut>,
+) -> Moved {
     let mut moved = Moved::default();
     let ThingClass::Person(kind) = thing.class else {
         return moved;
@@ -412,7 +421,7 @@ pub fn advance(thing: &mut Thing, land: &Land, pass: Pass, way_out: Option<WayOu
         thing.height = height.max(land.height_at(thing.pos) as i32) as i16;
     }
     if motion.lost_footing {
-        moved.found_feet = tumble(thing, &mut motion, gait, land, &mut moved);
+        moved.found_feet = tumble(thing, &mut motion, gait, pace, land, &mut moved);
         thing.motion = Some(motion);
         return moved;
     }

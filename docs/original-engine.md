@@ -1924,7 +1924,10 @@ the game's seed). Then it is pushed down the slope (`0x4ebc20`, the slope of
 ground; not ported) and moved, heading the way it moves (or the other
 way, shown back to front). In the air it falls, slows by 2, moves and
 spins by `0x93`. It finds its feet (`0x4e9160`) on the ground at speeds
-no more than its pace and a quarter (column 0 of its kind's speeds): off
+no more than its pace and a quarter (column 0 of its row of movement,
+`0x30`; the built-in table has 48 for a warrior's, row 14, but the
+warriors of map 84 get up at the 59 of their speed in the balance file,
+so it is taken to be filled from there): off
 its feet no longer, and if it was knocked, posed; else it settles and
 goes into its default state. One on its feet that is still marked in the
 air when it moves on the ground (thrown, and come down in the throw)
