@@ -577,6 +577,46 @@ All of this comes out the same in `cast-lightning`.
 
 All of this comes out the same in `cast-flatten`.
 
+**Erosion** (model 23, state 24; set up at `0x509c10`, turn at
+`0x50ff30`) is made where the spell is cast, with 64 turns to run
+(`0x6c`). Each turn the turns left go down; at 0 it is removed.
+Otherwise it takes its own half cell, rounded down to a grid point
+(`& 0xfefe`), and moves it by `(draw & 7) - 4` half cells along x, then
+along z (two draws), and wears the land away about there (`0x4983a0`,
+reach 4):
+
+* It takes the 8 by 8 grid points from 8 half cells before the place,
+  each its height `<< 16` (signed). A point no higher than the highest
+  yet and at 0 or below counts as `-0x320000`. If the highest is not
+  above 0, that is all.
+* Each point but those at the edge falls to the steepest of its eight
+  neighbours, taken in the order up, left, right, down, then the four
+  corners, a fall to a corner counting `0xb505 >> 16` of it; ties go to
+  the first. The steepest starts at `-99999` with the point above, so a
+  point that falls nowhere keeps that.
+* Water gathers from the highest height down, in bands of `0x20000`
+  (from the highest while the top of the band is 0 or more): each inner
+  point in the band whose fall is not below 0 adds its own water and 1
+  to the point it falls to. The most water any point has is noted.
+* Each inner point above 0 that falls loses height. If its water is 2
+  or more: `(water << 16) * (2^32 / (most << 16)) >> 16`, plus `0x8000`,
+  times its fall `>> 16`, times 50000 `>> 16`, times
+  `(draw & 0x7fff) + 0xc000` `>> 16`. Always: its fall times 4000
+  `>> 16`, times another such draw `>> 16`. Both are taken off it, and
+  the second times `0xc000` `>> 16` is put on the point it falls to.
+  The products are taken 64 bits wide, each `>> 16` of them back to 32.
+* The heights, any below 0 as 0, are written straight into the height
+  map `>> 16`; the folds are not touched until the land 6 cells round
+  the place is set up at the end of the turn (`0x44ddf0`, kind 1). It is
+  jolted (`0x44f2f0`, reach 6).
+
+All of this comes out the same in `cast-erosion`. What `play` finds
+missing there is the original's query marker (type 10, model 3; made at
+`0x504060` from `0x47ae00`): the interface makes one for the thing or
+cell under the mouse, as the viewing player's tribe, and a brave walks
+under the recorder's pointer. It is not the simulation and draws
+nothing, but it takes a slot.
+
 **A burst** (model 9, state 8; set up at `0x50ccd0`) is put 90 above
 where it was made and at once makes 32 pieces of debris there. For each
 one that there was a slot for, three draws: the count is 1 or 2, then

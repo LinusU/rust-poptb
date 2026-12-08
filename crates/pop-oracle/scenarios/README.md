@@ -23,6 +23,7 @@ cargo run -p pop-oracle -- record --level 84 --turns 420 \
 | `spawn-blast.jsonl` | 130 | A warrior is made out of nothing, the spells are charged and the shaman casts Blast. |
 | `cast-lightning.jsonl` | 200 | As `spawn-blast.jsonl`, but the shaman casts Lightning. It strikes the cell she cast at three turns running from turn 100, starts a fire there and throws the debris round it. |
 | `cast-flatten.jsonl` | 200 | As `spawn-blast.jsonl`, but the shaman casts Flatten, which brings the land round the cell she cast at level from turn 99 to 113. |
+| `cast-erosion.jsonl` | 200 | As `spawn-blast.jsonl`, but the shaman casts Erosion, which wears the land away round the cell she cast at from turn 99 to 161. A brave walks under the recorder's mouse on turns 126 and 161, and the original makes its query marker (type 10, model 3) for him, which we do not. |
 | `cast-reach.jsonl` | 140 | The spells are charged and the shaman is told to cast Burn at a tree 3584 away. She walks until she is within reach, which goes by the balance file's range and her height, on turn 110, and casts nothing: Burn is not a spell her tribe has. |
 | `build-on-tree.jsonl` | 700 | Everyone is selected and a small hut is placed over a tree. The ground is levelled under it, three braves fell it and take the wood to the yard, and the building is begun on turn 408. |
 | `build-refused.jsonl` | 600 | A small hut is laid out by the shore, where not all the land round it is land: it is refused. |

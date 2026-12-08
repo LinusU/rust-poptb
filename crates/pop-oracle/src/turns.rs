@@ -293,6 +293,9 @@ impl Raw<'_> {
                 growth: self.u32_at(0x7a) as i32,
                 sparks: self.id_at(0x6e),
             }),
+            (7, effect::EROSION) => Some(Effect::Eroding {
+                turns: self.i16_at(0x6c),
+            }),
             (7, effect::BOLT) => Some(Effect::Bolt {
                 aim: WorldPos::new(self.u16_at(0x57), self.u16_at(0x59)),
                 aim_height: self.i16_at(0x5b),

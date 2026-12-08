@@ -411,6 +411,13 @@ impl Land {
         self.set_up_later(x, z, 1);
     }
 
+    /// Puts a height straight in, as the original does in its erosion:
+    /// the cells round keep their folds until the point is set up.
+    pub fn write_height(&mut self, x: i32, z: i32, height: u16) {
+        self.heights[index(x, z)] = height;
+        self.revision += 1;
+    }
+
     /// Queues the points within `reach` of a grid point for
     /// [`Land::set_up_changed`] (`0x44ddf0`).
     pub fn set_up_later(&mut self, x: i32, z: i32, reach: i32) {

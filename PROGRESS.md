@@ -449,8 +449,10 @@ Each step is checked against the oracle.
    thrown debris, the kindling and the flash), and Lightning
    (`scenarios/cast-lightning.jsonl`: its shot, the bolt, the strike
    that comes down three turns with its streaks, the fire and the wave
-   it starts), and Flatten (`scenarios/cast-flatten.jsonl`); `turns`
-   and `play` match on every turn. Not yet:
+   it starts), Flatten (`scenarios/cast-flatten.jsonl`) and Erosion
+   (`scenarios/cast-erosion.jsonl`); `turns` and `play` match on every
+   turn, but for the original's query marker under the mouse in
+   `cast-erosion`, which is the interface's. Not yet:
    buildings and vehicles in a wave, Lightning killing those it hits,
    shields sending a shot back, and the other spells. The site's
    levelling in `effects.rs` and its shots in `shots.rs` are effects and

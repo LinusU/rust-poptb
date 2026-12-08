@@ -221,6 +221,9 @@ pub fn spell_effect(
     let (things, land) = (&mut world.things, &world.land);
     let effect = match model {
         effect::BOLT => Effect::Bolt { aim, aim_height },
+        effect::EROSION => Effect::Eroding {
+            turns: EROSION_TURNS,
+        },
         effect::FLATTENING => Effect::Flattening {
             begun: false,
             turns: FLATTENING_TURNS,
@@ -402,6 +405,186 @@ fn flatten(world: &mut World, id: ThingId) {
             sparks,
         });
     }
+}
+
+/// How many turns Erosion runs, counting the last, on which it only goes
+/// (set up in `0x509c10`, turn at `0x50ff30`).
+const EROSION_TURNS: i16 = 0x40;
+/// How many cells either side of where it wears the land each turn the
+/// land is worn; the patch is twice as wide.
+const EROSION_REACH: i32 = 4;
+/// Heights in the erosion are in 65536ths of a unit; it works down
+/// through them in bands this deep.
+const EROSION_BAND: i32 = 0x20000;
+/// What a point at sea level or below counts as in the erosion, unless
+/// it is the highest yet.
+const UNDER_WATER: i32 = -0x32_0000;
+/// The steepest any point is taken to fall to start with, and how much a
+/// fall to a corner counts: one over the square root of two, as 65536ths.
+const NO_FALL: i32 = -99_999;
+const DIAGONAL: i64 = 0xb505;
+
+/// A turn of Erosion (`0x50ff30`): it wears away the land about a place
+/// drawn up to four half cells off its own cell along x and along z (two
+/// draws).
+fn erosion(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let Some(Effect::Eroding { turns }) = thing.effect else {
+        return;
+    };
+    let turns = turns - 1;
+    if turns == 0 {
+        world.things.remove(id);
+        return;
+    }
+    let half = |at: u16| ((at >> 8) as u8) & 0xfe;
+    let (x, z) = (half(thing.pos.x), half(thing.pos.z));
+    if let Some(thing) = world.things.get_mut(id) {
+        thing.effect = Some(Effect::Eroding { turns });
+    }
+    let x = x.wrapping_add(((world.random.next() & 7) as u8).wrapping_sub(4));
+    let z = z.wrapping_add(((world.random.next() & 7) as u8).wrapping_sub(4));
+    wear(world, x, z, EROSION_REACH);
+}
+
+/// One grid point of the patch Erosion wears away.
+#[derive(Clone, Copy)]
+struct Worn {
+    /// Its height, in 65536ths.
+    height: i32,
+    /// How steeply it falls to its lowest neighbour, or less than 0 if it
+    /// does not.
+    fall: i32,
+    /// The point of the patch it drains to.
+    to: usize,
+    /// How much water runs through it.
+    flow: i32,
+}
+
+/// Wears the land away about a place given in half cells (`0x4983a0`):
+/// a square of grid points `reach` cells to either side, the place's own
+/// cell rounded down. Water runs from each point but those at the edge
+/// to its steepest neighbour, gathering as it goes from the highest
+/// points down; then each such point that is above the sea loses some of
+/// its height, more for more water and a steeper fall, by draws from
+/// the game's seed, and some of that is left where its water goes. The
+/// land round is then set up again at the end of the turn, and jolted.
+fn wear(world: &mut World, x: u8, z: u8, reach: i32) {
+    let wide = (reach * 2) as usize;
+    let first = |at: u8| at.wrapping_sub((reach * 2) as u8);
+    let point = |row: usize, col: usize| {
+        let x = first(x).wrapping_add((col * 2) as u8) & 0xfe;
+        let z = first(z).wrapping_add((row * 2) as u8) & 0xfe;
+        ((x >> 1) as i32, (z >> 1) as i32)
+    };
+    let mut highest = -99_999;
+    let mut patch = Vec::with_capacity(wide * wide);
+    for row in 0..wide {
+        for col in 0..wide {
+            let (px, pz) = point(row, col);
+            let mut height = (world.land.height(px, pz) as i16 as i32) << 16;
+            if height > highest {
+                highest = height;
+            } else if height <= 0 {
+                height = UNDER_WATER;
+            }
+            patch.push(Worn {
+                height,
+                fall: -1,
+                to: 0xffff,
+                flow: 0,
+            });
+        }
+    }
+    if highest <= 0 {
+        return;
+    }
+    let inside = || (1..wide - 1).flat_map(move |row| (1..wide - 1).map(move |col| (row, col)));
+    let at = |row: usize, col: usize| row * wide + col;
+
+    // Which way each falls, steepest first; straight before corners.
+    for (row, col) in inside() {
+        let ways = [
+            at(row - 1, col),
+            at(row, col - 1),
+            at(row, col + 1),
+            at(row + 1, col),
+            at(row - 1, col - 1),
+            at(row - 1, col + 1),
+            at(row + 1, col - 1),
+            at(row + 1, col + 1),
+        ];
+        let here = patch[at(row, col)].height;
+        let mut steepest = (NO_FALL, ways[0]);
+        for (way, &there) in ways.iter().enumerate() {
+            let mut fall = here.wrapping_sub(patch[there].height);
+            if way >= 4 {
+                fall = ((fall as i64 * DIAGONAL) >> 16) as i32;
+            }
+            if fall > steepest.0 {
+                steepest = (fall, there);
+            }
+        }
+        let worn = &mut patch[at(row, col)];
+        worn.fall = steepest.0;
+        worn.to = steepest.1;
+    }
+
+    // The water gathers, band by band from the highest down.
+    let mut most_flow = 0;
+    let mut top = highest;
+    while top >= 0 {
+        let bottom = top - EROSION_BAND;
+        for (row, col) in inside() {
+            let worn = patch[at(row, col)];
+            if worn.height <= top && bottom < worn.height && worn.fall >= 0 {
+                let to = &mut patch[worn.to];
+                to.flow += worn.flow + 1;
+                most_flow = most_flow.max(to.flow);
+            }
+            most_flow = most_flow.max(worn.flow);
+        }
+        top = bottom;
+    }
+    let share = if most_flow >= 1 {
+        ((1i64 << 32) / ((most_flow << 16) as i64)) as i32
+    } else {
+        0
+    };
+
+    // Each wears away, and leaves some where its water goes.
+    let high = |value: i64| (value >> 16) as i32;
+    for (row, col) in inside() {
+        let worn = patch[at(row, col)];
+        if worn.height < 1 || worn.fall < 0 {
+            continue;
+        }
+        let mut washed = 0;
+        if worn.flow >= 2 {
+            let part = high((worn.flow << 16) as i64 * share as i64) + 0x8000;
+            let part = high(part as i64 * worn.fall as i64);
+            let part = high(part as i64 * 50_000);
+            let draw = (world.random.next() & 0x7fff) as i64 + 0xc000;
+            washed = high(part as i64 * draw);
+        }
+        let draw = (world.random.next() & 0x7fff) as i64 + 0xc000;
+        let worn_away = high(high(worn.fall as i64 * 4000) as i64 * draw);
+        patch[at(row, col)].height -= washed + worn_away;
+        patch[worn.to].height += high(worn_away as i64 * 0xc000);
+    }
+
+    for row in 0..wide {
+        for col in 0..wide {
+            let (px, pz) = point(row, col);
+            let height = patch[at(row, col)].height.max(0);
+            world.land.write_height(px, pz, (height >> 16) as u16);
+        }
+    }
+    let (cx, cz) = ((x >> 1) as i32, (z >> 1) as i32);
+    world.land.set_up_later(cx, cz, reach + 2);
+    shake_within(world, cx, cz, reach + 2);
 }
 
 /// How high above the ground Lightning's bolt is (set up at `0x511ef0`),
@@ -765,6 +948,7 @@ pub fn update(world: &mut World, id: ThingId) {
         Some(Effect::Particle { .. }) => drift(world, id),
         Some(Effect::Kindling) => kindle(world, id),
         Some(Effect::Bolt { .. }) => bolt(world, id),
+        Some(Effect::Eroding { .. }) => erosion(world, id),
         Some(Effect::Flattening { .. }) => flatten(world, id),
         Some(Effect::Strike { .. }) => strike(world, id),
         Some(Effect::Blast { .. }) => blast(world, id),

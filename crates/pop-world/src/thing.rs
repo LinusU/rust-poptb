@@ -430,6 +430,8 @@ pub mod effect {
     pub const LIGHTNING_WAVE: u8 = 1;
     /// What Flatten brings the land round it level with.
     pub const FLATTENING: u8 = 31;
+    /// What Erosion wears the land round it away with.
+    pub const EROSION: u8 = 23;
     /// The mark a fire leaves on the ground.
     pub const MARK: u8 = 76;
     pub const SPARK: u8 = 60;
@@ -517,6 +519,9 @@ pub enum Effect {
         /// The first of its sparks (`0x6e`); each names the next.
         sparks: Option<ThingId>,
     },
+    /// Erosion wearing the land away round it, so many turns more
+    /// (`0x6c`).
+    Eroding { turns: i16 },
     /// Lightning's bolt, high above where it is to strike: on its first
     /// turn it makes the strike, and goes. It is aimed where the spell
     /// was (`0x57`, `0x5b`).
