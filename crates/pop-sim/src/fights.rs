@@ -191,11 +191,15 @@ fn look_about(world: &mut World, thing: &mut Thing, kind: PersonKind, tribe: Tri
 }
 
 /// Gives a person an order to fight, before its queue (`0x436d00` with
-/// place -1, into `0x9b`).
+/// place -1, into `0x9b`). It keeps the half cell it is in, plus one, to
+/// come back to.
 fn tell(thing: &mut Thing, order: Order) {
-    if let Some(person) = thing.person.as_mut() {
-        person.give_over(order);
-    }
+    let came_from_cell = ((thing.pos.z & 0xfe00) | ((thing.pos.x >> 8) & 0xfe)) + 1;
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    person.give_over(order);
+    person.came_from_cell = came_from_cell;
 }
 
 /// Looks through the cells about one for an enemy of a tribe's

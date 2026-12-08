@@ -3715,11 +3715,21 @@ it is at that place, begins it there and then as on going into the
 state (`0x432df0`: it forgets what it knew of going round things, the
 stage is 0 and just begun, and so on; but `0xaa` is kept, which going
 into the state, `0x432260`, clears) and draws a speed (`0x4d4f40`),
-and it stays in state 10. With none, every order is let go, it is at
-place 0, and it goes to 17. (Order kinds with bit `0x80` at 7 of their
-row go round their queue instead, and with none left two more searches
-are made, `0x43d2f0` and `0x43d0e0`; none of the kinds seen does,
-and those searches are not ported.)
+and it stays in state 10. (Order kinds with bit `0x80` at 7 of their
+row go round their queue instead; none of the kinds seen does.) With
+none, two more searches are made. One who came out of a vehicle
+(`0xa1`) is sent back into it (`0x43d2f0`; not ported). Then, if it
+was sent to fight before its queue, the half cell it stood in then,
+plus one, is at `0x83` (`0x43d0e0`): where a building of its tribe's
+has taken that cell (`0x8a03ec`), and it is not inside that one, it is
+given by the game (flag `0x20`) an order to go into it (kind 8) if the
+cell is built on and the building finished, else to build it (kind
+6), if the kind's row lets its model take it (the mask at `0x5a7dc4`;
+a ghost by bit 4 at 9 of the row): anyone but a wild man or the angel
+of death goes in, and a brave builds. It is at place 0 and begins it
+as above. `0x83` is cleared either way, and so is flag `0x2000000` of
+`0x14`. With nothing, every order is let go, it is at place 0, and it
+goes to 17.
 
 Checked with `pop-oracle turns` on `build-two`, two small huts laid out
 one after the other: everyone goes on to the second once the first's
@@ -3931,7 +3941,9 @@ in half cells and even, and the reach twice over. The flags are
 `0x20`, `0x10` if it looked for buildings, and 2 if a building is what
 it saw. The order goes before its queue, at `0x9b` (`0x436d00` with
 place -1), and it is to drop what it was doing (flag `0x10` of `0x0c`).
-The half cell it is in, plus one, goes at `0x83`. Then everyone in its
+The half cell it is in, plus one, goes at `0x83` (unless flag
+`0x2000000` of `0x14`, which `0x40c37e` sets; not ported); an order put
+in the queue (`0x436d00` with a place) clears both. Then everyone in its
 cell of the same model, tribe and state, without an order at `0x9b` and
 carrying out the same kind of order (`0xa7`, 0 for none) is given the
 same order the same way (`0x520480`).

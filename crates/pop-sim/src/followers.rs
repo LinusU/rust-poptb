@@ -619,7 +619,13 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         world.things.remove(marker);
     }
     let person = thing.person.as_mut()?;
-    let more = person.next_order();
+    let mut more = person.next_order();
+    // With none left, one told to fight before its queue goes back to
+    // the building it was at.
+    if !more {
+        more = come_back(world, thing);
+    }
+    let person = thing.person.as_mut()?;
     if let Some(rest) = place {
         person.rest = cell_middle(rest);
         person.spot_slot = 0;
@@ -646,6 +652,60 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         return state;
     }
     Some(State::TO_REST)
+}
+
+/// One whose orders have run out and who was told to fight before its
+/// queue looks at the half cell it was in then (`0x43d0e0`): where a
+/// building of its tribe's stands there, other than one it is in, it is
+/// told, by the game, to go into it if it is finished, or to help build
+/// it if not, if its kind may. It forgets the half cell either way. Says
+/// whether it was told. (One that came out of a vehicle is first sent
+/// back into it, `0x43d2f0`; not ported.)
+fn come_back(world: &mut World, thing: &mut Thing) -> bool {
+    let ThingClass::Person(kind) = thing.class else {
+        return false;
+    };
+    let Some(person) = thing.person.as_mut() else {
+        return false;
+    };
+    let came_from = std::mem::take(&mut person.came_from_cell);
+    if came_from == 0 {
+        return false;
+    }
+    let (person, half) = (*person, came_from - 1);
+    let (cx, cz) = ((half & 0xfe) as i32 >> 1, (half >> 9) as i32);
+    let Some(id) = world.land.taken_by(cx, cz) else {
+        return false;
+    };
+    let Some(building) = world.things.get(id) else {
+        return false;
+    };
+    let in_it = building
+        .building
+        .is_some_and(|record| record.inside.contains(&Some(thing.id)));
+    if building.tribe != thing.tribe || person.inside && in_it {
+        return false;
+    }
+    let finished = world.land.built(cx, cz).is_some()
+        && building.building.is_some_and(|record| !record.under_way);
+    // Who may take each (the order kinds' table at `0x5a7dc4`): anyone
+    // but a wild man or the angel of death may go in, ghosts too; only a
+    // brave, and no ghost, builds.
+    let (order, may) = if finished {
+        (
+            Order::Enter(id),
+            !matches!(kind, PersonKind::Wild | PersonKind::AngelOfDeath),
+        )
+    } else {
+        (Order::Build(id), kind == PersonKind::Brave && !person.ghost)
+    };
+    if !may {
+        return false;
+    }
+    let person = thing.person.as_mut().unwrap();
+    person.queue(0, order);
+    person.at = 0;
+    true
 }
 
 /// A turn of standing at ease.

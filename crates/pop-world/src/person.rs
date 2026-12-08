@@ -153,6 +153,10 @@ pub struct Person {
     /// towards its tribe, as one just converted does (flag `0x40000` of
     /// `0x10`).
     pub go_back: bool,
+    /// The half cell it stood in, plus one, when it was told to fight
+    /// before its queue (`0x83`); 0 for none. Once its orders run out it
+    /// goes back into its tribe's building there.
+    pub came_from_cell: u16,
     /// A ghost, made by Ghost army (flag `0x800` of `0x10`): it is not
     /// counted with its tribe's people.
     pub ghost: bool,
@@ -350,6 +354,7 @@ impl Person {
         self.cancelled = 0;
         self.over = None;
         self.over_cancelled = false;
+        self.came_from_cell = 0;
     }
 
     /// Gives it an order before its queue (`0x436d00` with place -1,
@@ -360,10 +365,12 @@ impl Person {
         self.new_order = true;
     }
 
-    /// Puts an order at a place of its queue.
+    /// Puts an order at a place of its queue. It forgets where it came
+    /// from.
     pub fn queue(&mut self, at: usize, order: Order) {
         self.orders[at % ORDERS] = Some(order);
         self.cancelled &= !(1 << (at % ORDERS));
+        self.came_from_cell = 0;
     }
 
     /// The first free place of its queue from the one it is at, going
