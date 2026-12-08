@@ -260,6 +260,7 @@ which people may be given each and what its parameters mean. Seen so far:
 | --- | --- |
 | 3 | Walk to a position |
 | 6 | Build the shape in the first parameter (braves only) |
+| 9 | Lay down the wood carried at a position: begun as a walk (flags `0x420039`, walked in groups, resting in the cell of the place); on an even turn (`0x2e`), within `0x70` of where the person is going (`0x4f`, `0x51`) on both axes, it lays the wood down (`0x4d58c0`) and is done (case 6 of `0x432590`) |
 | 18 (`0x12`) | Shaman only: make the tribe's reincarnation site at a position. Each shaman starts a level with one, for where she stands; see "The reincarnation site" |
 
 The flags of a kind (four bytes at 6 of its row) say among other things

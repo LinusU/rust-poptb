@@ -476,6 +476,10 @@ pub enum Order {
         reach: (u8, u8),
         post: Option<ThingId>,
     },
+    /// Lay down the wood it carries at a place (kind 9): it walks there,
+    /// as for a walk, and near enough lays the wood down. A computer
+    /// player sends those who bring wood to a building with it.
+    LayWood(WorldPos),
     /// Go and fight about a cell (kind 19), as a computer player sends
     /// its people after an enemy: given by the cell in half cells and how
     /// far about it along each axis, the same. It is carried out as an
@@ -496,6 +500,7 @@ impl Order {
             Self::Walk(_)
             | Self::MakeSite(_)
             | Self::Fetch(..)
+            | Self::LayWood(_)
             | Self::Fight { .. }
             | Self::Guard { .. }
             | Self::Attack { .. } => None,
@@ -510,7 +515,11 @@ impl Order {
     /// the player's.
     pub fn watch_sort(self) -> u8 {
         match self {
-            Self::Walk(_) | Self::Build(_) | Self::Enter(_) | Self::Attack { .. } => 2,
+            Self::Walk(_)
+            | Self::Build(_)
+            | Self::Enter(_)
+            | Self::LayWood(_)
+            | Self::Attack { .. } => 2,
             Self::MakeSite(_) | Self::Fetch(..) | Self::Fight { .. } | Self::Guard { .. } => 1,
             Self::Worship(_) | Self::Pray(_) => 3,
         }
@@ -525,7 +534,10 @@ impl Order {
     /// Whether those told to do it walk there in groups (flag `0x10` of
     /// the kind's row).
     pub fn walks_in_groups(self) -> bool {
-        matches!(self, Self::Walk(_) | Self::Fetch(..) | Self::Worship(_))
+        matches!(
+            self,
+            Self::Walk(_) | Self::Fetch(..) | Self::LayWood(_) | Self::Worship(_)
+        )
     }
 }
 

@@ -23,6 +23,9 @@ use crate::{build, fetch, fights, groups, huts, rings, routes, site, wood};
 const NEAR_ITS_REST: i32 = 0x238;
 /// How close on both axes to its spot counts as being on it.
 const ON_THE_SPOT: i32 = 0x30;
+/// How near, each way, to where it is going one sent to lay wood down
+/// must be to lay it down.
+const LAYS_WOOD: i32 = 0x70;
 /// Going to a spot nearer than this, it keeps facing as it did.
 const A_FEW_STEPS: i32 = 0xd8;
 /// How far it looks for a cell to rest in, and for a spot.
@@ -417,7 +420,9 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 Order::Fight { .. } | Order::Guard { .. } | Order::Attack { .. }
             );
             match order {
-                Order::Walk(to) | Order::Fetch(to, _) => go_to(world, thing, to),
+                Order::Walk(to) | Order::Fetch(to, _) | Order::LayWood(to) => {
+                    go_to(world, thing, to)
+                }
                 Order::Build(shape)
                 | Order::Enter(shape)
                 | Order::Worship(shape)
@@ -573,6 +578,17 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
             (Some(huts::rest_at(world, to)), there)
         }
         Order::MakeSite(at) => (Some(huts::rest_at(world, at)), site::make(world, thing, at)),
+        // On an even turn, near enough to where it is going, it lays its
+        // wood down and is done (`0x432590`); it rests as after a walk.
+        Order::LayWood(to) => {
+            let goal = thing.person?.goal;
+            let (dx, dz) = thing.pos.delta_to(goal);
+            let there = thing.age & 1 == 0 && dx.abs() < LAYS_WOOD && dz.abs() < LAYS_WOOD;
+            if there {
+                crate::wood::lay_down(world, thing);
+            }
+            (Some(huts::rest_at(world, to)), there)
+        }
         // Where a builder rests afterwards is settled as it builds.
         Order::Build(shape) => (None, build::work(world, thing, shape)),
         // Done, it rests where it stands, or by the building it stands
