@@ -195,6 +195,8 @@ pub struct Person {
     /// only so far each turn as to face its way when it ends, and then it
     /// is shown as before.
     pub fidgeting: u8,
+    /// Turns it has left to burn (`0xa4`): every turn it smokes.
+    pub burning: u8,
 }
 
 /// How many orders a person's queue holds.

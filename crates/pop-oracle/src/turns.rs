@@ -230,6 +230,7 @@ impl Raw<'_> {
             fight: self.id_at(0x9d),
             anim: self.u16_at(0x33),
             fidgeting: self.0[0x7e],
+            burning: self.0[0xa4],
             spot_cell: (self.0[0x80] >> 1, self.0[0x81] >> 1),
             spot_slot: self.0[0x82] & 0xf,
             spot_sharers: self.0[0x82] >> 4,
@@ -267,7 +268,7 @@ impl Raw<'_> {
                 life: self.i16_at(0x6c),
                 bearing: self.u16_at(0x57) as i32,
             }),
-            (7, effect::DEBRIS | effect::PUFF) => Some(Effect::Particle {
+            (7, effect::DEBRIS | effect::PUFF | effect::FOLLOWING) => Some(Effect::Particle {
                 yaw: self.u16_at(0x57) as i32,
                 pitch: self.u16_at(0x59) as i32,
                 speed: self.i16_at(0x5f) as i32,
@@ -283,6 +284,7 @@ impl Raw<'_> {
                     thrown: self.u32_at(0x0c) & flag::THROWN != 0,
                     lost_footing: self.u32_at(0x0c) & flag::LOST_FOOTING != 0,
                     steady: self.u32_at(0x10) & 0x100 == 0,
+                    held: self.u32_at(0x0c) & 0x4000 != 0,
                 },
             }),
             (7, effect::KINDLING) => Some(Effect::Kindling),
@@ -357,7 +359,6 @@ impl Raw<'_> {
                 effect::BURST
                 | effect::DUST
                 | effect::MARK
-                | effect::FOLLOWING
                 | effect::FLASH
                 | effect::GLARE
                 | effect::STREAK

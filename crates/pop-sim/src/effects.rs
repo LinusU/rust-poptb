@@ -213,6 +213,9 @@ const BLAST_LIFT: i32 = 0x62;
 /// (`0x5aa510`), and how many of its own tribe's people it throws, on
 /// its last turn only (`0x5aa5b8`).
 const BLAST_HURT: i32 = 50;
+/// How long an enemy right at a wave burns, less a draw of up to 15
+/// more.
+const BURNING: u8 = 0x10;
 const FRIENDS_THROWN: u32 = 5;
 
 /// Makes one of what a spell does where it comes down (made by the
@@ -847,9 +850,12 @@ fn blast(world: &mut World, id: ThingId) {
             if hurt {
                 fights::pose(&mut other);
                 if !friendly {
-                    // It draws how its victim is to be shown flying.
-                    if here && other.tribe.is_some() {
-                        world.random.next();
+                    // One right at it is set burning a while.
+                    if here
+                        && other.tribe.is_some()
+                        && let Some(person) = other.person.as_mut()
+                    {
+                        person.burning = (world.random.next() & 0xf) as u8 + BURNING;
                     }
                     melee::hurt(&mut other, tribe, BLAST_HURT);
                 }
@@ -987,6 +993,52 @@ pub fn update(world: &mut World, id: ThingId) {
     }
 }
 
+/// How far above a burning person its smoke is made, and from how
+/// many turns left to burn it is made with a glow too.
+const SMOULDER_ABOVE: i16 = 0x10;
+const SMOULDER_GLOWS: u8 = 9;
+
+/// A burning person smokes (`0x4d9200`): a puff of debris (set up as the
+/// debris where a spell comes down) and, with 9 or more turns left to
+/// burn, a glow (model 10, which lasts as long), both held where they
+/// are made above it. It has a turn less to burn.
+pub(crate) fn smoulder(world: &mut World, thing: &mut Thing) {
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    let glows = person.burning >= SMOULDER_GLOWS;
+    person.burning -= 1;
+    let (at, height) = (thing.pos, thing.height + SMOULDER_ABOVE);
+    let (things, land) = (&mut world.things, &world.land);
+    let held = Drift {
+        held: true,
+        ..Drift::default()
+    };
+    if let Some(smoke) = make(things, land, effect::DEBRIS, None, at, height) {
+        smoke.effect = Some(Effect::Particle {
+            yaw: 0,
+            pitch: 0,
+            speed: SPELL_DEBRIS_SPEED,
+            life: SPELL_DEBRIS_LIFE,
+            fading: false,
+            drift: held,
+        });
+    }
+    if glows && let Some(glow) = make(things, land, effect::FOLLOWING, None, at, height) {
+        glow.effect = Some(Effect::Particle {
+            yaw: 0,
+            pitch: 0,
+            speed: 0,
+            life: SPELL_DEBRIS_LIFE,
+            fading: false,
+            drift: Drift {
+                steady: true,
+                ..held
+            },
+        });
+    }
+}
+
 /// A turn of a particle (`0x4e7a80`): a step the way it was sent, and a
 /// turn nearer to fading or to being gone. The step is kept as its
 /// velocity. One that something has thrown flies by its velocity first,
@@ -1010,7 +1062,9 @@ fn drift(world: &mut World, id: ThingId) {
     };
     let land = &world.land;
     let (mut at, mut height) = (thing.pos, thing.height as i32);
-    if drift.thrown {
+    // One held does not move of itself at all.
+    let moves = !drift.held;
+    if moves && drift.thrown {
         drift.velocity = clamped(drift.velocity);
         let [x, y, z] = drift.velocity;
         at = at.offset(x, z);
@@ -1019,7 +1073,8 @@ fn drift(world: &mut World, id: ThingId) {
         drift.velocity[1] -= THROWN_GRAVITY;
     }
     let velocity = &mut drift.velocity;
-    if drift.lost_footing {
+    if !moves {
+    } else if drift.lost_footing {
         if height <= land.height_at(at) as i32 {
             if drift.airborne && velocity[1] < -BOUNCING {
                 velocity[1] = -velocity[1] >> 2;
@@ -1070,8 +1125,12 @@ fn drift(world: &mut World, id: ThingId) {
         }
         *velocity = step;
     }
-    let height = height.max(land.height_at(at) as i32) as i16;
-    world.things.move_to(id, at);
+    let height = if moves {
+        world.things.move_to(id, at);
+        height.max(world.land.height_at(at) as i32) as i16
+    } else {
+        height as i16
+    };
     if !fading {
         if life >= 0 {
             life -= 1;

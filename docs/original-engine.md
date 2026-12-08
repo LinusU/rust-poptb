@@ -417,8 +417,8 @@ record at `0x915`.
 Checked with `pop-oracle turns` on the opening of map 84: the effect,
 sparks, trails and the land come out the same on every turn.
 
-**Particles** (models 3 and 4, states 3 and 5, then 4 for both; turn at
-`0x50bd70`). Every turn the effects' own mover (`0x4e7a80`) runs, and
+**Particles** (models 3, 4 and 10, states 3, 5 and 9, then 4 for all;
+turn at `0x50bd70`). Every turn the effects' own mover (`0x4e7a80`) runs, and
 then the count at `0x6c` goes down. In its first state, at the end of
 the count the particle goes to state 4 with 3 on the count and another
 picture; in state 4, at the end it is removed.
@@ -441,6 +441,12 @@ velocity is 0.
   what makes it sets the count, speed and angles itself.
 * Model 4 is a puff, as a shot leaves along its way. It has no speed, so
   it stays where it is and only rises with the ground.
+* Model 10 (set up at `0x50c410`) is a glow: 4 on the count and no
+  speed. What follows a flying shot is one with -1 on the count, which
+  never goes down.
+
+One with flag `0x4000` of `0x0c` is held: the mover leaves it where it
+is, but the count goes on as for any.
 
 Something can throw a particle (flags `0x2000` and `0x80000` of `0x0c`,
 as for a person; see "Off its feet"); only a wave does, and only debris
@@ -501,7 +507,8 @@ less it; it is pushed (`0x4e93f0`, the slope-weighted step of walking)
 by `0x8c × near / 0x500` the way from the wave to it, and its upward
 speed gains `0x62 × near / 0x500`. A person who may be hurt is posed
 (`0x4d3ea0`); if it is an enemy, in the wave's own cell and of a tribe,
-one draw (its `0xa4`, how it is shown); then it loses 50 life
+and the wave has `0x7d`, it is set burning for `(r & 0xf) + 16` turns
+(`0xa4`, one draw; see "Burning" under "Life"); then it loses 50 life
 (`0x4da080`, `0x5aa510`). Buildings and some scenery in the cells are
 marked (`0x65`, `0x61`) and, on the first turn and not friendly,
 damaged by 40 (`0x409200`); vehicles are damaged too (`0x466f00`).
@@ -510,7 +517,8 @@ down and, while some are left, it reaches further; else it is removed.
 
 Of the debris ported, what a burst throws out lacks bit `0x100` of
 `0x10` (the maker clears it on its pieces when it lacks it itself) and
-so do puffs; a fire's smoke has it, and a wave throws it.
+so do puffs; a fire's smoke and the smoke of one burning have it, and a
+wave throws them.
 
 All of this comes out the same in `spawn-blast`.
 
@@ -2231,6 +2239,13 @@ new orders and is posed at 0. Meanwhile it turns by the difference over
 what is left toward its aim, and does not turn at once.
 
 ### Life
+
+**Burning.** A person of a tribe with turns left to burn (`0xa4`) smokes
+at the end of its turn, after looking for work (`0x4d9200`): debris
+(model 3, of no tribe, its set-up giving it 4 on the count and speed
+20) is made `0x10` above it, held (flag `0x4000`), and with 9 or more
+turns left a glow (model 10) beside it, held too; then a turn less is
+left. That is all `0x4d9200` does.
 
 Every turn, after its state's code, a person looks to its life
 (`0x4d43a0`), but not off its feet or in states 2, 3, 22, 24, 27, 28,

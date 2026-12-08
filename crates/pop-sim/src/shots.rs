@@ -5,7 +5,7 @@
 //! trailing puffs, and does what it was sent to do where it lands.
 
 use pop_world::thing::{TRAIL, effect, shot};
-use pop_world::{Brings, Effect, Flight, Shot, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::{Brings, Drift, Effect, Flight, Shot, ThingClass, ThingId, Tribe, World, WorldPos};
 
 use crate::fights::square_root;
 use crate::motion::{bearing, cosine, sine};
@@ -273,14 +273,25 @@ fn fly(world: &mut World, id: ThingId) {
 
 /// Makes one of the things that follow a flying shot (effect model 10,
 /// set up at `0x50cea0`), high above the ground; it is there until the
-/// shot takes it away. (Its own turn is not ported.)
+/// shot takes it away.
 fn trail(world: &mut World, tribe: Option<Tribe>, at: WorldPos) -> Option<ThingId> {
     let ground = world.land.height_at(at);
     let thing = world
         .things
         .make(ThingClass::Marker(7, effect::FOLLOWING), tribe, at)?;
     thing.height = ground + TRAIL_HEIGHT;
-    thing.effect = Some(Effect::Passing { life: -1 });
+    // A particle that never fades and is not sent anywhere.
+    thing.effect = Some(Effect::Particle {
+        yaw: 0,
+        pitch: 0,
+        speed: 0,
+        life: -1,
+        fading: false,
+        drift: Drift {
+            steady: true,
+            ..Drift::default()
+        },
+    });
     Some(thing.id)
 }
 
