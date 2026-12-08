@@ -483,6 +483,8 @@ pub mod effect {
     pub const TELEPORT: u8 = 88;
     /// Ghost army, making ghosts of its tribe's people round it.
     pub const GHOST_ARMY: u8 = 12;
+    /// Hypnotise, turning the people round it to its tribe for a while.
+    pub const HYPNOTISE: u8 = 16;
     pub const BEACON: u8 = 72;
     pub const MOTE: u8 = 70;
     pub const RIPPLE: u8 = 69;
@@ -636,6 +638,12 @@ pub enum Effect {
     Glow { life: i16 },
     /// Works on its tribe's people round it, on its first turn, and goes.
     Charm,
+    /// Turns the people of other tribes round it to its own, after a
+    /// while, and goes some turns later.
+    Hypnotise {
+        /// Turns it has had (`0x6c`).
+        turns: i16,
+    },
     /// Makes ghosts of its tribe's people round it, after a while.
     GhostArmy {
         /// Turns it has had (`0x6c`).

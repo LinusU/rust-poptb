@@ -25,6 +25,7 @@ pub mod followers;
 pub mod ghosts;
 pub mod groups;
 pub mod huts;
+pub mod hypnotise;
 pub mod mana;
 pub mod melee;
 pub mod motion;

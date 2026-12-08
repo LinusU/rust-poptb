@@ -88,7 +88,20 @@ pub fn turn(world: &mut World, id: ThingId) {
     world.things.remove(id);
 }
 
-/// Picks the people of a tribe a charm works on (`0x515e30`): of those
+/// Picks the people of a tribe a charm works on (see [`pick_any`]).
+pub(crate) fn pick(
+    world: &mut World,
+    tribe: Tribe,
+    at: WorldPos,
+    most: usize,
+    fits: impl Fn(&Thing) -> bool,
+) -> Vec<ThingId> {
+    pick_any(world, at, most, |thing| {
+        matches!(thing.class, ThingClass::Person(_)) && thing.tribe == Some(tribe) && fits(thing)
+    })
+}
+
+/// Picks the things a spell works on (`0x515e30`): of those
 /// in the three by three cells round its own (a row along x at a time,
 /// each cell's list from its head) that `fits`, the `most` nearest to it
 /// (`0x4503f0`, as a 16-bit number). The original strings them into a
@@ -97,9 +110,8 @@ pub fn turn(world: &mut World, id: ThingId) {
 /// taken in that order. Everyone in that list, taken or not, has its
 /// count at `0x87` (how long it has been idle), where it kept how far
 /// it was, set to 0.
-pub(crate) fn pick(
+pub(crate) fn pick_any(
     world: &mut World,
-    tribe: Tribe,
     at: WorldPos,
     most: usize,
     fits: impl Fn(&Thing) -> bool,
@@ -114,10 +126,7 @@ pub(crate) fn pick(
                 let Some(thing) = world.things.get(other) else {
                     continue;
                 };
-                if matches!(thing.class, ThingClass::Person(_))
-                    && thing.tribe == Some(tribe)
-                    && fits(thing)
-                {
+                if fits(thing) {
                     list.push((other, distance(at, thing.pos) as u16));
                 }
             }

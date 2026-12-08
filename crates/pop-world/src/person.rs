@@ -155,6 +155,11 @@ pub struct Person {
     /// How long its bloodlust lasts, in eighths of its turns (`0xb1`,
     /// with flag `0x80000` of `0x14`); 0 if it has none.
     pub bloodlust: u8,
+    /// How long it stays hypnotised, in eighths of its turns (`0xac`,
+    /// with flag `0x4000` of `0x10`), 0 if it is not; and the tribe it
+    /// was of (`0xad`), which it goes back to.
+    pub hypnotised: u8,
+    pub hypnotised_from: Option<crate::Tribe>,
     /// What it is told to do is something to walk in a group for.
     pub groups: bool,
     /// It walks in a group.

@@ -310,6 +310,10 @@ pub fn spell_effect(
             crate::charms::make(world, model, tribe, at, height);
             return;
         }
+        effect::HYPNOTISE => {
+            crate::hypnotise::make(world, tribe, at);
+            return;
+        }
         effect::GHOST_ARMY => {
             crate::ghosts::make(world, tribe, at, height);
             return;
@@ -1253,6 +1257,7 @@ pub fn update(world: &mut World, id: ThingId) {
         Some(Effect::Charm) => crate::charms::turn(world, id),
         Some(Effect::Teleport { .. }) => crate::teleport::turn(world, id),
         Some(Effect::GhostArmy { .. }) => crate::ghosts::turn(world, id),
+        Some(Effect::Hypnotise { .. }) => crate::hypnotise::turn(world, id),
         Some(Effect::Beacon { .. }) => crate::teleport::beacon_turn(world, id),
         Some(Effect::Mote { .. }) => crate::teleport::mote_turn(world, id),
         Some(Effect::Ripple { .. }) => crate::teleport::ripple_turn(world, id),

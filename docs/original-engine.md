@@ -318,7 +318,8 @@ thing's turn removes the very one after it, the walk goes on from that
 one along the list of those that went, the latest first: each gets a
 turn that does nothing (type 0) and an age byte one higher, so its slot
 is kept back a turn longer, and the walk ends with that list. No other
-thing in use has a turn that turn.
+thing in use has a turn that turn. Hypnotise does it in
+`cast-hypnotise`: the people it removes come after it in the list.
 
 What is only shown (`0x4edbd0`) takes the first of a list of free slots
 from 1840 to 1999 (`0x89032c`), the highest first. Its age is the count
@@ -1067,6 +1068,38 @@ readers, none of them ported: how a ghost watches for enemies
 (`0x4d46f6`), dies (`0x4d4c04`, making a model 32 instead of a soul;
 `0x4d8fc8`, removed at once), is converted, hurt or thrown, and the
 like.
+
+**Hypnotise** (model 16, state 17; set up at `0x50e9e0`, turn at
+`0x50ea60`) is moved to the middle of its cell, on the ground. Each turn
+its count at `0x6c` goes up; on the fifth it picks (`0x515e30`, below)
+up to `HYPNO_NUM_PEOPLE` (`0x5aa4cc`; 6 in the balance file, 10 before
+it is read) round it that pass `0x50eab0`: a person, not the shaman,
+the angel or a wild man, not invisible, and of another tribe, or of its
+own and hypnotised with `0xac` at 0. On the sixteenth it is removed.
+
+To each taken (`0x50eb00`):
+
+* A ghost is removed at once.
+* One of another tribe is made anew (`0x4ed8a0`) of the same kind,
+  where it stands and facing its heading, in the Hypnotise's tribe,
+  with flag `0x4000` of `0x10`, `0xac` set to `HYPNO_COUNT_X8`
+  (`0x5aa4f4`; 55, 25 before), and `0xad` the tribe it was of (or, if it
+  was hypnotised already, its `0xad`). Its life (`0x6e`), the most it
+  may have (`0x6c`) and its wood (`0x78`) are copied over, and the old
+  one gets bit `0x40` of `0x14`, so that the picking removes it once all
+  are done. The interface is told of it (`0x892443`).
+* One of its own tribe hypnotised with `0xac` at 0 is made anew the
+  same way, but not hypnotised.
+
+At the end of a hypnotised person's turn (`0x4d92b0`, before the
+countdowns of the charms): if the tribe it was of has `0x949` set (as a
+tribe out of the game does; read here as not in play), the flag and
+`0xac` are cleared. Otherwise on every eighth turn of its own `0xac`
+goes down, and at 0 it is made anew in the tribe it was of, the same
+way, and removed; if none could be made `0xac` is put at 1. For a
+computer player's tribe the one made is also set to work (`0x4f6020`,
+`0x43b2a0`; not ported). What else hypnotised people do differently
+(the readers of flag `0x4000`) is not ported.
 
 **Picking people** (`0x515e30`, given a tribe, a place, how many, how
 many cells across, and a test and a deed): it goes through the cells,

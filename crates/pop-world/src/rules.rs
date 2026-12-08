@@ -44,6 +44,11 @@ pub struct Rules {
     /// `BLOODLUST_HEALTH_X`).
     pub bloodlust_damage: i32,
     pub bloodlust_health: u32,
+    /// How many people Hypnotise takes at most, and how long each stays
+    /// hypnotised, in eighths of its turns (`HYPNO_NUM_PEOPLE`,
+    /// `HYPNO_COUNT_X8`).
+    pub hypnotise_people: usize,
+    pub hypnotise_for: u8,
     /// How many turns Land bridge lasts (`0x5aa5a8`), and the most it
     /// moves a grid point's height from where it is towards the height
     /// it raises it to (`0x5aa518`).
@@ -192,6 +197,8 @@ impl Default for Rules {
             charm_for: [180, 180, 90],
             bloodlust_damage: 2,
             bloodlust_health: 1,
+            hypnotise_people: 10,
+            hypnotise_for: 25,
             bridge_turns: 64,
             bridge_most_change: 256,
             heals: [0, 4, 6, 4, 4, 6, 32, 0],
@@ -341,6 +348,12 @@ impl Rules {
             if let Some(turns) = constants.get(turns) {
                 rules.charm_for[index] = turns as u8;
             }
+        }
+        if let Some(people) = constants.get("HYPNO_NUM_PEOPLE") {
+            rules.hypnotise_people = people as usize;
+        }
+        if let Some(turns) = constants.get("HYPNO_COUNT_X8") {
+            rules.hypnotise_for = turns as u8;
         }
         if let Some(times) = constants.get("BLOODLUST_DAMAGE_X") {
             rules.bloodlust_damage = times as i32;

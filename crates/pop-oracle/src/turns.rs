@@ -256,6 +256,14 @@ impl Raw<'_> {
             } else {
                 0
             },
+            hypnotised: if self.u32_at(0x10) & 0x4000 != 0 {
+                self.0[0xac]
+            } else {
+                0
+            },
+            hypnotised_from: (self.u32_at(0x10) & 0x4000 != 0)
+                .then(|| Tribe::from_owner(self.0[0xad] as i8))
+                .flatten(),
             groups: self.0[0x76] & 8 != 0,
             in_group: self.0[0x76] & 0x20 != 0,
             until_group: self.0[0xab],
@@ -352,6 +360,9 @@ impl Raw<'_> {
                 life: self.i16_at(0x6c),
             }),
             (7, effect::INVISIBILITY | effect::SHIELD | effect::BLOODLUST) => Some(Effect::Charm),
+            (7, effect::HYPNOTISE) => Some(Effect::Hypnotise {
+                turns: self.i16_at(0x6c),
+            }),
             (7, effect::GHOST_ARMY) => Some(Effect::GhostArmy {
                 turns: self.i16_at(0x6c),
             }),

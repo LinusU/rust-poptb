@@ -472,7 +472,10 @@ Each step is checked against the oracle.
    (`scenarios/cast-teleport.jsonl`, the same way: its beacon, motes
    and ripples, and the shaman brought to it), Ghost army
    (`scenarios/cast-ghosts.jsonl`, the same way: the ghosts it makes,
-   and how they are counted), Swamp
+   and how they are counted), Hypnotise
+   (`scenarios/cast-hypnotise.jsonl`, its effect made among people of
+   another tribe: whom it takes, how they are remade, and their time
+   running out), Swamp
    (`scenarios/cast-swamp.jsonl`: those it sinks), and Convert
    (`scenarios/cast-convert.jsonl`: the wild men it converts, their
    halos, its sparkles, and the braves walking back);
@@ -484,8 +487,8 @@ Each step is checked against the oracle.
    going after buildings, Earthquake shaking buildings, rocks
    bouncing off buildings,
    buildings and vehicles in a wave, Lightning killing those it hits,
-   shields sending a shot back, what else a ghost does differently, and
-   the other spells. The site's
+   shields sending a shot back, what else a ghost or a hypnotised person
+   does differently, and the other spells. The site's
    levelling in `effects.rs` and its shots in `shots.rs` are effects and
    shots of the same machinery, and the pattern to follow.
 8. Vehicles, towers, stone heads, vaults, triggers. Triggers come first:
