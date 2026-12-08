@@ -39,7 +39,8 @@ pub struct Level {
     pub sunlight: Sunlight,
     pub things: Vec<Thing>,
     /// What the computer players' tribes have to begin with, in the order
-    /// of the tribes after the first (`levels/cpatrNNN.dat`).
+    /// of the tribes after the first: `levels/cpatrNNN.dat`, where `NNN` is
+    /// the player's number in the header (`0x485660`).
     pub computers: Vec<ComputerStart>,
 }
 
@@ -274,9 +275,15 @@ impl Level {
         let dat = game.read(&format!("levels/levl2{number:03}.dat"))?;
         let hdr = game.read(&format!("levels/levl2{number:03}.hdr"))?;
         let mut level = Self::parse(number, &dat, &hdr)?;
-        let computers = format!("levels/cpatr{number:03}.dat");
-        if game.exists(&computers) {
-            level.computers = parse_computers(&game.read(&computers)?);
+        // One for each player after the first.
+        let players = level.header.num_players.saturating_sub(1) as usize;
+        for &which in level.header.computer_player_index.iter().take(players) {
+            let start = format!("levels/cpatr{which:03}.dat");
+            level.computers.push(if game.exists(&start) {
+                parse_computer(&game.read(&start)?)
+            } else {
+                ComputerStart::default()
+            });
         }
         Ok(level)
     }
@@ -376,28 +383,24 @@ impl Level {
     }
 }
 
-fn parse_computers(file: &[u8]) -> Vec<ComputerStart> {
-    file.as_chunks::<COMPUTER_SIZE>()
-        .0
-        .iter()
-        .map(|record| {
-            let mut r = Reader::at(record, COMPUTER_START);
-            let spells_available = r.u32();
-            let buildings_available = r.u32();
-            r.skip(4);
-            let buildings_once = r.u32();
-            let spells_not_charging = r.u32();
-            let mut spells_once = [0u8; 32];
-            spells_once.copy_from_slice(r.bytes(32));
-            ComputerStart {
-                spells_available,
-                buildings_available,
-                buildings_once,
-                spells_not_charging,
-                spells_once,
-            }
-        })
-        .collect()
+fn parse_computer(file: &[u8]) -> ComputerStart {
+    let mut record = file.to_vec();
+    record.resize(COMPUTER_SIZE, 0);
+    let mut r = Reader::at(&record, COMPUTER_START);
+    let spells_available = r.u32();
+    let buildings_available = r.u32();
+    r.skip(4);
+    let buildings_once = r.u32();
+    let spells_not_charging = r.u32();
+    let mut spells_once = [0u8; 32];
+    spells_once.copy_from_slice(r.bytes(32));
+    ComputerStart {
+        spells_available,
+        buildings_available,
+        buildings_once,
+        spells_not_charging,
+        spells_once,
+    }
 }
 
 fn parse_header(number: u16, hdr: &[u8]) -> Result<LevelHeader> {

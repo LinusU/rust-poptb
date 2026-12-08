@@ -2197,7 +2197,12 @@ header:
 As the level begins (`0x485e60`, `0x42ca00`) the human player's tribe,
 the first, gets the header's (the `.hdr` file's first `0x38` bytes, with
 no charges); each computer player's tribe gets the bytes from `0x50` of
-its record of `0x90` in `levels/cpatrNNN.dat`, in order. Then every
+its record of `0x90` in `levels/cpatrNNN.dat`, in order. `NNN` is not
+the level's number but the player's own, from the header's three bytes
+at `0x59`, one for each player after the first (the header's
+`0x58` is the number of players); each player's record is loaded on
+its own (`0x485660`, into `0x89b9a9 + 0x90 × player`), and its first
+`0x30` bytes are then cleared. Then every
 spell whose sort is 0 or 2 is taken from every tribe in the game
 (`0x4c2c60`). The sort is the `u16` at the start of the spell's row in
 the table at `0x5a80d0` (`0x3e` bytes a model): 0 none, 1 a spell, 2 a
