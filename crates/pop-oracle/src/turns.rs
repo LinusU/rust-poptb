@@ -758,6 +758,11 @@ impl Raw<'_> {
                 emptied: (self.state() == 5).then_some(self.0[0xa7]),
                 sinking: self.u32_at(0x14) & 0x40_0000 != 0,
             }),
+            attackers: self.0[0x31],
+            attacked_for: self.0[0x32],
+            beset: self.u32_at(0x10) & 0x10_0000 != 0,
+            beset_by_fire: self.u32_at(0x10) & 0x20_0000 != 0,
+            attacked: self.0[0x9c] & 0x10 != 0,
         });
         let timber = matches!(
             class,

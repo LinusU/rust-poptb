@@ -1396,6 +1396,17 @@ pub struct Building {
     pub coming_down: Option<u8>,
     /// For a vault of knowledge.
     pub vault: Option<Vault>,
+    /// How many have lately come to fight at it (`0x31`), and the turns
+    /// until that is forgotten (`0x32`). Enough have (flag `0x100000` of
+    /// `0x10`; `0x200000` when a firewarrior came) and others look for
+    /// something else, as for a person.
+    pub attackers: u8,
+    pub attacked_for: u8,
+    pub beset: bool,
+    pub beset_by_fire: bool,
+    /// Someone has lately been fighting at it (bit `0x10` of `0x9c`):
+    /// its own people who see it go to fight there.
+    pub attacked: bool,
 }
 
 /// The models a vault of knowledge shows (`0x33`).
@@ -1479,6 +1490,11 @@ impl Building {
             burning: None,
             coming_down: None,
             vault: None,
+            attackers: 0,
+            attacked_for: 0,
+            beset: false,
+            beset_by_fire: false,
+            attacked: false,
         }
     }
 
