@@ -306,8 +306,36 @@ pub fn after_things(world: &mut World) {
     turns(world);
 }
 
+/// One who goes lets go of its orders (`0x436ca0`, from `0x4d4b50`): a
+/// post whose order nobody else holds goes with it, before it does.
+pub fn let_go(world: &mut World, leaving: &Thing) {
+    let Some(person) = leaving.person else {
+        return;
+    };
+    for order in person.orders.iter().flatten() {
+        let Order::Guard { cell, .. } = *order else {
+            continue;
+        };
+        let post = world.things.turn_order().into_iter().find(|&id| {
+            world.things.get(id).is_some_and(|thing| {
+                thing.tribe == leaving.tribe && thing.post.is_some_and(|post| post.cell == cell)
+            })
+        });
+        if let Some(post) = post
+            && !held_but_by(world, post, Some(leaving.id))
+        {
+            world.things.remove(post);
+        }
+    }
+}
+
 /// Whether anyone of a post's tribe holds an order to guard its cell.
 fn held(world: &World, id: ThingId) -> bool {
+    held_but_by(world, id, None)
+}
+
+/// The same, leaving one out.
+fn held_but_by(world: &World, id: ThingId, but: Option<ThingId>) -> bool {
     let Some((tribe, cell)) = world
         .things
         .get(id)
@@ -316,7 +344,8 @@ fn held(world: &World, id: ThingId) -> bool {
         return false;
     };
     world.things.iter().any(|other| {
-        other.tribe == tribe
+        Some(other.id) != but
+            && other.tribe == tribe
             && other.person.is_some_and(|person| {
                 person.orders.iter().flatten().any(
                     |order| matches!(order, Order::Guard { cell: theirs, .. } if *theirs == cell),

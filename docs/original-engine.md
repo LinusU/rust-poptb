@@ -3160,7 +3160,10 @@ sent straight to its place when not within `0xc` of it; not there, it is
 at 1.
 
 **The post goes** when its order is let go by the last who held it
-(`0x4364d0`, which removes the thing at an order's `0x04`).
+(`0x4364d0`, which removes the thing at an order's `0x04`). One who dies
+lets go of its orders as it goes (`0x436ca0`, from `0x4d4b50`), so the
+post of the last guard is removed just before the guard is, and its
+slot is freed first.
 
 ### Off its feet
 

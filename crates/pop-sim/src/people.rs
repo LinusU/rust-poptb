@@ -389,6 +389,7 @@ fn die(world: &mut World, thing: &mut Thing) -> bool {
     {
         crate::mana::shaman_died(world, tribe, thing.person.and_then(|it| it.killer));
     }
+    crate::guard::let_go(world, thing);
     world.things.remove(thing.id);
     true
 }
