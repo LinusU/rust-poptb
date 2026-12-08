@@ -30,3 +30,9 @@ cargo run -p pop-oracle -- record --level 84 --turns 420 \
 | `build-joined.jsonl` | 700 | One brave lays out a small hut. The other five, idle at the reincarnation site, join it by themselves on turn 258; the building is begun on turn 585. |
 | `build-two.jsonl` | 1000 | Everyone is selected and two small huts are laid out one after the other. The first is begun on turn 409; once its shape is gone, on turn 617, everyone goes on to the second, and a brave carrying wood lays it down there. |
 | `build-given-up.jsonl` | 500 | Everyone is selected and a small hut is laid out, then given up on turn 150. The workers look up until turn 173 and then go to rest. |
+| `build-tower.jsonl` | 1200 | As `build-hut.jsonl`, but a guard tower (model 4): begun on turn 249, finished on turn 560. |
+| `build-temple.jsonl` | 1600 | A temple (model 5): begun on turn 569, finished on turn 1244. A brave fetching wood finds its way round it over the stretch of gentle ground the original wipes at load. |
+| `build-spy.jsonl` | 1600 | A spy trainer (model 6): begun on turn 329, when its ground is set to the lowest of its corners, and finished on turn 902. |
+| `build-warrior.jsonl` | 1500 | A warrior trainer (model 7): begun on turn 457, finished on turn 1110. |
+| `build-firewarrior.jsonl` | 1600 | A firewarrior trainer (model 8): begun on turn 585, finished on turn 1290. |
+| `build-balloon.jsonl` | 1600 | A balloon hut (model 15), which takes 1100 wood: begun on turn 665. |
