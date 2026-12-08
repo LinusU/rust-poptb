@@ -67,11 +67,15 @@ pub fn turn(world: &mut World) {
         }
         before(world, tribe);
         run(world, tribe);
-        // Then a task takes a step, but on two turns in 64, which are
-        // for other things (`0x4625e0` and a reach of its people's, not
-        // ported).
+        // Then a task takes a step, but on two turns in 64: on one the
+        // player has its ideas for new tasks, and on the other, with
+        // `0x5b4` set, it works out a reach from its people (not ported).
         let turn = world.tick + tribe.index() as u64;
-        if (turn + 0xd) & 0x3f != 0 && (turn + 1) & 0x3f != 0 {
+        if (turn + 0xd) & 0x3f == 0 {
+            // (Only with `0x5b4` set, which nothing ported sets.)
+        } else if (turn + 1) & 0x3f == 0 {
+            crate::ideas::think(world, tribe);
+        } else {
             crate::tasks::turn(world, tribe);
         }
         // (`0x45ff30`, `0x4c6a20` and `0x4c6760` are not ported.)

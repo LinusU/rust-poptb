@@ -2372,11 +2372,12 @@ whole computer player. In order:
    is gone (not ported).
 4. Its script runs (`0x48c6b0`; below).
 5. The rest: a step of one of its tasks (`0x4623e0`, see "Tasks"), but
-   on two turns in 64 `0x4625e0` or a reach worked out from its people;
+   on two turns in 64 its ideas for new tasks (`0x4625e0`, see "Ideas
+   for new tasks") or a reach worked out from its people;
    `0x45ff30`, `0x4c6a20`, `0x4c6760`, `0x4f6c20` (the land it may
    build on, see below), `0x4c6680`, `0x4d0860`; and every 16 turns,
    people sent to tasks (not ported, but the steps of tasks of kind
-   `0x18` and the land).
+   `0x18`, the ideas and the land).
 
 As the level begins, each tribe the computer plays is set up by
 `0x461d70` (from `0x42b660`, which marks the tribe 1, or 2 for the
@@ -2500,8 +2501,9 @@ On level 1 (`script-level-1` in `crates/pop-oracle/scenarios/README.md`) red's
 script sets its attributes and variables on turn 0, and its buckets on
 turn 133; with what is ported they come out the same as the original's
 on every turn of 1000. Its task of sending people to markers, and how
-busy it reckons its people, come out the same to turn 61; on turn 62 it
-makes a task of kind 9, which is not ported.
+busy it reckons its people, and its ideas for new tasks come out the
+same to turn 62; the tasks of kinds 9 and 3 it then makes are not
+ported.
 
 ### Tasks
 
@@ -2578,6 +2580,84 @@ face its player (`0x4eec80`), and its activity is 1 and new. Each turn
 (`0x4d360e`) it does what one at ease does to be seen (`0x4d6b10`), and
 every sixteenth turn of its age it faces its player again. Leaving it,
 the count goes down and it is no longer picked (`0x445750`).
+
+### Ideas for new tasks
+
+On the player's turn when the turn plus the tribe's number plus 1 is a
+multiple of 64, instead of a step of a task, it has its ideas
+(`0x4625e0`). With a task free (`0x462730`), it first watches for
+enemies on its land (`0x4e5b60`): if it wants a task of kind 9 (below),
+one is made, with flag `0x10` about the marker at `0x5b7` and as far as
+`0x5b8`, else 7 about `0x5a2`, the half cell its shaman was put in as
+the level was loaded (`0x485b9a`; with `0x5b4` set, about `0x36a` and as
+far as `0x36c`, which only what is not ported sets). Then, with a task
+still free, it goes through its twelve ideas (`0x36e`, `0x14` bytes
+each: which at `0x00`, the function that tries it at `0x04`, how often
+tried at `0x08`, a number at `0x0c` and a group at `0x10`; set from
+`0x59d878` as the level begins) until one makes a task in it, counting
+each one tried. Then, from the first, for each group of as many as its
+`0x10` says (1, 10, 1), one pass moves each less tried than the one
+before it ahead of it.
+
+Whether it wants a task of a kind (`0x4627f0`): never without the
+kind's bit in `0x59a`; then by the kind, with *n* the tasks of the kind
+in use and *free* those not in use: 0, two people or more at ease and
+not held, but its shaman (`0x4f67b0`); 1, *n* at most 1; 2, 4, 7, 9,
+`0xe` and `0x11` to `0x13`, none; 3, 5 and `0x10`, none and *free* at
+least 5; 6, always; 8, *n* below attribute `0xf`; `0xb`, none, a
+preacher (`0xa2f`) and *free* at least 5; `0xd`, *n* below attribute
+`0x17` and a spy (`0xa31`); `0xf`, none, a firewarrior (`0xa33`) or a
+warrior (`0xa2d`), and *free* at least 5; `0x14`, *n* below attribute
+`0x19`; no other.
+
+The ideas, by which, each making a task (`0x462790`) of the kind given
+only if it wants one:
+
+* 1 (`0x4e5580`), kind 0, a building, about `0x5a2` (as above): none
+  if attribute 9 is no more than the tasks of kind 0. Unless flag
+  `0x400`, a guard tower (model 4) if the tribe has none (finished,
+  `0xb85`, or at all, `0x4f6480`: its buildings of the model, its shapes
+  of it not begun, and its tasks of kind 0 for it at stage 2 or less), or
+  has and no task of kind 0 for one (and `0x5b4` is 0). Else the
+  warriors', the spies' trainers, the temple and the firewarriors'
+  trainer (`0x5d54e8`), the first the tribe may build (`0x408dd0`) of
+  which it has fewer than attribute 3, 1, 2 and 4 says; boat huts
+  (models 13 or 14, attribute `0x23`), balloon huts (15 or 16, `0x24`);
+  and a small hut while the huts and towers it has, not under way, and
+  its shapes of them, are for fewer people (`0x4f6520`) than attribute
+  10 says. Made with the model and the place.
+* 0 (`0x4e5900`), kind 2: with wild men about (`0x89bc76`).
+* 3 (`0x4e59a0`), kind 6, to train: of the temple and the spies',
+  warriors' and firewarriors' trainers (`0x5d5508`), those the tribe may
+  build, with fewer preachers, spies, warriors or firewarriors than
+  attribute 6, 5, 7 or 8 in hundredths of everyone (`0x91d`), and one
+  finished (`0xb7d` and `0x4f36d0`); one of them by the seed, if those
+  at ease and those building (`0x4f6730`) are at least as many as it
+  holds (5). Made with the building.
+* 4 (`0x4e5ca0`), kind `0x10`; not ported.
+* 5 (`0x4e5950`), kind 3: someone with nothing to do (`0x4f8cb0`), of
+  its people one not a ghost, not in a vehicle, at ease and not held,
+  outside, without bit `0x800` of `0x76`, not its shaman; or else one
+  inside a hut that is large or has one inside. Made with the person.
+* 6 (`0x4e5ee0`), kind `0x11`: one of its people in state 33 (not
+  ported).
+* 7, 8 (`0x4e5f30`, `0x4e5f80`), kinds `0x12`, `0x13`; not ported.
+* 9 (`0x4e5c40`), kind `0xd`: a tribe not allied, by the seed
+  (`0x4f6040`), and one of its buildings, by the seed again, not a
+  vault of knowledge (`0x4f6100`). Made with the building and 1.
+* 2 (`0x4e5bf0`), kind 7: a guard tower not under way with nobody in
+  it, or, with a firewarrior, with someone else in it (`0x4f5f70`).
+* `0xb` (`0x4e5810`), kind 1: with flag `0x20000`; not ported.
+* `0xa` (`0x4e58b0`), kind 5: one of its people to go back (bit
+  `0x40000` of `0x10`).
+
+`0x462790` also clears a field by the kind (`0x462ca0`, through the
+table at `0x462d28`): `0x06` for kinds 1 and 3, `0x0a` for 9, `0x00`
+for `0xd`, `0x16` and `0x18` for `0x11`, `0x32` and `0x18` for `0x12`,
+`0x16` for `0x13`.
+
+On level 1 red makes a task of kind 9 and one of kind 3 on turn 62,
+the same as the original; the steps of neither are ported.
 
 ### How busy
 

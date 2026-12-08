@@ -178,7 +178,7 @@ fn done_gathering(computer: &mut Computer, index: usize) {
 }
 
 /// Where one of the level's markers is, by its number.
-fn marker(world: &World, number: i16) -> u16 {
+pub(crate) fn marker(world: &World, number: i16) -> u16 {
     world
         .info
         .markers
@@ -438,7 +438,7 @@ fn in_guard_tower(world: &World, thing: &pop_world::Thing) -> bool {
 }
 
 /// Building, its order not cancelled (`0x4f62c0` with kind 6).
-fn building(person: pop_world::Person) -> bool {
+pub(crate) fn building(person: pop_world::Person) -> bool {
     let cancelled = person.cancelled & (1 << (person.at as usize % pop_world::person::ORDERS)) != 0;
     matches!(person.state, State::UNDER_ORDERS | State(33))
         && matches!(person.order(), Some(Order::Build(_)))

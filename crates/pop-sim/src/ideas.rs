@@ -1,0 +1,568 @@
+//! A computer player's ideas for new tasks (`0x4625e0`), on one turn in
+//! 64 of its own. With a task free, it first sees whether to watch for
+//! enemies on its land (`0x4e5b60`); then, with a task still free, it
+//! tries its twelve ideas in turn until one makes a task. Every idea
+//! tried is counted, and among those that take turns the least tried
+//! move ahead, one place a time.
+//!
+//! Each idea makes a task only of a kind the player is to be doing
+//! ([`wants`], `0x4627f0`). Of the ideas, those that find nothing in what
+//! is ported are noted where they are.
+
+use pop_world::computer::{Computer, IDEAS, TASKS, Task, flags};
+use pop_world::{BuildingKind, PersonKind, Thing, ThingClass, ThingId, Tribe, World};
+
+use crate::{census, tasks};
+
+/// The kinds of task, by what they are for, of those the ideas make.
+mod kind {
+    pub const BUILD: u8 = 0;
+    pub const WILD_MEN: u8 = 2;
+    pub const IDLE: u8 = 3;
+    pub const GO_BACK: u8 = 5;
+    pub const TRAIN: u8 = 6;
+    pub const TOWER: u8 = 7;
+    pub const WATCH: u8 = 9;
+    pub const RAID: u8 = 0xd;
+}
+
+/// How far a player watches about where its shaman began, without the
+/// script saying otherwise.
+const WATCH_REACH: u32 = 7;
+
+/// How many people at ease a player must have for a building task.
+const FREE_FOR_BUILDING: i32 = 2;
+
+/// How many tasks must be free for some kinds.
+const ROOM: usize = 5;
+
+/// What [`pop_world::TribeState::people`] is indexed by: the person's
+/// model less one.
+fn people(world: &World, tribe: Tribe, kind: PersonKind) -> i32 {
+    world.tribes[tribe.index()].people[kind as usize] as i32
+}
+
+/// How many tasks of a kind the player has in use (`0x462d40`).
+fn of_kind(computer: &Computer, kind: u8) -> usize {
+    computer
+        .tasks
+        .iter()
+        .filter(|task| task.in_use() && task.kind == kind)
+        .count()
+}
+
+/// The first task not in use (`0x462730`).
+fn free_task(computer: &Computer) -> Option<usize> {
+    computer.tasks.iter().position(|task| !task.in_use())
+}
+
+fn room(computer: &Computer) -> usize {
+    TASKS - computer.tasks.iter().filter(|task| task.in_use()).count()
+}
+
+/// Whether the player is to be doing a kind of task and may make another
+/// (`0x4627f0`).
+fn wants(world: &World, tribe: Tribe, kind: u8) -> bool {
+    let computer = &world.tribes[tribe.index()].computer;
+    if computer.states & (1 << (kind & 0x1f)) == 0 {
+        return false;
+    }
+    let attribute = |at: usize| computer.attributes[at] as usize;
+    let count = of_kind(computer, kind);
+    match kind {
+        0 => free_people(world, tribe) >= FREE_FOR_BUILDING,
+        1 => count <= 1,
+        2 | 4 | 7 | 9 | 0xe | 0x11 | 0x12 | 0x13 => count == 0,
+        3 | 5 | 0x10 => count == 0 && room(computer) >= ROOM,
+        6 => true,
+        8 => count < attribute(0xf),
+        0xb => {
+            count == 0 && people(world, tribe, PersonKind::Preacher) >= 1 && room(computer) >= ROOM
+        }
+        0xd => count < attribute(0x17) && people(world, tribe, PersonKind::Spy) >= 1,
+        0xf => {
+            count == 0
+                && (people(world, tribe, PersonKind::Firewarrior) > 0
+                    || people(world, tribe, PersonKind::Warrior) >= 1)
+                && room(computer) >= ROOM
+        }
+        0x14 => count < attribute(0x19),
+        _ => false,
+    }
+}
+
+/// The tribe's people, as its list has them, but its angel.
+fn people_of(world: &World, tribe: Tribe) -> Vec<&Thing> {
+    let mut list = world.things.turn_order();
+    list.reverse();
+    list.into_iter()
+        .filter_map(|id| world.things.get(id))
+        .filter(|thing| {
+            thing.tribe == Some(tribe)
+                && matches!(thing.class, ThingClass::Person(kind) if kind != PersonKind::AngelOfDeath)
+        })
+        .collect()
+}
+
+/// The tribe's buildings, newest first.
+fn buildings_of(world: &World, tribe: Tribe) -> Vec<&Thing> {
+    world
+        .things
+        .turn_order()
+        .into_iter()
+        .filter_map(|id| world.things.get(id))
+        .filter(|thing| {
+            thing.tribe == Some(tribe) && matches!(thing.class, ThingClass::Building(_))
+        })
+        .collect()
+}
+
+/// At ease and not held (`0x4f25b0`).
+fn at_ease(thing: &Thing) -> bool {
+    thing
+        .person
+        .is_some_and(|person| person.state.looks_up() && person.held == 0)
+}
+
+/// How many of the tribe's people are at ease and not held, but its
+/// shaman (`0x4f67b0`).
+fn free_people(world: &World, tribe: Tribe) -> i32 {
+    people_of(world, tribe)
+        .into_iter()
+        .filter(|thing| at_ease(thing) && thing.class != ThingClass::Person(PersonKind::Shaman))
+        .count() as i32
+}
+
+/// How many of the tribe's people are building (`0x4f6730`).
+fn builders(world: &World, tribe: Tribe) -> i32 {
+    people_of(world, tribe)
+        .into_iter()
+        .filter(|thing| thing.person.is_some_and(tasks::building))
+        .count() as i32
+}
+
+/// Whether the tribe may build a model of building (`0x408dd0`).
+fn may_build(world: &World, tribe: Tribe, model: u8) -> bool {
+    let state = &world.tribes[tribe.index()];
+    (state.buildings | state.buildings_once) & (1 << (model & 0x1f)) != 0
+}
+
+fn model_of(thing: &Thing) -> Option<u8> {
+    match thing.class {
+        ThingClass::Building(kind) => Some(kind.number()),
+        _ => None,
+    }
+}
+
+/// How many buildings of a model the tribe has, finished or not, shapes
+/// not yet begun, and building tasks of it just begun (`0x4f6480`).
+fn planned(world: &World, tribe: Tribe, model: u8) -> i32 {
+    let buildings = buildings_of(world, tribe)
+        .into_iter()
+        .filter(|thing| model_of(thing) == Some(model))
+        .count();
+    let shapes = world
+        .things()
+        .filter(|thing| thing.tribe == Some(tribe))
+        .filter_map(|thing| thing.shape)
+        .filter(|shape| shape.kind.number() == model && shape.building.is_none())
+        .count();
+    let tasks = world.tribes[tribe.index()]
+        .computer
+        .tasks
+        .iter()
+        .filter(|task| {
+            task.in_use()
+                && task.kind == kind::BUILD
+                && task.made_with[0] == model as u32
+                && task.stage <= 2
+        })
+        .count();
+    (buildings + shapes + tasks) as i32
+}
+
+/// How many people the huts and towers it has, those finished and those
+/// laid out, are for (`0x4f6520`).
+fn room_planned(world: &World, tribe: Tribe) -> i32 {
+    let holds = |kind: BuildingKind| match kind {
+        BuildingKind::SmallHut => 3,
+        BuildingKind::MediumHut => 4,
+        BuildingKind::LargeHut => 5,
+        BuildingKind::GuardTower => 1,
+        _ => 0,
+    };
+    let built: i32 = buildings_of(world, tribe)
+        .into_iter()
+        .filter(|thing| thing.building.is_some_and(|record| !record.under_way))
+        .filter_map(|thing| match thing.class {
+            ThingClass::Building(kind) => Some(holds(kind)),
+            _ => None,
+        })
+        .sum();
+    let laid_out: i32 = world
+        .things()
+        .filter(|thing| thing.tribe == Some(tribe))
+        .filter_map(|thing| thing.shape)
+        .map(|shape| holds(shape.kind))
+        .sum();
+    built + laid_out
+}
+
+/// The first finished building of a model the tribe has (`0x4f36d0`).
+fn finished(world: &World, tribe: Tribe, model: u8) -> Option<ThingId> {
+    buildings_of(world, tribe)
+        .into_iter()
+        .find(|thing| {
+            model_of(thing) == Some(model) && thing.building.is_some_and(|record| !record.under_way)
+        })
+        .map(|thing| thing.id)
+}
+
+fn begin(world: &mut World, tribe: Tribe, slot: usize, kind: u8, made_with: [u32; 3]) {
+    let task: &mut Task = &mut world.tribes[tribe.index()].computer.tasks[slot];
+    tasks::begin(task, kind, made_with, 0);
+}
+
+/// The player's turn at its ideas (`0x4625e0`).
+pub(crate) fn think(world: &mut World, tribe: Tribe) {
+    let Some(mut slot) = free_task(&world.tribes[tribe.index()].computer) else {
+        return;
+    };
+    if watch(world, tribe, slot) {
+        match free_task(&world.tribes[tribe.index()].computer) {
+            Some(free) => slot = free,
+            None => return,
+        }
+    }
+    for at in 0..IDEAS {
+        let which = world.tribes[tribe.index()].computer.ideas[at].which;
+        let made = try_idea(world, tribe, which, slot);
+        world.tribes[tribe.index()].computer.ideas[at].tried += 1;
+        if made {
+            break;
+        }
+    }
+    // Those less tried than the one before them in their group move
+    // ahead of it, in one pass.
+    let ideas = &mut world.tribes[tribe.index()].computer.ideas;
+    let mut first = 0;
+    while first < IDEAS {
+        let group = (ideas[first].group as usize).max(1);
+        for at in first..(first + group - 1).min(IDEAS - 1) {
+            if ideas[at + 1].tried < ideas[at].tried {
+                ideas.swap(at, at + 1);
+            }
+        }
+        first += group;
+    }
+}
+
+/// Watches for enemies on its land (`0x4e5b60`): about the marker and as
+/// far as the script said, or else 7 about where its shaman began. (Then
+/// too, with `0x5b4` set, about a place and as far as `0x36a` and `0x36c`
+/// say, which only what is not ported sets.)
+fn watch(world: &mut World, tribe: Tribe, slot: usize) -> bool {
+    if !wants(world, tribe, kind::WATCH) {
+        return false;
+    }
+    let computer = &world.tribes[tribe.index()].computer;
+    let (reach, at) = if computer.flags & flags::WATCH != 0 {
+        (
+            computer.watch_reach as u32,
+            tasks::marker(world, computer.watch_marker as i16),
+        )
+    } else {
+        (WATCH_REACH, computer.shaman_start)
+    };
+    begin(world, tribe, slot, kind::WATCH, [reach, at as u32, 0]);
+    true
+}
+
+/// Tries an idea, by which it is, making a task in the free one if it
+/// comes to something.
+fn try_idea(world: &mut World, tribe: Tribe, which: u8, slot: usize) -> bool {
+    match which {
+        0 => wild_men(world, tribe, slot),
+        1 => build(world, tribe, slot),
+        2 => tower(world, tribe, slot),
+        3 => train(world, tribe, slot),
+        5 => idle(world, tribe, slot),
+        9 => raid(world, tribe, slot),
+        0xa => go_back(world, tribe, slot),
+        // Kind `0x10` (`0x4e5ca0`), `0x11` (`0x4e5ee0`: people in state
+        // 33, which is not ported), `0x12` (`0x4e5f30`, `0x4f9180`),
+        // `0x13` (`0x4e5f80`, `0x4f92b0`) and 1 (`0x4e5810`, with flag
+        // `0x20000`) are not ported: they make nothing.
+        _ => false,
+    }
+}
+
+/// With wild men about, a task to go after them (`0x4e5900`).
+fn wild_men(world: &mut World, tribe: Tribe, slot: usize) -> bool {
+    if world.wild_men == 0 || !wants(world, tribe, kind::WILD_MEN) {
+        return false;
+    }
+    begin(world, tribe, slot, kind::WILD_MEN, [0; 3]);
+    true
+}
+
+/// A building to build (`0x4e5580`), about where the shaman began: a
+/// guard tower first, unless flag `0x400`; then the temple and the
+/// trainers, boat and balloon huts, as many as the attributes say; then
+/// huts, while they are for fewer people than attribute 10 says.
+fn build(world: &mut World, tribe: Tribe, slot: usize) -> bool {
+    let computer = &world.tribes[tribe.index()].computer;
+    let attribute = |at: usize| computer.attributes[at] as i32;
+    let at = computer.shaman_start as u32;
+    if attribute(9) <= of_kind(computer, kind::BUILD) as i32 {
+        return false;
+    }
+    let tower = BuildingKind::GuardTower.number();
+    if computer.flags & flags::BY_51 == 0 {
+        let towers = world.tribes[tribe.index()].finished[tower as usize] != 0
+            || planned(world, tribe, tower) != 0;
+        let begun = computer.tasks.iter().any(|task| {
+            task.in_use() && task.kind == kind::BUILD && task.made_with[0] == tower as u32
+        });
+        if (!towers || !begun) && plan(world, tribe, slot, tower, at) {
+            return true;
+        }
+    }
+    let computer = &world.tribes[tribe.index()].computer;
+    let attributes = computer.attributes;
+    // The trainers by the attribute that says how many: warriors',
+    // spies', the temple, firewarriors'.
+    for (model, attribute) in [(7, 3), (6, 1), (5, 2), (8, 4)] {
+        if may_build(world, tribe, model)
+            && planned(world, tribe, model) < attributes[attribute] as i32
+            && plan(world, tribe, slot, model, at)
+        {
+            return true;
+        }
+    }
+    for (models, attribute) in [([13, 14], 0x23), ([15, 16], 0x24)] {
+        if models.iter().any(|&model| may_build(world, tribe, model))
+            && planned(world, tribe, models[0]) < attributes[attribute] as i32
+            && plan(world, tribe, slot, models[0], at)
+        {
+            return true;
+        }
+    }
+    let huts = attributes[10] as i32;
+    let hut = BuildingKind::SmallHut.number();
+    huts != 0
+        && room_planned(world, tribe) < huts
+        && may_build(world, tribe, hut)
+        && plan(world, tribe, slot, hut, at)
+}
+
+/// A task to build a model of building about a place, if the player has
+/// people enough at ease (`0x4f5e80`).
+fn plan(world: &mut World, tribe: Tribe, slot: usize, model: u8, at: u32) -> bool {
+    if !wants(world, tribe, kind::BUILD) {
+        return false;
+    }
+    begin(
+        world,
+        tribe,
+        slot,
+        kind::BUILD,
+        [model as u32, at & 0xffff, 0],
+    );
+    true
+}
+
+/// A guard tower that wants someone in it (`0x4e5bf0`, `0x4f5f70`): one
+/// finished with nobody inside, or, with firewarriors to send, with
+/// someone else inside.
+fn tower(world: &mut World, tribe: Tribe, slot: usize) -> bool {
+    if !wants(world, tribe, kind::TOWER) {
+        return false;
+    }
+    let firewarriors = people(world, tribe, PersonKind::Firewarrior) >= 1;
+    let found = buildings_of(world, tribe).into_iter().find(|thing| {
+        let Some(record) = thing.building else {
+            return false;
+        };
+        if thing.class != ThingClass::Building(BuildingKind::GuardTower) || record.under_way {
+            return false;
+        }
+        let inside = record.inside.iter().flatten().count();
+        // A tower holds one (`0x5a7378`).
+        inside < 1
+            || (firewarriors
+                && record.inside[..1].iter().flatten().any(|&person| {
+                    world.things.get(person).is_some_and(|person| {
+                        person.class != ThingClass::Person(PersonKind::Firewarrior)
+                    })
+                }))
+    });
+    let Some(found) = found else {
+        return false;
+    };
+    let id = found.id.0;
+    begin(world, tribe, slot, kind::TOWER, [id, 0, 0]);
+    true
+}
+
+/// People to train (`0x4e59a0`): of preachers, spies, warriors and
+/// firewarriors, those the tribe has fewer of than an attribute's share
+/// of everyone, and a finished building to train them in; one of them
+/// by the seed, if the people at ease and building are as many as the
+/// building holds.
+fn train(world: &mut World, tribe: Tribe, slot: usize) -> bool {
+    if !wants(world, tribe, kind::TRAIN) {
+        return false;
+    }
+    const TRAINERS: [(u8, usize, PersonKind); 4] = [
+        (5, 6, PersonKind::Preacher),
+        (6, 5, PersonKind::Spy),
+        (7, 7, PersonKind::Warrior),
+        (8, 8, PersonKind::Firewarrior),
+    ];
+    let everyone = census::everyone(world, tribe);
+    let state = &world.tribes[tribe.index()];
+    let can: Vec<u8> = TRAINERS
+        .iter()
+        .filter(|&&(model, attribute, kind)| {
+            may_build(world, tribe, model)
+                && state.computer.attributes[attribute] as i32 * everyone / 100
+                    > people(world, tribe, kind)
+                && state.finished[model as usize] > 0
+                && finished(world, tribe, model).is_some()
+        })
+        .map(|&(model, _, _)| model)
+        .collect();
+    if can.is_empty() {
+        return false;
+    }
+    let model = can[(world.random.next() % can.len() as u32) as usize];
+    // How many one holds (`0x5a7248`).
+    const HOLDS: i32 = 5;
+    if HOLDS > free_people(world, tribe) + builders(world, tribe) {
+        return false;
+    }
+    let Some(building) = finished(world, tribe, model) else {
+        return false;
+    };
+    begin(world, tribe, slot, kind::TRAIN, [building.0, 0, 0]);
+    true
+}
+
+/// Someone with nothing to do (`0x4e5950`, `0x4f8cb0`): one of its
+/// people at ease, not held, outside, not a ghost nor its shaman; or else
+/// one inside a hut that is large, or that has nobody else in it.
+fn idle(world: &mut World, tribe: Tribe, slot: usize) -> bool {
+    if !wants(world, tribe, kind::IDLE) {
+        return false;
+    }
+    let list = people_of(world, tribe);
+    let outside = list.iter().find(|thing| {
+        let Some(person) = thing.person else {
+            return false;
+        };
+        // (Nor one with bit `0x800` of `0x76`, set going into a building
+        // under some orders, not ported.)
+        !person.ghost
+            && thing.vehicle.is_none()
+            && at_ease(thing)
+            && !person.inside
+            && thing.class != ThingClass::Person(PersonKind::Shaman)
+    });
+    let found = outside.or_else(|| {
+        list.iter().find(|thing| {
+            if !thing.person.is_some_and(|person| person.inside) {
+                return false;
+            }
+            let (x, z) = thing.pos.cell();
+            let Some(building) = world
+                .land
+                .taken_by(x as i32, z as i32)
+                .and_then(|building| world.things.get(building))
+            else {
+                return false;
+            };
+            let Some(record) = building.building else {
+                return false;
+            };
+            let inside = record.inside.iter().flatten().count();
+            match building.class {
+                ThingClass::Building(BuildingKind::LargeHut) => true,
+                ThingClass::Building(BuildingKind::SmallHut | BuildingKind::MediumHut) => {
+                    inside == 1
+                }
+                _ => false,
+            }
+        })
+    });
+    let Some(found) = found else {
+        return false;
+    };
+    let id = found.id.0;
+    begin(world, tribe, slot, kind::IDLE, [id, 0, 0]);
+    true
+}
+
+/// A raid on another tribe's building (`0x4e5c40`): with spies, one of
+/// the tribes not allied, by the seed (`0x4f6040`), and one of its
+/// buildings by the seed again, not a vault of knowledge (`0x4f6100`).
+/// (Alliances are not ported: every other tribe is an enemy.)
+fn raid(world: &mut World, tribe: Tribe, slot: usize) -> bool {
+    if !wants(world, tribe, kind::RAID) {
+        return false;
+    }
+    let players = world.info.num_players as u32;
+    if players == 0 {
+        return false;
+    }
+    let mut left = world.random.next() % (players.max(2) - 1);
+    let mut enemy = None;
+    for other in Tribe::ALL.into_iter().take(players as usize) {
+        if left == u32::MAX {
+            break;
+        }
+        if other != tribe {
+            enemy = Some(other);
+        }
+        left = left.wrapping_sub(1);
+    }
+    let Some(enemy) = enemy else {
+        return false;
+    };
+    // (How many buildings it has, `0x925`.)
+    let count = buildings_of(world, enemy).len() as u32;
+    if count == 0 {
+        return false;
+    }
+    let mut left = world.random.next() % count;
+    let mut target = None;
+    for thing in buildings_of(world, enemy) {
+        if left == u32::MAX {
+            break;
+        }
+        if thing.class != ThingClass::Building(BuildingKind::VaultOfKnowledge) {
+            target = Some(thing.id);
+        }
+        left = left.wrapping_sub(1);
+    }
+    let Some(target) = target else {
+        return false;
+    };
+    begin(world, tribe, slot, kind::RAID, [target.0, 1, 0]);
+    true
+}
+
+/// Someone to go back (`0x4e58b0`, `0x4f5f40`).
+fn go_back(world: &mut World, tribe: Tribe, slot: usize) -> bool {
+    if !wants(world, tribe, kind::GO_BACK) {
+        return false;
+    }
+    let any = people_of(world, tribe)
+        .into_iter()
+        .any(|thing| thing.person.is_some_and(|person| person.go_back));
+    if !any {
+        return false;
+    }
+    begin(world, tribe, slot, kind::GO_BACK, [0; 3]);
+    true
+}

@@ -37,6 +37,7 @@ pub mod guard;
 pub mod heads;
 pub mod huts;
 pub mod hypnotise;
+mod ideas;
 pub mod mana;
 pub mod melee;
 pub mod motion;
