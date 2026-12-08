@@ -345,7 +345,7 @@ Each step is checked against the oracle.
    * mana: what the people bring every fourth turn, busy or idle, and
      how it is shared out among the tribe's spells, which buy charges
      with it (`pop-sim::mana`, "Mana" under "Tribes" in the doc). The
-     training buildings' part in it and the advisor are not ported.
+     advisor is not ported.
    * clearing the ground of trees and piles of wood (stage 3): felled,
      the wood taken to the yard; a tree on ground being levelled comes
      down with it; what a felled tree leaves is in no cell's list.
@@ -404,11 +404,15 @@ Each step is checked against the oracle.
    as a jolted building keeps it, and the searches for wood look again
    where the land changed.
 
+   Training too (`train-warrior`, 1700 turns, `pop-sim::train`): a brave
+   sent into a trainer waits there while the trainer is given the mana
+   it asks for, then comes out a warrior.
+
    Left (the list with addresses is "What is not ported" under
-   "Building" in the doc): what the finished buildings do, training
-   (step 6) and the tower.
-6. Combat, training, conversion. Nothing read yet. Wants the training
-   huts of step 5 standing, then: a person's life and the states of
+   "Building" in the doc): the guard tower's watchman, the vehicles the
+   boat and balloon huts make, and the queue at a full trainer's door.
+6. Combat and conversion. Nothing read yet. Training is done (step 5),
+   so a scenario can train its fighters. Then: a person's life and the states of
    fighting, braves becoming warriors, firewarriors, preachers and
    spies, a preacher's converting, the shaman dying and coming back at
    her site. `scenarios/spawn-blast.jsonl` shows how to make a person of

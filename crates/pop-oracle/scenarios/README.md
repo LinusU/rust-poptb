@@ -37,4 +37,5 @@ cargo run -p pop-oracle -- record --level 84 --turns 420 \
 | `build-firewarrior.jsonl` | 1600 | A firewarrior trainer (model 8): begun on turn 585, finished on turn 1290. |
 | `build-balloon.jsonl` | 2600 | A balloon hut (model 15), which takes 1100 wood: begun on turn 665, finished on turn 1616 (`--out target/oracle/build-balloon-long.jsonl`). |
 | `build-boat.jsonl` | 1500 | Four trees are made (debug packet `0x86`) and a boat hut (model 13) is laid out facing 2 at the shore: begun on turn 425, finished on turn 780. Its way out to sea is dug on turns 784 to 786. |
+| `train-warrior.jsonl` | 1700 | As `build-warrior.jsonl`, then one brave is sent into the finished warrior trainer (order kind 8) on turn 1152. It goes in on turn 1170, and on turn 1521 a warrior comes out in its place. |
 | `pile-rots.jsonl` | 10850 | A pile of wood is made (debug packet `0x86`) on turn 2 and lies untouched until it rots away on turn 10802 or so. |
