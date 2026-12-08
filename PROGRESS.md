@@ -413,9 +413,12 @@ Each step is checked against the oracle.
    sent into the tower stands on watch at its top, and the player's
    huts and towers smoke while people are in them.
 
+   The line at a trainer's door too (`train-queue`, 4000 turns): the
+   temple and the trainers take one at a time, and those sent in
+   meanwhile line up along the wall and go in one by one.
+
    Left (the list with addresses is "What is not ported" under
-   "Building" in the doc): the vehicles the boat and balloon huts make,
-   and the queue at a full trainer's door.
+   "Building" in the doc): the vehicles the boat and balloon huts make.
 6. Combat and conversion. Nothing read yet. Training is done (step 5),
    so a scenario can train its fighters. Then: a person's life and the states of
    fighting, braves becoming warriors, firewarriors, preachers and

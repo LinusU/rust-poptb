@@ -3071,6 +3071,16 @@ has been given its 3500 mana; the warrior walks out beyond the yard and
 rests. All 1700 turns come out the same in `turns`, and `play` keeps
 every thing in its place, but for the panel above.
 
+`scenarios/train-queue.jsonl` builds a warrior trainer as
+`build-warrior` does, and on turn 1157 sends all six braves into it. The
+first goes in on turn 1176; the others line up along the trainer's wall
+from turn 1159, and one at a time, as the one before comes out a
+warrior, the first of the line goes in: on turns 1395, 1636, 1900, 2191
+and 2599. One of them, sent back to the yard as the trainer filled,
+begins again and joins the line's end. All 4000 turns come out the same
+in `turns`; `play` keeps every thing in its place, but for the panel
+above.
+
 `scenarios/tower-watch.jsonl` builds a guard tower as `build-tower`
 does, and on turn 602 sends one brave into it. It goes in on turn 619
 and stands on watch at the top, and the tower smokes. All 1000 turns
