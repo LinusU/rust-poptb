@@ -499,18 +499,20 @@ Each step is checked against the oracle.
    raised, everyone brought into it, the fight there, the shamans
    shielded and casting at each other, Lightning striking down blue's
    shaman, and blue beaten with nobody left), Swamp
-   (`scenarios/cast-swamp.jsonl`: those it sinks), and Convert
+   (`scenarios/cast-swamp.jsonl`: those it sinks), Convert
    (`scenarios/cast-convert.jsonl`: the wild men it converts, their
-   halos, its sparkles, and the braves walking back);
+   halos, its sparkles, and the braves walking back), and Blast's wave
+   on an enemy hut (`scenarios/cast-blast-hut.jsonl`: the damage it
+   does and the hut mending);
    `turns`
    and `play` match on every turn, but for the original's query marker
    under the mouse in `cast-erosion`, which is the interface's. Not
    yet:
    what Whirlwind does to buildings, trees and other scenery, Swarm
    going after buildings, rocks bouncing off buildings,
-   buildings and vehicles in a wave, what else a ghost or a hypnotised
-   person does differently, the Angel of death attacking another angel
-   or being struck down,
+   vehicles in a wave, a building losing wood once much damaged, what
+   else a ghost or a hypnotised person does differently, the Angel of
+   death attacking another angel or being struck down,
    and the other spells. The site's
    levelling in `effects.rs` and its shots in `shots.rs` are effects and
    shots of the same machinery, and the pattern to follow.

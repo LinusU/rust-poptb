@@ -566,10 +566,23 @@ speed gains `0x62 × near / 0x500`. A person who may be hurt is posed
 (`0x4d3ea0`); if it is an enemy, in the wave's own cell and of a tribe,
 and the wave has `0x7d`, it is set burning for `(r & 0xf) + 16` turns
 (`0xa4`, one draw; see "Burning" under "Life"); then it loses 50 life
-(`0x4da080`, `0x5aa510`). Buildings and some scenery in the cells are
-marked (`0x65`, `0x61`) and, on the first turn and not friendly,
-damaged by 40 (`0x409200`); vehicles are damaged too (`0x466f00`).
-Neither is ported. A person in state 26 when it has been thrown gets
+(`0x4da080`, `0x5aa510`). A building among the things of a cell,
+and some scenery, is marked (`0x65` set, the wave's cell at `0x61`;
+not ported), and on the wave's first turn (`0x7c` clear) the building
+is damaged unless the last thing in the wave's reach that could be
+thrown was friendly: the original asks that of the thrown thing and
+keeps the answer, so a building with nothing before it is damaged
+even by its own tribe's wave. Then the building standing on the cell
+(the one that has taken it, with flag `0x200`) is marked, and damaged
+on the first turn if it is not friendly. Damaged (`0x409200`), its
+`0x9e` goes up by 40 (`0x5aa50c`) and `0xaf` becomes the wave's
+tribe; a cell of a building is gone through once for each time the
+rings come to it, so a small hut under a Blast takes 440. A
+building's turn mends it by one every fourth turn of its own
+(`0x4092a0`, in every state), and with as much as its row's
+`0x5a7256` (2000 for most, 16000 for model 10) it loses wood (not
+ported). Vehicles are damaged too (`0x466f00`, not ported). A person
+in state 26 when it has been thrown gets
 bit `0x2000` of `0x10`, knocked. At the end the wave has begun
 (`0x7c`); its turns go down and, while some are left, it reaches
 further; else it is removed.

@@ -1342,6 +1342,9 @@ pub struct Building {
     /// The tribe that last struck it, as Lightning does, or whose hot
     /// ground last reached it (`0xaf`).
     pub burned_by: Option<Tribe>,
+    /// How much it has been damaged (`0x9e`). It mends by one every
+    /// fourth turn of its own.
+    pub damage: i16,
     /// Burning (state 4): the turns it has left (`0xa7`).
     pub burning: Option<u8>,
     /// Coming down (state 3), and why (`0x2d`): 1, a point of its ground
@@ -1392,6 +1395,7 @@ impl Building {
             ground_unset: false,
             scorched: false,
             burned_by: None,
+            damage: 0,
             burning: None,
             coming_down: None,
         }

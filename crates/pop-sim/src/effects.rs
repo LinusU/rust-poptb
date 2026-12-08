@@ -298,6 +298,9 @@ const BLAST_LIFT: i32 = 0x62;
 /// (`0x5aa510`), and how many of its own tribe's people it throws, on
 /// its last turn only (`0x5aa5b8`).
 const BLAST_HURT: i32 = 50;
+/// How much a wave's first turn damages a building in its reach, each
+/// time it comes on one of its cells (`0x5aa50c`).
+const BLAST_DAMAGE: i16 = 40;
 /// How long an enemy right at a wave burns, less a draw of up to 15
 /// more, and how long one a wave knocks off its feet does.
 const BURNING: u8 = 0x10;
@@ -1081,14 +1084,17 @@ fn blast(world: &mut World, id: ThingId) {
         turns,
         rings,
         knocks,
-        ..
+        begun,
     }) = thing.effect
     else {
         return;
     };
-    let (at, tribe) = (thing.pos, thing.tribe);
+    let (at, tribe, begun) = (thing.pos, thing.tribe, begun);
     let (cx, cz) = thing.pos.cell();
     let mut friends = 0;
+    // Whether the last that could be thrown was friendly: a building
+    // among the things of a cell goes by it (`0x50b740`).
+    let mut last_friendly = false;
     for (dx, dz) in rings::cells(0, rings as usize) {
         let here = (dx, dz) == (0, 0);
         let (x, z) = (
@@ -1101,6 +1107,23 @@ fn blast(world: &mut World, id: ThingId) {
                 continue;
             };
             let friendly = tribe.is_none() || other.tribe.is_none() || other.tribe == tribe;
+            if let Some(building) = other.building.as_mut()
+                && matches!(other.class, ThingClass::Building(_))
+            {
+                if !begun && !last_friendly {
+                    damage(building, tribe);
+                }
+                world.things.put_back(other);
+                continue;
+            }
+            if matches!(
+                other.class,
+                ThingClass::Person(_)
+                    | ThingClass::Marker(7, effect::DEBRIS)
+                    | ThingClass::Scenery(pop_world::SceneryKind::Rock)
+            ) {
+                last_friendly = friendly;
+            }
             let (mut throw, mut hurt) = match other.class {
                 ThingClass::Person(kind) => (
                     !(kind == PersonKind::Shaman && friendly) && kind != PersonKind::AngelOfDeath,
@@ -1189,6 +1212,16 @@ fn blast(world: &mut World, id: ThingId) {
             }
             world.things.put_back(other);
         }
+        // The building standing on the cell, unless friendly.
+        if !begun
+            && world.land.standing(x, z)
+            && let Some(standing) = world.land.taken_by(x, z)
+            && let Some(thing) = world.things.get_mut(standing)
+            && (tribe.is_some() && thing.tribe.is_some() && thing.tribe != tribe)
+            && let Some(building) = thing.building.as_mut()
+        {
+            damage(building, tribe);
+        }
     }
     let Some(Effect::Blast { turns, rings, .. }) =
         world.things.get(id).and_then(|thing| thing.effect)
@@ -1204,6 +1237,15 @@ fn blast(world: &mut World, id: ThingId) {
             begun: true,
             knocks,
         });
+    }
+}
+
+/// A building damaged by a tribe's wave (`0x409200`): it is marked as
+/// that tribe's doing.
+fn damage(building: &mut pop_world::Building, by: Option<Tribe>) {
+    building.damage = building.damage.wrapping_add(BLAST_DAMAGE);
+    if by.is_some() {
+        building.burned_by = by;
     }
 }
 

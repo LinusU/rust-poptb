@@ -103,6 +103,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     build::keep_ground(world, id);
     blaze::catch_fire(world, id);
     forget_the_coming(world, id);
+    mend(world, id, age);
     // Those who no longer belong in the line at its door are taken out
     // of it (bit 8 at `0x49` of the row).
     if takes_one_at_a_time(kind)
@@ -141,6 +142,26 @@ pub fn turn(world: &mut World, id: ThingId) {
     }
     if age % SMOKES_EVERY == 0 {
         smoke(world, id);
+    }
+}
+
+/// How often a damaged building mends, in turns of its own.
+const MENDS_EVERY: u8 = 4;
+
+/// Every fourth turn of its own a damaged building mends by one
+/// (`0x4092a0`). (Damaged as much as its row's `0x5a7256` says, 2000 for
+/// most, it loses wood: not ported.)
+fn mend(world: &mut World, id: ThingId, age: u8) {
+    if age % MENDS_EVERY != 0 {
+        return;
+    }
+    if let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+        && record.damage != 0
+    {
+        record.damage -= 1;
     }
 }
 
