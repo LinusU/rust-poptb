@@ -381,8 +381,22 @@ fn make(world: &mut World, tribe: Tribe, class: ThingClass, at: WorldPos) {
 /// buildings stand on their cells, the tribes are counted, and their
 /// people bring their mana.
 pub fn begin(world: &mut World) {
+    // The level's buildings set their ground as it is loaded.
+    let buildings: Vec<ThingId> = world
+        .things
+        .iter()
+        .filter(|thing| thing.building.is_some_and(|record| record.ground_unset))
+        .map(|thing| thing.id)
+        .collect();
+    for &id in &buildings {
+        build::set_ground(world, id);
+    }
     build::stand_all(world);
     census::count(world);
+    // Its huts get their head start, as one finished does.
+    for id in buildings {
+        build::head_start(world, id);
+    }
     mana::start(world);
 }
 

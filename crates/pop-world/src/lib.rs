@@ -451,6 +451,18 @@ impl World {
             let (at, angle) = (read.pos, read.angle);
             let tribe = read.tribe.map_or(0, Tribe::index);
             thing.look = look;
+            // It stands finished, its ground yet to be set; a vault of
+            // knowledge stands shut.
+            thing.building = Some(Building {
+                under_way: false,
+                progress: 4,
+                ground_unset: true,
+                vault: (kind == BuildingKind::VaultOfKnowledge).then(|| Vault {
+                    model: thing::vault::SHUT,
+                    ..Vault::default()
+                }),
+                ..Building::begun(WorldPos::new(at.x & 0xfe00, at.z & 0xfe00), None)
+            });
             let id = thing.id;
             if let Some(pos) = shapes.position(kind, tribe, look, at, angle) {
                 things.move_to(id, pos);

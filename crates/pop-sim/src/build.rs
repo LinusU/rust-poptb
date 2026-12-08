@@ -2141,7 +2141,7 @@ fn dig_out_if_shut(world: &mut World, hut: &Shape, tribe: Option<Tribe>, at: Wor
 }
 
 /// A hut is finished a little short of making its first brave.
-fn head_start(world: &mut World, id: ThingId) {
+pub(crate) fn head_start(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
     };

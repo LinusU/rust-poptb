@@ -5793,6 +5793,12 @@ same turn as the newest thing, `0x403280` clears the flag, gives it its
 cells (`0x403a00`, finished) and sets its ground (`0x403f00`, for every
 model but 10).
 
+**A level's building** is set up the same way as the level is loaded:
+finished, with the corner of the cell of its point, the model of a shut
+vault for a vault of knowledge, and a hut's head start (from the
+tribes' counts once all is loaded); its ground is set, and its cells
+given it, before the first turn.
+
 ### Finishing the building
 
 Wood brought to a shape (`0x4ba2c0`) is added to what it has at `0x96`.
