@@ -637,8 +637,10 @@ fn inland(land: &Land, at: WorldPos) -> Option<WorldPos> {
 /// that is where the person was sent, there is where it goes. So is the
 /// yard of a building that the person may not go into. One in a building
 /// looks for its way from the building's yard, and one going from a cell
-/// of a building or shape to another of the same looks for none.
+/// of a building or shape to another of the same looks for none. During
+/// Armageddon nobody looks for a way (flag `0x400000` of `0x895da4`).
 pub(crate) fn send(world: &mut World, thing: &mut Thing, to: WorldPos) {
+    let routes_off = world.armageddon.is_some();
     let (cx, cz) = thing.pos.cell();
     let (gx, gz) = to.cell();
     let here = world.land.taken_by(cx as i32, cz as i32);
@@ -658,7 +660,7 @@ pub(crate) fn send(world: &mut World, thing: &mut Thing, to: WorldPos) {
     };
     person.goal = to;
     motion.no_way = false;
-    if motion.finds_way && !within {
+    if motion.finds_way && !within && !routes_off {
         let from = inland(&world.land, start).unwrap_or(start);
         let goal = barred.unwrap_or(to);
         let moved = inland(&world.land, goal).or(barred);

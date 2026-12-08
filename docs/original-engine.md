@@ -2110,7 +2110,10 @@ included.
 and then has the person steer by `0x53`; `0x4e9e50` only sets what it
 steers by.) What happens next depends on flag `0x2000000`, which going
 into state 10 with an order sets and going into any other state clears;
-the shamans have it from the start.
+the shamans have it from the start. Nobody looks for a way while bit
+`0x40` of `0x895da6` is set, as it is from the start of Armageddon
+(`0x477060` sets bits `0x2500000` of `0x895da4`): it is then as without
+the flag.
 
 * **Without it**, a route the person had is given up and `0x53` is the
   place itself.
