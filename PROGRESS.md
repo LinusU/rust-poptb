@@ -570,10 +570,14 @@ Each step is checked against the oracle.
    (`0x3f`, `0x40`) is ported, as a task (`pop-sim::tasks`) that picks
    the nearest free people by how busy the player reckons them
    (`pop-sim::busy`), gathers them and sends them to guard or walk
-   there; on level 1 it matches to turn 61. Not ported: the other 22
-   kinds of task (the first met is kind 9, on turn 62 of level 1),
-   the other commands that act (building, training, attacking,
-   messages), and the rest of the player's turn (`0x4615f0`).
+   there. Its ideas for new tasks (`pop-sim::ideas`) make tasks of the
+   kinds it is to be doing, and the land its tribe may build on, which
+   its buildings reach, is marked (`pop-sim::territory`); on level 1
+   both match the original, and everything matches to turn 62. Not
+   ported: the steps of the other 22 kinds of task (the first met are
+   kinds 9 and 3, made on turn 62 of level 1), the other commands that
+   act (training, attacking, messages), and the rest of the player's
+   turn (`0x4615f0`).
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
    nobody's, its ghosts and its shaman's soul go), and a shaman's death
