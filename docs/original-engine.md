@@ -1631,11 +1631,14 @@ gets its place in order at `0x80` and on, and has bit `0x100` of
   each kind (`0xa27` on) is cut to that by `0x78000 / most` in 4096ths,
   at least 1 of a kind it had; wild men, shamans and angels count 0.
   All the tribes' people but shamans go (removed as a person is), the
-  lists are made anew, and
-  they are counted (`0x4ecac0`). Each tribe's people are made anew at
+  lists are made anew, and they are counted (`0x4ecac0`; that counting
+  brings mana if the count of turns at `0x89d188`, within a turn the
+  turn's own, is a multiple of 4, as at the end of the turn, see
+  "Mana"). Each tribe's people are made anew at
   its reincarnation site (`0x911`), kind by kind, facing 0, held (flag
   `0x4000` of `0x0c`; flag `0x80` of `0x10` is not ported). Counted again, each tribe
-  in play has its people by 180 kept at `0x7c` and on (at least 1). Its
+  in play (mana brought again, as before) has its people by 180 kept
+  at `0x7c` and on (at least 1). Its
   shaman (or one made, `0x4da0f0`; not ported) is brought out of any
   vehicle and to the site, with a light where she comes.
 * Each tribe's people are given a place in the order they will stand

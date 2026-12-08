@@ -41,9 +41,7 @@ pub fn start(world: &mut World) {
 /// their mana if it is time, and every tribe in the game shares out what
 /// it has come by (`0x41a550`), unless it is out.
 pub fn end_turn(world: &mut World) {
-    if (world.tick + 1).is_multiple_of(EVERY) {
-        bring(world);
-    }
+    counted(world, world.tick + 1);
     for tribe in Tribe::ALL {
         let state = &world.tribes[tribe.index()];
         if state.in_play && state.out == 0 {
@@ -54,6 +52,15 @@ pub fn end_turn(world: &mut World) {
             let rules = &world.rules;
             share(&mut world.tribes[tribe.index()], rules);
         }
+    }
+}
+
+/// The tribes have been counted (`0x4ecac0`) with the game's count of
+/// turns at `turn`: their people bring their mana if it is time. Within
+/// a turn the count is the turn's own; at its end, the next one's.
+pub(crate) fn counted(world: &mut World, turn: u64) {
+    if turn.is_multiple_of(EVERY) {
+        bring(world);
     }
 }
 

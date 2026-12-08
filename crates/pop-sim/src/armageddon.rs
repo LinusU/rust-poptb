@@ -270,6 +270,7 @@ fn gather(world: &mut World, armageddon: &mut Armageddon) {
     }
     world.things.relist();
     census::count(world);
+    crate::mana::counted(world, world.tick);
     for &tribe in &playing {
         let site = world.tribes[tribe.index()].site;
         for (index, &count) in counts[tribe.index()].iter().enumerate() {
@@ -284,6 +285,7 @@ fn gather(world: &mut World, armageddon: &mut Armageddon) {
         }
     }
     census::count(world);
+    crate::mana::counted(world, world.tick);
     for &tribe in &playing {
         armageddon.shares[tribe.index()] = (census::everyone(world, tribe) / SHARE).max(1) as u8;
         let site = world.tribes[tribe.index()].site;
