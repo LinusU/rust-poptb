@@ -4050,7 +4050,8 @@ only in a computer player's tribe (`0xc1f` 1 in the tribe's record).
   first clears the flag and looks for a place to walk back to
   (`0x4d9f00`): with any guard tower of its tribe finished (`0xb85`),
   the place by the nearest of its tribe's towers (model 4, from the
-  list at `0xa4d`, `0x4044b0`; not ported), otherwise the tribe's
+  list at `0xa4d`, the first of equals, finished or not; its yard,
+  `0x4044b0`), otherwise the tribe's
   reincarnation site (`0x911`), either rounded down to a grid point.
   If that is 16 cells away or more (the squares of each way's whole
   cells, the short way round, `0x49c720`, at least `0x100`), it is

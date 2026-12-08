@@ -11,7 +11,8 @@
 
 use pop_world::person::{reach, stands_alone};
 use pop_world::{
-    Order, Pass, PersonKind, SceneryKind, State, Thing, ThingClass, ThingId, World, WorldPos,
+    BuildingKind, Order, Pass, PersonKind, SceneryKind, State, Thing, ThingClass, ThingId, World,
+    WorldPos,
 };
 
 use crate::motion::{self, cosine, sine};
@@ -1015,22 +1016,43 @@ pub(crate) fn look_for_work(world: &mut World, thing: &mut Thing) {
 /// 16 cells, squared.
 const FAR_FROM_HOME: i32 = 0x100;
 
-/// Where one sent back towards its tribe walks to (`0x4d9f00`): the
-/// corner of the half cell of the tribe's reincarnation site, if that is
-/// 16 cells away or more (each way the short way round, in whole cells,
-/// `0x49c720`). (With a guard tower standing the original goes to the
-/// nearest of its tribe's towers instead, which is not ported.)
+/// Where one sent back towards its tribe walks to (`0x4d9f00`): with a
+/// guard tower of its tribe's finished (`0xb85`), the yard of the
+/// nearest of its towers (the first of equals, finished or not); else the
+/// corner of the half cell of the tribe's reincarnation site. It walks
+/// there only if that is 16 cells away or more (each way the short way
+/// round, in whole cells, `0x49c720`).
 fn way_back(world: &World, thing: &Thing, tribe: pop_world::Tribe) -> Option<WorldPos> {
     let half = |at: u16| ((at >> 8) as u8) & 0xfe;
-    let site = world.tribes[tribe.index()].site;
-    let (to_x, to_z) = (half(site.x), half(site.z));
     let apart = |a: u8, b: u8| {
         let d = (a as i32 - b as i32).abs();
         let d = if d >= 0x81 { 0x100 - d } else { d };
         (d >> 1) * (d >> 1)
     };
-    let far = apart(half(thing.pos.x), to_x) + apart(half(thing.pos.z), to_z);
-    (far >= FAR_FROM_HOME).then(|| WorldPos::new((to_x as u16) << 8, (to_z as u16) << 8))
+    let (x, z) = (half(thing.pos.x), half(thing.pos.z));
+    let far = |at: WorldPos| apart(x, half(at.x)) + apart(z, half(at.z));
+    let tower = BuildingKind::GuardTower;
+    let towers = world.tribes[tribe.index()].finished[tower.number() as usize] != 0;
+    let nearest = towers
+        .then(|| {
+            crate::ideas::buildings_of(world, tribe)
+                .into_iter()
+                .filter(|building| building.class == ThingClass::Building(tower))
+                .fold(None::<(i32, ThingId)>, |best, building| {
+                    let d = far(building.pos);
+                    match best {
+                        Some((least, _)) if least <= d => best,
+                        _ => Some((d, building.id)),
+                    }
+                })
+        })
+        .flatten();
+    let to = match nearest.and_then(|(_, id)| crate::build::building_yard(world, id)) {
+        Some(yard) => yard,
+        None => world.tribes[tribe.index()].site,
+    };
+    let to = WorldPos::new((half(to.x) as u16) << 8, (half(to.z) as u16) << 8);
+    (far(to) >= FAR_FROM_HOME).then_some(to)
 }
 
 /// The building site of a tribe's that one of its braves standing idle
