@@ -892,6 +892,39 @@ pub struct Piece {
     pub airborne: bool,
 }
 
+/// A building brought down with too much of its ground under water
+/// (type 10, model 19, state 18): it leans and slides toward the sea,
+/// turning this way and that and sinking as it goes, until it is gone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Ruin {
+    /// The model that shows it, the building's (`0x33`), which its
+    /// footprint is that of.
+    pub model: u16,
+    /// The corner of the cell the building was placed by (`0x7a`), which
+    /// slides with it.
+    pub corner: WorldPos,
+    /// Turns left (`0xa7`).
+    pub left: u8,
+    /// 0 before its first turn, 1 leaning, 2 sliding (`0x2d`).
+    pub stage: u8,
+    /// How far it leans about x and about z (`0x6c`).
+    pub tilt: [u16; 2],
+    /// The way it leans and slides (`0x86`), and the way the sea is
+    /// (`0x88`).
+    pub heading: i16,
+    pub facing: i16,
+    /// How fast it slides (`0x8a`) and sinks (`0x8c`).
+    pub speed: i16,
+    pub sinking: i16,
+    /// How fast it turns (`0x8e`), and which way (`0x90`).
+    pub spin: i16,
+    pub spin_way: i16,
+    /// The eighth of a turn most of the sea round it lies in (`0x92`),
+    /// and how many of its cells voted for it (`0x94`).
+    pub way: i16,
+    pub votes: i16,
+}
+
 /// A rock something has thrown, such as a volcano. It rolls the way it
 /// was sent until it slows to a stop, and slides off ground too steep to
 /// lie on.
@@ -1019,6 +1052,8 @@ pub mod unseen {
     pub const GUARD_POST: u8 = 10;
     /// A piece broken off a building.
     pub const PIECE: u8 = 7;
+    /// A building brought down by the sea, sinking as it topples.
+    pub const RUIN: u8 = 19;
 }
 
 /// Where a tribe's people guard (type 10, model 10, state 10): the middle
@@ -1412,6 +1447,8 @@ pub struct Thing {
     pub rock: Option<Rock>,
     /// For a piece broken off a building.
     pub piece: Option<Piece>,
+    /// For a building brought down by the sea.
+    pub ruin: Option<Ruin>,
     /// For what knows where wood fetched from about it is wanted.
     pub wants: Option<WoodWanted>,
     pub fight: Option<Fight>,
@@ -1500,6 +1537,7 @@ impl Thing {
             flame: None,
             rock: None,
             piece: None,
+            ruin: None,
             wants: None,
             fight: None,
             melee: None,

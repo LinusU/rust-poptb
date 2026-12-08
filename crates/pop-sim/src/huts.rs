@@ -14,7 +14,9 @@ use crate::build::{
 };
 use crate::motion::{cosine, sine};
 use crate::people::{self, cell_middle, go_to};
-use crate::{blaze, build, census, effects, groups, queue, routes, train, vehicles, wood};
+use crate::{
+    blaze, build, census, downfall, effects, groups, queue, routes, train, vehicles, wood,
+};
 
 /// A hut looks for braves to call in every this many turns of its own.
 const CALLS_EVERY: u8 = 16;
@@ -115,6 +117,10 @@ pub fn turn(world: &mut World, id: ThingId) {
     let Some(record) = thing.building else {
         return;
     };
+    if record.coming_down.is_some() {
+        downfall::turn(world, id);
+        return;
+    }
     if record.burning.is_some() {
         blaze::turn(world, id);
         return;

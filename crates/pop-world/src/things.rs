@@ -248,6 +248,7 @@ impl Things {
             flame: None,
             rock: None,
             piece: None,
+            ruin: None,
             wants: None,
             fight: None,
             melee: None,

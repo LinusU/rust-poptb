@@ -1973,7 +1973,7 @@ fn model_record(thing: &Thing) -> Option<usize> {
 /// Turns one angle towards another by no more than a step
 /// (`0x4e6c80`). The angles are kept as the original keeps them, as
 /// shorts: one it reaches is kept as it was given, even below zero.
-fn ease(from: i32, to: i32, by: i16) -> i32 {
+pub(crate) fn ease(from: i32, to: i32, by: i16) -> i32 {
     let (from, to, by) = (from as i16 as i32, to as i16 as i32, by as i32);
     let mut apart = to - from;
     let mut size = apart.abs();
@@ -1996,7 +1996,7 @@ fn ease(from: i32, to: i32, by: i16) -> i32 {
 
 /// Which way one angle lies from another (`0x4e9ba0`): 1, -1, or 0 when
 /// they are the same.
-fn side(from: i32, to: i32) -> i32 {
+pub(crate) fn side(from: i32, to: i32) -> i32 {
     let mut apart = from as i16 as i32 - to as i16 as i32;
     if apart == 0 {
         return 0;
@@ -2008,7 +2008,7 @@ fn side(from: i32, to: i32) -> i32 {
 }
 
 /// How far apart two angles are, the shorter way (`0x4e9b70`).
-fn apart(a: i32, b: i32) -> i32 {
+pub(crate) fn apart(a: i32, b: i32) -> i32 {
     let size = (a as i16 as i32 - b as i16 as i32).abs();
     if size > 0x400 { 0x800 - size } else { size }
 }

@@ -263,7 +263,7 @@ pub fn take_cells(world: &mut World) {
 
 /// The cells a building covers, by its footprint from the corner of the
 /// cell it was placed by.
-fn building_cells(world: &World, id: ThingId) -> Vec<(i32, i32)> {
+pub(crate) fn building_cells(world: &World, id: ThingId) -> Vec<(i32, i32)> {
     let Some(thing) = world.things.get(id) else {
         return Vec::new();
     };
@@ -1995,8 +1995,9 @@ const UNSETTLED_FOR: u8 = 8;
 /// a few turns. Once all are where they should be it is no longer
 /// shaken; a boat hut then, or every 32nd turn while it is still at
 /// work, digs its way out to sea again if that is no longer open.
-/// A point too far off, or too many points under water, would bring the
-/// building down (state 3): not ported.
+/// More than 20 32nds of the points under water, or a point found more
+/// than [`KEPT_WITHIN`] off before it is reached, bring the building
+/// down (state 3, [`crate::downfall`]).
 pub(crate) fn keep_ground(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -2004,7 +2005,7 @@ pub(crate) fn keep_ground(world: &mut World, id: ThingId) {
     let (ThingClass::Building(kind), Some(record)) = (thing.class, thing.building) else {
         return;
     };
-    if !record.shaken || thing.age & 3 != 0 {
+    if !record.shaken || thing.age & 3 != 0 || record.coming_down.is_some() {
         return;
     }
     let (age, tribe, look, angle, at) = (thing.age, thing.tribe, thing.look, thing.angle, thing.pos);
@@ -2037,6 +2038,7 @@ pub(crate) fn keep_ground(world: &mut World, id: ThingId) {
     }
     let unsettled = record.unsettled;
     if low as usize > (levelled.len() * 20) >> 5 {
+        crate::downfall::come_down(world, id, crate::downfall::UNDER_WATER);
         return;
     }
     let mut uneven = false;
@@ -2048,6 +2050,7 @@ pub(crate) fn keep_ground(world: &mut World, id: ThingId) {
         }
         uneven = true;
         if (now - target).abs() > KEPT_WITHIN {
+            crate::downfall::come_down(world, id, crate::downfall::OFF_ITS_GROUND);
             return;
         }
         if unsettled <= 1 || now != 0 {
@@ -3376,7 +3379,11 @@ pub(crate) fn shake(world: &mut World, tribe: Option<Tribe>, at: WorldPos) {
             .and_then(|thing| thing.building)
             .map(|record| record.progress);
         if now != Some(record.progress) {
-            crate::pieces::break_off(world, &before, record.progress);
+            crate::pieces::break_off(
+                world,
+                &before,
+                crate::pieces::Breaking::From(record.progress),
+            );
         }
     }
     if let Some(marker) = marker {

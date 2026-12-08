@@ -21,21 +21,31 @@ const PITCH: i16 = 0x200;
 /// A piece bounces only while it would rise at least this fast again.
 const BOUNCES_FROM: i16 = 0x20;
 
-/// The faces of a building that break off as it is shaken down from the
-/// stage it was at (`0x407860`, with the old stage and nothing more
-/// asked): of a finished building those its finished look has but no
-/// stage below shows, or that no stage names at all; below that, those
-/// the stage shows and the stage before does too. Each is made where
-/// the middle of its corners is, round the building as it stands,
-/// scaled by its model, and set off at once. (A building turned from
-/// angle 0 turns its model's points first: not ported.) A corner over a
-/// cell whose ground has moved under the building is raised or lowered
-/// with the ground there.
-pub(crate) fn break_off(world: &mut World, thing: &Thing, was: u8) {
+/// Which faces of a building break off (`0x407860`).
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Breaking {
+    /// Shaken down from the stage it was at: of a finished building
+    /// those its finished look has but no stage below shows, or that no
+    /// stage names at all; below that, those the stage shows and the
+    /// stage before does too.
+    From(u8),
+    /// Brought down altogether, as by the land under it: every face,
+    /// but that below its last stage only those its stage shows.
+    All,
+}
+
+/// The faces of a building that break off, each made where the middle
+/// of its corners is, round the building as it stands, scaled by its
+/// model, and set off at once. (A building turned from angle 0 turns
+/// its model's points first: not ported.) A corner over a cell whose
+/// ground has moved under the building is raised or lowered with the
+/// ground there.
+pub(crate) fn break_off(world: &mut World, thing: &Thing, breaking: Breaking) {
     let ThingClass::Building(kind) = thing.class else {
         return;
     };
     let (tribe, pos, height, look) = (thing.tribe, thing.pos, thing.height, thing.look);
+    let progress = thing.building.map_or(0, |record| record.progress) as i8;
     let index = tribe.map_or(0, Tribe::index);
     let Some(model) = world.shapes.models.game_model(kind.model(index, look)) else {
         return;
@@ -62,7 +72,13 @@ pub(crate) fn break_off(world: &mut World, thing: &Thing, was: u8) {
         .collect();
     let mut pieces = Vec::new();
     for (number, face) in model.faces.iter().enumerate() {
-        if !breaks(face.flags2, was) {
+        let breaks = match breaking {
+            Breaking::From(was) => breaks(face.flags2, was),
+            Breaking::All => {
+                progress > 3 || face.flags2 as u32 & (1 << (progress as u32 & 0x1f)) != 0
+            }
+        };
+        if !breaks {
             continue;
         }
         let corners = face.corners.len() as i32;

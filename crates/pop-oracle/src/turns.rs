@@ -27,8 +27,8 @@ use pop_world::wood::{Place, Search};
 use pop_world::{
     Aim, Brings, Building, BuildingKind, BuildingShapes, Burning, Cast, DeadEnd, Drift, Effect,
     Entering, Fight, Figure, Flame, Flight, GROUP_SIZE, Group, GuardPost, Head, MOST_WORKERS,
-    Melee, Motion, Order, Person, Piece, Pools, Quarter, Rock, RockState, Route, Routes, Rules,
-    SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass, ThingId, Things,
+    Melee, Motion, Order, Person, Piece, Pools, Quarter, Rock, RockState, Route, Routes, Ruin,
+    Rules, SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass, ThingId, Things,
     Timber, Tribe, TribeState, Want, Wings, WoodFinder, WoodWanted, World, WorldPos,
 };
 use serde_json::Value;
@@ -761,6 +761,21 @@ impl Raw<'_> {
             face: self.u16_at(0x94),
             airborne: self.u32_at(0x10) & 0x400 != 0,
         });
+        let ruin = (class == ThingClass::Marker(10, unseen::RUIN)).then(|| Ruin {
+            model: self.u16_at(0x33),
+            corner: WorldPos::new(self.u16_at(0x7a), self.u16_at(0x7c)),
+            left: self.0[0xa7],
+            stage: self.0[0x2d],
+            tilt: [self.u16_at(0x6c), self.u16_at(0x6e)],
+            heading: self.i16_at(0x86),
+            facing: self.i16_at(0x88),
+            speed: self.i16_at(0x8a),
+            sinking: self.i16_at(0x8c),
+            spin: self.i16_at(0x8e),
+            spin_way: self.i16_at(0x90),
+            way: self.i16_at(0x92),
+            votes: self.i16_at(0x94),
+        });
         let rock = (class == ThingClass::Scenery(SceneryKind::Rock)).then(|| Rock {
             state: match self.state() {
                 1 => RockState::Lying,
@@ -894,6 +909,7 @@ impl Raw<'_> {
             flame,
             rock,
             piece,
+            ruin,
             wants,
             fight,
             melee,
@@ -1551,6 +1567,7 @@ pub fn turns(
                 || thing.flame.is_some()
                 || thing.rock.is_some()
                 || thing.piece.is_some()
+                || thing.ruin.is_some()
                 || thing.wants.is_some()
                 || thing.fight.is_some()
                 || thing.melee.is_some()

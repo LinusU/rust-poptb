@@ -29,7 +29,7 @@ pub use rules::Rules;
 pub use thing::{
     Aim, Armageddon, Brings, Building, BuildingKind, Cast, Drift, Effect, Fight, Figure, Flight,
     GROUP_SIZE, Group, GuardPost, Head, MOST_WORKERS, Melee, Motion, PersonKind, Piece, Rock,
-    RockState, SceneryKind, Shape, Shot, Soul, Stone, Thing, ThingClass, ThingId, Tribe,
+    RockState, Ruin, SceneryKind, Shape, Shot, Soul, Stone, Thing, ThingClass, ThingId, Tribe,
     VehicleKind,
 };
 pub use things::{Pools, Things};

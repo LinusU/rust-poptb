@@ -4998,18 +4998,22 @@ prison, with bit `0x80` of byte `0x49` of the row).
 * The points at sea level or below are counted at `0x5f`. When the
   count changes, a countdown at `0x67` is set to 8; it goes down a turn
   at a time to 1. With more than 20 in 32 of the points low the
-  building is brought down (not ported) and nothing more is done.
+  building is brought down (2 at `0x2d`; see "Brought down") and
+  nothing more is done.
 * Each point that is not at the height (a boat hut's in the water: not
   at sea level) is dug a step of `0x44` of the row (2) nearer, set up,
   unless it is at sea level while the countdown is above 1. One more
-  than `0x46` of the row (200) off brings the building down (not
-  ported). Every building that can be built has 2 and 200.
+  than `0x46` of the row (200) off brings the building down (1 at
+  `0x2d`), once the point it was found at is done with. Every building
+  that can be built has 2 and 200.
 * If any point was off, a boat hut on every 32nd turn of its age looks
   at its way to sea: with no effect 83 in its cell and the way shut, it
   makes one. Once all are level, the cells it keeps level lose flag
   `0x20000` (see "Jolts"), the countdown and flag 4 are cleared, the
   building's add-on is put on the ground, and a boat hut looks at its
   way to sea the same.
+
+A building coming down (state 3) does none of this.
 
 ### Shaken by Earthquake
 
@@ -5061,8 +5065,7 @@ When the land splits on turn 158, braves stuck among the huts' cells
 are bounced out (see "In the air"), and the pile left on the sunken
 side comes down after the ground. On turn 159 the cracks' hot ground
 sets both huts burning (state 4, see "Burning"), and they are brought
-down (state 3) and gone by turn 162; that is not ported, and the
-recording stops before it.
+down (state 3, see "Brought down") and gone by turn 162.
 
 ### Burning
 
@@ -5128,6 +5131,81 @@ brave runs out on turn 109, the hut loses a log on turn 149 (down to
 progress 2, with a mark), and on turn 228 it is under way again. Every
 turn comes out the same in `turns` up to 300, and `play` keeps every
 thing in its place.
+
+### Brought down
+
+A building whose ground moved too far, or too much of which went under
+water (see "Keeping its ground"), comes down: unless it has flag
+`0x100000` of `0x0c` it goes into state 3 (`0x4030c0`), which sets that
+flag, 2 turns at `0x67`, and, leaving its state, takes away its hull
+and smoke; whether or not, it gets flag `0x40000000` and keeps why at
+`0x2d`. It does so from any state but 3, burning or under way too. Its
+turn (`0x403280`) goes on to its state's code in the same turn, so it
+has its first turn in state 3 at once (`0x406f40`):
+
+* `0x67` goes down by one. At 1, those inside come out (`0x407490`).
+* At 0, one that stood too far off its ground (1) breaks up: every face
+  of its model makes a piece (`0x407860` with a progress of -1, see
+  "Pieces"), but below progress 4 (`0x78`) only the faces with that
+  progress's bit at `0x3b`; then it sends out a wave (effect 1 of its
+  tribe, set up with `0x50b6f0` as Lightning's: 3 turns, 2 rings, 5 at
+  most, lift `0x62`, push `0x8c`). One the sea took (2) is handed
+  (`0x892443`) to a ruin made where it stands (type 10, model 19, of its
+  tribe). Unless more came to it than it holds (`0x40` of `0x14`), it is
+  then pulled down (`0x403860`): those inside come out, its cells are
+  freed (`0x403a00` modes 0 and 4: no tribe, no slot, flags `0x200` and
+  `0x20000` cleared) and its shape, hull, smoke and add-on removed (the
+  land its tribe may build on, `0x4f6cc0`, and what a guard tower,
+  temple or prison does to its tribe are not ported); and a count of
+  buildings brought down is kept for the tribe at `0xaf` (`0x41b550`;
+  not ported). Then it is removed.
+
+**The ruin** (set up at `0x500d1b`) takes the model, look (`0x33` to
+`0x3c`), angle and the rest of the record from `0x68` on of the
+building handed to it; it has `0x50` turns at `0xa7`, stage 0 at `0x2d`,
+and goes into state 18. (It also tells how much is left of others,
+`0x89ce61`, which is not ported.) Its turn (`0x503550`):
+
+* `0xa7` goes down by one; at 0 it is removed.
+* Its front (`0x404420`), moved to the middle of its cell, is where it
+  looks from. Each cell of its footprint with bit 1 or 4, and round one
+  with bit 4 the eight about it as well (the first looked at being that
+  at -x and +z), that is sea (bit 2 of its kind's row at `0x5aa328`)
+  votes for the eighth of a turn (`((angle & 0x7ff) + 0x80 & 0x700) >>
+  8`) its middle lies in from there. Each eighth then counts its votes
+  and those of the two beside it, and the first with the most is the
+  way. If as many of the first looked at as there are cells were sea,
+  it keeps the way it had (`0x92`); else, unless that many votes is
+  what it had (`0x94`), the way is the new one, kept with its votes.
+  (The building's add-on is at `0x94` to begin with.)
+* Once it leans (`0x6c` or `0x6e`, taken as no more than `0x400` either
+  way) more than `0x38`, it slides (stage 2).
+* Stage 0: it heads (`0x86`) and faces (`0x88`) the way, sinks at 1
+  (`0x8c`), and turns (`0x90`) by which side of its angle the way is
+  (`0x4e9ba0`), or, if it is that way or more than `0x3ff` from it, by
+  its age: -1 on an even turn, else 1. It then leans (below) and is done
+  for the turn, in stage 1.
+* Stage 2: it slides faster (`0x8a` up by 2, to `0x1a`), the corner it
+  was placed by (`0x7a`) and its place both moved by that much the way
+  it heads.
+* It faces the way, sinks 2 faster every eighth turn of its age (up to
+  `0x14`) and sinks that much, turns its heading toward the way by 5
+  at most (`0x4e6c80`), and spins (`0x8e`) 2 faster while its heading
+  is on the side of its angle that it turns, else 6 slower; once it
+  stops it turns the other way. Its spin is at most `0x38`, and its
+  angle turns by it.
+* It leans (`0x503e60`): by its heading's eighth, x and z of (2, 0),
+  (1, -1), (0, -2), (-1, -1), (-2, 0), (-1, 1), (0, 2), (1, 1), times 8,
+  are added to how far it leans about x and z, kept from `0x272` to
+  `0x58d`.
+
+Checked with `pop-oracle turns` and `play` on `cast-quake-huts`: the
+huts set burning by the cracks come down on turns 160 and 161, the
+small one taken by the sea and the medium one off its ground; the
+pieces of the one, the wave, and every turn of the other's ruin come
+out the same. A brave thrown into the sea there drowns on turn 163 (state
+2's turn, `0x4d5b60`, is not ported), where the recording stops; run on
+to 260 turns, every one of the ruin's 80 turns matches.
 
 ### Training
 

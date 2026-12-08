@@ -126,7 +126,7 @@ fn set_burning(world: &mut World, id: ThingId) {
 
 /// A building leaving state 2 (the end of `0x4030c0`) loses what shows a
 /// vehicle being made, and its smoke.
-fn no_longer_finished(world: &mut World, id: ThingId) {
+pub(crate) fn no_longer_finished(world: &mut World, id: ThingId) {
     let Some(record) = world
         .things
         .get_mut(id)
