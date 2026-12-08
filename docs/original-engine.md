@@ -592,7 +592,9 @@ down a stage, those inside come out if it had a progress of 3 or more
 had break off gently (`0x407860` with `a5` 1, see "Pieces"). The shape
 sends nobody for wood for `SW_BLDG_DAMAGE_DELAY` turns, the damage
 goes down by the row's amount, and with no wood left the shape and the
-building are removed (`0x4ef180`, see "Burning"). Vehicles are damaged too (`0x466f00`, not ported). A person
+building are removed (`0x4ef180`, see "Burning"). A vehicle is thrown
+whatever its side, and one of another tribe loses 50 of its life
+(`0x466f00`; see "Thrown and adrift" under "Vehicles"). A person
 in state 26 when it has been thrown gets
 bit `0x2000` of `0x10`, knocked. At the end the wave has begun
 (`0x7c`); its turns go down and, while some are left, it reaches
@@ -5807,13 +5809,17 @@ hut sets up (see "The vehicle a hut makes"):
 | Offset | What |
 | --- | --- |
 | `0x26` | The way it faces |
-| `0x2c` | Its state: 1 standing (a balloon 2), 3 going |
+| `0x2c` | Its state: 1 standing (a balloon 2), 3 going, 5 sinking, 7 empty and adrift, 8 beached |
+| `0x2d` | Adrift, 1 while on its way to a place |
+| `0x49` | How fast it is thrown along x, up and along z (to `0x4d`) |
+| `0x4f` | Where it drifts to, adrift |
 | `0x57` | Where it comes in to land, with flag 1 |
 | `0x5d` | The way it goes |
 | `0x5f` | Its speed |
+| `0x61` | How far it turns round a turn, thrown |
 | `0x6e` | How far it leans, shown |
 | `0x7a` | Who sits in each seat, the first the driver |
-| `0x92` | Flags: 1 coming in to land, 2 put those aboard in their seats again, `0x80` just set up, `0x100` in the cell it lands in, `0x4000` look round, `0x8000` take a step though standing |
+| `0x92` | Flags: 1 coming in to land, 2 put those aboard in their seats again, `0x80` just set up, `0x100` in the cell it lands in, `0x4000` look round, `0x8000` take a step though standing, `0x4_0000` thrown too low to leave the ground |
 | `0x98` | Its life |
 | `0x9a` | Turns before it sets off |
 | `0x9c` | How far it swings a turn to get round something |
@@ -5829,8 +5835,8 @@ balloon; a boat's top speed is 110 and its least 12.
 
 The vehicle's turn (`0x463780`):
 
-1. Knocked about (`0x49` to `0x4d`, or a spin at `0x61`), it is moved by
-   that first (`0x4ebec0`; not ported).
+1. Thrown (`0x49` to `0x4d`, or a spin at `0x61`), it flies first
+   (`0x4ebec0`; see "Thrown and adrift").
 2. Standing (states 1 and 2): with flag `0x8000` it is cleared, the
    vehicle takes its step (below; standing still, that is only its
    height), and everyone aboard is put in their seat again. `0x9a`
@@ -5860,10 +5866,15 @@ The vehicle's turn (`0x463780`):
    within 16 rings (`0x466fc0`, `0x4651b0`). Everyone aboard is put in
    their seat.
 4. Every turn (`0x463cb0`) its life counts down, but is the model's
-   again while it moves or has someone aboard; at none it goes to
-   pieces (not ported). Every 64th turn of its own it gets flag
-   `0x4000`, with which one with nobody aboard goes into state 7, and
-   one on land all over into state 8 (neither ported).
+   again while it moves or has someone aboard; at none a boat goes into
+   state 5, sinking (a balloon 6; not ported further). Otherwise, unless
+   flag `0x2_0000`, it gets flag `0x4000` every 64th turn of its own and
+   any turn it has flown or been thrown (flags 4 or `0x2000` of `0x0c`).
+   With it, one not adrift or beached, with nobody aboard and not by the
+   shore (`0x465650`: a cell part land, going slower than its top speed)
+   goes into state 7. A boat on land all over goes into state 8, looked
+   at every 16th turn and any turn it has flown or been thrown (state 8
+   is not ported further).
 5. Flags 4 and `0x2000` of `0x0c` are cleared.
 
 Going into state 1 (`0x463370`) the speed and `0x9f` go to 0, flags 1
@@ -5920,11 +5931,48 @@ going into state 17 one in a vehicle goes on to state 30 (`0x4d6f90`),
 in which it has its spot (bit 1 of `0x76`), a speed of 0 and no route,
 and does nothing more.
 
+### Thrown and adrift
+
+A wave (a Blast's: from Lightning, or from a whirlwind over a vehicle)
+throws a vehicle in its rings, whatever its side, as it throws people,
+and one of another tribe loses 50 of its life (`0x466f00`). It sets
+flag `0x2000` of `0x0c` and, on the wave's first turn, flag 8 of
+`0x14`.
+
+Flying (`0x4ebec0`), with flag 8 of `0x14` (cleared) it starts
+spinning: the larger of how fast it is thrown along x and z, times
+`0x155` over `0xc0`, and a draw from the game's seed `% 0xaa`, the other
+way if odd; thrown up slower than `0x50` it gets flag `0x4_0000`, else
+loses it. It turns by its spin, which goes to 28/32 (to zero) each turn.
+With flag `0x4_0000` the ground pushes it downhill (`0x4ebc20`). Its
+row of the movement table holds it to `0xc0` along x and z and `0x200`
+up or down; it moves by that, no lower than the ground, and falls 40
+faster. Falling and on the ground it stops falling. On the ground it
+slows by 100 on land all over, where its spin halves too, else by 18;
+in the air by 2. With flag `0x4_0000` it stays on the ground. It gets
+flags `0x4000` and `0x8000`, and 4 of `0x0c`.
+
+Adrift (state 7, `0x464480`): flag `0x8000` (or 4 of `0x0c`) and `0x9a`
+as standing; with nobody aboard and `0x2d` at 0, it picks a place, as a
+hut's boat does (`0x464ae0`, with no one to take it there), for `0x80`
+turns in `0x9a`, else somewhere `0x1000` off a way drawn from the
+game's seed, for `0x40`; flag `0x4000` is cleared, `0x2d` goes to 1 and
+flag `0x4000_0000` of `0x0c` is set. Then each turn the flag (cleared)
+gives it a speed of 8, `0x9a` counts down once more (at 0 `0x2d` goes to
+0 again, with the flag), and it heads for the place and moves its speed
+that way if nothing is in its way (`0x4e8900`). By the shore within
+`0x50` of the place, or with someone aboard, it goes into state 1.
+
+Its step with nobody aboard (`0x4e7fb0`) goes the way it faces (or,
+coming in to land, out from the shore there), unless something is in
+its way; its height is the ground's only while it is not thrown up or
+down.
+
 ### What is not ported
 
-* Being knocked about and spun (`0x4ebec0`), going to pieces, being
-  beached (state 8), left empty (state 7), sinking and rising (5, 6).
-* A balloon going anywhere; a vehicle going with nobody aboard.
+* Being beached (state 8), sinking and rising (5, 6), going to pieces;
+  the dust or spray where a thrown vehicle scrapes along the ground.
+* A balloon going anywhere.
 * Waiting for others walking to get in (`0x465c50`); handing the helm
   to one with an order of its own (`0x466760`); getting in and out on
   the way, and the person's moves between land and water in the finder.

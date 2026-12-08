@@ -15,6 +15,9 @@ use crate::vehicles::{lands_fit, seat};
 const STANDING: u8 = 1;
 const AFLOAT: u8 = 2;
 const GOING: u8 = 3;
+const ADRIFT: u8 = 7;
+const BEACHED: u8 = 8;
+const SINKING: u8 = 5;
 
 /// Of a boat's row of the movement table (12, at `0x5a7b94`): its top
 /// speed, and its least.
@@ -52,12 +55,17 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
     if kind != VehicleKind::Boat {
         return;
     }
+    let moved = fly(world, id);
     match record.state {
         STANDING | AFLOAT => stand(world, id),
         GOING => go(world, id),
+        ADRIFT => drift(world, id),
         _ => {}
     }
-    look_round(world, id);
+    look_round(world, id, moved);
+    if let Some(record) = record_of(world, id) {
+        record.thrown = false;
+    }
 }
 
 fn record_of(world: &mut World, id: ThingId) -> Option<&mut vehicle::Vehicle> {
@@ -283,15 +291,42 @@ fn step(world: &mut World, id: ThingId) {
     };
     let speed = record.speed as i32;
     if speed >= 2 {
-        // Going on with no one aboard is not ported.
-        if let Some(driver) = record.aboard[0] {
-            drive(world, id, driver);
+        match record.aboard[0] {
+            Some(driver) => drive(world, id, driver),
+            None => drift_step(world, id),
         }
     }
     let Some(thing) = world.things.get_mut(id) else {
         return;
     };
-    thing.height = world.land.height_at(thing.pos);
+    if thing.vehicle.is_some_and(|record| record.velocity[1] == 0) {
+        thing.height = world.land.height_at(thing.pos);
+    }
+}
+
+/// A step with no one aboard: on the way it faces (or, coming in to
+/// land, out from the shore there), unless something is in its way.
+fn drift_step(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    let (pos, angle) = (thing.pos, thing.angle);
+    let Some(record) = thing.vehicle.as_mut() else {
+        return;
+    };
+    record.swung = 0;
+    record.heading = if record.flags & flag::LANDING != 0 {
+        crate::vehicles::shore_way(
+            crate::vehicles::world_shore(&world.land, record.landing),
+            angle,
+        )
+    } else {
+        angle
+    };
+    let to = crate::angel::along(pos, record.heading, record.speed as i32);
+    if matches!(in_way(world, id, to), Way::Clear) {
+        world.things.move_to(id, to);
+    }
 }
 
 /// A step with someone at the helm.
@@ -618,12 +653,12 @@ fn landing_place(world: &World, id: ThingId, at: WorldPos) -> Option<WorldPos> {
 /// life; every 64th turn of its own it looks round (`0x463cb0`). (Going
 /// to pieces once it has none left, being beached, and being left
 /// empty, are not ported.)
-fn look_round(world: &mut World, id: ThingId) {
+fn look_round(world: &mut World, id: ThingId, moved: bool) {
     let life = world.rules.vehicle_life[VehicleKind::Boat as usize];
     let Some(thing) = world.things.get_mut(id) else {
         return;
     };
-    let age = thing.age;
+    let (age, pos) = (thing.age, thing.pos);
     let Some(record) = thing.vehicle.as_mut() else {
         return;
     };
@@ -631,11 +666,246 @@ fn look_round(world: &mut World, id: ThingId) {
         return;
     }
     record.life -= 1;
-    if record.life >= 1 && (record.speed != 0 || record.got_in != 0) {
+    if record.life < 1 {
+        // Wrecked, it sinks (not ported further).
+        if record.state == BEACHED {
+            record.flags |= 0x40_0000;
+        }
+        set_state(world, id, SINKING);
+        return;
+    }
+    if record.speed != 0 || record.got_in != 0 {
         record.life = life;
     }
-    if record.flags & 0x2_0000 == 0 && age & 0x3f == 0 {
+    if record.flags & 0x2_0000 != 0 {
+        return;
+    }
+    let stirred = moved || record.thrown;
+    if age & 0x3f == 0 || stirred {
         record.flags |= flag::LOOK_ROUND;
+    }
+    let (state, flags, got_in) = (record.state, record.flags, record.got_in);
+    if flags & flag::LOOK_ROUND != 0
+        && state != ADRIFT
+        && state != BEACHED
+        && got_in == 0
+        && !by_the_shore(world, id)
+    {
+        set_state(world, id, ADRIFT);
+    }
+    let state = world
+        .things
+        .get(id)
+        .and_then(|thing| thing.vehicle)
+        .map_or(state, |record| record.state);
+    let (cx, cz) = pos.cell();
+    if (stirred || age & 0xf == 0)
+        && state != BEACHED
+        && world.land.is_all_land(cx as i32, cz as i32)
+    {
+        set_state(world, id, BEACHED);
+    }
+}
+
+/// Whether a boat lies by the shore, in a cell part land, going slower
+/// than it can (`0x465650`). (Cells with flags 4 or `0x10_0000` do not
+/// count; not kept.)
+fn by_the_shore(world: &World, id: ThingId) -> bool {
+    let Some(thing) = world.things.get(id) else {
+        return false;
+    };
+    let (cx, cz) = thing.pos.cell();
+    let corners = world.land.land_corners(cx as i32, cz as i32);
+    (1..=3).contains(&corners) && thing.vehicle.is_some_and(|record| record.speed < TOP_SPEED)
+}
+
+/// Of a boat's row of the movement table (12, at `0x5a7b9c`): how fast
+/// it may be thrown along x or z, and up or down; how much faster it
+/// falls each turn; how much slower it is thrown along the ground each
+/// turn on land all over, elsewhere, and in the air.
+const THROWN_ALONG: i16 = 0xc0;
+const THROWN_UP: i16 = 0x200;
+const FALL: i16 = 0x28;
+const ON_LAND: i16 = 100;
+const ON_WATER: i16 = 18;
+const IN_THE_AIR: i16 = 2;
+
+/// Thrown slower than this up, it does not leave the ground but slides.
+const LEAVES_THE_GROUND: i16 = 0x50;
+
+/// A vehicle that has been thrown flies (`0x4ebec0`), first of all in
+/// its turn: thrown anew, it starts spinning, the faster the harder it
+/// was thrown, with a draw from the game's seed; it turns by its spin,
+/// which slows. Thrown too low to leave the ground, the ground pushes it
+/// downhill (`0x4ebc20`). It moves by how fast it is thrown, no lower
+/// than the ground, and falls faster; coming down it stops falling. On
+/// the ground it slows, harder on land all over, where it spins slower
+/// too; in the air a little. It is then to take a step and to look round.
+/// Whether it flew.
+///
+/// (Where it scrapes along the ground, the dust or spray it raises is
+/// not ported.)
+fn fly(world: &mut World, id: ThingId) -> bool {
+    let Some(thing) = world.things.get(id) else {
+        return false;
+    };
+    let Some(mut record) = thing.vehicle else {
+        return false;
+    };
+    let (mut pos, mut angle, mut height) = (thing.pos, thing.angle, thing.height);
+    if record.velocity == [0; 3] && record.spin == 0 {
+        return false;
+    }
+    let [mut x, mut y, mut z] = record.velocity.map(|along| along as i32);
+    if record.thrown_anew {
+        record.thrown_anew = false;
+        let hardest = z.abs().max(x.abs());
+        let draw = world.random.next();
+        let mut spin = hardest * 0x155 / THROWN_ALONG as i32 + (draw % 0xaa) as i32;
+        if spin & 1 != 0 {
+            spin = -spin;
+        }
+        record.spin = spin as i16;
+        if y >= LEAVES_THE_GROUND as i32 {
+            record.flags &= !flag::THROWN_LOW;
+        } else {
+            record.flags |= flag::THROWN_LOW;
+        }
+    }
+    angle = (angle + record.spin as i32) & 0x7ff;
+    record.spin = (record.spin as i32 * 0x1c / 32) as i16;
+    let low = record.flags & flag::THROWN_LOW != 0;
+    if low {
+        let (down_x, down_z) = crate::motion::downhill(&world.land, pos);
+        x += down_x;
+        z += down_z;
+    }
+    let along = THROWN_ALONG as i32;
+    x = x.clamp(-along, along);
+    z = z.clamp(-along, along);
+    y = y.clamp(-(THROWN_UP as i32), THROWN_UP as i32);
+    pos = pos.offset(x, z);
+    let ground = world.land.height_at(pos);
+    height = ((height as i32 + y) as i16).max(ground);
+    y -= FALL as i32;
+    if y != 0 && height <= ground {
+        height = ground;
+        y = 0;
+    }
+    let (cx, cz) = pos.cell();
+    let slowing = if height <= ground {
+        if world.land.is_all_land(cx as i32, cz as i32) {
+            record.spin = (record.spin as i32 * 16 / 32) as i16;
+            ON_LAND
+        } else {
+            ON_WATER
+        }
+    } else {
+        IN_THE_AIR
+    } as i32;
+    if low {
+        height = ground;
+    }
+    let slowed = |along: i32| {
+        if along.abs() < slowing {
+            0
+        } else if along >= 1 {
+            along - slowing
+        } else {
+            along + slowing
+        }
+    };
+    record.velocity = [slowed(x) as i16, y as i16, slowed(z) as i16];
+    record.flags |= flag::NEW | flag::LOOK_ROUND;
+    world.things.move_to(id, pos);
+    if let Some(thing) = world.things.get_mut(id) {
+        thing.angle = angle;
+        thing.height = height;
+        thing.vehicle = Some(record);
+    }
+    true
+}
+
+/// Empty and adrift (state 7, `0x464480`). It takes a step when it has
+/// been moved, as one standing does. Then, with nobody aboard, it picks
+/// a place to drift to: the nearest it may lie in, as when it is made,
+/// for `0x80` turns, else somewhere `0x1000` off, a draw from the
+/// game's seed, for `0x40`. It drifts there slowly (8) until the time is
+/// up, when it picks again; by the shore near the place it stands (state
+/// 1).
+fn drift(world: &mut World, id: ThingId) {
+    if let Some(record) = record_of(world, id)
+        && record.flags & flag::NEW != 0
+    {
+        record.flags &= !flag::NEW;
+        step(world, id);
+        if let Some(record) = record_of(world, id) {
+            record.flags |= flag::GOT_IN;
+        }
+    }
+    let Some(record) = record_of(world, id) else {
+        return;
+    };
+    if record.until_off != 0 {
+        record.until_off -= 1;
+    }
+    let mut stands = record.got_in != 0;
+    if !stands && !record.drifting {
+        let pos = world
+            .things
+            .get(id)
+            .map_or(WorldPos::default(), |thing| thing.pos);
+        let (to, until) = match crate::vehicles::place_for(world, id, VehicleKind::Boat, pos, None)
+        {
+            Ok(to) => (to, 0x80),
+            Err(_) => {
+                let way = (world.random.next() & 0x7ff) as i32;
+                (crate::angel::along(pos, way, 0x1000), 0x40)
+            }
+        };
+        if let Some(record) = record_of(world, id) {
+            record.drift_to = to;
+            record.until_off = until;
+            record.flags &= !flag::LOOK_ROUND;
+            record.drifting = true;
+            record.drifts_anew = true;
+        }
+        return;
+    }
+    if !stands {
+        let Some(record) = record_of(world, id) else {
+            return;
+        };
+        if record.drifts_anew {
+            record.speed = 8;
+            record.drifts_anew = false;
+        }
+        record.until_off -= 1;
+        if record.until_off <= 0 {
+            record.drifting = false;
+            record.drifts_anew = true;
+            return;
+        }
+        let Some(thing) = world.things.get_mut(id) else {
+            return;
+        };
+        let pos = thing.pos;
+        let Some(record) = thing.vehicle.as_mut() else {
+            return;
+        };
+        let (dx, dz) = pos.delta_to(record.drift_to);
+        record.heading = bearing(dx, dz) & 0x7ff;
+        let to = crate::angel::along(pos, record.heading, record.speed as i32);
+        let drift_to = record.drift_to;
+        if matches!(in_way(world, id, to), Way::Clear) {
+            world.things.move_to(id, to);
+        }
+        let pos = world.things.get(id).map_or(pos, |thing| thing.pos);
+        let (dx, dz) = pos.delta_to(drift_to);
+        stands = by_the_shore(world, id) && dx.abs() < 0x50 && dz.abs() < 0x50;
+    }
+    if stands {
+        set_state(world, id, STANDING);
     }
 }
 

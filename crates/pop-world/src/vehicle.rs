@@ -9,7 +9,7 @@ pub const MOST_SEATS: usize = 5;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Vehicle {
     /// What it is doing (`0x2c`): 1 standing empty or waiting, 3 going
-    /// its way.
+    /// its way, 7 empty and adrift, 8 beached.
     pub state: u8,
     /// Who sits in it, by seat (`0x7a`).
     pub aboard: [Option<ThingId>; MOST_SEATS],
@@ -44,6 +44,22 @@ pub struct Vehicle {
     /// Turns before those aboard may ask the way again for having swung
     /// round something (`0xa6`).
     pub asked_lately: i16,
+    /// How fast it is thrown along x, up and along z (`0x49`).
+    pub velocity: [i16; 3],
+    /// How far it turns round each turn as it is thrown (`0x61`).
+    pub spin: i16,
+    /// Empty and adrift (state 7), whether it is on its way to a place
+    /// (`0x2d`).
+    pub drifting: bool,
+    /// Where it drifts to (`0x4f`).
+    pub drift_to: WorldPos,
+    /// It has just started drifting somewhere (bit `0x4000_0000` of
+    /// `0x0c`).
+    pub drifts_anew: bool,
+    /// A wave has thrown it since its last turn (bit `0x2000` of `0x0c`).
+    pub thrown: bool,
+    /// A wave has thrown it anew (bit 8 of `0x14`): it starts spinning.
+    pub thrown_anew: bool,
 }
 
 /// Flags of a vehicle (`0x92`), by who sets them.
@@ -67,6 +83,8 @@ pub mod flag {
     pub const LOOK_ROUND: u32 = 0x4000;
     /// Set by the hut that makes it.
     pub const NEW: u32 = 0x8000;
+    /// Thrown too low to leave the ground: it slides downhill.
+    pub const THROWN_LOW: u32 = 0x4_0000;
     /// Set as it is set up when it is made by a hut (`0x4631b0`).
     pub const MADE_BY_HUT: u32 = 0x20_0000;
 }

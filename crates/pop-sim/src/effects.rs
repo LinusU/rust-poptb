@@ -1081,8 +1081,9 @@ fn kindle(world: &mut World, id: ThingId) {
 /// the last is gone through twice, so what is in the wave's own cell is
 /// thrown twice. Then it reaches further, or goes.
 ///
-/// (The original also hurts buildings and vehicles, and spares people
-/// in shields or vehicles.)
+/// It hurts vehicles of other tribes too, and throws any.
+///
+/// (The original also spares people in vehicles.)
 fn blast(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -1124,7 +1125,9 @@ fn blast(world: &mut World, id: ThingId) {
                 continue;
             }
             let throwable = match other.class {
-                ThingClass::Person(_) | ThingClass::Scenery(pop_world::SceneryKind::Rock) => true,
+                ThingClass::Person(_)
+                | ThingClass::Vehicle(_)
+                | ThingClass::Scenery(pop_world::SceneryKind::Rock) => true,
                 ThingClass::Marker(7, effect::DEBRIS) => {
                     !matches!(other.effect, Some(Effect::Particle { drift, .. }) if drift.steady)
                 }
@@ -1132,6 +1135,32 @@ fn blast(world: &mut World, id: ThingId) {
             };
             if throwable {
                 last_friendly = friendly;
+            }
+            // A vehicle of another tribe is hurt (`0x466f00`), and any is
+            // thrown.
+            if let Some(record) = other.vehicle.as_mut() {
+                if other.tribe != tribe {
+                    record.life -= BLAST_HURT as i16;
+                }
+                record.thrown = true;
+                if !begun {
+                    record.thrown_anew = true;
+                }
+                let (dx, dz) = other.pos.delta_to(at);
+                let away = ((bearing(dx, dz) & 0x7ff) + 0x400) & 0x7ff;
+                let near = BLAST_REACH - (fights::distance(other.pos, at) as i32).min(BLAST_REACH);
+                let push = BLAST_PUSH * near / BLAST_REACH;
+                let (along_x, along_z) = if push != 0 {
+                    motion::stride(&world.land, other.pos, push, away)
+                } else {
+                    (0, 0)
+                };
+                let lift = BLAST_LIFT * near / BLAST_REACH;
+                record.velocity[0] = (record.velocity[0] as i32 + along_x) as i16;
+                record.velocity[1] = (record.velocity[1] as i32 + lift) as i16;
+                record.velocity[2] = (record.velocity[2] as i32 + along_z) as i16;
+                world.things.put_back(other);
+                continue;
             }
             let (mut throw, mut hurt) = match other.class {
                 ThingClass::Person(kind) => (

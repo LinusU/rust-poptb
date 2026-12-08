@@ -1010,6 +1010,13 @@ impl Raw<'_> {
                 holding_back: self.0[0x9f],
                 swung: self.0[0xa4],
                 asked_lately: self.i16_at(0xa6),
+                velocity: [self.i16_at(0x49), self.i16_at(0x4b), self.i16_at(0x4d)],
+                spin: self.i16_at(0x61),
+                drifting: self.0[0x2d] != 0,
+                drift_to: WorldPos::new(self.u16_at(0x4f), self.u16_at(0x51)),
+                drifts_anew: flags & 0x4000_0000 != 0,
+                thrown: flags & 0x2000 != 0,
+                thrown_anew: self.u32_at(0x14) & 8 != 0,
             }),
         }))
     }

@@ -528,7 +528,7 @@ fn fits(world: &World, id: ThingId, kind: VehicleKind, cx: i32, cz: i32) -> bool
 /// what lies off it; after four without, none. A boat lies off the
 /// middle of its place, out over the water. `Err` with the place itself
 /// with none found.
-fn place_for(
+pub(crate) fn place_for(
     world: &mut World,
     id: ThingId,
     kind: VehicleKind,
