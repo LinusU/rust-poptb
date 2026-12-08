@@ -668,6 +668,16 @@ impl World {
                 }
             }
         }
+        // Each tribe's record keeps the half cell its shaman was put in
+        // (`0x485b9a`), set up after the computer players were.
+        for thing in things.iter() {
+            if let (ThingClass::Person(PersonKind::Shaman), Some(tribe)) =
+                (thing.class, thing.tribe)
+            {
+                let (x, z) = ((thing.pos.x >> 8) & 0xfe, (thing.pos.z >> 8) & 0xfe);
+                tribes[tribe.index()].computer.shaman_start = z << 8 | x;
+            }
+        }
         let mut tribe_starts = [WorldPos::default(); 4];
         for (start, raw) in tribe_starts.iter_mut().zip(&level.tribes) {
             *start = WorldPos::new(raw.start_x as u16, raw.start_z as u16);

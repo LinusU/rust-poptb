@@ -29,6 +29,43 @@ pub const TASKS: usize = 10;
 /// another.
 pub const TO_MARKERS: u8 = 0x18;
 
+/// How many ideas a player has for new tasks (`0x36e`, `0x14` bytes
+/// each).
+pub const IDEAS: usize = 12;
+
+/// One of a player's ideas for a new task, and how often it has been
+/// tried (see `ideas` in `pop-sim`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Idea {
+    /// Which idea it is (`0x00`); the original keeps the function that
+    /// tries it beside it (`0x04`).
+    pub which: u8,
+    /// How many times it has been tried (`0x08`).
+    pub tried: i32,
+    /// A number nothing seen reads (`0x0c`).
+    pub weight: i32,
+    /// How many ideas from it on take turns by how often they have been
+    /// tried (`0x10`), for the first of them.
+    pub group: i32,
+}
+
+/// The ideas as a player begins (`0x59d878`): which, the number nothing
+/// reads, and the group.
+const FIRST_IDEAS: [(u8, i32, i32); IDEAS] = [
+    (1, 100, 1),
+    (0, 90, 10),
+    (3, 90, 10),
+    (4, 90, 10),
+    (5, 90, 10),
+    (6, 90, 10),
+    (7, 90, 10),
+    (8, 90, 10),
+    (9, 90, 10),
+    (2, 90, 10),
+    (0xb, 90, 10),
+    (0xa, 50, 1),
+];
+
 /// A place to send people to, and how many of each kind to send, as the
 /// script sets it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -152,6 +189,11 @@ pub struct Computer {
     /// Set to 20 when a task has gathered its people (`0x5b1`). (What
     /// reads it is not ported.)
     pub gathered_wait: u8,
+    /// Its ideas for new tasks, in the order they are tried.
+    pub ideas: [Idea; IDEAS],
+    /// The half cell its tribe's shaman was put in as the level was
+    /// loaded (`0x5a2`, set at `0x485b9a`), x in the low byte.
+    pub shaman_start: u16,
 }
 
 /// The flags of [`Computer::flags`].
@@ -197,6 +239,14 @@ impl Computer {
         for bucket in &mut computer.buckets {
             bucket.size = 1;
         }
+        for (idea, &(which, weight, group)) in computer.ideas.iter_mut().zip(&FIRST_IDEAS) {
+            *idea = Idea {
+                which,
+                tried: 0,
+                weight,
+                group,
+            };
+        }
         computer.attributes[ATTRIBUTE_SET_AT_START] = 12;
         computer
     }
@@ -233,6 +283,8 @@ impl Default for Computer {
             next_task: 0,
             gathering: 0,
             gathered_wait: 0,
+            ideas: [Idea::default(); IDEAS],
+            shaman_start: 0,
         }
     }
 }

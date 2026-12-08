@@ -1516,6 +1516,14 @@ impl Row {
             computer.next_task = raw.0[0x5b5];
             computer.gathering = raw.0[0x5b3];
             computer.gathered_wait = raw.0[0x5b1];
+            for (index, idea) in computer.ideas.iter_mut().enumerate() {
+                let at = 0x36e + 0x14 * index;
+                idea.which = raw.0[at];
+                idea.tried = raw.u32_at(at + 8) as i32;
+                idea.weight = raw.u32_at(at + 0xc) as i32;
+                idea.group = raw.u32_at(at + 0x10) as i32;
+            }
+            computer.shaman_start = raw.u16_at(0x5a2);
         }
         // (The first tribe's script is never run, and what was recorded as
         // its variables is other things of the game's.)
