@@ -482,7 +482,7 @@ Each step is checked against the oracle.
    running out), Angel of death
    (`scenarios/cast-angel.jsonl`: its beacon, the angel rising, flying
    to show itself to the player and breathing fire, picking whom to
-   hunt, hunting about there, and, over 1460 turns, swooping on its
+   hunt, hunting about there, and, over 1500 turns, swooping on its
    victims, carrying them off and throwing them, and the shaman it threw
    coming back at her site), Armageddon (`scenarios/cast-armageddon.jsonl`, its effect
    made by the debug packet: the world cleared, the tribes gathered at

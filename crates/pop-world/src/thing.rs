@@ -149,6 +149,8 @@ pub mod scenery {
     pub const UNBUILDABLE: u32 = 0x20_0000;
     /// It catches fire where a Blast comes down.
     pub const BURNS: u32 = 0x20;
+    /// It stands too low to count for what stands highest in its cell.
+    pub const LOW: u32 = 0x1_0000;
 }
 
 impl SceneryKind {

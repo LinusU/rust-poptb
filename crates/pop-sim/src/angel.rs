@@ -10,10 +10,10 @@
 
 use pop_world::land::{Pass, Quarter, Slope};
 use pop_world::person::Wings;
-use pop_world::thing::{ANGEL_FIGURE, effect};
+use pop_world::thing::{ANGEL_FIGURE, effect, scenery};
 use pop_world::{
-    Aim, BuildingKind, Drift, Effect, Figure, Motion, Person, PersonKind, State, Thing, ThingClass,
-    ThingId, Tribe, World, WorldPos,
+    Aim, BuildingKind, Drift, Effect, Figure, Motion, Person, PersonKind, SceneryKind, State,
+    Thing, ThingClass, ThingId, Tribe, World, WorldPos,
 };
 
 use crate::motion::{bearing, cosine, sine};
@@ -1870,11 +1870,43 @@ fn hold_in_mouth(world: &mut World, thing: &Thing, figure: ThingId, attack: &Att
 }
 
 /// The height of what stands highest in the cell a place is in
-/// (`0x44e860`): the ground's, and half the height of a building or of
-/// the first of the cell's scenery that has height. Only the ground is
-/// ported.
+/// (`0x44e860`): the ground's, and half the height of the model of the
+/// building standing there, or else of the first of the cell's scenery
+/// that is not low (flag `0x10000` of its model clear).
 fn top(world: &World, at: WorldPos) -> i16 {
-    world.land.height_at(at)
+    let ground = world.land.height_at(at);
+    let (cx, cz) = at.cell();
+    let standing = match world.land.built(cx as i32, cz as i32) {
+        Some(built) => world.things.get(built.building),
+        None => world
+            .things
+            .in_cell(cx, cz)
+            .filter_map(|id| world.things.get(id))
+            .find(|thing| match thing.class {
+                ThingClass::Scenery(kind) => kind.flags() & scenery::LOW == 0,
+                _ => false,
+            }),
+    };
+    let Some(model) = standing.and_then(model_record) else {
+        return ground;
+    };
+    ground + world.rules.model_height(model) / 2
+}
+
+/// The model that shows a building or a piece of scenery (`0x33`).
+fn model_record(thing: &Thing) -> Option<usize> {
+    let tribe = thing.tribe.map_or(0, |tribe| tribe.index());
+    Some(match thing.class {
+        ThingClass::Building(kind) => kind.model(tribe, thing.look),
+        ThingClass::Scenery(kind) => match kind {
+            SceneryKind::Tree(species) => 13 + species as usize,
+            SceneryKind::StoneHead => 45,
+            SceneryKind::ReincarnationPillar => 30,
+            SceneryKind::Decoration(model) => model as usize,
+            _ => return None,
+        },
+        _ => return None,
+    })
 }
 
 /// Turns one angle towards another by no more than a step

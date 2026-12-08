@@ -12,6 +12,9 @@ use crate::{BuildingKind, PersonKind, Random, SceneryKind, ThingClass, Timber};
 const ARENA_HEIGHTS_AT: u32 = 0x59da28;
 pub const ARENA_CELLS: usize = 24;
 
+/// How many models the game numbers.
+const MODELS: usize = 158;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rules {
     /// How fast each kind of person walks over flat ground, in units a
@@ -68,6 +71,10 @@ pub struct Rules {
     /// shows it (game models 70 and 63), scaled by that model's scale
     /// (`0x470780`).
     pub angel_mouths: [[i32; 3]; 2],
+    /// How high each model reaches, as the game numbers models: the
+    /// greatest height of its points (`0x28` of its record). With none
+    /// read, nothing stands above the ground.
+    pub model_heights: Vec<i16>,
     /// The heights Armageddon raises its arena to, read from the
     /// executable (see [`Rules::take_executable`]): 24 by 24 cells, from
     /// the highest z and x down. With none read, it raises nothing.
@@ -234,6 +241,7 @@ impl Default for Rules {
             angel_kills: 40,
             lightning_kills: 16,
             angel_mouths: [[-3, 59, 205], [-3, -36, 200]],
+            model_heights: Vec::new(),
             arena_heights: Vec::new(),
             bridge_turns: 64,
             bridge_most_change: 256,
@@ -331,6 +339,14 @@ impl Rules {
             };
             *mouth = point.map(|axis| (axis as i32 * model.scale as i32) >> 8);
         }
+        self.model_heights = (0..MODELS)
+            .map(|index| bank.game_model(index).map_or(0, |model| model.max[1]))
+            .collect();
+    }
+
+    /// How high a model reaches; see [`Rules::model_heights`].
+    pub fn model_height(&self, model: usize) -> i16 {
+        self.model_heights.get(model).copied().unwrap_or(0)
     }
 
     /// Takes what the game has in its executable and in no file: where

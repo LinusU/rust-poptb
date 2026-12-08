@@ -1232,7 +1232,11 @@ Then:
     `& 0xf` of 0; if all are as good, the place `0x600` away the way
     there and a draw `% 0x1c7` less `0xe3` round. It flies there (how it
     flies 2, speed `0x11` making for `0x68`), to `300` and a draw
-    `& 0xff` above what stands highest there, and once within `0x137` on
+    `& 0xff` above what stands highest there (`0x44e860`: the ground,
+    and half the height of the model, `0x28` of its record at `0x33`,
+    as it is in the bank and not scaled, of the building standing in
+    the cell, flag `0x200`, or else of the first in the cell's list of
+    its scenery whose model's flags at `0x5a79c4` lack `0x10000`), and once within `0x137` on
     both axes, step 1 (`0x4dab60`): it hovers about (how it flies 0,
     making for 4, climbing by `0x10`, `0x83` above what stands where it
     is) for `0x18` turns, its route given up and its aim its heading,
@@ -1354,15 +1358,17 @@ Then:
 
 Ported: all of it but its end. `cast-angel` matches on every turn; the
 angel hunts about at stage 5 from turn 230, finding nobody near. Its
-1460-turn run (`cast-angel-long`) matches too: from turn 699 it
+1500-turn run (`cast-angel-long`) matches too: from turn 699 it
 attacks, throws four, the red shaman among them, and hunts on; she
-comes back at her site on turn 1264. Not
+comes back at her site on turn 1264, and from turn 1466 the trees and
+pillars round its way count for where it flies. Not
 ported: stages 7, 8 and 10 to 16 (dying, and being struck), attacking
 another angel (`0x4e0830`), people in vehicles, alliances, the spy's
 disguise, flag `0x10000` of `0x0c`, the search passing over buildings
-of model 10 while the angel's tribe has 1 at `0xc1f`, the buildings and
-scenery under it (`0x44e860` gives only the ground here), and the cells
-it shows to the player of its tribe.
+of model 10 while the angel's tribe has 1 at `0xc1f`, and the cells
+it shows to the player of its tribe. Of what stands highest, only
+buildings, trees, the stone head, the pillars and decorations are given
+their model (the others with height are taken to be the ground alone).
 
 **Armageddon** (model 86, state 71; set up at `0x477060`, turn at
 `0x4772e0`) is of the second sort, made with the debug packet. Set up,
