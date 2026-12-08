@@ -548,11 +548,18 @@ shot, which is sent `0x600` short of where it is cast, `0x400` up):
   the height `0x400` up at `0x5b`). On its first turn (`0x511f70`) it
   makes a glare where it is (model 32, state 36, flag `0x4000` of `0x0c`,
   removed on its eighth turn, `0x6c`) and the strike (model 30, state 30)
-  there, given the bolt's `0x57`. Then it kills the people in the cell of
-  `0x57`, up to `LIGHTNING_NUM_KILLS` and one more (6 as the game comes),
-  but not its tribe's shaman, an angel of death, or one with bit
-  `0x20000` or `0x8000` of `0x14`: life 0 and state 44 (not ported). And
-  it is removed.
+  there, given the bolt's `0x57`. Then it strikes down the people in the
+  cell of `0x57`, in the order of its list, up to `LIGHTNING_NUM_KILLS`
+  and one more (`0x5aa4d4`, 16 built in; `constant.dat` does not name
+  it): all but its tribe's shaman, an angel of death, or one with bit
+  `0x20000` or `0x8000` of `0x14`. Each has life 0 and the bolt's tribe
+  as its killer (`0xb0`, `0x4da0d0`; not ported), and unless it is past
+  saving (flag `0x100000` of `0x0c`) goes into state 44: speed 0, flags
+  `0x40100000` of `0x0c`. In state 44 (in `0x4d32b0`) it counts its
+  stage up; at 2 it is shown struck (`0x4d4040`), at 18 the flag
+  `0x100000` is taken off and it dies (state 3). (With bit 8 of
+  `0x89c661`, a game of several players, the player's shaman in state 42
+  dies too if the bolt is another's; not seen.) And the bolt is removed.
 * **The strike** (set up in `0x509c10`: count `0x6c` 0, 9 points at
   `0x76`, and the game's seed as it is then at `0x72`; turn `0x511ae0`)
   counts its turns. On the first, a building in the cell of `0x57` is

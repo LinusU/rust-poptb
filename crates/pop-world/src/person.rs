@@ -67,6 +67,9 @@ impl State {
     pub const TO_CAST: State = State(38);
     /// In Armageddon's arena (see `armageddon` in `pop-sim`).
     pub const ARMAGEDDON: State = State(39);
+    /// Struck down by Lightning: it stands still a while, then dies
+    /// (see `people` in `pop-sim`).
+    pub const STRUCK: State = State(44);
 
     /// Whether going into the state leaves the speed as it was. Every
     /// other state begins with a fresh draw of it.

@@ -726,11 +726,11 @@ const STRIKE_FIRE: i16 = 0x18;
 const STREAK_LIFE: i16 = 1;
 
 /// A turn of Lightning's bolt (`0x511f70`): it makes a glare where it is
-/// and the strike that comes down from there, and goes.
+/// and the strike that comes down from there, strikes down the people in
+/// the cell it is aimed at, and goes.
 ///
-/// (The original also kills up to 7 people in the cell it is aimed at,
-/// but not the caster's tribe's shaman or an angel of death: not
-/// ported.)
+/// (With `0x8922e8` set, the player's shaman in state 42 dies too if the
+/// bolt is another tribe's: not ported.)
 fn bolt(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -752,7 +752,34 @@ fn bolt(world: &mut World, id: ThingId) {
             aim_height,
         });
     }
+    strike_down(world, tribe, aim);
     world.things.remove(id);
+}
+
+/// Strikes down the people in a cell, in the order of its list, as many
+/// as Lightning kills and one more: all but the bolt's tribe's shaman,
+/// an angel of death and the shielded.
+fn strike_down(world: &mut World, tribe: Option<Tribe>, aim: WorldPos) {
+    let (cx, cz) = aim.cell();
+    let struck: Vec<ThingId> = world
+        .things
+        .in_cell(cx, cz)
+        .filter(|&other| {
+            world
+                .things
+                .get(other)
+                .is_some_and(|other| match other.class {
+                    ThingClass::Person(PersonKind::AngelOfDeath) => false,
+                    ThingClass::Person(PersonKind::Shaman) if other.tribe == tribe => false,
+                    ThingClass::Person(_) => other.person.is_some_and(|it| it.shielded == 0),
+                    _ => false,
+                })
+        })
+        .take(world.rules.lightning_kills as usize + 1)
+        .collect();
+    for other in struck {
+        people::strike_down(world, other);
+    }
 }
 
 /// A turn of a strike of Lightning (`0x511ae0`). On its first, what

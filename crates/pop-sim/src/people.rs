@@ -40,10 +40,38 @@ pub fn default_state(world: &World, kind: PersonKind) -> State {
 }
 
 /// Whether a person is past saving (flag `0x100000`, set going into
-/// states 2, 3 and 27): a new order or finding its feet does not put it
-/// in its default state again, nor does being scorched set it on fire.
+/// states 2, 3, 27 and 44): a new order or finding its feet does not put
+/// it in its default state again, nor does being scorched set it on
+/// fire.
 pub(crate) fn past_saving(state: State) -> bool {
-    matches!(state.0, 2 | 3 | 27)
+    matches!(state.0, 2 | 3 | 27 | 44)
+}
+
+/// How many turns one struck by Lightning stands before it dies.
+const STRUCK_FOR: u8 = 18;
+
+/// Has one struck by Lightning die, after it has stood there a while (in
+/// `0x4d32b0`; on its second turn it is shown so, `0x4d4040`).
+fn struck(thing: &mut Thing) -> Option<State> {
+    let person = thing.person.as_mut()?;
+    person.stage += 1;
+    (person.stage == STRUCK_FOR).then_some(State::DYING)
+}
+
+/// Strikes a person down with Lightning: its life is gone, and unless it
+/// is past saving already, it is struck (state 44).
+pub fn strike_down(world: &mut World, id: ThingId) {
+    let Some(mut thing) = world.things.get(id).cloned() else {
+        return;
+    };
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    person.life = 0;
+    if !past_saving(person.state) {
+        enter(world, &mut thing, State::STRUCK);
+    }
+    world.things.put_back(thing);
 }
 
 /// Takes a person through one turn. Its age has been counted up for the
@@ -168,6 +196,7 @@ pub fn update(world: &mut World, id: ThingId) {
             None
         }
         Some(State::BURNING) => crate::fire::on_fire(world, &mut thing),
+        Some(State::STRUCK) => struck(&mut thing),
         _ if kind == PersonKind::Wild => wild::turn(world, &mut thing),
         _ => followers::turn(world, &mut thing),
     };
@@ -515,6 +544,7 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
             person.life = 0;
             person.target = None;
         }
+        State::STRUCK => motion.speed = 0,
         // Caught up in a whirlwind (`0x4d2740`): it stops, is off the
         // ground and kept where the whirlwind puts it, and is a little way
         // round in it already.

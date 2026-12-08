@@ -59,6 +59,9 @@ pub struct Rules {
     /// (`AOD_KILL_COUNT`, `0x5aa5a0`).
     pub angel_lasts: i16,
     pub angel_kills: u8,
+    /// How many people Lightning's bolt kills, less one
+    /// (`LIGHTNING_NUM_KILLS`, `0x5aa4d4`).
+    pub lightning_kills: u8,
     /// Where the angel of death breathes fire from, flying and swooping:
     /// point 6 of the first frame of the wing-beat of the model that
     /// shows it (game models 70 and 63), scaled by that model's scale
@@ -223,6 +226,7 @@ impl Default for Rules {
             hypnotise_for: 25,
             angel_lasts: 2500,
             angel_kills: 40,
+            lightning_kills: 16,
             angel_mouths: [[-3, 59, 205], [-3, -36, 200]],
             arena_heights: Vec::new(),
             bridge_turns: 64,
@@ -409,6 +413,9 @@ impl Rules {
         }
         if let Some(kills) = constants.get("AOD_KILL_COUNT") {
             rules.angel_kills = kills as u8;
+        }
+        if let Some(kills) = constants.get("LIGHTNING_NUM_KILLS") {
+            rules.lightning_kills = kills as u8;
         }
         if let Some(times) = constants.get("BLOODLUST_DAMAGE_X") {
             rules.bloodlust_damage = times as i32;
