@@ -449,6 +449,33 @@ other. See "The reincarnation site".
 All of these come out the same on every turn of the same recording,
 about 4700 turns of theirs, and the draws with them.
 
+**The way out to sea** (model 83, state `0x45`; turn at `0x515710`). A
+boat hut makes one where it stands when it is finished, or later while
+keeping its ground, if its way is shut. The way (`0x40b860`) is, from
+the corner of each cell of the footprint that is to stand in the water
+(bit `0x80`), that point and the next five out the way the hut faces
+(+z, +x, −z, −x for facings 0 to 3), each with the points either side
+of it; it is open when they are all at sea level. Every turn the effect
+finds the finished building whose cell it is in, and is removed if
+there is none.
+
+* The middle is `0x300` behind the building's front. Each point of the
+  way, in order, no further from there than the reach at `0x6c` plus
+  `0x300` (squared distance) is dug 8 nearer sea level (`0x44fde0`),
+  with flag `0x80` of `0x89c661` set first so that nothing is lifted.
+  A point already at sea level leaves the flag set, so the set-up at the
+  end of the turn lifts nothing either.
+* If another building has taken a cell up to three cells either side of
+  one of the hut's cells in the water, the digging is not set up.
+* The reach grows by `0x70`, which grows by `0x60`; they start at 0 and
+  `0x40`.
+* Once the way is open, the land round the cell the hut was placed by,
+  as far as the longer side of its footprint plus one, is set up and
+  jolted, and the effect is removed.
+
+This comes out the same in `build-boat` (see "How this is checked" under
+"Building").
+
 What makes a thing can hand it up to five numbers on a small stack
 (`0x892443`); a flag (`0x89243a`) has the maker (`0x4ed8a0`) set bit
 `0x400` at `0x0c` of the new thing, and its set-up takes them off again.
@@ -648,6 +675,31 @@ it works out, each checked against the original's memory on map 84:
 * **Shallows.** A shore cell whose four corners are all at sea level, with
   none of the twelve points around those above 336 and no building on a
   neighbouring cell, gets flag `0x1000000`.
+
+**When it is set up.** `0x44ddf0(point, reach, kind)` queues the
+points of a square `reach` either side of a point; with kind `0x40`
+they are set up at once, otherwise at the end of the turn, after the
+things' turns (`0x4ec9f5`). A height changed in the game is queued with
+reach 1. `0x44df40` goes through the queue three times: the folds and
+the steepness at `0x0a` of each queued point's cell, then the kinds of
+shore, then the lifting of points at sea level. The lifting is left out
+while flag `0x80` of `0x89c661` is set, and the flag is cleared at the
+end.
+
+**Digging** (`0x44fde0(point, target, step, set up)`) brings a point a
+step nearer the target, or all the way if that is as near, and says
+whether it got there (before anything is lifted). With set up it queues
+the point with reach 2, sets the land up at once and jolts it with
+reach 1. A point already at the target is left alone and nothing is set
+up, so flag `0x80` of `0x89c661` stays as it was.
+
+**Jolts** (`0x44f2f0(flags, point, reach)`) cover the square of points
+`reach` either side of a point. Every thing in the cell of each point
+gets flag 4 at `0x0c` (see "Jolts" under "People"), and so does the
+building or shape that has taken that cell or one of the three at -x,
+at -z and at both (see "Keeping its ground" under "Building"). Then the
+searches for wood near the point look again (`0x4951b0`, see "Finding
+wood").
 
 The height under a position (`0x44e940`) is taken on the triangle the
 position is over, with the place inside the cell counted in 256ths (so in
@@ -1785,8 +1837,11 @@ A cell is fit (`0x44ee50`) unless:
   unless that cell has no building standing on it (flag `0x200`) and
   what took it is the shape of another tribe's guard tower;
 * the footprint says no more of it than that it is covered, and it or
-  one of the eight round it is not land all over. (For a cell of a boat
-  hut that is in the water, `0x44ebe0` decides instead; not ported.)
+  one of the eight round it is not land all over. For a boat hut's cell
+  at the water's edge (bit 8 of its byte in the footprint) `0x44ebe0`
+  decides instead: the cell has to be land all over, with a cell that
+  is not within two cells of it either way, and a refusal sets no
+  reason bit.
 
 Each refusal sets a bit at `0x93d` of the tribe's record, which is what
 the player is told: `0x20000000` something stands there, `0x4000000`
@@ -2383,10 +2438,16 @@ wood is wanted where it lies (`0x494490`): if the cell is the yard of a
 shape or building standing on one of the four cells next to it, and
 that still wants at least as much wood as lies there.
 
-Not read to the end, and not ported: the places
-round a change to the land being checked again (`0x4951b0`, from
-`0x44f2f0` for changes two cells across or more, so not for a
-builder's digging).
+**A change to the land** jolted two cells or more either side of a
+point (`0x4951b0`, from `0x44f2f0`; so not a builder's digging, but a
+building keeping its ground) has the searches look again, if any is
+live. For a reach of 7 or more it measures from four points, (x − r,
+z + r), (x + r, z + r), the point itself and (x − 2r, z); otherwise
+from the point. Every search in use whose yard's middle is nearer one
+of them than its last ring (`0x5ca2de`, 16 cells for five rings) times
+`0x200` has each of its places unchecked again, counted as unchecked
+in the search and in the finder, and no longer marked as not to be
+got to.
 Everywhere a cell is looked at for wood there is also a test that
 leaves it out when the tribe is the player's own in a game for one,
 bit 4 of `0x895da8` is set and the cell lacks flag 8: fog, it seems.
@@ -2553,12 +2614,15 @@ lowest of them, or, with bit `0x20000` of the flags at `0x48` of its row
 (the vault of knowledge and the prison), their average; at least 1.
 Those two (bit `0x40000`) also set the corners of the cells to be
 cleared of trees. For the boat huts, a cell with bit 8 in its byte has
-two of its corners, by the way the building faces, one lower (not
-ported). Then the cells within half the footprint's longer side of the
+the two corners on the side the building faces one lower. Then the cells within half the footprint's longer side of the
 cell it was placed by are queued to be set up again (`0x44ddf0`), which
 judges their ground afresh. Levelling usually leaves the corners at one
 height already; the spy trainer's levelling leaves one at 255 and the
-rest at 256, and they all come to 255 here.
+rest at 256, and they all come to 255 here. Last, `0x40afd0` queues
+the points within half the footprint's longer side, rounded up, of the
+cell it was placed by, to be set up at the end of the turn, and gives
+the marks of fire (model 76) in its cells that have a life of 1 or more
+16 turns of it.
 
 What is made is a building under way: state 1. It keeps the corner
 of the cell it was placed by at `0x7a` (x, z: the shape's position
@@ -2573,8 +2637,12 @@ half cell of the footprint's origin.
 Wood brought to a shape (`0x4ba2c0`) is added to what it has at `0x96`.
 If it has a building, that is told how far it has come: with all the
 wood the model takes in all (300 for a small hut) or more, `0x78` is 4
-and the building goes into state 2, finished (`0x4049d0`), which drops
-the search for wood at its yard (`0x493770`); else `0x78`
+and the building goes into state 2, finished (`0x4049d0`). A boat hut
+whose way out to sea is shut (`0x40b860`) makes effect 83 where it
+stands to dig it (see "Effects"). Then the land round it is queued to
+be set up as when it was begun (`0x40afd0`), it takes its cells again
+(`0x403a00`), and the search for wood at its yard is dropped
+(`0x493770`). Else `0x78`
 is the wood times four, less one, over the wood in all less one, held
 to 0 to 3.
 
@@ -2714,13 +2782,37 @@ In `build-hut-grow` the hut asks for wood on turn 1944, the brave sent
 takes its log where it is wanted from turn 2588, and the hut grows on
 turn 4119.
 
+### Keeping its ground
+
+A building that has been jolted (flag 4 at `0x0c`) sees to its ground in
+its turn (`0x403280`, with `0x408080`) before anything else, on turns
+where its age is a multiple of 4 (on every turn, for the vault and the
+prison, with bit `0x80` of byte `0x49` of the row).
+
+* Its height becomes the average of the points of the cells its
+  footprint keeps level (bit 2), at least 1. A boat hut keeps its own.
+* The points at sea level or below are counted at `0x5f`. When the
+  count changes, a countdown at `0x67` is set to 8; it goes down a turn
+  at a time to 1. With more than 20 in 32 of the points low the
+  building is brought down (not ported) and nothing more is done.
+* Each point that is not at the height (a boat hut's in the water: not
+  at sea level) is dug a step of `0x44` of the row (2) nearer, set up,
+  unless it is at sea level while the countdown is above 1. One more
+  than `0x46` of the row (200) off brings the building down (not
+  ported). Every building that can be built has 2 and 200.
+* If any point was off, a boat hut on every 32nd turn of its age looks
+  at its way to sea: with no effect 83 in its cell and the way shut, it
+  makes one. Once all are level, the countdown and flag 4 are cleared,
+  the building's add-on is put on the ground, and a boat hut looks at
+  its way to sea the same.
+
 ### What is not ported
 
 None of this has been read closely; the addresses are where to start.
 
 * Of whether a building may stand where it is laid out (see "May it
   stand there"): the reasons told the player, cell flags `0x4000000`,
-  `0x400` and 8, a boat hut's cells in the water (`0x44ebe0`), and the
+  `0x400` and 8, and the
   shape's turn looking at every cell again when flag 4 at `0x0c` is set.
 * Of clearing the ground: stages 5 and 6, for others' people and for
   creatures, which do nothing in the original but send the worker back
@@ -2749,7 +2841,11 @@ None of this has been read closely; the addresses are where to start.
   flag `0x10` at `0x0e`, which are left alone.
 * Of trees: a tree's size at `0x68`; of where a new one grows from a
   stump, cell flag `0x10000` and things of type 10, model 16.
-* Of the finder: the hook `0x4951b0`, the test for fog,
+* Of a building keeping its ground: being brought down (state 3) with a
+  point too far off or too much of it under water. Of the way out to
+  sea: with another building beside it, that building is jolted in the
+  end instead of the land round the hut.
+* Of the finder: the test for fog,
   the mask of ways that are not safe (byte `0xf` of a cell, `0x419480`),
   and `0x5178d0` in full (whether one can stand in a cell; `pop-sim`
   asks only for ground that can be walked on).
@@ -2774,6 +2870,12 @@ and so cannot see what a packet does before the turn: the shape being
 laid out, with its height. `pop-oracle play`, which runs on its own from
 the level file, shows that too, and it ends all 420 turns with every
 thing where the recording has it.
+
+`scenarios/build-boat.jsonl` makes four trees and has everyone lay out
+a boat hut facing 2 at the shore. It is begun on turn 425 and finished
+on turn 780; its way out to sea is dug on turns 784 to 786, and its
+ground is then kept level. All 1500 turns come out the same in `turns`,
+land included, and `play` keeps every thing in its place.
 
 ## Loading a level
 
