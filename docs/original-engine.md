@@ -566,9 +566,11 @@ shot, which is sent `0x600` short of where it is cast, `0x400` up):
   damaged (`0x408cb0`, not ported); the scenery there that burns (as for
   Blast's kindling) is set alight, and with none a fire (scenery model
   10, of no tribe) is made at `0x57` and set to burn 24 turns
-  (`0x4a8c60`); and a wave, effect model 1, is made there. Its set-up is
-  a Blast's wave's (`0x50b630`, the same turn too), and the strike then
-  sets the same numbers again, `0x7d` included.
+  (`0x4a8c60`): handed nothing, it is moved to the middle of its cell,
+  keeping the height of the ground at `0x57`; and a wave, effect model 1,
+  is made there. Its set-up is a Blast's wave's (`0x50b630`, the same
+  turn too), and the strike then sets the same numbers again, `0x7d`
+  included.
 
   Every turn it works out 9 points from where it is towards `0x57`:
   point `i` is `i` eighths of the way along (the distance, `0x4503f0`,

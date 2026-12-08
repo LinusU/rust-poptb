@@ -826,7 +826,7 @@ fn strike(world: &mut World, id: ThingId) {
             })
             .collect();
         if burns.is_empty() {
-            crate::fire::start(world, aim, STRIKE_FIRE, true);
+            crate::fire::start(world, aim, STRIKE_FIRE, true, true);
         }
         for there in burns {
             crate::fire::set_alight(world, there);
@@ -968,7 +968,7 @@ pub fn impact(
             gust.effect = Some(Effect::Passing { life: GUST_LIFE });
         }
     } else {
-        crate::fire::start(world, at, FIREBALL_FIRE, false);
+        crate::fire::start(world, at, FIREBALL_FIRE, false, false);
     }
     wave(world, tribe, at, true);
     update(world, id);

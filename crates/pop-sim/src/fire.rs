@@ -136,9 +136,21 @@ fn light(world: &mut World, at: pop_world::WorldPos) {
 /// Starts a fire at a place that burns for so many turns (made as any
 /// thing is, `0x4ed8a0`, and its time set by `0x4a8c60`), as Lightning
 /// and Firestorm do: one of no tribe that leaves no mark, and sends up
-/// smoke if it `smokes`.
-pub(crate) fn start(world: &mut World, at: pop_world::WorldPos, burns_for: i16, smokes: bool) {
+/// smoke if it `smokes`. One handed nothing, as Lightning's, is moved to
+/// the middle of its cell, at the height of the ground where it was.
+pub(crate) fn start(
+    world: &mut World,
+    at: pop_world::WorldPos,
+    burns_for: i16,
+    smokes: bool,
+    to_middle: bool,
+) {
     let height = world.land.height_at(at);
+    let at = if to_middle {
+        crate::people::cell_middle(at)
+    } else {
+        at
+    };
     let class = ThingClass::Scenery(SceneryKind::Fire);
     if let Some(fire) = world.things.make(class, None, at) {
         fire.height = height;
