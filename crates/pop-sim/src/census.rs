@@ -15,6 +15,7 @@ pub fn count(world: &mut World) {
     for tribe in &mut world.tribes {
         tribe.people = [0; 8];
         tribe.finished = [0; 20];
+        tribe.ghosts = 0;
     }
     world.wild_men = 0;
     world.last_wild_man = None;
@@ -32,6 +33,10 @@ pub fn count(world: &mut World) {
                 world.last_wild_man = Some(id);
             }
             (ThingClass::Person(PersonKind::AngelOfDeath), _) => {}
+            // A ghost is counted on its own (`0x4eceb7`).
+            (ThingClass::Person(_), Some(tribe)) if thing.person.is_some_and(|p| p.ghost) => {
+                world.tribes[tribe.index()].ghosts += 1;
+            }
             (ThingClass::Person(kind), Some(tribe)) => {
                 world.tribes[tribe.index()].people[kind as usize] += 1;
             }

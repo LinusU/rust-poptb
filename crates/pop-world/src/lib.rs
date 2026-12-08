@@ -184,6 +184,8 @@ pub struct TribeState {
     /// The cell its shaman last cast from (`0xa09`), in half cells: what
     /// the shot of the spell sets out above.
     pub cast_from: (u8, u8),
+    /// How many ghosts it has (`0x9ed`), counted with the rest.
+    pub ghosts: i32,
 }
 
 /// The room every tribe has for people before it builds any huts.

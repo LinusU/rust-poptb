@@ -57,7 +57,8 @@ fn bring(world: &mut World) {
         let (ThingClass::Person(kind), Some(tribe)) = (thing.class, thing.tribe) else {
             continue;
         };
-        if thing.dormant {
+        // A ghost brings none: the census counts it apart (`0x4eceb7`).
+        if thing.dormant || thing.person.is_some_and(|person| person.ghost) {
             continue;
         }
         // One inside a building (bit `0x80` of `0x0e`) or with something

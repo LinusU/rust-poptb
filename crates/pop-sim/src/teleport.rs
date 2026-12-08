@@ -110,13 +110,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     let Some(mut her) = world.things.get(shaman).cloned() else {
         return;
     };
-    for _ in 0..DEBRIS_ROWS * DEBRIS_ROWS {
-        let x = (world.random.next() & 0x1ff) as u16 + (her.pos.x & 0xfe00);
-        let z = (world.random.next() & 0x1ff) as u16 + (her.pos.z & 0xfe00);
-        let place = WorldPos::new(x, z);
-        let ground = world.land.height_at(place);
-        crate::effects::landing_dust(world, Some(tribe), place, ground);
-    }
+    debris_in_cell(world, tribe, her.pos);
     her.pos = at;
     her.height = height;
     crate::spells::rest_here(&mut her, at);
@@ -132,6 +126,19 @@ pub fn turn(world: &mut World, id: ThingId) {
     }
     world.things.put_back(her);
     world.things.remove(id);
+}
+
+/// Throws up 81 pieces of debris (model 3, set up at `0x50bf60`) in the
+/// cell a place is in, nine by nine: each two draws, `& 0x1ff` into the
+/// cell along x and then z, on the ground there.
+pub(crate) fn debris_in_cell(world: &mut World, tribe: Tribe, at: WorldPos) {
+    for _ in 0..DEBRIS_ROWS * DEBRIS_ROWS {
+        let x = (world.random.next() & 0x1ff) as u16 + (at.x & 0xfe00);
+        let z = (world.random.next() & 0x1ff) as u16 + (at.z & 0xfe00);
+        let place = WorldPos::new(x, z);
+        let ground = world.land.height_at(place);
+        crate::effects::landing_dust(world, Some(tribe), place, ground);
+    }
 }
 
 /// Makes the beacon (model 72, set up in `0x509c10`): high above the

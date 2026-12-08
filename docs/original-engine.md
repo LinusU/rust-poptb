@@ -1024,6 +1024,41 @@ land `n + 2` round its point is set up at once (`0x44ddf0` and
 `0x44df40`). On its tenth turn it is removed. While it works it sets
 `0x88f000` to 3, which only the drawing reads.
 
+**Ghost army** (model 12, state 13; turn at `0x50d1a0`) is of the
+second sort as well, made with the debug packet. Each turn its count at
+`0x6c` goes up. On the first it throws up 81 pieces of debris in its
+cell as Teleport does round the shaman. On the fifth:
+
+* Unless its tribe is a computer player's (`0xc1f` 1), it looks through
+  the lists of its own cell and the eight round it for people of its
+  tribe, and takes the highest of their kinds' bytes at `0x1d` of the
+  people table (`0x5a7081`: brave 1, warrior 2, spy 3, preacher 4,
+  firewarrior 5, shaman 6), and the first kind with that byte. With
+  none, braves.
+* Braves make 6 ghosts, warriors, preachers, spies and firewarriors 3,
+  the shaman 1.
+* If that and the tribe's ghosts (`0x9ed`) come to 61 or more, then for
+  each over 60 it goes through the tribe's list of people (`0x881`, the
+  last counted first) for the ghosts that are not dying, and of the
+  braves, the shaman and the rest takes the one furthest from it
+  (`0x450590`: the squares of the half cells between them, the short
+  way round; the first of equals, and none at 0). The brave, or else the
+  shaman, or else the other, is put straight into state 3, unless past
+  saving (flag `0x100000` of `0x0c`).
+* Each ghost is made two draws (`& 0x1ff`) from `0x100` before it along
+  x and then z, and gets flag `0x800` of `0x10` (and, of the player's
+  tribe, bit `0x40` of `0x36`, for the drawing).
+
+It is then removed. At the end of the turn (`0x4ecac0`) a ghost is
+counted at `0x9ed` of its tribe and nowhere else: not with the people
+of its kind, nor everyone (`0x91d`), and it brings no mana
+(`0x41af80`). Standing at ease, a ghost does not count up `0x87`
+(`0x4d73fe`; nor does one with `0xaf` set). The flag has some 45 other
+readers, none of them ported: how a ghost watches for enemies
+(`0x4d46f6`), dies (`0x4d4c04`, making a model 32 instead of a soul;
+`0x4d8fc8`, removed at once), is converted, hurt or thrown, and the
+like.
+
 **Picking people** (`0x515e30`, given a tribe, a place, how many, how
 many cells across, and a test and a deed): it goes through the cells,
 that many across round the place's own (a row along x at a time from

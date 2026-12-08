@@ -223,6 +223,7 @@ impl Raw<'_> {
             cancelled: 0,
             new_order: has(flag::NEW_ORDER),
             go_back: self.u32_at(0x10) & 0x4_0000 != 0,
+            ghost: self.u32_at(0x10) & 0x800 != 0,
             rest: WorldPos::new(self.u16_at(0x68), self.u16_at(0x6a)),
             life: self.i16_at(0x6e),
             most_life: self.i16_at(0x6c),
@@ -351,6 +352,9 @@ impl Raw<'_> {
                 life: self.i16_at(0x6c),
             }),
             (7, effect::INVISIBILITY | effect::SHIELD | effect::BLOODLUST) => Some(Effect::Charm),
+            (7, effect::GHOST_ARMY) => Some(Effect::GhostArmy {
+                turns: self.i16_at(0x6c),
+            }),
             (7, effect::TELEPORT) => Some(Effect::Teleport {
                 turns: self.i16_at(0x6c),
             }),
@@ -1110,6 +1114,7 @@ impl Row {
             state.owed_a_turn = raw.i16_at(0xa07);
             state.cast_wait = raw.0[0xc5e];
             state.cast_from = (raw.0[0xa09], raw.0[0xa0a]);
+            state.ghosts = raw.u32_at(0x9ed) as i32;
         }
         for (state, raw) in tribes.iter_mut().zip(&self.spells) {
             let raw = Raw(raw);

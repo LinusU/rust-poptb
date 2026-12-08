@@ -22,6 +22,7 @@ pub mod fetch;
 pub mod fights;
 pub mod fire;
 pub mod followers;
+pub mod ghosts;
 pub mod groups;
 pub mod huts;
 pub mod mana;

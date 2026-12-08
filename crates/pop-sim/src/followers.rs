@@ -619,7 +619,11 @@ fn at_ease(world: &mut World, thing: &mut Thing) -> Option<State> {
     };
     let age = thing.age;
     let person = thing.person.as_mut()?;
-    person.idle = person.idle.wrapping_add(1);
+    // A ghost does not grow idle (`0x4d73fe`). (Nor does one with `0xaf`
+    // set, which nothing ported sets.)
+    if !person.ghost {
+        person.idle = person.idle.wrapping_add(1);
+    }
     let motion = thing.motion?;
     // Jolted, it does nothing this turn, and if that took it far from
     // where it was going it is no longer at ease.

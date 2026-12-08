@@ -126,6 +126,9 @@ pub struct Person {
     /// towards its tribe, as one just converted does (flag `0x40000` of
     /// `0x10`).
     pub go_back: bool,
+    /// A ghost, made by Ghost army (flag `0x800` of `0x10`): it is not
+    /// counted with its tribe's people.
+    pub ghost: bool,
     /// The middle of the cell it goes to rest in when it has no orders.
     pub rest: WorldPos,
     /// The cell its own spot to stand on is in.

@@ -481,6 +481,8 @@ pub mod effect {
     /// down where it is, the motes that go round that, and the ripple it
     /// sends through the land where it comes down.
     pub const TELEPORT: u8 = 88;
+    /// Ghost army, making ghosts of its tribe's people round it.
+    pub const GHOST_ARMY: u8 = 12;
     pub const BEACON: u8 = 72;
     pub const MOTE: u8 = 70;
     pub const RIPPLE: u8 = 69;
@@ -634,6 +636,11 @@ pub enum Effect {
     Glow { life: i16 },
     /// Works on its tribe's people round it, on its first turn, and goes.
     Charm,
+    /// Makes ghosts of its tribe's people round it, after a while.
+    GhostArmy {
+        /// Turns it has had (`0x6c`).
+        turns: i16,
+    },
     /// Brings its tribe's shaman to it, after a while.
     Teleport {
         /// Turns it has had (`0x6c`).
