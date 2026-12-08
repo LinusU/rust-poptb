@@ -660,15 +660,17 @@ pub(crate) fn change(world: &mut World, wood: ThingId, by: i16) {
     }
     if timber.wood < A_LOG {
         if let ThingClass::Scenery(SceneryKind::Tree(species)) = class {
-            leave_stump(world, species, at);
+            let height = world.things.get(wood).map_or(0, |thing| thing.height);
+            leave_stump(world, species, at, height);
         }
         world.things.remove(wood);
     }
 }
 
-/// Makes the stump of a tree that is cut down, before the tree goes.
-fn leave_stump(world: &mut World, species: u8, at: WorldPos) {
-    let height = world.land.height_at(at);
+/// Makes the stump of a tree that is cut down, before the tree goes,
+/// where the tree is, at its height (which is the ground's unless the
+/// land has moved under it).
+fn leave_stump(world: &mut World, species: u8, at: WorldPos, height: i16) {
     let Some(stump) = world
         .things
         .make(ThingClass::Scenery(SceneryKind::Stump), None, at)
