@@ -694,6 +694,13 @@ impl Run<'_> {
                     *variable = times;
                 }
             }
+            // Train so many people of a kind now (`0x4e6640`).
+            0x43 => {
+                let count = self.next_value();
+                let kind = self.next_value();
+                self.at += 1;
+                crate::ideas::train_now(self.world, self.tribe, count, kind);
+            }
             // A place to send people to, and how many of each kind
             // (`0x48ff60`).
             0x3f => {

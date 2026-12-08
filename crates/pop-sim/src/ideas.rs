@@ -455,6 +455,35 @@ fn train(world: &mut World, tribe: Tribe, slot: usize) -> bool {
     true
 }
 
+/// The script's command to train people now (`0x4e6640`): with a task
+/// free and anyone at ease or building, a task of kind 6 to train so many
+/// of a kind (3 warriors, 4 preachers, 5 spies, 6 firewarriors) at the
+/// first finished building that trains them.
+pub(crate) fn train_now(world: &mut World, tribe: Tribe, count: i32, kind: i32) {
+    let Some(slot) = free_task(&world.tribes[tribe.index()].computer) else {
+        return;
+    };
+    if free_people(world, tribe) + builders(world, tribe) == 0 {
+        return;
+    }
+    let model = match kind {
+        3 => 7,
+        4 => 5,
+        5 => 6,
+        6 => 8,
+        _ => return,
+    };
+    if let Some(building) = finished(world, tribe, model) {
+        begin(
+            world,
+            tribe,
+            slot,
+            kind::TRAIN,
+            [building.0, count as u32, 0],
+        );
+    }
+}
+
 /// Someone with nothing to do (`0x4e5950`, `0x4f8cb0`): one of its
 /// people at ease, not held, outside, not a ghost nor its shaman; or else
 /// one inside a hut that is large, or that has nobody else in it.

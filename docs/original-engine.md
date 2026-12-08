@@ -2522,6 +2522,13 @@ And of those that do more:
 * `0x40` (`0x490440`): four entries or -1. A task is made that sends
   people to their markers, one entry after another (`0x4e6550`; see
   "Tasks"), held to it if flag `0x800` is set, which it clears.
+* `0x43`: a count and a kind of person (`0x4e6640`). With a task free
+  (`0x462730`) and any of its people at ease or building (`0x4f67b0`,
+  `0x4f6730`), a task of kind 6 is made with the first finished
+  building (`0x4f36d0`) that trains the kind (3, warriors: model 7; 4,
+  preachers: the temple, 5; 5, spies: 6; 6, firewarriors: 8) and the
+  count, at stage 0; with none, nothing. (`0x4f4224` asks it for
+  preachers too, not looked into.)
 * `0x57` (`0x490150`): a spell and a tribe (`0x45e` to `0x461` as 0 to
   3, else a value). The tribe has a charge more of the spell, up to the
   most it holds (`0x4c2cd0`, as for a spell found).
