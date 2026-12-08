@@ -2529,6 +2529,22 @@ covers (`0x403a00`: flag `0x200` and its slot), and from then on only
 those who may go into it walk there or find a way through them (see
 "Into a building" under "One step").
 
+The same set-up (`0x403610`) then sets the building's ground
+(`0x403f00`; for a level's buildings it is done as the level loads, for
+one made in the game straight away, so flag `0x8000000` at `0x0c`, which
+asks for it on the building's next turn, is never seen set). Every
+corner of the cells its footprint covers comes to one height: the
+lowest of them, or, with bit `0x20000` of the flags at `0x48` of its row
+(the vault of knowledge and the prison), their average; at least 1.
+Those two (bit `0x40000`) also set the corners of the cells to be
+cleared of trees. For the boat huts, a cell with bit 8 in its byte has
+two of its corners, by the way the building faces, one lower (not
+ported). Then the cells within half the footprint's longer side of the
+cell it was placed by are queued to be set up again (`0x44ddf0`), which
+judges their ground afresh. Levelling usually leaves the corners at one
+height already; the spy trainer's levelling leaves one at 255 and the
+rest at 256, and they all come to 255 here.
+
 What is made is a building under way: state 1. It keeps the corner
 of the cell it was placed by at `0x7a` (x, z: the shape's position
 masked with `0xfe00`), the slot of its shape at `0x82`, and how much of

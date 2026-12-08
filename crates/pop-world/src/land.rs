@@ -291,6 +291,16 @@ impl Land {
         self.yards[index(cx, cz)]
     }
 
+    /// Has the ground of the cells within a number of cells of one, on
+    /// both axes, judged afresh (`0x44ddf0`).
+    pub fn look_again_about(&mut self, cx: i32, cz: i32, reach: i32) {
+        for dz in -reach..=reach {
+            for dx in -reach..=reach {
+                self.look_again(cx + dx, cz + dz);
+            }
+        }
+    }
+
     /// Has the ground of a cell judged afresh, which puts right what was
     /// mistaken about it.
     fn look_again(&mut self, cx: i32, cz: i32) {

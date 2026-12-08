@@ -1546,6 +1546,7 @@ fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
     for (cx, cz, _) in cells(world, site, cell::COVERED) {
         world.land.set_built(cx, cz, Some(built));
     }
+    settle(world, id);
     Some(id)
 }
 
@@ -2608,6 +2609,65 @@ fn close(thing: &Thing, reach: i32) -> bool {
     })
 }
 
+/// A building made in the game sets its ground as it is set up
+/// (`0x403f00`, from `0x403610`). Every corner of the cells it covers
+/// comes to one height: the lowest of them, or for the vault and the
+/// prison (bit `0x20000` of the flags at `0x48` of the row) their
+/// average, and at least 1; those two also set the cells to be levelled
+/// (bit `0x40000`). Then the ground of the cells about the cell it was
+/// placed by is judged afresh, as far as half the longer side of its
+/// footprint. (A boat hut's cells in the water are set a little lower at
+/// two corners, by the way it faces; not ported.)
+fn settle(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let (ThingClass::Building(kind), Some(record)) = (thing.class, thing.building) else {
+        return;
+    };
+    let Some(site) = shape_of(world, kind, thing.tribe, thing.look, record.corner, thing.angle)
+    else {
+        return;
+    };
+    let Some(print) = world.shapes.footprints.get(site.footprint as usize) else {
+        return;
+    };
+    let reach = (print.width.max(print.depth) >> 1) as i32;
+    let corners = |cells: &[(i32, i32, u8)]| -> Vec<(i32, i32)> {
+        cells
+            .iter()
+            .flat_map(|&(cx, cz, _)| [(cx, cz), (cx + 1, cz), (cx, cz + 1), (cx + 1, cz + 1)])
+            .collect()
+    };
+    let covered = corners(&cells(world, &site, cell::COVERED));
+    let heights: Vec<i32> = covered
+        .iter()
+        .map(|&(x, z)| world.land.height(x, z) as i32)
+        .collect();
+    let (averaged, levelled_too) = match kind {
+        BuildingKind::VaultOfKnowledge | BuildingKind::Prison => (true, true),
+        _ => (false, false),
+    };
+    let height = if averaged {
+        heights.iter().sum::<i32>() / (heights.len().max(1) as i32)
+    } else {
+        heights.iter().copied().min().unwrap_or(0x400).min(0x400)
+    }
+    .max(1);
+    let mask = if levelled_too {
+        cell::COVERED | cell::CLEAR_OF_TREES
+    } else {
+        cell::COVERED
+    };
+    for (x, z) in corners(&cells(world, &site, mask)) {
+        if world.land.height(x, z) as i32 != height {
+            world.land.set_height(x, z, height as u16);
+        }
+    }
+    let (cx, cz) = record.corner.cell();
+    world.land.look_again_about(cx as i32, cz as i32, reach);
+}
+
 /// The shape a building of a kind would have, standing by a corner and
 /// facing a way: its footprint and first cell, as `0x498140` works them
 /// out from the building.
@@ -2696,6 +2756,7 @@ pub(crate) fn grow_hut(world: &mut World, id: ThingId, next: BuildingKind) {
     });
     let new = building.id;
     world.things.move_to(new, pos);
+    settle(world, new);
     // It is made finished, as a hut is a little short of its first
     // brave, and no more wood is wanted at its yard; only then is it
     // made to be built.
