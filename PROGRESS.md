@@ -398,15 +398,15 @@ Each step is checked against the oracle.
    executable has, as the balance file's number goes to another row.
    What they do once finished (training, the tower's watchman, the
    balloon) is not ported and none of these runs shows any of it.
+   The boat hut too (`build-boat`, 1500 turns): it is laid out at the
+   shore, its cells at the water's edge set a little lower, and once
+   finished its way out to sea is dug; its ground is then kept level
+   as a jolted building keeps it, and the searches for wood look again
+   where the land changed.
 
-   Left, in the order to take it (the list with addresses is "What is
-   not ported" under "Building" in the doc):
-   1. The boat hut. On map 84 the original refuses it everywhere tried
-      along the shore east of the site: facing 2 it sets no reason bit
-      but makes no shape. Wants `0x44ebe0` (its cells in the water) and
-      a place it accepts; then the cells below the water and its
-      corners set a little lower (`0x403f00`).
-   2. What the finished buildings do: training (step 6), the tower.
+   Left (the list with addresses is "What is not ported" under
+   "Building" in the doc): what the finished buildings do, training
+   (step 6) and the tower.
 6. Combat, training, conversion. Nothing read yet. Wants the training
    huts of step 5 standing, then: a person's life and the states of
    fighting, braves becoming warriors, firewarriors, preachers and
