@@ -151,6 +151,11 @@ impl Command {
 /// Makes a tree or a plant (`0x4a67d0`): in the middle of its cell, on
 /// the ground, owned by nobody and full grown.
 fn make(world: &mut World, class: ThingClass, at: WorldPos) {
+    // A pile of wood is laid down as a person lays one (`0x4a6cc0`).
+    if class == ThingClass::Scenery(SceneryKind::WoodPile) {
+        wood::pile(world, at);
+        return;
+    }
     if !matches!(
         class,
         ThingClass::Scenery(SceneryKind::Tree(_) | SceneryKind::Plant(_))

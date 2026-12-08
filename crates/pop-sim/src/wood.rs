@@ -807,7 +807,17 @@ pub(crate) fn tree_turn(world: &mut World, id: ThingId) {
             }
         }
     }
+    // A pile that has lain long enough rots away (`0x4a6e20`).
+    if class == ThingClass::Scenery(SceneryKind::WoodPile) {
+        timber.lain += 1;
+        if timber.lain >= ROTS_AFTER {
+            world.things.remove(id);
+        }
+    }
 }
+
+/// How many turns a pile of wood lies before it rots away.
+const ROTS_AFTER: i32 = 0x2a30;
 
 /// How far round where it is put down a pile of wood looks for a cell to
 /// lie in, in rings.
@@ -840,7 +850,7 @@ pub(crate) fn lay_down(world: &mut World, thing: &mut Thing) {
 /// the middle of the nearest cell that will take it, or, if that cell is
 /// the yard of a building next to it, a way towards the building; give or
 /// take a little either way (two draws).
-fn pile(world: &mut World, at: WorldPos) -> Option<ThingId> {
+pub(crate) fn pile(world: &mut World, at: WorldPos) -> Option<ThingId> {
     let id = world
         .things
         .make(ThingClass::Scenery(SceneryKind::WoodPile), None, at)?

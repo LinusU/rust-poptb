@@ -164,7 +164,7 @@ injecting the packet and watching the result:
 | `0x76` | | Cheat: every spell fully charged. |
 | `0x7a` | | Sent when a building is picked in the panel; restarts the count that lets several placements queue up. |
 | `0x7b` | `b` = thing slot, `a` ≠ 0 to add to the selection | Select a thing. Sent by a click on a person. |
-| `0x86` | `a` = type `<< 16 \|` model, `b` = point | Debug: make any thing there, owned by the sender. Handy for scenarios. A tree or a plant is set up (`0x4a67d0`) in the middle of its cell, owned by nobody, and full grown; `pop-sim` understands only those. |
+| `0x86` | `a` = type `<< 16 \|` model, `b` = point | Debug: make any thing there, owned by the sender. Handy for scenarios. A tree or a plant is set up (`0x4a67d0`) in the middle of its cell, owned by nobody, and full grown; a pile of wood (model 11) is laid down as a person lays one, with a log. `pop-sim` understands only those. |
 
 Read from the handler with Kuna but not tried yet:
 
@@ -2113,6 +2113,14 @@ wood, and its block is put on the list of every search whose yard's
 middle is within 16 cells of it as the crow flies (`0x494f50`), as far
 away as a search's ring puts a block.
 
+After its state's turn, every turn of a pile (`0x4a6669`, the end of
+scenery's turn) counts up `0x99`, the turns it has lain, from 0 as it is
+made. At `0x2a30` (10800, a quarter of an hour) it rots away
+(`0x4a6e20`): it is removed (`0x4edcf0`) and its cell's flags 2 and
+`0x80000` worked out again (`0x44fad0`). That routine has more for
+model 9 and for scenery whose row has bit 0 at `0x5a79c5`, neither of
+which a pile is.
+
 ### The finished hut
 
 A building's turn is `0x403280`; in state 2, finished, it goes by the
@@ -2740,8 +2748,7 @@ None of this has been read closely; the addresses are where to start.
   tribe's record at `0x89db05` that `0x4b9190` clears, and workers with
   flag `0x10` at `0x0e`, which are left alone.
 * Of trees: a tree's size at `0x68`; of where a new one grows from a
-  stump, cell flag `0x10000` and things of type 10, model 16. A pile of wood rots (its counter
-  at `0x99` reaching `0x2a30`).
+  stump, cell flag `0x10000` and things of type 10, model 16.
 * Of the finder: the hook `0x4951b0`, the test for fog,
   the mask of ways that are not safe (byte `0xf` of a cell, `0x419480`),
   and `0x5178d0` in full (whether one can stand in a cell; `pop-sim`

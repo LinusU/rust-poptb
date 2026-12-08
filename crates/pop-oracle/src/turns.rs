@@ -363,6 +363,11 @@ impl Raw<'_> {
                 left: self.i16_at(0x7c),
                 lit: self.0[0x2d] != 0,
             }),
+            lain: if class == ThingClass::Scenery(SceneryKind::WoodPile) {
+                self.u32_at(0x99) as i32
+            } else {
+                0
+            },
         });
         let flame = (class == ThingClass::Scenery(SceneryKind::Fire)).then(|| Flame {
             left: self.i16_at(0x7c),

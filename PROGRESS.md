@@ -338,7 +338,7 @@ Each step is checked against the oracle.
      building finished once its wood is in and its shape dropped;
    * trees cut down to stumps, and a tree growing again from a stump
      4000 turns later; people at ease laying the wood they carry down as
-     piles;
+     piles, which rot away after 10800 turns;
    * the finished hut: calling braves in, their going in, the tribe's
      numbers counted every turn, the hut making braves while the tribe
      has room, and a wild man dying for each, his soul rising.
@@ -388,12 +388,12 @@ Each step is checked against the oracle.
 
    `build-on-tree`, `build-refused`, `build-steep`, `build-far`,
    `build-send-off`, `build-on-plant`, `build-joined`, `build-two` and
-   `build-given-up` come out the same on every turn.
+   `build-given-up` come out the same on every turn, and so does
+   `pile-rots`, 10850 turns of a pile of wood lying until it rots.
 
    Left, in the order to take it (the list with addresses is "What is
    not ported" under "Building" in the doc):
-   1. Wood piles rotting (their counter at `0x99` reaching `0x2a30`).
-   2. The other buildings. Their numbers are in the tables already
+   1. The other buildings. Their numbers are in the tables already
       (`BuildingKind::plan`, `Rules::wood_for`); each wants a run of the
       scenario with its model to see what differs (the boat hut stands
       in water, the tower has people on it).

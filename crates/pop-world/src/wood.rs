@@ -146,6 +146,9 @@ pub struct Timber {
     pub shaken: bool,
     /// It is on fire, having been pulled up (scenery state 5).
     pub burning: Option<Burning>,
+    /// For a pile, the turns it has lain (`0x99`): it rots away when they
+    /// come to 10800.
+    pub lain: i32,
 }
 
 /// Scenery on fire (state 5): it makes a fire where it stands, and then
