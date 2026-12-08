@@ -1603,7 +1603,8 @@ gets its place in order at `0x80` and on, and has bit `0x100` of
   first. A wild man or an angel is taken out with a light where it stood
   (`0x4d4d10`: effect model 32 put in state 36, lasting 15 turns, tinted
   by its tribe), and removed as a person is (see "A person removed"
-  below). Other people stay. A building is emptied (not ported).
+  below). Other people stay. A building is emptied, one at a time
+  (`0x407490`).
   Scenery goes with a light too, but for trees (flag `0x10` of its row
   at `0x5a79c4`), fires and stones; a stone head that is the only one in
   its cell sinks instead (state 12, `0x4a6e20`; see "A stone head").

@@ -16,7 +16,7 @@ use pop_world::{
     World, WorldPos,
 };
 
-use crate::{census, effects, heads, people};
+use crate::{census, downfall, effects, heads, people};
 
 /// How many tribes there may be.
 const TRIBES: usize = 4;
@@ -57,7 +57,7 @@ const OUT_AWHILE: i32 = 0x60;
 /// * The tribes in play are given their order.
 /// * Wild men and angels are taken out with a light where they stood;
 ///   every other thing but the people, trees, fires, stones and the
-///   kindling goes.
+///   kindling goes, and those in buildings come out.
 /// * Each tribe in play is gathered at its reincarnation site, its
 ///   people made anew there, held (see [`gather`]).
 /// * It begins at stage 0.
@@ -142,8 +142,11 @@ fn clear(world: &mut World, itself: ThingId) {
                 }
                 false
             }
-            // Buildings are emptied (not ported).
-            ThingClass::Building(_) => false,
+            // Buildings are emptied, one at a time.
+            ThingClass::Building(_) => {
+                downfall::everyone_out(world, id);
+                false
+            }
             // Scenery goes with a light where it stood, as people do; all
             // but trees, fires and stones. A stone head that is the only
             // one in its cell sinks instead (`0x4a6e20`).
