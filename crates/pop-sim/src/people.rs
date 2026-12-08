@@ -181,9 +181,9 @@ pub fn update(world: &mut World, id: ThingId) {
             }
             None
         }
-        Some(State::WAITING | State::STROLLING | State::STARING | State::LOOKING_UP) => {
-            anyones(world, &mut thing)
-        }
+        Some(
+            State::WAITING | State::STROLLING | State::STARING | State::LOOKING_UP | State::TO_TASK,
+        ) => anyones(world, &mut thing),
         Some(State::WHIRLED) => crate::whirlwind::whirled(world, &mut thing),
         Some(State::DROWNING) => drown(world, &mut thing),
         // Sunk into a swamp, it turns to its player and dies
