@@ -330,10 +330,11 @@ fn tumble(
         let (down_x, down_z) = downhill(land, thing.pos);
         motion.velocity[0] += down_x;
         motion.velocity[2] += down_z;
-        if land.is_ground(thing.pos) {
-            // Harder on ground in a cell not all land.
+        // Where it may stand; harder on the shore.
+        if !land.is_too_steep(thing.pos, Pass::NONE) {
             let (cx, cz) = thing.pos.cell();
-            let friction = if land.is_all_land(cx as i32, cz as i32) {
+            let (cx, cz) = (cx as i32, cz as i32);
+            let friction = if land.is_all_land(cx, cz) || land.is_sea(cx, cz) {
                 FRICTION
             } else {
                 SHORE_FRICTION
