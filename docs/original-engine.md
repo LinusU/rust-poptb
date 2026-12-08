@@ -450,7 +450,8 @@ is, but the count goes on as for any.
 
 Something can throw a particle (flags `0x2000` and `0x80000` of `0x0c`,
 as for a person; see "Off its feet"); only a wave does, and only debris
-that has bit `0x100` of `0x10` (see below). The throw is added to the
+that has bit `0x100` of `0x10` (see below; it throws rocks too, see
+Volcano). The throw is added to the
 velocity it has, the last step it took (none if it has not had a turn
 yet). Thrown, the mover first moves it by that velocity, kept within the
 limits of columns 4 and 5 of its row (192 and 512), no lower than the
@@ -838,7 +839,13 @@ still (state 1) for `0x80` turns (`0x7c`). Lying, at sea level the
 ground counts as new under it; at 0 turns it is gone. Sinking, it lies
 again where there is ground to stand on, and otherwise goes 64 down,
 gone 192 under the ground. (It bounces off buildings, `0x4e9be0`; not
-ported.) Earthquake and Volcano jolting the land make the ground new
+ported.) A wave throws a rock as it does debris (flags `0x2000` and
+`0x80000`; it has bit `0x100` of `0x10`): the throw is added to its
+velocity, and while the flag stays, its mover first moves it by that
+velocity, kept within its row's limits and no lower than the ground,
+and its upward speed falls by 32. Only lying still does it lose the
+flag (`0x4a80b0`), to slide off again, rolling, which draws its speed
+anew. Earthquake and Volcano jolting the land make the ground new
 under it as they do under timber.
 
 **A volcano's shots** (type 8, models 7 and 8, state 7; set up at

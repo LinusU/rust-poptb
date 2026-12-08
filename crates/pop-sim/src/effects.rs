@@ -1004,6 +1004,7 @@ fn blast(world: &mut World, id: ThingId) {
                     !matches!(other.effect, Some(Effect::Particle { drift, .. }) if drift.steady),
                     false,
                 ),
+                ThingClass::Scenery(pop_world::SceneryKind::Rock) => (true, false),
                 _ => (false, false),
             };
             if hurt && friendly {
@@ -1043,6 +1044,10 @@ fn blast(world: &mut World, id: ThingId) {
                     drift.thrown = true;
                     drift.lost_footing = true;
                     Some(&mut drift.velocity)
+                } else if let Some(rock) = other.rock.as_mut() {
+                    rock.thrown = true;
+                    rock.sliding = true;
+                    Some(&mut rock.velocity)
                 } else {
                     None
                 };

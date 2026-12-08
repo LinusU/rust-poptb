@@ -760,6 +760,9 @@ pub struct Rock {
     pub airborne: bool,
     /// The ground under it has just changed (flag 4 at `0x0c`).
     pub shaken: bool,
+    /// Something has thrown it (flag `0x2000` at `0x0c`): it flies by its
+    /// velocity before it rolls, until it next lies still.
+    pub thrown: bool,
     /// Turns it lies before it is gone (`0x7c`), counted while it lies.
     pub left: i16,
 }

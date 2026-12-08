@@ -57,6 +57,7 @@ pub fn make(world: &mut World, at: WorldPos, height: i16) {
         sliding: false,
         airborne: false,
         shaken: true,
+        thrown: false,
         left: 0,
     };
     let mut height = height;
@@ -95,20 +96,25 @@ fn enter(world: &mut World, rock: &mut Rock, height: &mut i16, at: WorldPos, sta
 
 /// What a rock does when the ground under it has changed (`0x4a80b0`):
 /// on ground too steep it slides, rolling again; otherwise it lies on
-/// the ground. Then, on the ground where there is none to stand on, it
-/// sinks.
+/// the ground. Thrown, it slides, rolling again (another draw). Then, on
+/// the ground where there is none to stand on, it sinks.
 fn settle(world: &mut World, rock: &mut Rock, height: &mut i16, at: WorldPos) {
-    if !rock.shaken {
+    if !rock.shaken && !rock.thrown {
         return;
     }
-    rock.shaken = false;
-    if too_steep(world, at) {
+    if std::mem::take(&mut rock.shaken) {
+        if too_steep(world, at) {
+            rock.sliding = true;
+            enter(world, rock, height, at, RockState::Rolling);
+        } else {
+            rock.sliding = false;
+            *height = world.land.height_at(at);
+            rock.airborne = false;
+        }
+    }
+    if std::mem::take(&mut rock.thrown) {
         rock.sliding = true;
         enter(world, rock, height, at, RockState::Rolling);
-    } else {
-        rock.sliding = false;
-        *height = world.land.height_at(at);
-        rock.airborne = false;
     }
     if !rock.airborne && !world.land.is_ground(at) {
         enter(world, rock, height, at, RockState::Sinking);
@@ -212,6 +218,15 @@ fn roll(world: &World, rock: &mut Rock, at: WorldPos, height: i16) -> (WorldPos,
     };
     let mut height = height as i32;
     let velocity = &mut rock.velocity;
+    // Thrown, it flies by its velocity first, no lower than the ground,
+    // and falls faster.
+    let mut at = at;
+    if rock.thrown {
+        *velocity = clamped(*velocity);
+        at = at.offset(velocity[0], velocity[2]);
+        height = (height + velocity[1]).max(land.height_at(at) as i32);
+        velocity[1] -= GRAVITY;
+    }
     let at = if !rock.sliding {
         // What it rose or fell by is kept, but nothing else.
         velocity[0] = 0;

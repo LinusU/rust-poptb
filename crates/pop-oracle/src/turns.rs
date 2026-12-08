@@ -597,6 +597,7 @@ impl Raw<'_> {
             sliding: has(0x8_0000),
             airborne: self.u32_at(0x10) & 0x400 != 0,
             shaken: has(flag::SHAKEN),
+            thrown: has(0x2000),
             left: self.i16_at(0x7c),
         });
         let stump = (class == ThingClass::Scenery(SceneryKind::Stump)).then(|| Stump {
