@@ -84,12 +84,16 @@ pub fn heads(world: &World, tribe: Tribe) -> i32 {
         .sum()
 }
 
-/// How many of a tribe's people there are, of every kind.
+/// How many of a tribe's people there are, of every kind but its angels
+/// of death (`0x91d`, which the count passes over for an angel,
+/// `0x4ecf02`).
 pub fn everyone(world: &World, tribe: Tribe) -> i32 {
     world.tribes[tribe.index()]
         .people
         .iter()
-        .map(|&people| people as i32)
+        .enumerate()
+        .filter(|&(kind, _)| kind != PersonKind::AngelOfDeath as usize)
+        .map(|(_, &people)| people as i32)
         .sum()
 }
 

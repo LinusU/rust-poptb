@@ -4266,8 +4266,9 @@ tribe it counts the people of each model 2 to 7 at `0xa29` plus twice
 the model, and the buildings that stand finished at `0xb7d` plus twice
 the model. Wild men (model 1) and the angel (8) are not counted with a
 tribe. The wild men are kept on a list at `0x890334`, whose head is the
-last counted, the oldest. `0x91d` is everyone in the tribe. A person
-made during a turn is counted up as it is made.
+last counted, the oldest. `0x91d` is everyone in the tribe but its
+angels of death: for an angel the count goes past it (`0x4ecf02`). A
+person made during a turn is counted up as it is made.
 
 `0x921` is room a tribe has besides its huts: 6 for every tribe from
 the start of the level (`0x42b428`). `0xc20` says whether the tribe is
