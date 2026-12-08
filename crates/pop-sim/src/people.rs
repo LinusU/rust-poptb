@@ -127,11 +127,12 @@ pub fn update(world: &mut World, id: ThingId) {
             go_to(world, &mut thing, person.goal);
         }
     }
-    // Jolted where it cannot stand, it loses its footing (`0x4e9050`).
-    let footing = pass(world, &thing);
+    // Jolted where the ground is too steep to stand, it loses its footing
+    // (`0x4e9050`). That asks of the ground alone: a building there is no
+    // matter.
     if let Some(motion) = thing.motion.as_mut()
         && motion.jolted()
-        && world.land.is_too_steep(thing.pos, footing)
+        && world.land.is_too_steep(thing.pos, Pass::ANY)
     {
         motion.lost_footing = true;
     }

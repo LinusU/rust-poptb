@@ -3454,11 +3454,12 @@ raises dust the same way, and takes no hurt.
 
 A person on its feet that the ground under it has been jolted (flags
 `0x2004` of `0x0c`, as Earthquake and Volcano leave them) loses its
-footing at the start of its turn (`0x4e9050`) if where it stands is too
-steep for it, by what it may go into. Forgetting what it knew of going
-round things (`0x4e9b40`), as it does then and on many other changes,
-also takes off flag `0x20000000`: it is no longer getting out from among
-a building's cells.
+footing at the start of its turn (`0x4e9050`) if the ground where it
+stands is too steep, by the map of steep ground alone: a building there
+makes no difference. Forgetting what it knew of going round things
+(`0x4e9b40`), as it does then and on many other changes, also takes off
+flag `0x20000000`: it is no longer getting out from among a building's
+cells.
 
 A person fidgeting (`0x7e`, the frames of the idle it shows: 8, 9 and 7
 for frames `0x180`, `0x188` and `0x190`) counts down after the check for
