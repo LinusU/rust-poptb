@@ -75,6 +75,13 @@ pub fn cells_from(heading: i32, first: usize, last: usize) -> impl Iterator<Item
 /// going on along x round the ring one away, and so on out. The cell
 /// itself is not among them.
 pub fn square(index: u32) -> (i32, i32) {
+    square_turned(index, 0)
+}
+
+/// The same, turned by quarters (`0x49c890`'s third number): 1 takes the
+/// step (x, z) to (z, -x), 2 to (-x, -z), 3 to (-z, x); anything else
+/// leaves it.
+pub fn square_turned(index: u32, quarters: u8) -> (i32, i32) {
     let mut ring = 1;
     while (ring + 1) * ring * 4 <= index {
         ring += 1;
@@ -91,5 +98,10 @@ pub fn square(index: u32) -> (i32, i32) {
             z += 1;
         }
     }
-    (x, z)
+    match quarters {
+        1 => (z, -x),
+        2 => (-x, -z),
+        3 => (-z, x),
+        _ => (x, z),
+    }
 }

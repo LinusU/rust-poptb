@@ -1535,6 +1535,7 @@ impl Row {
                 idea.group = raw.u32_at(at + 0x10) as i32;
             }
             computer.shaman_start = raw.u16_at(0x5a2);
+            computer.middle = (raw.0[0x5b4] != 0).then(|| raw.u16_at(0x36a));
             computer.side = raw.0[0x5b2];
             computer.defence = pop_world::computer::Defence {
                 stage: raw.0[0x474],

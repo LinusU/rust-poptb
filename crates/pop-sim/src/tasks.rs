@@ -149,6 +149,7 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
     if looked != TASKS {
         let index = computer.next_task as usize % TASKS;
         match computer.tasks[index].kind {
+            0 => crate::to_build::step(world, tribe, index),
             3 => crate::to_hut::step(world, tribe, index),
             9 => crate::watch::step(world, tribe, index),
             TO_MARKERS => to_markers_step(world, tribe, index),
@@ -364,7 +365,7 @@ fn going_to(world: &World, tribe: Tribe, at: u16) -> i32 {
 }
 
 /// The tribe's people, oldest first, as its list has them.
-fn people_of(world: &World, tribe: Tribe) -> Vec<ThingId> {
+pub(crate) fn people_of(world: &World, tribe: Tribe) -> Vec<ThingId> {
     let mut list = world.things.turn_order();
     list.reverse();
     list.retain(|&id| {
@@ -381,7 +382,13 @@ fn people_of(world: &World, tribe: Tribe) -> Vec<ThingId> {
 /// standing about and not held, or kept for a task; and of them the
 /// nearest, by the half cells between them each way the short way
 /// round. Those picked are no longer kept.
-fn pick(world: &mut World, tribe: Tribe, kind: PersonKind, at: u16, count: u8) -> Vec<ThingId> {
+pub(crate) fn pick(
+    world: &mut World,
+    tribe: Tribe,
+    kind: PersonKind,
+    at: u16,
+    count: u8,
+) -> Vec<ThingId> {
     let list = people_of(world, tribe);
     // The nearest so far, nearest first: how near, and who.
     let mut nearest: Vec<(i32, ThingId)> = Vec::new();

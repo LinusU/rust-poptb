@@ -2553,10 +2553,11 @@ ended by `0x462770`, which clears bits 1 and 2. The first free one is
 found by `0x462730`.
 
 On the player's turn, after its script, unless the turn plus the tribe's
-number plus `0xd`, or plus 1, is a multiple of 64 (turns for `0x4625e0`
-and for a reach of its people's, not ported), one task takes a step
-(`0x4623e0`): from `0x5b5`, which goes round 0 to 9, the first in use,
-by its kind (`0x18` is `0x4cedd0`; 22 others, not ported); then `0x5b5`
+number plus `0xd`, or plus 1, is a multiple of 64 (turns for how far
+its land reaches, not ported, and for its ideas, `0x4625e0`), one task takes
+a step (`0x4623e0`): from `0x5b5`, which goes round 0 to 9, the first in
+use, by its kind (a jump table at `0x462568`: kind 0 is `0x4c6da0`, 3
+`0x4c81a0`, 8 `0x4c5f70`, 9 `0x4c5cf0`, `0x18` `0x4cedd0`); then `0x5b5`
 goes on one.
 
 One task at a time may gather people: flag `0x2` of `0x596`, with the
@@ -2599,6 +2600,62 @@ and its four counts at `0x18 + n`, `0x1c + n`, `0x20 + n`, `0x24 + n`;
   and then the other. The flag is given up; stage 6.
 * 6: `0x4f6840`; on to the next entry, stage 0, or with none the task
   ends.
+
+**Kind 0, laying out a building** (`0x4c6da0`), made with the model,
+a half cell to build about and a number that, but 0, keeps a guard
+tower from the place the script gave and the first building from
+giving the middle. Its record: `0x00` the half cell (then the one laid
+out on), `0x02` how many cells to look at, `0x04` the next, `0x06` a
+count, `0x08` how far the building had come, `0x09` the model, `0x0a`
+cells a turn, `0x0b` set once it stands finished, `0x0c` how many
+gathered, `0x0d` turns short of builders, `0x0e` the way it faces,
+`0x0f` set for models 13 and 14, `0x10` how the rings are turned. By
+stage:
+
+* 0: the model, the half cell, `0x04` 0; `0x10` drawn `& 3` with
+  attribute `0x1e`, else 1. Models 13 and 14: `0x02` `0xdac`, `0x0e` 0,
+  `0x0a` 10, `0x0f` 1. Others: a guard tower (4) made with 0 goes
+  about the place at `0x5a4` with flag `0x20` (command `0x29`); `0x02`
+  2000, `0x0e` drawn `& 3`, `0x0a` 40, `0x0f` 0. Stage 2, and on as 2.
+* 2: a look (`0x4f7aa0`). With `0x04` past `0x02`, or none of the
+  tribe's people (`0x881`) to try ways with, the first out of a vehicle
+  (`0x9f`) or with flag `0x2000000` of `0x10`, stage 9 with `0x0b` 0. Else
+  up to `0x0a` cells of the square rings round the half cell, `0x04` on
+  each (`0x49c890`, turned by `0x10`: 1 takes the step (x, z) to (z, -x),
+  2 to (-x, -z), 3 to (-z, x)), but no more than five where the building
+  may stand: one on the side the script wants (`0x5b2`, command `0x42`;
+  `0x4f3dc0`: 0 any, 1 and 2 on or beyond and before along z, 3 and 4
+  along x, 5 to 8 halves cut slantwise) where it may stand facing
+  `0x0e` (`0x4b9a20`) is tried for a way from the middle of the tribe's
+  land (`0x4f6020`: `0x36a` with `0x5b4` set, else where its shaman was
+  put) to it, cell middles both (`0x4ea920`; none, flag `0x10000000` of
+  the person's `0x10` is cleared). With a way it is laid out
+  (`0x4b9190`, way 2) and kept at `0x00`, and stage 3 for a guard tower,
+  else 4 with `0x0c` 0. (Models 13 and 14 try the four ways on each
+  cell, and the water with `0x4f6b50`; not ported.)
+* 3: made with 0 and without a middle, the half cell of the yard of
+  what stands there (`0x4b9fc0`) is the middle, `0x5b4` set and `0x36c`
+  0. Stage 4, `0x0c` 0.
+* 4: with the flag to gather, stage 5 (`0x4f5c80`).
+* 5: two braves are picked (`0x4f8490`, `0x4f5d20` gives 2) about the
+  half cell and go into state 14, counted at `0x0c`; none, stage 9.
+  Else stage 6, and `0x5b1` 20.
+* 6: stage 7.
+* 7: what stands there: nothing, or a building with no shape at `0x82`,
+  and those gathered are let go (`0x4f65e0`), stage 9, `0x0b` 0. Else
+  those gathered are told to build the shape (kind 6), the flag given up
+  and they are let go; stage 8, `0x0d`, `0x08` and `0x06` 0.
+* 8: nothing there, or not the tribe's: stage 9, `0x0b` 0. A shape:
+  `0x4f6320`. A building finished: stage 9, `0x0b` 1. Under way: if how
+  far it has come (`0x78`) is not `0x08`, it is kept there and `0x06` is
+  0, else `0x4f6320`; and its shape is looked at. With fewer than two
+  workers (`0x9a`) on the shape, `0x0d` goes up to 16, then stage 4 with
+  `0x0c` the workers.
+* 9: `0x4f6840`, and the task ends.
+
+`0x4f6320` adds the tasks under way (`0x462750`) to `0x06`; at `0xc9`
+it is 0 again and, with a task free that the player wants, one of kind
+1 is made with the half cell, `0x30` and `0x3fff`, at stage 0.
 
 **Kind 3, into a hut** (`0x4c81a0`), as the idea of a person at ease
 makes it with that person's half cell. Any stage with bit 2 of the flags:
