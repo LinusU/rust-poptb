@@ -212,6 +212,8 @@ impl Raw<'_> {
             cancelled: 0,
             new_order: has(flag::NEW_ORDER),
             rest: WorldPos::new(self.u16_at(0x68), self.u16_at(0x6a)),
+            life: self.i16_at(0x6e),
+            most_life: self.i16_at(0x6c),
             spot_cell: (self.0[0x80] >> 1, self.0[0x81] >> 1),
             spot_slot: self.0[0x82] & 0xf,
             spot_sharers: self.0[0x82] >> 4,

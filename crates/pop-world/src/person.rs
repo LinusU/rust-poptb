@@ -152,6 +152,10 @@ pub struct Person {
     /// In a boat or balloon hut, what it does there begins anew (bit
     /// `0x100` of `0x76`).
     pub anew: bool,
+    /// Its life (`0x6e`), and the most it can have (`0x6c`), 0 for a
+    /// kind whose life does not vary.
+    pub life: i16,
+    pub most_life: i16,
 }
 
 /// How many orders a person's queue holds.

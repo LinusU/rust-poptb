@@ -49,6 +49,15 @@ pub enum PersonKind {
     AngelOfDeath,
 }
 
+impl PersonKind {
+    /// Whether the life its people are made with varies (flag 8 at `0x2c`
+    /// of the people table's row): all but wild men and the angel of
+    /// death.
+    pub fn life_varies(self) -> bool {
+        !matches!(self, Self::Wild | Self::AngelOfDeath)
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum BuildingKind {
     SmallHut,

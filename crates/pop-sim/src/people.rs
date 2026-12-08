@@ -124,7 +124,7 @@ pub fn make(
     thing.angle = angle;
     thing.height = height;
     let facing = (world.random.next() & (FULL_TURN as u32 - 1)) as i32;
-    world.random.next(); // its life
+    let (life, most_life) = world.rules.roll_life(kind, &mut world.random);
     let thing = world.things.get_mut(id)?;
     thing.motion = Some(Motion {
         aim: Aim::Facing(facing),
@@ -134,6 +134,8 @@ pub fn make(
     thing.person = Some(Person {
         goal: rest,
         rest,
+        life,
+        most_life,
         ..Person::default()
     });
     let mut thing = thing.clone();

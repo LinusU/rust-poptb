@@ -268,6 +268,7 @@ impl World {
             let mut speed = 0;
             let mut idle = 0;
             let (mut until_tree, mut until_water) = (0, 0);
+            let mut life = (0, 0);
             match (raw.kind, raw.model) {
                 (ThingKind::Person, model) => {
                     // The way it will turn to face.
@@ -278,10 +279,10 @@ impl World {
                             until_tree = person::wait(&mut random, person::TREE_WAIT);
                             until_water = person::wait(&mut random, person::WATER_WAIT);
                         }
-                        2..=7 => {
-                            random.next(); // its life
-                        }
                         _ => {}
+                    }
+                    if let Some(ThingClass::Person(kind)) = ThingClass::from_numbers(1, model) {
+                        life = rules.roll_life(kind, &mut random);
                     }
                     // A follower has stood about for some time already.
                     idle = (random.next() & 0xff) as u16;
@@ -355,6 +356,8 @@ impl World {
                         idle: if wild { 0 } else { idle },
                         until_tree,
                         until_water,
+                        life: life.0,
+                        most_life: life.1,
                         ..Person::default()
                     });
                     if kind == PersonKind::Shaman {

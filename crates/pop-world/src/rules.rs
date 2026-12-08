@@ -21,6 +21,9 @@ pub struct Rules {
     /// How much wood each kind of person can carry, by [`PersonKind`],
     /// a hundred to the log.
     pub carries: [i16; 8],
+    /// The life each kind of person is made with, by [`PersonKind`]
+    /// (`0x0c` of the people table's row). See [`Rules::roll_life`].
+    pub life: [i32; 8],
     /// How much wood there is in a full-grown tree of each species.
     pub tree_wood: [i16; 6],
     /// How much a tree's wood grows by every sixteenth turn.
@@ -111,6 +114,7 @@ impl Default for Rules {
             // (These are the balance file's as the game comes, not what
             // is built in, which has not all been read.)
             carries: [0, 100, 0, 0, 0, 0, 0, 0],
+            life: [32, 1400, 1800, 1400, 1400, 1200, 900, 10000],
             tree_wood: [400; 6],
             tree_growth: [2; 6],
             vehicle_wood: [600, 1000],
@@ -157,6 +161,20 @@ impl Default for Rules {
 }
 
 impl Rules {
+    /// The life a person of a kind is made with, and the most it can
+    /// have. The followers' varies (flag 8 at `0x2c` of the people
+    /// table's row): a draw makes it between three quarters of the
+    /// kind's and all of it, and it is also the most. The others have
+    /// the kind's, and no most (0).
+    pub fn roll_life(&self, kind: PersonKind, random: &mut Random) -> (i16, i16) {
+        let life = self.life[kind as usize];
+        if !kind.life_varies() {
+            return (life as i16, 0);
+        }
+        let life = (random.next() % (life / 4) as u32) as i32 + life * 3 / 4;
+        (life as i16, life as i16)
+    }
+
     /// The built-in numbers with those of the balance file in their place.
     pub fn from_constants(constants: &Constants) -> Self {
         let mut rules = Self::default();
@@ -182,6 +200,19 @@ impl Rules {
         ] {
             if let Some(wood) = constants.get(name) {
                 rules.carries[kind as usize] = wood as i16;
+            }
+        }
+        for (kind, name) in [
+            (PersonKind::Brave, "LIFE_BRAVE"),
+            (PersonKind::Warrior, "LIFE_WARR"),
+            (PersonKind::Preacher, "LIFE_PREACH"),
+            (PersonKind::Spy, "LIFE_SPY"),
+            (PersonKind::Firewarrior, "LIFE_SWARR"),
+            (PersonKind::Shaman, "LIFE_SHAMEN"),
+            (PersonKind::AngelOfDeath, "LIFE_AOD"),
+        ] {
+            if let Some(life) = constants.get(name) {
+                rules.life[kind as usize] = life as i32;
             }
         }
         for species in 0..6 {

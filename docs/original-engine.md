@@ -330,7 +330,7 @@ next to be given out at once. `Things::make_shown` does this.
 | `0x2e` | 1 | Age: turns it has been through |
 | `0x2f` | 1 | Owner, -1 for none |
 | `0x3d` | 2 × 3 | Position: x, z, height |
-| `0x6c` | 2 × 2 | People: probably life and its maximum |
+| `0x6c` | 2 × 2 | People: the most life it can have, and its life |
 | `0x7a` | 2 × 2 | Buildings: the position from the level file |
 | `0x7a` | 1 | People: bit 7 is set while selected; the low bits are control groups |
 | `0x89` | 2 | People: the slot of the thing it is at work on |
@@ -1303,6 +1303,17 @@ name a state to go into. Going into a state (`0x4d2740`):
   the state is 4 or 10, and those it shared the cell with close up,
   except when it goes into state 10 with no order in its queue.
 * Then what the state itself wants, below.
+
+**Life.** A person's life is the `i16` at `0x6e`, and the most it can
+have at `0x6c`. A person is made (`0x4d5920`) with its kind's life, the
+`u32` at `0x0c` of its row in the people table, which the balance file
+sets (`LIFE_BRAVE`, `LIFE_WARR`, `LIFE_PREACH`, `LIFE_SPY`,
+`LIFE_SWARR`, `LIFE_SHAMEN`, `LIFE_AOD`; 1000, 1800, 1100, 600, 700,
+2000 and 10000 as the game comes). For the followers and the shaman,
+whose rows have flag 8 at `0x2c`, a draw makes it a quarter of that,
+less one at most, more than three quarters of it, and that is also the
+most; for a wild man and the angel of death the most is 0. (On one
+setting of `0x89c6dd`, 12, the life is one less; not ported.)
 
 Some code changes the state of the person itself, or of another, in the
 middle of a turn the same way. A person with flag `0x100000` (in the
