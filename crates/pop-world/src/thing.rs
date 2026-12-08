@@ -442,6 +442,8 @@ pub mod effect {
     /// What a whirlwind stirs up at the foot of its funnel, for a few
     /// turns.
     pub const GUST: u8 = 43;
+    /// Land bridge, raising a way of land.
+    pub const BRIDGE: u8 = 24;
     /// Firestorm, raining fireballs down round it; where one comes down,
     /// and the glow that goes along with one.
     pub const FIRESTORM: u8 = 22;
@@ -541,6 +543,27 @@ pub enum Effect {
     /// Erosion wearing the land away round it, so many turns more
     /// (`0x6c`).
     Eroding { turns: i16 },
+    /// Land bridge, raising a way of land from where it was cast from to
+    /// where it was cast at.
+    Bridge {
+        /// Turns it has had (`0x6c`).
+        turns: i16,
+        /// Where it was cast at (`0x57`).
+        to: WorldPos,
+        /// What it works out on its first turn (`0x8e` set): whether
+        /// it goes along z rather than x (`0x86`); the half cells it
+        /// goes by along that way each row (`0x7a`); how far it drifts
+        /// along the other each row (`0x82`); how much higher each row
+        /// is raised than the one before (`0x7e`); and the grid points
+        /// it goes from and to, in half cells (`0x8a`, `0x8c`).
+        begun: bool,
+        along_z: bool,
+        step: i8,
+        drift: i32,
+        rise: i32,
+        from: (u8, u8),
+        until: (u8, u8),
+    },
     /// Rains fireballs down round it every fourth turn while it lasts.
     Firestorm {
         /// Turns left (`0x6c`).

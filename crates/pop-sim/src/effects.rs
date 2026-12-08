@@ -294,6 +294,10 @@ pub fn spell_effect(
             crate::whirlwind::make(world, tribe, at, height, aim);
             return;
         }
+        effect::BRIDGE => {
+            crate::bridge::make(world, tribe, at, height, aim);
+            return;
+        }
         effect::EROSION => Effect::Eroding {
             turns: EROSION_TURNS,
         },
@@ -1178,6 +1182,7 @@ pub fn update(world: &mut World, id: ThingId) {
         Some(Effect::Firestorm { .. }) => firestorm(world, id),
         Some(Effect::Glow { .. }) => glow(world, id),
         Some(Effect::Eroding { .. }) => erosion(world, id),
+        Some(Effect::Bridge { .. }) => crate::bridge::turn(world, id),
         Some(Effect::Whirlwind { .. }) => crate::whirlwind::turn(world, id),
         Some(Effect::Swarm { .. }) => crate::swarm::turn(world, id),
         Some(Effect::Flattening { .. }) => flatten(world, id),

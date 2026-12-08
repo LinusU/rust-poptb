@@ -12,6 +12,7 @@
 //! * Players (local input, AI, network peers) influence the world only
 //!   through commands.
 
+pub mod bridge;
 pub mod build;
 pub mod census;
 pub mod effects;

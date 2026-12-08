@@ -667,6 +667,47 @@ cell under the mouse, as the viewing player's tribe, and a brave walks
 under the recorder's pointer. It is not the simulation and draws
 nothing, but it takes a slot.
 
+**Land bridge** (model 24, state 25; set up in `0x509c10`, turn at
+`0x50ee00`) is made where the shaman stands as she casts, with the place
+it was cast at at `0x57`; its count (`0x6c`) starts at 0 and goes up by
+1 each turn.
+
+* On its first turn it notes where it is (`0x72`) and where it was cast
+  at (`0x76`), and the grid points of both in half cells (`& 0xfefe`;
+  `0x8a`, `0x8c`). It goes along z (`0x86` = 1) if those are no further
+  apart along x than along z (each the short way round), else along x.
+  The rows it raises are a grid point apart along that way: `0x7a` is 2,
+  -2 or 0 half cells, the way's sign. Along the other it drifts by the
+  difference of the two places there (an `i16`, the short way round)
+  over the rows (half the half cells along the way, if any; `0x82`), and
+  each row is to be higher than the one before by the difference of the
+  ground's heights at the two places over the rows (`0x7e`). It sets
+  `0x8e` and does nothing more.
+* On each turn after (`0x50f010`) it goes from the grid point it was
+  made at, starting at the ground's height there: each row is four grid
+  points across, one before the way and two after (along x if it goes
+  along z, else along z), each raised towards the row's height. Then
+  the height goes up by `0x7e`, the place along the other way drifts by
+  `0x82` (an `i16`, rounded down to a grid point), and it steps `0x7a`
+  along the way; once it is at the grid point it was cast at along the
+  way it raises that row too and stops.
+* A grid point is raised (`0x50ecc0`) thus. Dust (model 3, set up at
+  `0x50bf60` as a spell's debris is, but for 2 turns) is made there at
+  the ground's height. The height to raise it to is no lower than
+  `0x5a`, and no further from where it is than `LAND_BRIDGE_MAX_CHANGE`
+  (`0x5aa518`, 256). If that is not where it is (and `0x8e` is set or
+  the point is 2 or more), it is brought nearer by the difference over
+  `LAND_BRIDGE_DURATION` (`0x5aa5a8`, 64) less the count, rounded
+  towards 0, and kept within 0 and `0x400`. It is written straight into
+  the height map: the land 2 points round is queued to be set up at the
+  end of the turn (`0x44ddf0`, kind 1), and jolted (`0x44f2f0`, reach
+  2).
+* When the count reaches `LAND_BRIDGE_DURATION` less 1 it is removed,
+  after that turn's raising; on that last turn each point is brought all
+  the way.
+
+All of this comes out the same in `cast-landbridge`.
+
 **Whirlwind** (model 20, state 21; set up at `0x50f270`, turn at
 `0x50f490`) is made where the spell comes down, with the place it was
 cast from at `0x57`. As it is set up it draws how many turns before it

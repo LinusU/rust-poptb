@@ -454,10 +454,12 @@ Each step is checked against the oracle.
    (`scenarios/cast-whirlwind.jsonl`: its funnel, the gusts it leaves,
    the people it catches up and throws out, and its dying down),
    Swarm (`scenarios/cast-swarm.jsonl`: its insects, the people it
-   stings, who run about, and its end) and Firestorm
+   stings, who run about, and its end), Firestorm
    (`scenarios/cast-firestorm.jsonl`: the fireballs it rains with their
    glows, where they come down with the debris, fire and wave, the
-   people the waves knock off their feet and set burning, and its end);
+   people the waves knock off their feet and set burning, and its end)
+   and Land bridge (`scenarios/cast-landbridge.jsonl`: the way of land
+   it raises across a bay, with its dust);
    `turns`
    and `play` match on every turn, but for the original's query marker
    under the mouse in `cast-erosion`, which is the interface's. Not yet:

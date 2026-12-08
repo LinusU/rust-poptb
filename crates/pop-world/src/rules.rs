@@ -33,6 +33,11 @@ pub struct Rules {
     pub swarm_hurt: i32,
     /// How many turns Firestorm lasts (`0x5aa590`).
     pub firestorm_turns: i16,
+    /// How many turns Land bridge lasts (`0x5aa5a8`), and the most it
+    /// moves a grid point's height from where it is towards the height
+    /// it raises it to (`0x5aa518`).
+    pub bridge_turns: i16,
+    pub bridge_most_change: i32,
     /// How much life each kind of person gets back every eighth turn, by
     /// [`PersonKind`] (`0x16` of the people table's row).
     pub heals: [i32; 8],
@@ -172,6 +177,8 @@ impl Default for Rules {
             fight_damage: [0, 60, 180, 60, 60, 180, 60, 60],
             swarm_hurt: 100,
             firestorm_turns: 300,
+            bridge_turns: 64,
+            bridge_most_change: 256,
             heals: [0, 4, 6, 4, 4, 6, 32, 0],
             tree_wood: [400; 6],
             tree_growth: [2; 6],
@@ -307,6 +314,12 @@ impl Rules {
         }
         if let Some(turns) = constants.get("FIRESTORM_DURATION") {
             rules.firestorm_turns = turns as i16;
+        }
+        if let Some(turns) = constants.get("LAND_BRIDGE_DURATION") {
+            rules.bridge_turns = turns as i16;
+        }
+        if let Some(change) = constants.get("LAND_BRIDGE_MAX_CHANGE") {
+            rules.bridge_most_change = change as i32;
         }
         for species in 0..6 {
             if let Some(wood) = constants.get(&format!("TREE{}_WOOD_VALUE", species + 1)) {

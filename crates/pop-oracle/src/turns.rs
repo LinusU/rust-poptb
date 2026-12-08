@@ -335,6 +335,17 @@ impl Raw<'_> {
             (7, effect::EROSION) => Some(Effect::Eroding {
                 turns: self.i16_at(0x6c),
             }),
+            (7, effect::BRIDGE) => Some(Effect::Bridge {
+                turns: self.i16_at(0x6c),
+                to: place(0x57),
+                begun: self.0[0x8e] != 0,
+                along_z: self.u32_at(0x86) != 0,
+                step: self.0[0x7a] as i8,
+                drift: self.u32_at(0x82) as i32,
+                rise: self.u32_at(0x7e) as i32,
+                from: (self.0[0x8a], self.0[0x8b]),
+                until: (self.0[0x8c], self.0[0x8d]),
+            }),
             (7, effect::BOLT) => Some(Effect::Bolt {
                 aim: WorldPos::new(self.u16_at(0x57), self.u16_at(0x59)),
                 aim_height: self.i16_at(0x5b),
