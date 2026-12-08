@@ -1225,6 +1225,9 @@ pub struct Shape {
     pub wood_search: u8,
     /// One sent for wood found none to go for.
     pub no_wood: bool,
+    /// Turns, once its building has burned, before its workers are sent
+    /// for wood again (`0x94`).
+    pub smouldering: u16,
 }
 
 /// How far a building has come.
@@ -1294,6 +1297,22 @@ pub struct Building {
     /// Made without the ground under it set: that is done on its next
     /// turn (flag `0x8000000` of `0x0c`).
     pub ground_unset: bool,
+    /// The tribe that last struck it, as Lightning does (`0xaf`).
+    pub burned_by: Option<Tribe>,
+    /// Burning (state 4): the turns it has left (`0xa7`).
+    pub burning: Option<u8>,
+    /// Coming down (state 3), and why (`0x2d`): 1, a point of its ground
+    /// too far off; 2, too many of them under water. The turns it stands
+    /// are counted at [`Building::unsettled`].
+    pub coming_down: Option<u8>,
+}
+
+impl Building {
+    /// It is finished (state 2): neither being built, burning nor coming
+    /// down.
+    pub fn finished(&self) -> bool {
+        !self.under_way && self.burning.is_none() && self.coming_down.is_none()
+    }
 }
 
 impl Building {
@@ -1328,6 +1347,9 @@ impl Building {
             broken_at: 0,
             hull: None,
             ground_unset: false,
+            burned_by: None,
+            burning: None,
+            coming_down: None,
         }
     }
 

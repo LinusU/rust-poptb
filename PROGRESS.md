@@ -453,7 +453,9 @@ Each step is checked against the oracle.
    thrown debris, the kindling and the flash), and Lightning
    (`scenarios/cast-lightning.jsonl`: its shot, the bolt, the strike
    that comes down three turns with its streaks, the fire and the wave
-   it starts), Flatten (`scenarios/cast-flatten.jsonl`), Erosion
+   it starts; with `scenarios/cast-lightning-hut.jsonl`, the hut it sets
+   burning, its fires, the people who run out burning, the log it loses
+   and its being built again), Flatten (`scenarios/cast-flatten.jsonl`), Erosion
    (`scenarios/cast-erosion.jsonl`), Whirlwind
    (`scenarios/cast-whirlwind.jsonl`: its funnel, the gusts it leaves,
    the people it catches up and throws out, and its dying down),

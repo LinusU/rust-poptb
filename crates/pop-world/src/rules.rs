@@ -40,6 +40,9 @@ pub struct Rules {
     pub fight_damage: [i32; 8],
     /// How much life a sting of a swarm takes (`0x5aa514`).
     pub swarm_hurt: i32,
+    /// How long the shape of a building that lost wood to burning sends
+    /// nobody for wood (`SW_BLDG_DAMAGE_DELAY`, `0x5aa4fc`).
+    pub smoulders_for: u16,
     /// How many turns Firestorm lasts (`0x5aa590`).
     pub firestorm_turns: i16,
     /// How many of a tribe's people Invisibility, Shield and Bloodlust
@@ -230,6 +233,7 @@ impl Default for Rules {
             life: [32, 1400, 1800, 1400, 1400, 1200, 900, 10000],
             fight_damage: [0, 60, 180, 60, 60, 180, 60, 60],
             swarm_hurt: 100,
+            smoulders_for: 2000,
             firestorm_turns: 300,
             charm_people: [10; 3],
             charm_for: [180, 180, 90],
@@ -410,6 +414,9 @@ impl Rules {
         }
         if let Some(hurt) = constants.get("SWARM_PERSON_DAMAGE") {
             rules.swarm_hurt = hurt as i32;
+        }
+        if let Some(turns) = constants.get("SW_BLDG_DAMAGE_DELAY") {
+            rules.smoulders_for = turns as u16;
         }
         for (index, (people, turns)) in [
             ("INVIS_NUM_PEOPLE", "INVISIBLE_COUNT_X8"),

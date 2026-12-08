@@ -54,7 +54,7 @@ pub fn count(world: &mut World) {
                 world.tribes[tribe.index()].people[kind as usize] += 1;
             }
             (ThingClass::Building(kind), Some(tribe))
-                if thing.building.is_some_and(|record| !record.under_way) =>
+                if thing.building.is_some_and(|record| record.finished()) =>
             {
                 if let Some(count) = world.tribes[tribe.index()]
                     .finished

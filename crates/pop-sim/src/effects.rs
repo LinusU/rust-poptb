@@ -815,14 +815,19 @@ fn strike_down(world: &mut World, tribe: Option<Tribe>, aim: WorldPos) {
     }
 }
 
+/// Scenery burning already, as a fire or what is set alight (bit 4 of
+/// `0x90`).
+fn burning(thing: &Thing) -> bool {
+    thing.flame.is_some() || thing.timber.is_some_and(|timber| timber.burning.is_some())
+}
+
 /// A turn of a strike of Lightning (`0x511ae0`). On its first, what
 /// burns in the cell it is aimed at is set alight, or with nothing there
 /// a fire is started; and a wave as a Blast's is sent out from there.
 /// Every turn it is drawn from where it is to there in streaks that bend
 /// either way, less the nearer the ground. The first bend is drawn from
 /// its own seed, which it never moves on, the others from the game's.
-///
-/// (A building in that cell is also damaged: not ported.)
+/// A building that has taken that cell is struck first.
 fn strike(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -848,6 +853,14 @@ fn strike(world: &mut World, id: ThingId) {
     }
     if turns == 1 {
         let (cx, cz) = aim.cell();
+        if let Some(building) = world.land.taken_by(cx as i32, cz as i32)
+            && world
+                .things
+                .get(building)
+                .is_some_and(|there| matches!(there.class, ThingClass::Building(_)))
+        {
+            crate::blaze::strike(world, building, tribe);
+        }
         let burns: Vec<ThingId> = world
             .things
             .in_cell(cx, cz)
@@ -855,11 +868,12 @@ fn strike(world: &mut World, id: ThingId) {
                 world.things.get(there).is_some_and(|there| {
                     matches!(there.class, ThingClass::Scenery(kind)
                         if kind.flags() & pop_world::thing::scenery::BURNS != 0)
+                        && !burning(there)
                 })
             })
             .collect();
         if burns.is_empty() {
-            crate::fire::start(world, aim, STRIKE_FIRE, true, true);
+            crate::fire::start(world, aim, STRIKE_FIRE, true, true, false);
         }
         for there in burns {
             crate::fire::set_alight(world, there);
@@ -1001,7 +1015,7 @@ pub fn impact(
             gust.effect = Some(Effect::Passing { life: GUST_LIFE });
         }
     } else {
-        crate::fire::start(world, at, FIREBALL_FIRE, false, false);
+        crate::fire::start(world, at, FIREBALL_FIRE, false, false, false);
     }
     wave(world, tribe, at, true);
     update(world, id);

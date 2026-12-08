@@ -572,6 +572,7 @@ pub fn lay_out(world: &mut World, tribe: Tribe, kind: BuildingKind, facing: u8, 
         deserted: 0,
         wood_search: 0,
         no_wood: false,
+        smouldering: 0,
     });
     let shape = thing.id;
     if let Some(site) = thing.shape {
@@ -1296,16 +1297,40 @@ fn roll_call(
 /// the building, and once all stand ready it is done with: the shape
 /// goes, and the building is left to itself.
 ///
-/// (The original also counts down at `0x94`, and has the workers flee
-/// a building in state 4; neither is ported. Nor is what it does with
-/// fewer workers than the model's fewest, which is one for every
-/// building.)
+/// Once its building has burned, it sends nobody for wood until its
+/// count at [`Shape::smouldering`] has run down: by one every turn down
+/// to 1, and the last on a 16th turn with workers. While the building
+/// burns, every 16th turn its workers flee: one standing on the cells
+/// of a building or shape runs off as one stung, and any other goes back
+/// to its kind's default state, unless past saving; it then counts as
+/// having no workers.
+///
+/// (With the count run out, the marks on its cells soon fade,
+/// `0x40afd0`: not ported. Nor is what it does with fewer workers than
+/// the model's fewest, which is one for every building.)
 fn building_shape_turn(world: &mut World, thing: &Thing, mut site: Shape) {
-    let (workers, at, free) = roll_call(world, thing, &mut site);
+    let (mut workers, at, free) = roll_call(world, thing, &mut site);
     let wanting = world.rules.wood_for(site.kind) as i32 - site.wood as i32;
+    if site.smouldering >= 2 {
+        site.smouldering -= 1;
+    }
+    let burning = site
+        .building
+        .and_then(|building| world.things.get(building)?.building)
+        .is_some_and(|record| record.burning.is_some());
+    if !workers.is_empty() && thing.age % SHARING == 0 && burning {
+        for &worker in &workers {
+            flee(world, worker);
+        }
+        workers.clear();
+    }
     let mut done = workers.is_empty();
     if !workers.is_empty() && thing.age % SHARING == 0 {
-        if wanting >= 1 {
+        if site.smouldering != 0 {
+            site.smouldering -= 1;
+        }
+        if site.smouldering != 0 {
+        } else if wanting >= 1 {
             let half = (workers.len() / 2).max(1) as i32;
             let sent = (half - at[stage::FETCHING as usize] as i32).min(wanting);
             for &worker in free.iter().take(sent.max(0) as usize) {
@@ -1352,6 +1377,32 @@ fn building_shape_turn(world: &mut World, thing: &Thing, mut site: Shape) {
     if let Some(shape) = world.things.get_mut(thing.id) {
         shape.shape = Some(site);
     }
+}
+
+/// A worker flees the burning building it works on: off the cells of a
+/// building or shape it runs off as one stung; elsewhere it settles and
+/// goes back to its kind's default state. One past saving stays as it
+/// is.
+fn flee(world: &mut World, worker: ThingId) {
+    let Some(mut thing) = world.things.get(worker).cloned() else {
+        return;
+    };
+    let (ThingClass::Person(kind), Some(person)) = (thing.class, thing.person) else {
+        return;
+    };
+    let (cx, cz) = thing.pos.cell();
+    let state = if world.land.taken_by(cx as i32, cz as i32).is_some() {
+        State::STUNG
+    } else {
+        if let Some(motion) = thing.motion.as_mut() {
+            crate::people::settle(motion);
+        }
+        crate::people::default_state(world, kind)
+    };
+    if !crate::people::past_saving(person.state) {
+        crate::people::enter(world, &mut thing, state);
+    }
+    world.things.put_back(thing);
 }
 
 /// A turn of the shape of a building that has not been begun: it sees to
@@ -1667,35 +1718,45 @@ pub(crate) fn set_ground(world: &mut World, id: ThingId) {
 
 /// Adds wood to a shape, and has its building, if it has one, show
 /// how much of its wood is there: a quarter at a time, and finished
-/// once it has all it takes.
-pub(crate) fn add_wood(world: &mut World, at: ThingId, wood: i16) {
+/// once it has all it takes (`0x4ba2c0`). Short of that, whether it
+/// shows another stage now, or has no wood left.
+pub(crate) fn add_wood(world: &mut World, at: ThingId, wood: i16) -> bool {
     let Some(shape) = world
         .things
         .get_mut(at)
         .and_then(|site| site.shape.as_mut())
     else {
-        return;
+        return false;
     };
     shape.wood += wood;
     let (kind, so_far, building) = (shape.kind, shape.wood, shape.building);
     let Some(building) = building else {
-        return;
+        return false;
     };
     let all = world.rules.wood_for(kind) as i32;
     let so_far = so_far as i32;
     if so_far >= all {
         finish(world, building);
-    } else if let Some(record) = world
+        return false;
+    }
+    let Some(record) = world
         .things
         .get_mut(building)
         .and_then(|building| building.building.as_mut())
-    {
-        record.progress = if so_far >= 1 {
-            ((so_far * 4 - 1) / (all - 1).max(1)).clamp(0, 3) as u8
-        } else {
-            0
-        };
+    else {
+        return false;
+    };
+    let before = record.progress;
+    record.progress = if so_far >= 1 {
+        ((so_far * 4 - 1) / (all - 1).max(1)).clamp(0, 3) as u8
+    } else {
+        0
+    };
+    // Wood brought makes it nobody's that burned it.
+    if wood >= 1 {
+        record.burned_by = None;
     }
+    so_far < 1 || record.progress != before
 }
 
 /// A building has all it takes: it is finished, and none but those who
@@ -3192,7 +3253,7 @@ fn level_footing(world: &mut World, id: ThingId) {
 /// The shape a building of a kind would have, standing by a corner and
 /// facing a way: its footprint and first cell, as `0x498140` works them
 /// out from the building.
-fn shape_of(
+pub(crate) fn shape_of(
     world: &World,
     kind: BuildingKind,
     tribe: Option<Tribe>,
@@ -3225,6 +3286,7 @@ fn shape_of(
         deserted: 0,
         wood_search: 0,
         no_wood: false,
+        smouldering: 0,
     })
 }
 
@@ -3312,36 +3374,19 @@ fn lose_logs(world: &mut World, id: ThingId, logs: u8) {
     let Some(thing) = world.things.get(id) else {
         return;
     };
-    let Some(record) = thing.building else {
+    let (ThingClass::Building(_), at) = (thing.class, thing.pos) else {
         return;
     };
-    let (ThingClass::Building(kind), at) = (thing.class, thing.pos) else {
+    let Some(shape) = reshape(world, id) else {
         return;
     };
-    let shape = match record
-        .shape
-        .filter(|&shape| world.things.get(shape).is_some())
-    {
-        Some(shape) => Some(shape),
-        None => {
-            let shape = make_shape(world, id, false);
-            let all = world.rules.wood_for(kind);
-            if let Some(site) = shape
-                .and_then(|shape| world.things.get_mut(shape))
-                .and_then(|shape| shape.shape.as_mut())
-            {
-                site.wood = all;
-            }
-            shape
-        }
-    };
-    let Some(shape) = shape else {
-        return;
-    };
+    // One finished is under way again; one burning or coming down is
+    // left so.
     if let Some(record) = world
         .things
         .get_mut(id)
         .and_then(|thing| thing.building.as_mut())
+        .filter(|record| record.burning.is_none() && record.coming_down.is_none())
     {
         record.under_way = true;
     }
@@ -3370,6 +3415,64 @@ fn lose_logs(world: &mut World, id: ThingId, logs: u8) {
         under_way: true,
     };
     for (cx, cz, _) in cells(world, &site, cell::COVERED) {
+        world.land.set_built(cx, cz, Some(built));
+    }
+}
+
+/// A building's shape, which it has again, holding all the wood it
+/// takes, if it had none (`0x498140`, but for the building's state).
+pub(crate) fn reshape(world: &mut World, id: ThingId) -> Option<ThingId> {
+    let thing = world.things.get(id)?;
+    let ThingClass::Building(kind) = thing.class else {
+        return None;
+    };
+    if let Some(shape) = thing
+        .building?
+        .shape
+        .filter(|&shape| world.things.get(shape).is_some())
+    {
+        return Some(shape);
+    }
+    let shape = make_shape(world, id, false)?;
+    let all = world.rules.wood_for(kind);
+    if let Some(site) = world
+        .things
+        .get_mut(shape)
+        .and_then(|shape| shape.shape.as_mut())
+    {
+        site.wood = all;
+    }
+    Some(shape)
+}
+
+/// A building is under way again (state 1, `0x4030c0`): it has its shape
+/// again. (So is its look, and its add-on's, which are only seen.)
+pub(crate) fn begin_again(world: &mut World, id: ThingId) {
+    if let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+    {
+        record.under_way = true;
+    }
+    reshape(world, id);
+    show_on_cells(world, id);
+}
+
+/// Has a building's cells show whether it is under way, as it now is.
+pub(crate) fn show_on_cells(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let Some(record) = thing.building else {
+        return;
+    };
+    let built = Built {
+        building: id,
+        tribe: thing.tribe,
+        under_way: record.under_way,
+    };
+    for (cx, cz) in building_cells(world, id) {
         world.land.set_built(cx, cz, Some(built));
     }
 }

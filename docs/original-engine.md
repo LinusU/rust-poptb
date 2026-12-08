@@ -605,8 +605,9 @@ shot, which is sent `0x600` short of where it is cast, `0x400` up):
 * **The strike** (set up in `0x509c10`: count `0x6c` 0, 9 points at
   `0x76`, and the game's seed as it is then at `0x72`; turn `0x511ae0`)
   counts its turns. On the first, a building in the cell of `0x57` is
-  damaged (`0x408cb0`, not ported); the scenery there that burns (as for
-  Blast's kindling) is set alight, and with none a fire (scenery model
+  struck (`0x408cb0`, see "Burning"); the scenery there that burns (as
+  for Blast's kindling) and is not burning already (bit 4 of `0x90`) is
+  set alight, and with none a fire (scenery model
   10, of no tribe) is made at `0x57` and set to burn 24 turns
   (`0x4a8c60`): handed nothing, it is moved to the middle of its cell,
   keeping the height of the ground at `0x57`; and a wave, effect model 1,
@@ -5045,8 +5046,70 @@ When the land splits on turn 158, braves stuck among the huts' cells
 are bounced out (see "In the air"), and the pile left on the sunken
 side comes down after the ground. On turn 159 the cracks' hot ground
 sets both huts burning (state 4), and they are brought down (state 3)
-and gone by turn 162; that is not ported, and the recording stops
-before it.
+and gone by turn 162; that is not ported, and the
+recording stops before it.
+
+### Burning
+
+A building is set burning (state 4) by Lightning striking its cell
+(`0x408cb0`, with the strike's tribe). The vault of knowledge and the prison never burn (flag `0x10000` of the row
+at `0x5a7270`), nor does one burning already; one coming down (flag
+`0x100000` of `0x0c`) is not set burning, but the tribe is kept at
+`0xaf` all the same.
+
+Going into state 4 (`0x4030c0`, `0x408840`) it has `0x7f` turns at
+`0xa7`. Its footprint (the one its look and angle give, as for its
+cells) names up to six places it burns at, from `0x1a`: x, a size and
+z, skipped when all three are 0. Each is the corner of the cell it was
+placed by (`0x7a`), less the footprint's first cell (bytes 2 and 3)
+times 256, plus x and z times 32, on the ground there. A fire is made
+there (scenery model 10, of no tribe; see "Fire") handed the sound for
+the first, not moved to the middle of its cell, the size plus one, and
+a mark; it sends up no smoke (bits 1 and 4 of `0x90`) and burns `0x87`
+turns. Then each person of the building's tribe in that fire's cell,
+but the shaman and the angel of death (bit 1 at `0x2d` of the people
+table's row), runs off as one stung (state 26, the state it was in kept
+at `0x7d`), unless past saving, and burns (`0xa4`) for `(r & 7) + 8`
+turns. Being no longer in state 2 it loses the hull at `0x84` and its
+smoke at `0x92` (as on leaving state 2 for any other), and lets nobody
+in (bit 8 of `0x9c`, cleared as it leaves any state; the order to go
+in is done with at once).
+
+Its turn in state 4 (`0x408ab0`) counts `0xa7` down:
+
+* At `0x77`, those inside come out (`0x407490`), lose the new order
+  coming out gives them (flag `0x10` of `0x0c`), burn for `0x18` turns
+  and run off stung, unless past saving.
+* Until `0x50` it makes a sound (not ported).
+* At `0x4f` it has its shape again if it had none (`0x498140`, holding
+  all the wood it takes, but staying in state 4), and the shape loses
+  100 wood (`0x4ba2c0`). If that took it down a stage or left no wood,
+  one of its places to burn is drawn (`r %` how many come before the
+  first with no z, from those at `0x1c`) and a mark (effect 76) is left
+  there, its own life drawn at its set-up and then `(r & 0xff) + 6000`.
+  The shape then sends nobody for wood for `SW_BLDG_DAMAGE_DELAY` turns
+  (`0x94`, 1200 here) and is marked as burned by `0xaf` (`0xa0`, not
+  ported). With no wood left the shape and the building are removed (and
+  a count of buildings burned down kept, `0x41b550`; not ported).
+* At 0 it goes into state 1, under way again, with its shape.
+
+The shape of a building, once begun (`0x4b8bb0`), counts `0x94` down by
+one every turn down to 1, and on a 16th turn with workers by one more;
+while it is not 0 it sends nobody for wood and is not done with. (Run
+out, the marks on its cells with time left get 16 turns, `0x40afd0`;
+not ported.) While its building burns, every 16th turn each of its
+workers flees: one on a cell taken by a building or shape runs off
+stung; any other forgets its way (`0x4e9b40`) and goes into its kind's
+default state; one past saving stays as it is. It then counts as
+having no workers.
+
+Checked with `pop-oracle turns` and `play` on `cast-lightning-hut`: the
+blue shaman casts Lightning on a small hut with one brave inside on
+turn 90. It burns from turn 101: six fires and Lightning's own, the
+brave runs out on turn 109, the hut loses a log on turn 149 (down to
+progress 2, with a mark), and on turn 228 it is under way again. Every
+turn comes out the same in `turns` up to 300, and `play` keeps every
+thing in its place.
 
 ### Training
 

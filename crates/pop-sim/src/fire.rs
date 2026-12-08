@@ -134,17 +134,19 @@ fn light(world: &mut World, at: pop_world::WorldPos) {
 }
 
 /// Starts a fire at a place that burns for so many turns (made as any
-/// thing is, `0x4ed8a0`, and its time set by `0x4a8c60`), as Lightning
-/// and Firestorm do: one of no tribe that leaves no mark, and sends up
-/// smoke if it `smokes`. One handed nothing, as Lightning's, is moved to
-/// the middle of its cell, at the height of the ground where it was.
+/// thing is, `0x4ed8a0`, and its time set by `0x4a8c60`), as Lightning,
+/// Firestorm and a burning building do: one of no tribe that sends up
+/// smoke if it `smokes` and leaves a mark if it `marks`. One handed
+/// nothing, as Lightning's, is moved to the middle of its cell, at the
+/// height of the ground where it was.
 pub(crate) fn start(
     world: &mut World,
     at: pop_world::WorldPos,
     burns_for: i16,
     smokes: bool,
     to_middle: bool,
-) {
+    marks: bool,
+) -> Option<ThingId> {
     let height = world.land.height_at(at);
     let at = if to_middle {
         crate::people::cell_middle(at)
@@ -152,15 +154,15 @@ pub(crate) fn start(
         at
     };
     let class = ThingClass::Scenery(SceneryKind::Fire);
-    if let Some(fire) = world.things.make(class, None, at) {
-        fire.height = height;
-        fire.flame = Some(Flame {
-            left: burns_for,
-            shaken: false,
-            marks: false,
-            smokes,
-        });
-    }
+    let fire = world.things.make(class, None, at)?;
+    fire.height = height;
+    fire.flame = Some(Flame {
+        left: burns_for,
+        shaken: false,
+        marks,
+        smokes,
+    });
+    Some(fire.id)
 }
 
 /// A fire's turn (`0x4a7170`): it turns to the player, counts down to
@@ -209,25 +211,34 @@ pub(crate) fn flame_turn(world: &mut World, id: ThingId) {
         smoke(world, at, height);
     }
     if marks && flame.marks {
-        let class = ThingClass::Marker(7, effect::MARK);
-        // (`0x5119d0`, its turns `0x50be00`; it is only seen, but how long
-        // it is there is drawn.)
         let ground = world.land.height_at(at);
-        if let Some(mark) = world.things.make(class, tribe, at) {
-            mark.height = mark.height.max(ground);
-            let id = mark.id;
-            let life = (world.random.next() & MARK_LIFE_SPREAD) as i16 + MARK_LIFE;
-            if let Some(mark) = world.things.get_mut(id) {
-                mark.effect = Some(Effect::Mark {
-                    life,
-                    shaken: false,
-                });
-            }
-        }
+        mark(world, tribe, at, ground);
     }
     if out {
         world.things.remove(id);
     }
+}
+
+/// Leaves a mark on the ground (effect 76, set up at `0x5119d0`, its
+/// turns `0x50be00`), no lower than `ground`. It is only seen, but how
+/// long it is there is drawn.
+pub(crate) fn mark(
+    world: &mut World,
+    tribe: Option<Tribe>,
+    at: WorldPos,
+    ground: i16,
+) -> Option<ThingId> {
+    let class = ThingClass::Marker(7, effect::MARK);
+    let mark = world.things.make(class, tribe, at)?;
+    mark.height = mark.height.max(ground);
+    let id = mark.id;
+    let life = (world.random.next() & MARK_LIFE_SPREAD) as i16 + MARK_LIFE;
+    let mark = world.things.get_mut(id)?;
+    mark.effect = Some(Effect::Mark {
+        life,
+        shaken: false,
+    });
+    Some(id)
 }
 
 /// A puff of smoke rising from somewhere near a fire, if there is a slot

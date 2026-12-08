@@ -14,6 +14,7 @@
 
 pub mod angel;
 pub mod armageddon;
+pub mod blaze;
 pub mod bridge;
 pub mod build;
 pub mod celebrate;

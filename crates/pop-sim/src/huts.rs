@@ -14,7 +14,7 @@ use crate::build::{
 };
 use crate::motion::{cosine, sine};
 use crate::people::{self, cell_middle, go_to};
-use crate::{build, census, effects, groups, queue, routes, train, vehicles, wood};
+use crate::{blaze, build, census, effects, groups, queue, routes, train, vehicles, wood};
 
 /// A hut looks for braves to call in every this many turns of its own.
 const CALLS_EVERY: u8 = 16;
@@ -111,7 +111,14 @@ pub fn turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
     };
-    if thing.building.is_none_or(|record| record.under_way) {
+    let Some(record) = thing.building else {
+        return;
+    };
+    if record.burning.is_some() {
+        blaze::turn(world, id);
+        return;
+    }
+    if !record.finished() {
         return;
     }
     if kind.trains().is_some() {
@@ -684,7 +691,9 @@ pub(crate) fn go_in(world: &mut World, thing: &mut Thing, building: ThingId) -> 
     let (Some(record), ThingClass::Building(kind)) = (target.building, target.class) else {
         return true;
     };
-    if record.under_way {
+    // Only a finished building lets anyone in (bit 8 of `0x9c`, set as it
+    // is finished and cleared as it leaves that state).
+    if !record.finished() {
         return true;
     }
     let lines_up = takes_one_at_a_time(kind);

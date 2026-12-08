@@ -32,6 +32,10 @@ pub struct Footprint {
     /// The three places (x, z) a hut's add-on can stand in, in steps of 32
     /// units from the footprint's first cell.
     pub add_ons: [(u8, u8); 3],
+    /// Where it burns (x, size, z), x and z in steps of 32 units from the
+    /// footprint's first cell; all three 0 for none (`0x1a`, read by
+    /// `0x408840`).
+    pub fires: [(u8, u8, u8); 6],
     /// `width * depth` bytes, row by row. Bit 1 is a cell the building
     /// covers, bit 2 one whose first corner is brought level for it, bit
     /// 4 one that has to be clear of trees, and bit `0x20` the cell before
@@ -77,7 +81,10 @@ impl Footprints {
                 r.skip(1);
                 *place = (x, r.u8());
             }
-            r.skip(18);
+            let mut fires = [(0, 0, 0); 6];
+            for fire in &mut fires {
+                *fire = (r.u8(), r.u8(), r.u8());
+            }
             let start = r.u32() as usize;
             let end = start + width as usize * depth as usize;
             if end > cells.len() {
@@ -91,6 +98,7 @@ impl Footprints {
                 yard,
                 places,
                 add_ons,
+                fires,
                 cells: cells[start..end].to_vec(),
                 start,
             });

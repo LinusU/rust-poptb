@@ -674,6 +674,7 @@ impl Raw<'_> {
                     deserted: self.0[0x9d],
                     wood_search: self.0[0x66],
                     no_wood: self.u32_at(0x14) & 0x1000 != 0,
+                    smouldering: self.u16_at(0x94),
                 }
             }),
             _ => None,
@@ -711,6 +712,9 @@ impl Raw<'_> {
                 None
             },
             ground_unset: has(0x800_0000),
+            burned_by: Tribe::from_owner(self.0[0xaf] as i8),
+            burning: (self.state() == 4).then_some(self.0[0xa7]),
+            coming_down: (self.state() == 3).then_some(self.0[0x2d]),
         });
         let timber = matches!(
             class,
