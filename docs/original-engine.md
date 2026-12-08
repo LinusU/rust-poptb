@@ -159,7 +159,7 @@ injecting the packet and watching the result:
 | `0x11` | `b` = cell, in half cells | Give up the shape of a building laid out on that cell; see "Giving a shape up". |
 | `0x1e` | | Deselect everyone. Sent by a right click. |
 | `0x48` | `a` = 0 | Select all people but the shaman. |
-| `0x57` | `a` = order kind, `b` = cell, flags from bit 16 up | Give the selected people one order, replacing what they were doing. A click on the ground sends kind 3 with `b` = `0x30000 \| cell`: walk there. The target is the middle of the 256-unit square, `byte << 8 \| 0x80`. |
+| `0x57` | `a` = order kind, its thing in the high half; `b` = cell, flags from bit 16 up | Give the selected people one order, replacing what they were doing. A click on the ground sends kind 3 with `b` = `0x30000 \| cell`: walk there. The target is the middle of the 256-unit square, `byte << 8 \| 0x80`. Kind 8 with a building's slot sends them into it. Without flag `0x20000` in `b` nobody is selected afterwards. |
 | `0x6e` | `a` = spell model + `0x80`, `b` = point | Cast a spell. Seen from a click with Blast (`a` = `0x82`), and injected: the shaman walks into range (state 38), then a `Spell` thing appears on the target's cell centre, followed by its effects. Nothing happens while the spell has no charge. |
 | `0x76` | | Cheat: every spell fully charged. |
 | `0x7a` | | Sent when a building is picked in the panel; restarts the count that lets several placements queue up. |
@@ -605,9 +605,9 @@ is done for every tribe in the game with nothing at `0x949`
 * Mana owed (`0x951`, added to by `0x41a500`) comes in a part a turn,
   once `0xa05` has counted down: a 24th of it, at least 1 and at most
   1500, or a 240th of it when it is 241 × 1500 or more.
-* The training buildings come first, and a tribe the computer does not
-  play has its spells' progress worked out for the advisor (`0x961`).
-  Neither is ported.
+* The trainers come first; see "Training" under "Building". A tribe
+  the computer does not play then has its spells' progress worked out
+  for the advisor (`0x961`), which is not ported.
 * A computer player's tribe (`0xc1f` 1) keeps all its mana in one pool
   at `0x94d` instead: what has come in is added to it, held between 0
   and `MAX_MANA` (1000000). On map 84 red's 30027 goes there.
@@ -2273,8 +2273,10 @@ in the game. `0x96aa7e` is how many wild men there were at the start.
 
 Whether a tribe may grow (`0x41b240`): what its people count for is
 the sum of each kind's count times its weight (the byte at `0x1b` of
-its row of the people table: brave 1, warrior, preacher and spy 3,
-firewarrior 6). That, and one more, must be less than the room of its
+its row of the people table). The executable has brave 1, warrior,
+preacher and spy 3 and firewarrior 6 there, but the balance file's
+`CONV_BRAVE`, `CONV_WARR`, `CONV_PREACH`, `CONV_SPY` and `CONV_SWARR`
+make them all 1 (read from the original's memory on map 84). That, and one more, must be less than the room of its
 finished huts (the `i16` at `0x3a` of a building's row, or
 `MAX_POP_VALUE__HUT_n`: 3, 5 and 7) and `0x921` together, but never
 more than 200.
@@ -2806,6 +2808,54 @@ prison, with bit `0x80` of byte `0x49` of the row).
   the building's add-on is put on the ground, and a boat hut looks at
   its way to sea the same.
 
+### Training
+
+The temple and the spy's, warrior's and firewarrior's trainers (bit 1
+at `0x48` of the row) hold five each (`0x20` of the row, as for every
+building) and train those sent into them to be the kind at `0x31` of
+the row: preacher, spy, warrior and firewarrior.
+
+**Going in.** One is sent with order kind 8, as to a hut, and goes in
+at the door in the same way (`0x407150`). It takes its place among
+those inside, but it is only marked inside (bit `0x800000` of `0x0c`,
+`0x4d80e0` with mode 3): it keeps its order and its place on the map,
+and stands where it is. Its stage becomes 12, and on its next turn 13,
+when it stops; there it stays.
+
+**What is asked.** As one goes in or comes out, the trainer works out
+what those inside are worth (`0x408d20`): the sum of what each counts
+for in its tribe (see "The tribe's numbers") but for those already of
+the kind it trains, or nothing if that is less than one of the kind
+counts for. With something, bit `0x80` of `0x9c` says it is training,
+and its price at `0x96` is the mana for that many of the kind
+(`0x41b0c0`): the cost of one for the tribe's player (`0x20` of the
+people table's row for a human, `HUMAN_TRAIN_MANA_WARR` and so on:
+3500 for a warrior or a preacher, 4000 for a spy or a firewarrior;
+`0x24` for the computer, `CP_TRAIN_MANA_*`: 1000), times the band for
+how many of the kind the tribe has (`0x5aa578`: fewer than 4, 8, 12,
+16 and 21, and more, `TRAIN_MANA_BAND_*`: 100% to 250%), held to
+`0xffff`. In its turn while training (`0x405b80`) it works the price out
+again with none yet or on every sixteenth turn of its own.
+
+**Being paid.** When a tribe's mana is shared out (`0x41a590`), before
+the spells: each of its trainers, its buildings' list newest first, has
+bit `0x1000` of `0x14` cleared. One not training gives back what it has
+been given (`0x98`), up to 100 a turn. Half of the mana come in is
+shared among those training, each having no more than a 32nd of its
+price nor more than it still wants (when it has a share of 32 or less
+and wants more, bit `0x1000` of `0x14` is set). On map 84 blue's warrior
+trainer is given 40 every fourth turn.
+
+**Trained.** Once it has been given its price, what those inside are
+worth over what one of the kind counts for is how many it makes
+(`0x4ed8a0`), at its front and facing as it faces, and braves for what
+is left over. Each is given an order to walk to the place beyond its
+yard where a hut looks for braves (kind 3, flag `0x20`), and bit `0x10`
+of `0x0c`. Those who went in, but any of the kind it trains already,
+come out (`0x407490`), lose their orders and are removed. Its price and
+what it was given go back to 0, bit 4 of `0x9d` is set and the game's
+turn written at `0x7e`.
+
 ### What is not ported
 
 None of this has been read closely; the addresses are where to start.
@@ -2845,6 +2895,16 @@ None of this has been read closely; the addresses are where to start.
   point too far off or too much of it under water. Of the way out to
   sea: with another building beside it, that building is jolted in the
   end instead of the land round the hut.
+* Of training: the queue at a trainer's door when it is full (stages 1
+  to 3 of going in, for the rows with `0x800` at `0x48`, the list from
+  `0xa2`); people already of the kind it trains being sent out of a
+  trainer that is not training, every sixteenth turn; one trained
+  taking over the orders still queued for the first who went in
+  (`0x43b120`); mana given back to a computer player (`0x41a4f0`); the
+  countdown at `0xab`; and the player's panel for a building that is
+  training (`0x509290`, `0x504060`), a thing of type 10 and model 3 that
+  takes a slot, so that `play` has one thing fewer than the original
+  while its trainer trains.
 * Of the finder: the test for fog,
   the mask of ways that are not safe (byte `0xf` of a cell, `0x419480`),
   and `0x5178d0` in full (whether one can stand in a cell; `pop-sim`
@@ -2876,6 +2936,13 @@ a boat hut facing 2 at the shore. It is begun on turn 425 and finished
 on turn 780; its way out to sea is dug on turns 784 to 786, and its
 ground is then kept level. All 1500 turns come out the same in `turns`,
 land included, and `play` keeps every thing in its place.
+
+`scenarios/train-warrior.jsonl` builds a warrior trainer as
+`build-warrior` does, and on turn 1152 sends one brave into it. It goes
+in on turn 1170 and comes out a warrior on turn 1521, once the trainer
+has been given its 3500 mana; the warrior walks out beyond the yard and
+rests. All 1700 turns come out the same in `turns`, and `play` keeps
+every thing in its place, but for the panel above.
 
 ## Loading a level
 
