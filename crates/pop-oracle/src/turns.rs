@@ -350,6 +350,9 @@ impl Raw<'_> {
             wood_search: self.0[0x66],
             no_wood: self.u32_at(0x14) & 0x1000 != 0,
             add_on: self.id_at(0x94),
+            shaken: has(flag::SHAKEN),
+            low_points: self.u16_at(0x5f),
+            unsettled: self.0[0x67],
         });
         let timber = matches!(
             class,

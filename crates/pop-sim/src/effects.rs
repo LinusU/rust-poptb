@@ -441,19 +441,26 @@ pub(crate) fn shake(world: &mut World, x: i32, z: i32) {
 }
 
 /// The same for the things in the cells within `reach` of a point's own
-/// (`0x44f2f0`).
+/// (`0x44f2f0`); and for each of those points, the buildings that have
+/// taken the four cells round it.
 pub(crate) fn shake_within(world: &mut World, x: i32, z: i32, reach: i32) {
     for dz in -reach..=reach {
         for dx in -reach..=reach {
-            let (cx, cz) = (
-                (x + dx).rem_euclid(128) as usize,
-                (z + dz).rem_euclid(128) as usize,
+            let (px, pz) = (x + dx, z + dz);
+            let (cx, cz) = (px.rem_euclid(128) as usize, pz.rem_euclid(128) as usize);
+            let mut there: Vec<ThingId> = world.things.in_cell(cx, cz).collect();
+            there.extend(
+                [(px, pz), (px, pz - 1), (px - 1, pz - 1), (px - 1, pz)]
+                    .into_iter()
+                    .filter_map(|(cx, cz)| world.land.taken_by(cx, cz)),
             );
-            let there: Vec<ThingId> = world.things.in_cell(cx, cz).collect();
             for id in there {
                 let Some(thing) = world.things.get_mut(id) else {
                     continue;
                 };
+                if let Some(building) = thing.building.as_mut() {
+                    building.shaken = true;
+                }
                 if let Some(motion) = thing.motion.as_mut() {
                     motion.shaken = true;
                 }

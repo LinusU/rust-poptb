@@ -628,6 +628,15 @@ pub struct Building {
     pub no_wood: bool,
     /// The add-on that stands with it, if it has one (`0x94`).
     pub add_on: Option<ThingId>,
+    /// The ground under it changed, and it has yet to see to it (flag 4
+    /// of `0x0c`).
+    pub shaken: bool,
+    /// How many of the points it keeps level were at sea level or below
+    /// when it last looked (`0x5f`).
+    pub low_points: u16,
+    /// Turns it leaves the points at sea level be, once that count has
+    /// changed (`0x67`).
+    pub unsettled: u8,
 }
 
 impl Building {

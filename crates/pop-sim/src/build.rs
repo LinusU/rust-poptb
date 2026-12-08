@@ -1548,6 +1548,9 @@ fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
         wood_search: 0,
         no_wood: false,
         add_on: None,
+        shaken: false,
+        low_points: 0,
+        unsettled: 0,
     });
     let id = building.id;
     // From now on the cells are the building's, and only those who may
@@ -1790,6 +1793,125 @@ pub(crate) fn dig_channel(world: &mut World, id: ThingId) {
             effects::shake_within(world, x, z, reach);
         }
         world.things.remove(id);
+    }
+}
+
+/// How far from where it should be a point under a building may be for
+/// the building to bring it back, and how much it brings it back at a go
+/// (`0x46` and `0x44` of the row; the same for every building that is
+/// built).
+const KEPT_WITHIN: i32 = 200;
+const KEEPING_STEP: i16 = 2;
+/// Turns a building leaves its points at sea level be once their count
+/// has changed.
+const UNSETTLED_FOR: u8 = 8;
+
+/// A building whose ground has been shaken sees to it on every fourth
+/// turn of its age (`0x408080`, from its turn at `0x403280`). Its
+/// height becomes the average of the points of the cells it keeps level
+/// (at least 1; a boat hut keeps its own), and each of those points
+/// that is not at that height (a boat hut's in the water: at sea level)
+/// is brought a step nearer to it, as a builder's dig is. While the
+/// count of points at sea level or below changes, those are left be for
+/// a few turns. Once all are where they should be it is no longer
+/// shaken; a boat hut then, or every 32nd turn while it is still at
+/// work, digs its way out to sea again if that is no longer open.
+/// A point too far off, or too many points under water, would bring the
+/// building down (state 3): not ported.
+pub(crate) fn keep_ground(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let (ThingClass::Building(kind), Some(record)) = (thing.class, thing.building) else {
+        return;
+    };
+    if !record.shaken || thing.age & 3 != 0 {
+        return;
+    }
+    let (age, tribe, look, angle, at) = (thing.age, thing.tribe, thing.look, thing.angle, thing.pos);
+    let Some(site) = shape_of(world, kind, tribe, look, record.corner, angle) else {
+        return;
+    };
+    let levelled = cells(world, &site, cell::LEVELLED);
+    let heights: Vec<i32> = levelled
+        .iter()
+        .map(|&(x, z, _)| world.land.height(x, z) as i32)
+        .collect();
+    let low = heights.iter().filter(|&&height| height <= 0).count() as u16;
+    let boat = kind == BuildingKind::BoatHut;
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    if !boat && !heights.is_empty() {
+        thing.height = (heights.iter().sum::<i32>() / heights.len() as i32).max(1) as i16;
+    }
+    let height = thing.height as i32;
+    let Some(record) = thing.building.as_mut() else {
+        return;
+    };
+    if record.low_points != low {
+        record.unsettled = UNSETTLED_FOR;
+        record.low_points = low;
+    }
+    if record.unsettled >= 2 {
+        record.unsettled -= 1;
+    }
+    let unsettled = record.unsettled;
+    if low as usize > (levelled.len() * 20) >> 5 {
+        return;
+    }
+    let mut uneven = false;
+    for (x, z, says) in levelled {
+        let target = if boat && says & cell::WATER != 0 { 0 } else { height };
+        let now = world.land.height(x, z) as i32;
+        if now == target {
+            continue;
+        }
+        uneven = true;
+        if (now - target).abs() > KEPT_WITHIN {
+            return;
+        }
+        if unsettled <= 1 || now != 0 {
+            let (changed, _) = world.land.dig(x, z, target as i16, KEEPING_STEP);
+            if changed {
+                effects::shake(world, x, z);
+            }
+        }
+    }
+    if uneven {
+        if boat && age & 0x1f == 0 {
+            dig_out_if_shut(world, &site, tribe, at);
+        }
+        return;
+    }
+    let Some(record) = world.things.get_mut(id).and_then(|thing| thing.building.as_mut()) else {
+        return;
+    };
+    record.unsettled = 0;
+    record.shaken = false;
+    if let Some(add_on) = record.add_on
+        && let Some(add_on) = world.things.get_mut(add_on)
+    {
+        if let Some(motion) = add_on.motion.as_mut() {
+            motion.shaken = false;
+        }
+        add_on.height = world.land.height_at(add_on.pos);
+    }
+    if boat {
+        dig_out_if_shut(world, &site, tribe, at);
+    }
+}
+
+/// A boat hut that is not open to the sea, and has nothing digging its
+/// way out already in its cell, starts that.
+fn dig_out_if_shut(world: &mut World, hut: &Shape, tribe: Option<Tribe>, at: WorldPos) {
+    let digging = world
+        .things
+        .in_cell((at.x >> 9) as usize, (at.z >> 9) as usize)
+        .filter_map(|id| world.things.get(id))
+        .any(|thing| thing.class == ThingClass::Marker(7, pop_world::thing::effect::CHANNEL));
+    if !digging && !open_to_sea(world, hut) {
+        effects::channel(world, tribe, at);
     }
 }
 
@@ -2984,6 +3106,9 @@ pub(crate) fn grow_hut(world: &mut World, id: ThingId, next: BuildingKind) {
         wood_search: 0,
         no_wood: false,
         add_on: None,
+        shaken: false,
+        low_points: 0,
+        unsettled: 0,
     });
     let new = building.id;
     world.things.move_to(new, pos);

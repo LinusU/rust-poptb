@@ -80,6 +80,7 @@ pub fn turn(world: &mut World, id: ThingId) {
         return;
     };
     let age = thing.age;
+    build::keep_ground(world, id);
     forget_the_coming(world, id);
     let Some(thing) = world.things.get(id) else {
         return;
