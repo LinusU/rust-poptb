@@ -1116,12 +1116,14 @@ fn blast(world: &mut World, id: ThingId) {
                 world.things.put_back(other);
                 continue;
             }
-            if matches!(
-                other.class,
-                ThingClass::Person(_)
-                    | ThingClass::Marker(7, effect::DEBRIS)
-                    | ThingClass::Scenery(pop_world::SceneryKind::Rock)
-            ) {
+            let throwable = match other.class {
+                ThingClass::Person(_) | ThingClass::Scenery(pop_world::SceneryKind::Rock) => true,
+                ThingClass::Marker(7, effect::DEBRIS) => {
+                    !matches!(other.effect, Some(Effect::Particle { drift, .. }) if drift.steady)
+                }
+                _ => false,
+            };
+            if throwable {
                 last_friendly = friendly;
             }
             let (mut throw, mut hurt) = match other.class {
