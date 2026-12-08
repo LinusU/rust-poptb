@@ -103,7 +103,7 @@ pub enum Command {
         at: (u8, u8),
     },
     /// Makes a thing at a place, as the original's debug packet does. Only
-    /// trees and plants are understood.
+    /// people, trees, plants and piles of wood are understood.
     Make {
         tribe: Tribe,
         class: ThingClass,
@@ -167,9 +167,15 @@ impl Command {
     }
 }
 
-/// Makes a tree or a plant (`0x4a67d0`): in the middle of its cell, on
-/// the ground, owned by nobody and full grown.
-fn make(world: &mut World, class: ThingClass, at: WorldPos) {
+/// Makes a thing for the debug packet. A tree or a plant (`0x4a67d0`) is
+/// in the middle of its cell, on the ground, owned by nobody and full
+/// grown.
+fn make(world: &mut World, tribe: Tribe, class: ThingClass, at: WorldPos) {
+    // A person is made as a hut makes one, facing north.
+    if let ThingClass::Person(kind) = class {
+        people::make(world, kind, tribe, at, 0);
+        return;
+    }
     // A pile of wood is laid down as a person lays one (`0x4a6cc0`).
     if class == ThingClass::Scenery(SceneryKind::WoodPile) {
         wood::pile(world, at);
@@ -326,7 +332,7 @@ pub fn apply(world: &mut World, command: &Command) {
             at,
         } => build::lay_out(world, tribe, kind, facing, at),
         Command::GiveUp { at, .. } => build::give_up(world, at),
-        Command::Make { class, at, .. } => make(world, class, at),
+        Command::Make { tribe, class, at } => make(world, tribe, class, at),
         Command::AdjustLand {
             at,
             radius_cells,
