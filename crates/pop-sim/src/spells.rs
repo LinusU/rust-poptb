@@ -353,7 +353,7 @@ fn shielded_enemy(world: &World, at: WorldPos, tribe: Tribe) -> Option<Tribe> {
     let (cx, cz) = at.cell();
     world
         .things
-        .in_cell(cx as usize, cz as usize)
+        .in_cell(cx, cz)
         .filter_map(|id| world.things.get(id))
         .find(|thing| {
             matches!(thing.class, ThingClass::Person(_))
