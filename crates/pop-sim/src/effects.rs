@@ -120,6 +120,26 @@ pub fn burst(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16)
     }
 }
 
+/// How long the dust where one comes down from the air rises, and how
+/// fast (set up at `0x50c380`).
+const LANDING_DUST_LIFE: i16 = 4;
+const LANDING_DUST_SPEED: i32 = 20;
+
+/// Raises dust where one comes down from the air: a piece of debris that
+/// rises straight up and fades. Nothing in it draws from the game's seed.
+pub fn landing_dust(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16) {
+    let (things, land) = (&mut world.things, &world.land);
+    if let Some(dust) = make(things, land, effect::DEBRIS, tribe, at, height) {
+        dust.effect = Some(Effect::Particle {
+            yaw: 0,
+            pitch: 0,
+            speed: LANDING_DUST_SPEED,
+            life: LANDING_DUST_LIFE,
+            fading: false,
+        });
+    }
+}
+
 /// Leaves a puff in the air, as a shot does along its way.
 pub fn puff(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16, life: i16) {
     let (things, land) = (&mut world.things, &world.land);

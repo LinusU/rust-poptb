@@ -1873,15 +1873,21 @@ one drawn (`(r & 0x1f) << 6`); failing all, the melee's place.
 A person thrown off its feet (flags of `0x10`: `0x400` in the air,
 `0x2000` knocked) moves by its own speed (`0x4e6d00`). Thrown, it first
 moves at its speed, height by its upward speed, which then falls by 32,
-and no lower than the ground. Off its feet on the ground, newly landed it
-is posed; it is pushed down the slope (`0x4ebc20`, the slope of
+and no lower than the ground. Off its feet on the ground, newly landed
+from the air: coming down at 200 or more on a cell not sea it is hurt
+by 700 (`0x5aa534`), at 100 or more a sound plays; it is posed, and dust
+rises where it was (debris, type 7 model 3, set up at `0x50c380` with 4
+on the count and speed 20, so it rises 10 a turn and draws nothing from
+the game's seed). Then it is pushed down the slope (`0x4ebc20`, the slope of
 `0x4ebd10`, nothing within `0x4c` of level), slowed by 28 (by 72 on some
 ground; not ported) and moved, heading the way it moves (or the other
 way, shown back to front). In the air it falls, slows by 2, moves and
 spins by `0x93`. It finds its feet (`0x4e9160`) on the ground at speeds
 no more than its pace and a quarter (column 0 of its kind's speeds): off
 its feet no longer, and if it was knocked, posed; else it settles and
-goes into its default state.
+goes into its default state. One on its feet that is still marked in the
+air when it moves on the ground (thrown, and come down in the throw)
+raises dust the same way, and takes no hurt.
 
 A person fidgeting (`0x7e`, the frames of the idle it shows: 8, 9 and 7
 for frames `0x180`, `0x188` and `0x190`) counts down after the check for
@@ -1908,8 +1914,7 @@ for a wild man to come back in its place.
 
 Checked with `pop-oracle turns` on `fight-braves`: a warrior of the
 blue tribe set upon by red braves near their huts, the melee, joiners,
-deaths and souls over 400 turns. `play` parts at turn 14, where both
-shamans cast a spell.
+deaths and souls over 400 turns, and with `play`.
 
 ## The reincarnation site
 

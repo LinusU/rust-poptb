@@ -300,16 +300,26 @@ fn downhill(land: &Land, at: WorldPos) -> (i32, i32) {
 /// spinning. Back on the ground it gets up when it slides no faster than
 /// it walks. Says whether it did.
 ///
-/// (The original also has it raise dust where it comes down, hurt by a
-/// hard fall, bounce off buildings, and slide further on some kinds of
-/// ground.)
-fn tumble(thing: &mut Thing, motion: &mut Motion, gait: Gait, land: &Land) -> bool {
+/// (The original also has it bounce off buildings, and slide further on
+/// some kinds of ground.)
+fn tumble(
+    thing: &mut Thing,
+    motion: &mut Motion,
+    gait: Gait,
+    land: &Land,
+    moved: &mut Moved,
+) -> bool {
     let ground = land.height_at(thing.pos);
     let from = thing.pos;
     let mut height = thing.height as i32;
     if thing.height <= ground {
         if motion.airborne {
             motion.airborne = false;
+            moved.landed = Some(Landing {
+                at: thing.pos,
+                height: thing.height,
+                falling: -motion.velocity[1],
+            });
             thing.motion = Some(*motion);
             crate::fights::pose(thing);
         }
@@ -359,19 +369,37 @@ fn tumble(thing: &mut Thing, motion: &mut Motion, gait: Gait, land: &Land) -> bo
     true
 }
 
+/// Where a person came down from the air, and how fast it fell, if it
+/// came down off its feet.
+#[derive(Debug, Clone, Copy)]
+pub struct Landing {
+    pub at: WorldPos,
+    pub height: i16,
+    pub falling: i32,
+}
+
+/// What came of a person's moving in a turn: whether one that had lost
+/// its footing found it again, as it does after a fall, and where it came
+/// down from the air.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Moved {
+    pub found_feet: bool,
+    pub landed: Option<Landing>,
+}
+
 /// Moves a person through one turn: turns it towards its aim and steps it
 /// forward over the land. [`Thing::age`] is to have been counted up for
-/// the turn already. Says whether a person that had lost its footing
-/// found it again, as it does after a fall.
-pub fn advance(thing: &mut Thing, land: &Land, pass: Pass, way_out: Option<WayOut>) -> bool {
+/// the turn already.
+pub fn advance(thing: &mut Thing, land: &Land, pass: Pass, way_out: Option<WayOut>) -> Moved {
+    let mut moved = Moved::default();
     let ThingClass::Person(kind) = thing.class else {
-        return false;
+        return moved;
     };
     let Some(mut motion) = thing.motion else {
-        return false;
+        return moved;
     };
     if motion.held {
-        return false;
+        return moved;
     }
     let gait = Gait::of(kind);
 
@@ -384,9 +412,9 @@ pub fn advance(thing: &mut Thing, land: &Land, pass: Pass, way_out: Option<WayOu
         thing.height = height.max(land.height_at(thing.pos) as i32) as i16;
     }
     if motion.lost_footing {
-        let found = tumble(thing, &mut motion, gait, land);
+        moved.found_feet = tumble(thing, &mut motion, gait, land, &mut moved);
         thing.motion = Some(motion);
-        return found;
+        return moved;
     }
 
     if thing.age & 3 == 0 {
@@ -432,7 +460,16 @@ pub fn advance(thing: &mut Thing, land: &Land, pass: Pass, way_out: Option<WayOu
     if thing.height > land.height_at(thing.pos) {
         fall(thing, &mut motion, gait, land);
         thing.motion = Some(motion);
-        return false;
+        return moved;
+    }
+    // Come down from the air on its feet, it raises dust, but takes no
+    // hurt.
+    if motion.airborne {
+        moved.landed = Some(Landing {
+            at: thing.pos,
+            height: thing.height,
+            falling: 0,
+        });
     }
     motion.airborne = false;
 
@@ -510,5 +547,5 @@ pub fn advance(thing: &mut Thing, land: &Land, pass: Pass, way_out: Option<WayOu
     thing.height = land.height_at(thing.pos);
 
     thing.motion = Some(motion);
-    false
+    moved
 }

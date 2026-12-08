@@ -431,9 +431,8 @@ Each step is checked against the oracle.
    enemies, the order to fight and choosing what to go for, a fight
    between two with its charge, swing and knock back, the melee with its
    places, blows and joiners, being knocked off one's feet, life,
-   healing and dying, and the soul of one who fell. `turns` matches on
-   every turn; `play` parts on turn 14, where the shamans cast spells
-   (step 7). Left: fights at buildings and in vehicles, the
+   healing and dying, and the soul of one who fell. `turns` and `play`
+   match on every turn. Left: fights at buildings and in vehicles, the
    firewarrior's, preacher's and shaman's own ways of fighting and
    watching, a preacher's converting, the shaman dying and coming back at
    her site, and a wild man coming back from a soul.

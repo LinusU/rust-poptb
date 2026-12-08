@@ -11,7 +11,9 @@ use pop_world::{
     ThingId, Tribe, World, WorldPos,
 };
 
-use crate::{build, census, fights, followers, groups, huts, motion, routes, souls, wild, wood};
+use crate::{
+    build, census, effects, fights, followers, groups, huts, motion, routes, souls, wild, wood,
+};
 
 /// Turns one who stopped to look up at a building laid out stands
 /// looking.
@@ -80,7 +82,11 @@ pub fn update(world: &mut World, id: ThingId) {
         let pass = pass(world, &thing);
         let way_out = build::way_out(world, &thing, pass);
         let among = thing.motion.is_some_and(|motion| motion.among);
-        let found_feet = motion::advance(&mut thing, &world.land, Pass { among, ..pass }, way_out);
+        let moved = motion::advance(&mut thing, &world.land, Pass { among, ..pass }, way_out);
+        if let Some(landing) = moved.landed {
+            came_down(world, &mut thing, landing);
+        }
+        let found_feet = moved.found_feet;
         // On its feet again after a fall, it starts afresh.
         if found_feet {
             if let Some(motion) = thing.motion.as_mut() {
@@ -175,6 +181,22 @@ pub fn kill(world: &mut World, id: ThingId) {
     };
     enter(world, &mut thing, State::DYING);
     world.things.put_back(thing);
+}
+
+/// How fast one off its feet comes down hard enough to be hurt, and by
+/// how much.
+const HARD_LANDING: i32 = 200;
+const FALL_HURT: i32 = 700;
+
+/// A person comes down from the air (`0x4e6d00`): dust rises where it
+/// lands, and one off its feet that comes down hard on the land is hurt.
+/// (Coming down at 100 or more, a sound is played too.)
+fn came_down(world: &mut World, thing: &mut Thing, landing: motion::Landing) {
+    let (cx, cz) = landing.at.cell();
+    if landing.falling >= HARD_LANDING && !world.land.is_sea(cx as i32, cz as i32) {
+        crate::melee::hurt(thing, None, FALL_HURT);
+    }
+    effects::landing_dust(world, thing.tribe, landing.at, landing.height);
 }
 
 /// Whether a person in a state looks to its life (not flag 1 of the
