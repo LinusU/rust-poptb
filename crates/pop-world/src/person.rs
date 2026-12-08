@@ -235,6 +235,11 @@ pub struct Person {
     /// The first frame of what it is shown doing (`0x33`). Only what it
     /// does in a fight goes by it; elsewhere it is left as it was.
     pub anim: u16,
+    /// The frame of it that is shown (`0x39`), and whether the drawing is
+    /// held at it (`0x37`). Only worshipping a stone head goes by them;
+    /// the frames move on as it is drawn, which is not ported elsewhere.
+    pub frame: u8,
+    pub frame_held: bool,
     /// Turns left of a fidget (`0x7e`): while it lasts the person turns
     /// only so far each turn as to face its way when it ends, and then it
     /// is shown as before.
@@ -387,6 +392,8 @@ pub enum Order {
     /// Go into a building. A hut gives its own braves this order to call
     /// them in.
     Enter(ThingId),
+    /// Go to a stone head and worship it (kind 27), until it is gone.
+    Worship(ThingId),
     /// Fetch wood from near a place. A hut that is to grow gives one of
     /// those inside it this order, before going back in. With nobody to
     /// take the wood in after, the order comes to know what asks where
@@ -418,7 +425,7 @@ impl Order {
     /// thing is gone (flags `0x246` of the kind's row at `0x5a7dc4`).
     pub fn about(self) -> Option<ThingId> {
         match self {
-            Self::Build(thing) | Self::Enter(thing) => Some(thing),
+            Self::Build(thing) | Self::Enter(thing) | Self::Worship(thing) => Some(thing),
             Self::Walk(_)
             | Self::MakeSite(_)
             | Self::Fetch(..)
@@ -437,13 +444,14 @@ impl Order {
         match self {
             Self::Walk(_) | Self::Build(_) | Self::Enter(_) => 2,
             Self::MakeSite(_) | Self::Fetch(..) | Self::Fight { .. } | Self::Guard { .. } => 1,
+            Self::Worship(_) => 3,
         }
     }
 
     /// Whether those told to do it walk there in groups (flag `0x10` of
     /// the kind's row).
     pub fn walks_in_groups(self) -> bool {
-        matches!(self, Self::Walk(_) | Self::Fetch(..))
+        matches!(self, Self::Walk(_) | Self::Fetch(..) | Self::Worship(_))
     }
 }
 

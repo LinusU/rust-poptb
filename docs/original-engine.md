@@ -400,7 +400,6 @@ for a discovery (general model 2) with 3 at `0x80`, `0x10` for one with
 from it at `0x97` (`0x4fbd20`, which also picks how it is shown): 1 for
 a trigger of kind 3 at `0x68`, 5 for one of kind 5, else 2 with `0x20`,
 3 with `0x10`, and 4. On map 84 the head beside blue is of kind 2.
-`0x68` is not read, so `pop-world` never makes 1 or 5.
 
 A head that is to go (`0x4a6e20`) sinks instead if it is the only head
 in its cell and not sinking already: state 12, flag `0x100000` of `0x0c`
@@ -3276,6 +3275,67 @@ In `pop-sim` the order takes the place of the queue the person is at,
 and walks, buildings and goings in are taken for the player's. Preachers,
 firewarriors and the shaman watch in their own ways (`0x51e7b0`,
 `0x51e9a0`); not ported.
+
+### The order to worship
+
+A person under an order of kind 27 (`0x43bcc0`) worships a stone head:
+the head's slot is at 6 of the order, and at `0x72` of the person once
+it is begun. The row's flags (`0x80211a`) make it walk in groups, rest
+where the order says, and have the order cancelled when the head is
+gone. (`0x43daa0`, much like it, is not what kind 27 runs.) Every turn
+flag `0x200000` of `0x0c` is first taken off. By stage (`0x2d`):
+
+* **0, to the head.** On its first turn it is sent to the place before
+  the head (`0x4a8e70`: the middle of the head's cell, a cell further
+  along the way the head faces turned half round, `((angle >> 9) + 2 &
+  3) << 9`) and set walking. That turn, and every fourth after, it goes
+  on to stage 1 once within `0x637` of where it is going on both axes.
+* **1, to a place of its own.** On its first turn the activity (`0xa8`)
+  is 0 and a place is looked for (`0x43c340`), which leaves the activity
+  1 or 2 for found, 0 for not. The places about a head are a table of
+  50 (`0x974048`, made at start-up): rows on arcs 448, 704, 960, 1216,
+  1472, 1728 and 1984 before the middle of the head's cell, nearest
+  first, turned by the head's quarter (`angle >> 9`). It first makes
+  sure there is a way to the place before the head (`0x4ea6b0`,
+  `0x4ea970`, which make a route); without one, nothing is found. Then,
+  from the place the head keeps for the next to come (`0x31` of the
+  head) to the last, the first place where nobody stands still just
+  there and to which there is a way; failing that, from the same one,
+  the first with a way. Each try makes a route. Found on the first look,
+  the head keeps the place after it for the next (`0x31`, back to 0
+  after the last) for 16 turns (`0x32`, counted down in the head's own
+  turns; at 0 `0x31` is 0 again). With no way (flag `0x10000000` of
+  `0x10`) it is sent to the place before the head; found, it is set
+  walking and sent there; not found, the order is done.
+  Then, every turn, flag `0x200000` is set. With no way, or on an odd
+  turn, nothing more. Within `0x438` of where it steers (`0x57`) on both
+  axes, one that found its place on the first look and finds someone
+  standing still just there looks again (stage 1 begun anew). Within
+  `0xc` of where it is going: if the head's cell has a trigger linked to
+  a discovery with 1 at `0x80` or of kind 3, anyone but a shaman is done
+  and rests where it stands. Otherwise it kneels: stage 2, put just at
+  its place (`0x4ee580`) on the ground, flag `0x200000` off, speed 0;
+  its route given up, it faces the head (`0x586074`, flags `0x1080`),
+  and is to rest at the place before the head (`0x402e70`).
+* **2, praying.** On its first turn it is shown praying (`0x4d4040`
+  with `0x5a6d86` by model: first frame `0x40` for followers, 744 for
+  the shaman), not held (`0x37`), from frame 0 (`0x39`). After, once
+  not held and at the last frame (6 frames, the shaman's 1), stage 3.
+  A sound is played every turn (`0x48a050`, not ported).
+* **3, resting from it.** On its first turn the drawing is held at frame
+  0 and the count at `0x70` drawn from the sounds' seed: 8 to 23 turns,
+  counted down from then. At 0, stage 2 again.
+* In stages 2 and 3, one that is thrown, shaken (`0x2004` of `0x0c`) or
+  moving goes back to stage 1.
+
+The frame moves on by one a turn as a person is drawn, after its state's
+turn and not while held: so from 0 the prayer is at its last frame five
+turns later. `pop-sim` keeps the frame only for this.
+
+`scenarios/trigger-near.jsonl` makes six braves by the head on map 84
+and has them worship it from turn 27. They take places 0 to 5 by turn 35
+and pray and rest by turns until the recording ends at 1700. `turns`
+and `play` match on every turn, with the sounds' seed given (below).
 
 ### The order to fight
 

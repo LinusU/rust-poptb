@@ -16,6 +16,7 @@ pub mod route;
 pub mod rules;
 pub mod thing;
 pub mod things;
+pub mod trigger;
 pub mod vehicle;
 pub mod wood;
 
@@ -34,6 +35,7 @@ pub use thing::{
     VehicleKind,
 };
 pub use things::{Pools, Things};
+pub use trigger::Trigger;
 pub use vehicle::Vehicle;
 pub use wood::{Aloft, Burning, Flame, Stump, Timber, Want, WoodFinder, WoodWanted};
 
@@ -450,6 +452,42 @@ impl World {
         for &(index, id) in &loaded {
             things.set_dormant(id, dormant.contains(&index));
         }
+        // A trigger keeps what its level record says of it, armed, its
+        // head to be shown anew.
+        for raw in &level.things {
+            if (raw.kind, raw.model) != (ThingKind::General, 6) {
+                continue;
+            }
+            let Some(&(_, id)) = loaded.iter().find(|&&(index, _)| index == raw.index) else {
+                continue;
+            };
+            let e = &raw.extra;
+            let mut links = [None; trigger::LINKS];
+            for (link, bytes) in links.iter_mut().zip(e[6..26].as_chunks::<2>().0) {
+                *link = u16::from_le_bytes(*bytes).checked_sub(1).and_then(|index| {
+                    loaded
+                        .iter()
+                        .find(|&&(at, _)| at == index)
+                        .map(|&(_, id)| id)
+                });
+            }
+            if let Some(thing) = things.get_mut(id) {
+                thing.trigger = Some(Trigger {
+                    kind: e[0],
+                    rings: e[1],
+                    chance: e[2],
+                    times: e[3],
+                    most: i16::from_le_bytes([e[4], e[5]]),
+                    flags: trigger::ARMED,
+                    show_head: 2,
+                    links,
+                    rest: 1,
+                    needed: i32::from_le_bytes([e[26], e[27], e[28], e[29]]),
+                    more_needed: i16::from_le_bytes([e[30], e[31]]),
+                    ..Trigger::default()
+                });
+            }
+        }
         // A stone head in a trigger's cell is told what the trigger is
         // linked to (`0x4851e0`): the newest there, if any.
         for thing in things.iter_mut() {
@@ -474,7 +512,25 @@ impl World {
                 .filter_map(found)
                 .map(|discovery| discovery.extra[2])
                 .collect();
-            let kind = if found.contains(&3) {
+            if let Some(record) = loaded
+                .iter()
+                .find(|&&(index, _)| index == trigger.index)
+                .and_then(|&(_, id)| things.get_mut(id))
+                .and_then(|thing| thing.trigger.as_mut())
+            {
+                record.flags &= !(trigger::TO_DISCOVERY_3 | trigger::TO_DISCOVERY_1);
+                if found.contains(&3) {
+                    record.flags |= trigger::TO_DISCOVERY_3;
+                }
+                if found.contains(&1) {
+                    record.flags |= trigger::TO_DISCOVERY_1;
+                }
+            }
+            let kind = if trigger.extra[0] == trigger::SHAMAN_NEAR {
+                1
+            } else if trigger.extra[0] == trigger::SHAMAN_NEAR_TOO {
+                5
+            } else if found.contains(&3) {
                 2
             } else if found.contains(&1) {
                 3

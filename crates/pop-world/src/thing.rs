@@ -1511,6 +1511,8 @@ pub struct Thing {
     pub head: Option<Head>,
     /// For a boat or balloon.
     pub vehicle: Option<crate::Vehicle>,
+    /// For a trigger.
+    pub trigger: Option<crate::Trigger>,
 }
 
 /// A stone head (scenery model 9).
@@ -1522,6 +1524,11 @@ pub struct Head {
     /// and 5 for triggers of kinds 3 and 5 at `0x68`, not read). How
     /// deep it sinks goes by it.
     pub kind: u8,
+    /// The first of the places about it that the next to come to worship
+    /// it tries (`0x31`), and the turns until that is forgotten and they
+    /// try from the first again (`0x32`).
+    pub next_spot: u8,
+    pub spot_kept: u8,
     /// It is sinking (state 12), has begun to (stage 1), waits so many
     /// turns first (`0x7c`), then goes down so much a turn (`0x86`), and
     /// is so far down (`0x93`).
@@ -1597,6 +1604,7 @@ impl Thing {
             figure: None,
             head: None,
             vehicle: None,
+            trigger: None,
         })
     }
 }

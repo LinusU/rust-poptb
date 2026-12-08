@@ -29,8 +29,8 @@ use pop_world::{
     Effect, Entering, Fight, Figure, Flame, Flight, GROUP_SIZE, Group, GuardPost, Head,
     MOST_WORKERS, Melee, Motion, Order, Person, Piece, Pools, Quarter, Rock, RockState, Route,
     Routes, Ruin, Rules, SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass,
-    ThingId, Things, Timber, Tribe, TribeState, Vehicle, Want, Wings, WoodFinder, WoodWanted,
-    World, WorldPos,
+    ThingId, Things, Timber, Tribe, TribeState, Trigger, Vehicle, Want, Wings, WoodFinder,
+    WoodWanted, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -128,6 +128,7 @@ impl Raw<'_> {
                 18 => Some(Order::MakeSite(place)),
                 6 => Some(Order::Build(thing)),
                 8 => Some(Order::Enter(thing)),
+                27 => Some(Order::Worship(thing)),
                 21 => Some(Order::Fight {
                     cell: (record[6], record[7]),
                     reach: record[8],
@@ -263,6 +264,8 @@ impl Raw<'_> {
             fight: self.id_at(0x9d),
             vehicle: self.id_at(0x9f),
             anim: self.u16_at(0x33),
+            frame: self.0[0x39],
+            frame_held: self.u16_at(0x37) != 0,
             fidgeting: self.0[0x7e],
             burning: self.0[0xa4],
             wings: (class == ThingClass::Person(pop_world::PersonKind::AngelOfDeath)).then(|| {
@@ -976,6 +979,8 @@ impl Raw<'_> {
             }),
             head: (class == ThingClass::Scenery(SceneryKind::StoneHead)).then(|| Head {
                 kind: self.0[0x97],
+                next_spot: self.0[0x31],
+                spot_kept: self.0[0x32],
                 sinking: self.0[0x2c] == 12,
                 begun: self.0[0x2c] == 12 && self.0[0x2d] != 0,
                 wait: if self.0[0x2c] == 12 {
@@ -993,6 +998,27 @@ impl Raw<'_> {
                 } else {
                     0
                 },
+            }),
+            trigger: (class == ThingClass::Marker(6, 6)).then(|| Trigger {
+                kind: self.0[0x68],
+                rings: self.0[0x69],
+                chance: self.0[0x6a],
+                times: self.0[0x6b],
+                flags: self.0[0x6d],
+                show_head: self.0[0x6e],
+                contested: self.0[0x6f],
+                for_setter: self.0[0x71] != 0,
+                links: std::array::from_fn(|link| self.id_at(0x72 + 2 * link)),
+                counts: std::array::from_fn(|tribe| self.i16_at(0x86 + 2 * tribe)),
+                most: self.i16_at(0x8e),
+                until_armed: self.i16_at(0x90),
+                head: self.id_at(0x92),
+                rest: self.i16_at(0x94),
+                tally: self.u32_at(0x96) as i32,
+                needed: self.u32_at(0x9a) as i32,
+                until_off: self.i16_at(0x9e),
+                top: Tribe::from_owner(self.0[0xa0] as i8),
+                more_needed: self.i16_at(0xa2),
             }),
             vehicle: matches!(class, ThingClass::Vehicle(_)).then(|| Vehicle {
                 state: self.state(),
@@ -1439,16 +1465,27 @@ fn but_for_leftovers(mut thing: Thing) -> Thing {
     thing
 }
 
-/// The same for what a person is shown doing, which only a fight goes
-/// by: out of one it is left as it was.
+/// The same for what a person is shown doing, which only a fight and
+/// worshipping a stone head go by: out of them it is left as it was. Its
+/// frame only counts while it prays or rests from praying, from the turn
+/// after it began to.
 fn but_for_peace(mut thing: Thing) -> Thing {
     if let Some(person) = thing.person.as_mut() {
+        let under = |order: fn(&Order) -> bool| {
+            person.state == State::UNDER_ORDERS && person.order().as_ref().is_some_and(order)
+        };
         let fighting = matches!(person.state, State::MELEE | State::FIGHTING)
-            || (person.state == State::UNDER_ORDERS
-                && matches!(person.order(), Some(Order::Fight { .. })));
-        if !fighting {
+            || under(|order| matches!(order, Order::Fight { .. }));
+        let praying = under(|order| matches!(order, Order::Worship(_)))
+            && matches!(person.stage, 2 | 3)
+            && !person.entered;
+        if !fighting && !praying {
             person.anim = 0;
             person.fidgeting = 0;
+        }
+        if !praying {
+            person.frame = 0;
+            person.frame_held = false;
         }
     }
     thing
@@ -1656,8 +1693,7 @@ pub fn turns(
                 || thing.cast.is_some()
                 || thing.figure.is_some()
                 || thing.vehicle.is_some()
-                // A stone head only once it sinks.
-                || thing.head.is_some_and(|head| head.sinking);
+                || thing.head.is_some();
             all_ported &= ported;
             if !ported {
                 continue;

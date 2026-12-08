@@ -135,6 +135,7 @@ impl Recorded {
             cast: None,
             figure: None,
             head: None,
+            trigger: None,
             vehicle: None,
             person: None,
             motion: Some(Motion {

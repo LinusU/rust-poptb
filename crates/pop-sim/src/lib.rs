@@ -88,6 +88,9 @@ pub mod packet {
     /// The kind of order to go into a building, whose slot is in the
     /// high half of the packet's first argument.
     pub const ENTER: u32 = 8;
+    /// The kind of order to worship a stone head, whose slot is in the
+    /// high half of the packet's first argument.
+    pub const WORSHIP: u32 = 27;
 }
 
 /// An order from a player, applied at the start of a tick.
@@ -117,6 +120,13 @@ pub enum Command {
     Enter {
         tribe: Tribe,
         building: ThingId,
+        keep_picked: bool,
+    },
+    /// Sends the picked people to worship a stone head; picked after as
+    /// with [`Command::Enter`].
+    Worship {
+        tribe: Tribe,
+        head: ThingId,
         keep_picked: bool,
     },
     /// Lays out a building for the picked people to build, on a cell
@@ -202,6 +212,11 @@ impl Command {
             packet::ORDER if a & 0xffff == packet::ENTER => Some(Self::Enter {
                 tribe,
                 building: ThingId(a >> 16),
+                keep_picked: b & 0x20000 != 0,
+            }),
+            packet::ORDER if a & 0xffff == packet::WORSHIP => Some(Self::Worship {
+                tribe,
+                head: ThingId(a >> 16),
                 keep_picked: b & 0x20000 != 0,
             }),
             packet::MAKE => Some(Self::Make {
@@ -438,6 +453,16 @@ pub fn apply(world: &mut World, command: &Command) {
             keep_picked,
         } => {
             tell(world, tribe, Order::Enter(building));
+            if !keep_picked {
+                followers(world, tribe).for_each(|follower| follower.selected = false);
+            }
+        }
+        Command::Worship {
+            tribe,
+            head,
+            keep_picked,
+        } => {
+            tell(world, tribe, Order::Worship(head));
             if !keep_picked {
                 followers(world, tribe).for_each(|follower| follower.selected = false);
             }
