@@ -1266,6 +1266,9 @@ struct Row {
     builders: Option<Vec<u8>>,
     routes: Option<Routes>,
     wood: Option<WoodFinder>,
+    /// How many wild men were in each square at the last count, if the
+    /// recording has it.
+    wild_zones: Option<[u8; 64]>,
 }
 
 impl Row {
@@ -1360,6 +1363,10 @@ impl Row {
         };
         let routes = routes_of(&row)?;
         let wood = wood_of(&row)?;
+        let wild_zones = match row["wild_zones"].as_str() {
+            Some(hex) => decode_hex(hex)?.try_into().ok(),
+            None => None,
+        };
         Ok(Self {
             things,
             orders,
@@ -1373,6 +1380,7 @@ impl Row {
             builders,
             routes,
             wood,
+            wild_zones,
         })
     }
 
@@ -1762,6 +1770,12 @@ pub fn turns(
         world.things = was.table();
         world.tribes = was.tribes();
         world.tick = turn as u64;
+        // Without the count recorded, the wild men are counted as they
+        // stand.
+        match was.wild_zones {
+            Some(zones) => world.wild_zones = zones,
+            None => pop_sim::census::zones_now(&mut world),
+        }
         pop_sim::build::take_cells(&mut world);
         pop_sim::site::mark_all(&mut world);
         pop_sim::groups::muster(&mut world);

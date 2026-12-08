@@ -5,7 +5,7 @@
 //! as it is made. See "The tribe's numbers" under "Building" in
 //! `docs/original-engine.md`.
 
-use pop_world::{BuildingKind, PersonKind, ThingClass, Tribe, World};
+use pop_world::{BuildingKind, PersonKind, ThingClass, Tribe, World, WorldPos};
 
 /// The most room a tribe can have for people.
 const MOST_ROOM: i32 = 200;
@@ -69,6 +69,30 @@ pub fn count(world: &mut World) {
                 }
             }
             _ => {}
+        }
+    }
+}
+
+/// The square of 16 cells by 16 a place is in, 8 along x to a row.
+pub(crate) fn zone(at: WorldPos) -> usize {
+    (at.x >> 13) as usize + ((at.z >> 10) & 0x38) as usize
+}
+
+/// Counts the wild men in each square of the world anew, at the end of
+/// every eighth turn (`0x4ed3fd`).
+pub fn count_zones(world: &mut World) {
+    if world.tick & 7 == 0 {
+        zones_now(world);
+    }
+}
+
+/// Counts the wild men in each square of the world as they stand.
+pub fn zones_now(world: &mut World) {
+    world.wild_zones = [0; 64];
+    for thing in world.things.iter() {
+        if thing.class == ThingClass::Person(PersonKind::Wild) && !thing.dormant {
+            let count = &mut world.wild_zones[zone(thing.pos)];
+            *count = count.wrapping_add(1);
         }
     }
 }

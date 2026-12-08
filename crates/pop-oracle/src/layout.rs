@@ -126,6 +126,10 @@ pub struct Thing<'a> {
     pub raw: &'a [u8],
 }
 
+/// How many wild men were in each of the world's 64 squares at the last
+/// count, a byte each.
+pub const WILD_ZONES: u32 = 0x8e03e4;
+
 /// The searches for wood: twelve `i32` of counts, then, a little after,
 /// the searches themselves.
 pub const WOOD_COUNTS: u32 = 0x93a770;

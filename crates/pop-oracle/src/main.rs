@@ -582,6 +582,7 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
             "orders": orders, "computers": session.computers()?,
             "things": things, "pools": session.pools(&table)?, "routes": session.routes()?,
             "wood": session.wood()?,
+            "wild_zones": encode_hex(&session.drydock.read(layout::WILD_ZONES, 64)?),
         });
         // The land is big and seldom changes, so it is only written when it has.
         let land = session.land()?;

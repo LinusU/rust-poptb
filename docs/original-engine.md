@@ -5582,7 +5582,9 @@ model, and all of them at `0x925`. Vaults of knowledge and prisons
 (models `0x12`, `0x13`) are not counted but put on the list at
 `0x890360` (see "The turn loop"). Wild men (model 1) and the angel (8) are not counted with a
 tribe. The wild men are kept on a list at `0x890334`, whose head is the
-last counted, the oldest. `0x91d` is everyone in the tribe but its
+last counted, the oldest; when the world's turn (`0x89d188`) is a
+multiple of 8 they are also counted by the square of 16 cells by 16
+they stand in (`0x8e03e4`, a byte each, 8 along x to a row). `0x91d` is everyone in the tribe but its
 angels of death: for an angel the count goes past it (`0x4ecf02`). A
 person made during a turn is counted up as it is made.
 

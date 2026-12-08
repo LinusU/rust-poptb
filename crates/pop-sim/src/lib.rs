@@ -396,6 +396,7 @@ pub fn begin(world: &mut World) {
     world.land.judge_all_footing();
     build::stand_all(world);
     census::count(world);
+    census::count_zones(world);
     // Its huts get their head start, as one finished does.
     for id in buildings {
         build::head_start(world, id);
@@ -463,6 +464,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     }
     groups::muster(world);
     census::count(world);
+    census::count_zones(world);
     mana::end_turn(world);
     busy::reckon(world);
     world.land.set_up_changed();

@@ -265,6 +265,10 @@ pub struct World {
     /// grows (`0x890334`): the wild men are listed newest first, each to
     /// the head of the list.
     pub last_wild_man: Option<ThingId>,
+    /// How many wild men there were in each square of 16 cells by 16 at
+    /// the last count of every eighth turn (`0x8e03e4`), 8 squares along
+    /// x to a row.
+    pub wild_zones: [u8; 64],
     /// Armageddon, once it has begun (`0x96aa70`, with flag 2 of
     /// `0x89d17c`).
     pub armageddon: Option<ThingId>,
@@ -730,6 +734,7 @@ impl World {
             wild_men: wild_men_at_start,
             wild_men_at_start,
             last_wild_man: None,
+            wild_zones: [0; 64],
             armageddon: None,
             quick_fights: false,
             won: false,
