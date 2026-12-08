@@ -36,6 +36,7 @@ pub mod mana;
 pub mod melee;
 pub mod motion;
 pub mod people;
+pub mod pieces;
 pub mod quake;
 pub mod queue;
 pub mod rings;
@@ -356,6 +357,7 @@ pub fn take_turn(world: &mut World, id: ThingId) {
         ThingClass::Scenery(SceneryKind::Stump) => wood::stump_turn(world, id),
         ThingClass::Scenery(SceneryKind::Rock) => rocks::turn(world, id),
         ThingClass::Marker(10, unseen::SOUL) => souls::turn(world, id),
+        ThingClass::Marker(10, unseen::PIECE) => pieces::turn(world, id),
         ThingClass::Marker(10, unseen::WOOD_WANTED) => fetch::marker_turn(world, id),
         _ => {}
     }

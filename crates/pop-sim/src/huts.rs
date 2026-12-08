@@ -962,6 +962,31 @@ pub(crate) fn leave_for_order(world: &mut World, thing: &mut Thing) {
 /// its door may go in.
 const NEXT_IN_AFTER_LEAVING: u8 = 12;
 
+/// Everyone inside a building comes out, the first place first, as
+/// `0x407490` has them one at a time.
+pub(crate) fn put_everyone_out(world: &mut World, building: ThingId) {
+    while let Some(person) = world
+        .things
+        .get(building)
+        .and_then(|thing| thing.building)
+        .and_then(|record| record.inside.into_iter().flatten().next())
+    {
+        let Some(mut thing) = world.things.get(person).cloned() else {
+            return;
+        };
+        leave(world, &mut thing, building);
+        world.things.put_back(thing);
+        let still_in = world
+            .things
+            .get(building)
+            .and_then(|thing| thing.building)
+            .is_some_and(|record| record.inside.contains(&Some(person)));
+        if still_in {
+            return;
+        }
+    }
+}
+
 /// A person comes out of a building (`0x407490`): it is back on the map
 /// where it stood, and is to rest beyond the building's yard, where the
 /// hut calls its braves in from, facing there.

@@ -222,8 +222,8 @@ pub fn take_cells(world: &mut World) {
         }
         mark_yard(world, &shape, true);
     }
-    // A building whose shape is gone has its cells by its own record. A
-    // cell two cover is the newer's, which took it last.
+    // A building has its cells by its own record. A cell two cover is the
+    // newer's, which took it last.
     let buildings: Vec<(ThingId, Option<Tribe>, Building)> = world
         .things
         .turn_order()
@@ -231,11 +231,6 @@ pub fn take_cells(world: &mut World) {
         .rev()
         .filter_map(|id| world.things.get(id))
         .filter_map(|thing| Some((thing.id, thing.tribe, thing.building?)))
-        .filter(|(_, _, building)| {
-            building
-                .shape
-                .is_none_or(|shape| world.things.get(shape).is_none())
-        })
         .collect();
     for (id, tribe, building) in buildings {
         let built = Built {
@@ -3236,6 +3231,149 @@ fn shape_of(
 /// How much wood a hut that grows begins its next size with: a log.
 const GROWN_WITH: i16 = 100;
 
+/// Makes the shape of a building (in `0x498140`), with its yard marked,
+/// at the level its ground would be brought to, and gives it to the
+/// building. A hut that grows has the workers of its shape stirred.
+fn make_shape(world: &mut World, id: ThingId, stirred: bool) -> Option<ThingId> {
+    let thing = world.things.get(id)?;
+    let ThingClass::Building(kind) = thing.class else {
+        return None;
+    };
+    let (tribe, look, angle, corner) =
+        (thing.tribe, thing.look, thing.angle, thing.building?.corner);
+    let mut site = shape_of(world, kind, tribe, look, corner, angle)?;
+    site.building = Some(id);
+    site.stirred = stirred;
+    let print = world.shapes.footprints.get(site.footprint as usize)?;
+    let middle = WorldPos::new(
+        (((site.origin.0 & 0xfe) as u16) << 8).wrapping_add((print.width as u16) << 8),
+        (((site.origin.1 & 0xfe) as u16) << 8).wrapping_add((print.depth as u16) << 8),
+    );
+    let height = level(world, &site);
+    let shape = world.things.make(ThingClass::Shape, tribe, middle)?;
+    shape.angle = angle;
+    shape.height = height;
+    shape.shape = Some(site);
+    let shape = shape.id;
+    mark_yard(world, &site, true);
+    if let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|building| building.building.as_mut())
+    {
+        record.shape = Some(shape);
+    }
+    Some(shape)
+}
+
+/// A building shaken (effect 14, set up at `0x50fe60`, which is gone
+/// again at once but takes a slot): the building in the cell where it is
+/// made, if any, loses a log (`0x4980a0`), and if that takes it down a
+/// stage the faces that stage no longer shows break off.
+pub(crate) fn shake(world: &mut World, tribe: Option<Tribe>, at: WorldPos) {
+    let marker = world
+        .things
+        .make(
+            ThingClass::Marker(7, pop_world::thing::effect::SHAKE),
+            tribe,
+            at,
+        )
+        .map(|marker| marker.id);
+    let (cx, cz) = at.cell();
+    if let Some(built) = world.land.built(cx as i32, cz as i32)
+        && let Some(before) = world.things.get(built.building).cloned()
+        && let Some(record) = before.building
+    {
+        lose_logs(world, built.building, 1);
+        let now = world
+            .things
+            .get(built.building)
+            .and_then(|thing| thing.building)
+            .map(|record| record.progress);
+        if now != Some(record.progress) {
+            crate::pieces::break_off(world, &before, record.progress);
+        }
+    }
+    if let Some(marker) = marker {
+        world.things.remove(marker);
+    }
+}
+
+/// How much wood a log is.
+const A_LOG: i16 = 100;
+
+/// A building loses logs (`0x4980a0`): it has a shape again, holding all
+/// the wood it takes, and is under way (`0x498140`); then for each log,
+/// while the shape has wood, a pile with a log is laid where the building
+/// stands and the shape has a log less, which shows on the building.
+/// (With no wood left the building and its shape would be gone,
+/// `0x40b130`: not ported.)
+fn lose_logs(world: &mut World, id: ThingId, logs: u8) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let Some(record) = thing.building else {
+        return;
+    };
+    let (ThingClass::Building(kind), at) = (thing.class, thing.pos) else {
+        return;
+    };
+    let shape = match record
+        .shape
+        .filter(|&shape| world.things.get(shape).is_some())
+    {
+        Some(shape) => Some(shape),
+        None => {
+            let shape = make_shape(world, id, false);
+            let all = world.rules.wood_for(kind);
+            if let Some(site) = shape
+                .and_then(|shape| world.things.get_mut(shape))
+                .and_then(|shape| shape.shape.as_mut())
+            {
+                site.wood = all;
+            }
+            shape
+        }
+    };
+    let Some(shape) = shape else {
+        return;
+    };
+    if let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+    {
+        record.under_way = true;
+    }
+    let mut wood = world
+        .things
+        .get(shape)
+        .and_then(|shape| shape.shape)
+        .map_or(0, |site| site.wood);
+    for _ in 0..logs {
+        if wood <= 0 {
+            break;
+        }
+        if wood::pile(world, at).is_some() {
+            wood -= A_LOG;
+            add_wood(world, shape, -A_LOG);
+        }
+    }
+    // Its cells are those of a building under way again (`0x403a00`).
+    let Some(site) = world.things.get(shape).and_then(|shape| shape.shape) else {
+        return;
+    };
+    let tribe = world.things.get(id).and_then(|thing| thing.tribe);
+    let built = Built {
+        building: id,
+        tribe,
+        under_way: true,
+    };
+    for (cx, cz, _) in cells(world, &site, cell::COVERED) {
+        world.land.set_built(cx, cz, Some(built));
+    }
+}
+
 /// A medium or large hut gets an add-on six times in sixteen: one of
 /// three kinds, and all but the third can stand in two places, by the
 /// point the hut was placed at.
@@ -3372,35 +3510,9 @@ pub(crate) fn grow_hut(world: &mut World, id: ThingId, next: BuildingKind) {
         }
     }
     world.things.remove(id);
-    // The shape of the new building (`0x498140`).
-    let Some(mut site) = shape_of(world, next, tribe, look, corner, angle) else {
+    let Some(shape) = make_shape(world, new, true) else {
         return;
     };
-    site.building = Some(new);
-    site.stirred = true;
-    let Some(print) = world.shapes.footprints.get(site.footprint as usize) else {
-        return;
-    };
-    let middle = WorldPos::new(
-        (((site.origin.0 & 0xfe) as u16) << 8).wrapping_add((print.width as u16) << 8),
-        (((site.origin.1 & 0xfe) as u16) << 8).wrapping_add((print.depth as u16) << 8),
-    );
-    let height = level(world, &site);
-    let Some(shape) = world.things.make(ThingClass::Shape, tribe, middle) else {
-        return;
-    };
-    shape.angle = angle;
-    shape.height = height;
-    shape.shape = Some(site);
-    let shape = shape.id;
-    mark_yard(world, &site, true);
-    if let Some(record) = world
-        .things
-        .get_mut(new)
-        .and_then(|building| building.building.as_mut())
-    {
-        record.shape = Some(shape);
-    }
     // Going under way, the building has its cells again, those the hut
     // had too.
     if let Some(site) = world.things.get(shape).and_then(|shape| shape.shape) {

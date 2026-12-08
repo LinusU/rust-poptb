@@ -28,8 +28,9 @@ pub use route::{DeadEnd, Route, Routes};
 pub use rules::Rules;
 pub use thing::{
     Aim, Armageddon, Brings, Building, BuildingKind, Cast, Drift, Effect, Fight, Figure, Flight,
-    GROUP_SIZE, Group, GuardPost, Head, MOST_WORKERS, Melee, Motion, PersonKind, Rock, RockState,
-    SceneryKind, Shape, Shot, Soul, Stone, Thing, ThingClass, ThingId, Tribe, VehicleKind,
+    GROUP_SIZE, Group, GuardPost, Head, MOST_WORKERS, Melee, Motion, PersonKind, Piece, Rock,
+    RockState, SceneryKind, Shape, Shot, Soul, Stone, Thing, ThingClass, ThingId, Tribe,
+    VehicleKind,
 };
 pub use things::{Pools, Things};
 pub use wood::{Burning, Flame, Stump, Timber, Want, WoodFinder, WoodWanted};

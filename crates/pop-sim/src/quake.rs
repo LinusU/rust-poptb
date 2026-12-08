@@ -4,7 +4,7 @@
 //! (model 34, state 33; set up at `0x512a00`, turn at `0x512a60`).
 
 use pop_world::thing::effect;
-use pop_world::{Drift, Effect, Land, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::{BuildingKind, Drift, Effect, Land, ThingClass, ThingId, Tribe, World, WorldPos};
 
 use crate::effects::{scorch_within, shake_within};
 
@@ -93,9 +93,8 @@ fn apart(a: (u8, u8), b: (u8, u8)) -> i32 {
 }
 
 /// A turn of an earthquake (`0x50d9a0`). Its turns left go down; at 0 it
-/// is removed. (Every 32nd turn it shakes the buildings within eight
-/// cells: not ported, there being none in its recording.) With 60 turns
-/// left it splits the land.
+/// is removed. Every 32nd turn it shakes the buildings within eight
+/// cells. With 60 turns left it splits the land.
 pub fn turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get_mut(id) else {
         return;
@@ -109,9 +108,47 @@ pub fn turn(world: &mut World, id: ThingId) {
         return;
     }
     thing.effect = Some(Effect::Quake { turns, way });
+    let (at, tribe) = (half_cells(thing.pos), thing.tribe);
+    if turns & SHAKES_EVERY == 0 {
+        shake_buildings(world, at, tribe);
+    }
     if turns == SPLITS_AT {
-        let (at, tribe) = (half_cells(thing.pos), thing.tribe);
         split(world, at, way, tribe);
+    }
+}
+
+/// How often an earthquake shakes the buildings round it, less one.
+const SHAKES_EVERY: i16 = 0x1f;
+/// A building is shaken by a draw `& 0x7f` no greater than this.
+const SHAKEN_BY: u32 = 0x13;
+
+/// The buildings an earthquake shakes (in `0x50d9a0`): in the 16 by 16
+/// cells from 8 before its own, row by row along x, each building but
+/// the vault of knowledge draws, and at `& 0x7f` of 19 or less everyone
+/// inside is put out and it is shaken (effect 14).
+fn shake_buildings(world: &mut World, (x, z): (u8, u8), tribe: Option<Tribe>) {
+    let (x0, z0) = (x.wrapping_sub(0x10), z.wrapping_sub(0x10));
+    for row in 0..0x10u8 {
+        let cz = z0.wrapping_add(2 * row) >> 1;
+        for column in 0..0x10u8 {
+            let cx = x0.wrapping_add(2 * column) >> 1;
+            let there: Vec<ThingId> = world.things.in_cell(cx as usize, cz as usize).collect();
+            for id in there {
+                let Some(thing) = world.things.get(id) else {
+                    continue;
+                };
+                let ThingClass::Building(kind) = thing.class else {
+                    continue;
+                };
+                if kind == BuildingKind::VaultOfKnowledge || world.random.next() & 0x7f > SHAKEN_BY
+                {
+                    continue;
+                }
+                let at = thing.pos;
+                crate::huts::put_everyone_out(world, id);
+                crate::build::shake(world, tribe, at);
+            }
+        }
     }
 }
 

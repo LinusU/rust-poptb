@@ -454,6 +454,8 @@ pub mod effect {
     /// vents that open at their ends, and what a vent throws up besides
     /// gusts.
     pub const QUAKE: u8 = 26;
+    /// What shakes a building, gone again as it is made.
+    pub const SHAKE: u8 = 14;
     pub const CRACK: u8 = 40;
     pub const VENT: u8 = 34;
     pub const SHIMMER: u8 = 64;
@@ -865,6 +867,31 @@ pub enum RockState {
     Sinking,
 }
 
+/// A piece of a building that has broken off (type 10, model 7, state
+/// 7): one of the faces of its model, flying off the way it was sent and
+/// turning over as it goes, to break up or bounce where it comes down.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Piece {
+    /// The way it flies (`0x57`), how far from straight up (`0x59`), and
+    /// how fast (`0x5f`).
+    pub yaw: i16,
+    pub pitch: i16,
+    pub speed: i16,
+    /// How far it moved in its last turn, along x, up and along z
+    /// (`0x49`).
+    pub velocity: [i32; 3],
+    /// How fast it rises again when it bounces (`0x96`).
+    pub bounce: i16,
+    /// How far it turns over each turn about each axis (`0x98`), and how
+    /// far it has turned about the two that are not its angle (`0x6c`).
+    pub spin: [i16; 3],
+    pub turned: [i16; 2],
+    /// Which face of the bank it is (`0x94`).
+    pub face: u16,
+    /// It is off the ground (flag `0x400` at `0x10`).
+    pub airborne: bool,
+}
+
 /// A rock something has thrown, such as a volcano. It rolls the way it
 /// was sent until it slows to a stop, and slides off ground too steep to
 /// lie on.
@@ -990,6 +1017,8 @@ pub mod unseen {
     pub const MELEE: u8 = 8;
     /// Where people guard.
     pub const GUARD_POST: u8 = 10;
+    /// A piece broken off a building.
+    pub const PIECE: u8 = 7;
 }
 
 /// Where a tribe's people guard (type 10, model 10, state 10): the middle
@@ -1354,6 +1383,8 @@ pub struct Thing {
     pub flame: Option<Flame>,
     /// For a rock something has thrown.
     pub rock: Option<Rock>,
+    /// For a piece broken off a building.
+    pub piece: Option<Piece>,
     /// For what knows where wood fetched from about it is wanted.
     pub wants: Option<WoodWanted>,
     pub fight: Option<Fight>,
@@ -1441,6 +1472,7 @@ impl Thing {
             soul: None,
             flame: None,
             rock: None,
+            piece: None,
             wants: None,
             fight: None,
             melee: None,

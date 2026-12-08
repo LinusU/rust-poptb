@@ -774,9 +774,10 @@ All of this comes out the same in `cast-landbridge`.
 down; at 0 it is removed.
 
 * Every 32nd turn (`0x6c & 0x1f` = 0) each building (type 2, not model
-  18) in the 16 by 16 cells from 8 before its own draws; at `& 0x7f`
-  of 19 or less the people inside are put out (`0x407490`) and it is
-  shaken (effect 14). Not ported: no building stands in `cast-quake`.
+  18) in the 16 by 16 cells from 8 before its own (rows along z, then
+  x) draws; at `& 0x7f` of 19 or less the people inside are put out
+  (`0x407490`) and it is shaken: an effect 14 is made at it (see "Shaken
+  by Earthquake" under "Building").
 * With 60 turns left the land splits. Half of the square 20 grid points
   either way round it sinks: the half towards -z for way 0, +x for 1,
   +z for 2 and -x for 3 (rows along x, from the lowest z). Each point of
@@ -4966,6 +4967,46 @@ prison, with bit `0x80` of byte `0x49` of the row).
   makes one. Once all are level, the countdown and flag 4 are cleared,
   the building's add-on is put on the ground, and a boat hut looks at
   its way to sea the same.
+
+### Shaken by Earthquake
+
+Earthquake shakes a building by making an effect 14 at it (set up at
+`0x50fe60`, and removed in the same breath). It takes the building of
+its cell (flag `0x200`) and has it lose a log (`0x4980a0` with 1):
+
+* A building with no shape gets one (`0x498140`), with its workers not
+  stirred and all the wood the building takes (`0x5a7242` of its row);
+  one that was finished (state 2) is being built again (state 1), and
+  its cells are taken as those of a building being built (`0x403a00`),
+  so the last building to take a cell two share has it.
+* For each log, while the shape has wood: a pile of wood of no tribe is
+  laid down at the building as a person lays one (see "Laying wood
+  down"), and the shape has 100 less (`0x4ba2c0`). (With no wood the
+  building and its shape are removed, `0x40b130`; not ported.)
+
+If the building is gone, or how much of it stands (`0x78`) has changed,
+pieces of it break off (`0x407860`, with the progress it had) and a
+sound is played.
+
+**Pieces.** Every face of the building's model whose byte at `0x3b`
+says it belongs to the part that went makes a piece (type 10, model 7):
+for progress 0 the faces with bit 1; for 1, those with bits 2 and `0x20`
+or 1 and `0x10`; for 2, 4 and `0x40` or 2 and `0x20`; for 3, 8 and
+`0x80` or 4 and `0x40`; for 4, those with none of the low four bits, or
+8 and `0x80`. A piece is made at the middle of the face's corners (the
+model's points scaled by its size, `>> 8`, and turned by the building's
+angle, which was 0 for every one seen: not ported), twice that along x
+and z from the building and that above the ground, and keeps the face
+(`0x94`). Its set-up (`0x502460`) puts it in state 7 and draws its
+heading (`& 0x7ff`), speed (`& 0xff`, plus `0x40`), rise (`& 0x7f`, plus
+`0x80`, kept at `0x96` as the bounce to come) and three spins (each
+`% 0xaa` plus `0x16`), pitched up `0x200`; it then takes its first turn
+at once (`0x502660`). Each turn it moves as the effects do
+(`0x4e7a80`, movement row 0) and turns by its spins; once it comes down
+it bounces: on the sea it splashes (model `0x41`, not ported) and is
+removed; on land it raises dust (model 3) and draws, and on an even draw
+with a bounce of `0x20` or more it rises again at half that bounce; else
+it is removed.
 
 ### Training
 

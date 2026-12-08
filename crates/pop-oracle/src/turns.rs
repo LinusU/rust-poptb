@@ -27,7 +27,7 @@ use pop_world::wood::{Place, Search};
 use pop_world::{
     Aim, Brings, Building, BuildingKind, BuildingShapes, Burning, Cast, DeadEnd, Drift, Effect,
     Entering, Fight, Figure, Flame, Flight, GROUP_SIZE, Group, GuardPost, Head, MOST_WORKERS,
-    Melee, Motion, Order, Person, Pools, Quarter, Rock, RockState, Route, Routes, Rules,
+    Melee, Motion, Order, Person, Piece, Pools, Quarter, Rock, RockState, Route, Routes, Rules,
     SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass, ThingId, Things,
     Timber, Tribe, TribeState, Want, Wings, WoodFinder, WoodWanted, World, WorldPos,
 };
@@ -741,6 +741,21 @@ impl Raw<'_> {
             marks: self.0[0x90] & 0x10 != 0,
             smokes: self.0[0x90] & 1 == 0,
         });
+        let piece = (class == ThingClass::Marker(10, unseen::PIECE)).then(|| Piece {
+            yaw: self.i16_at(0x57),
+            pitch: self.i16_at(0x59),
+            speed: self.i16_at(0x5f),
+            velocity: [
+                self.i16_at(0x49) as i32,
+                self.i16_at(0x4b) as i32,
+                self.i16_at(0x4d) as i32,
+            ],
+            bounce: self.i16_at(0x96),
+            spin: [self.i16_at(0x98), self.i16_at(0x9a), self.i16_at(0x9c)],
+            turned: [self.i16_at(0x6c), self.i16_at(0x6e)],
+            face: self.u16_at(0x94),
+            airborne: self.u32_at(0x10) & 0x400 != 0,
+        });
         let rock = (class == ThingClass::Scenery(SceneryKind::Rock)).then(|| Rock {
             state: match self.state() {
                 1 => RockState::Lying,
@@ -873,6 +888,7 @@ impl Raw<'_> {
             soul,
             flame,
             rock,
+            piece,
             wants,
             fight,
             melee,
@@ -1518,6 +1534,7 @@ pub fn turns(
                 || thing.soul.is_some()
                 || thing.flame.is_some()
                 || thing.rock.is_some()
+                || thing.piece.is_some()
                 || thing.wants.is_some()
                 || thing.fight.is_some()
                 || thing.melee.is_some()

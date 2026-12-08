@@ -51,6 +51,8 @@ pub struct Model {
     pub footprints: [u8; 4],
     /// Shifts the model on its footprint; zero for most.
     pub offset: [i16; 3],
+    /// Where its faces begin among all the bank's faces.
+    pub first_face: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -157,6 +159,7 @@ impl ModelBank {
                 max,
                 footprints,
                 offset,
+                first_face: face_start - 1,
             }));
         }
         Ok(Self { models })

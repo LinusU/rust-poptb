@@ -126,6 +126,7 @@ impl Recorded {
             soul: None,
             flame: None,
             rock: None,
+            piece: None,
             wants: None,
             fight: None,
             melee: None,
