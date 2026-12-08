@@ -1272,12 +1272,14 @@ pub fn turns(
             let id = ThingId(slot);
             let Some(raw) = was.things.get(&slot) else {
                 // Made this turn before the things took theirs, as a melee
-                // is in the fights', it takes its turn with them.
+                // is in the fights', or by what a player asked for, it
+                // takes its turn with them.
                 let melee = world
                     .things
                     .get(id)
                     .is_some_and(|thing| thing.melee.is_some());
-                if !made_before.contains(&id) && melee {
+                let asked_for = made_before.contains(&id);
+                if (!made_before.contains(&id) && melee) || asked_for {
                     world.random.seed = seed;
                     pop_sim::take_turn(&mut world, id);
                 }
