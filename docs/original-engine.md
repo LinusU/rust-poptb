@@ -4126,8 +4126,10 @@ begun by flag `0x40000000` of `0x0c`):
     axes, it goes on to `0x1f`. (Whether it is there, here and at `0x1f`
     and `0x17`, is only looked at on the even turns of its age.)
   * `0x1f`, to the front (`0x439030`): countdown `0x40`; flag 4 of the
-    order (going in). It finds its way there from `0x138` or more from
-    the yard on either axis, and goes straight nearer. There within
+    order (going in). Every turn it stops finding its way round things
+    (`0x2000000` of `0x0c` cleared, `0x51b271`), so though it is sent by
+    its way from `0x138` or more from the yard on either axis, and
+    straight nearer, it finds none. There within
     `0x70`: with nobody inside (`0x51e300`) it goes to `0x17`; with
     someone inside an unfinished building it gives up; else `0x25`.
   * `0x25`, at the door: countdown `0x10` and speed 0, shown standing

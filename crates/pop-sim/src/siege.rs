@@ -224,6 +224,8 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> Siege {
             if fresh {
                 thing.person.as_mut().unwrap().countdown = GOING_FOR;
             }
+            // It finds no way round things on the way to the front.
+            thing.motion.as_mut().unwrap().finds_way = false;
             mark(world, building.id);
             if !counted_down(thing) {
                 return Siege::GiveUp;
@@ -365,9 +367,9 @@ fn to_yard(world: &mut World, thing: &mut Thing, building: &Thing) -> bool {
 }
 
 /// Goes on to a building's front (`0x439030`): newly begun it may walk
-/// into the building's cells, and is sent there, finding its way when
-/// it is far from the yard, else straight; facing it, it walks. Whether
-/// it is there.
+/// into the building's cells, and is sent there (by its way when far
+/// from the yard, though it finds none, else straight); facing it, it
+/// walks. Whether it is there.
 fn to_front(world: &mut World, thing: &mut Thing, building: &Thing) -> bool {
     if thing.person.unwrap().fresh {
         thing.person.as_mut().unwrap().fresh = false;
