@@ -310,6 +310,13 @@ turn after the one its thing went on. `Things::remove` and
 `Things::end_turn` do this. The opening of map 84 makes and removes
 several thousand effects, and ours get the original's slots throughout.
 
+What is only shown (`0x4edbd0`) takes the first of a list of free slots
+from 1840 to 1999 (`0x89032c`), the highest first. Its age is the count
+of things of its type made, which it does not count up. It is listed
+apart (`0x890330`), the newest first, and takes its turn after the other
+things, in the same turn it was made in. When it goes, its slot is the
+next to be given out at once. `Things::make_shown` does this.
+
 | Offset | Size | What |
 | --- | --- | --- |
 | `0x00` | 4 × 3 | Pointers to other things (neighbour lists) |
@@ -1679,7 +1686,7 @@ bank names four footprints, one for each way it can face.
 | 2, 3 | The cell the building is placed by, in half cells from the footprint's first |
 | 4, 5 | The *front*: where its builders gather, before the door (`0x4ba130`) |
 | 6, 7 | The *yard*: where the wood for it is laid down (`0x4b9fc0`) |
-| 8 to 16 | Three places on the building, each across, up and along (`0x404540`; see "The guard tower") |
+| 8 to 16 | Three places on the building, each across, up and along (`0x404540`; see "The guard tower" and "Smoke") |
 | 17 to 25 | The three places a hut's add-on can stand in, each across, (unused) and along |
 | `0x2c` | Where its cells start |
 
@@ -2092,7 +2099,7 @@ brave is sent to stand where five others lay out a small hut. It stops
 to look up as the hut is laid out, and when the ground is level a
 worker sends it off to the first cell beside the hut, after which the building is
 begun. Every turn comes out the same in `turns`, and `play` keeps every
-thing in its place until the hut's smoke, which is not simulated.
+thing in its place.
 
 ### Fetching wood
 
@@ -2254,9 +2261,7 @@ goes to 0. The hut counts neither down when someone goes in.
 
 In the long hut run 1780 comes to the yard on turn 663, to the front on
 664, and is in on turn 681; 1778 is called on 665 and in on 699, 1777 in
-on 716. The hut also puts up a puff of smoke (`0x40c4e0`, an effect at
-`0x92` of the hut) for the human player's own tribe, which `pop-sim`
-does not.
+on 716. The hut also smokes; see "Smoke".
 
 ### The tribe's numbers
 
@@ -2295,8 +2300,8 @@ into v·256 / 100 (record kind 1 of the constants): so 30% is 76.
 As a hut is finished (`0x4049d0`) its `0xa4` is set to its time less
 `0x36`, and `0xa0` to 0. A finished hut's turn (`0x403280`, state 2)
 calls braves in (see above), then grows (`0x4050c0`), then makes braves
-(`0x404c80`), then puts up smoke (`0x40c4e0`, for the human player's
-tribe only, not ported).
+(`0x404c80`), then, every 32nd turn of its age, sees to its smoke
+(`0x40c4e0`, see "Smoke").
 
 * Growing: every 16th turn of its age `0xa0` goes up by 8 for each one
   inside, and at 2400 (`0x36` of its row) the hut grows; see "A hut
@@ -2879,6 +2884,30 @@ other tribes' buildings have one. Blue's tower, on footprint 1 facing 0,
 has its second place at (26, 30, 24): in `tower-watch` brave 1775 goes
 in on turn 619, to (20288, 5888), 480 above the ground.
 
+### Smoke
+
+A building of the tribe played at this computer (`0x89c6f0`) smokes
+while anyone is in it, if its row has bit `0x10` at `0x29`: the three
+huts and the guard tower. `0x40c4e0` sees to it as one goes in
+(`0x407150`) or comes out (`0x407490`), and on every 32nd turn of the
+building's age. The smoke is an effect only shown, its slot kept at
+`0x92` of the building: model 74 when as many are in as the building
+holds (the byte at `0x00` of its row), model 75 when fewer. Smoke of the
+wrong kind is taken away first, and 74 is wrong unless exactly as many
+are in; then, with none there and anyone in, the right one is made. It
+is set up in state 61 (`0x50c150`) at the place on the building that
+`0x13` of its row names (`0x404540`; 0 for the small hut and the tower,
+1 for the medium hut and 2 for the large), at that height above the
+ground. Nothing in it draws from the game's seed.
+
+Model 74 puts up a puff of model 75 now and then (`0x50c260`): on a turn
+its age is a multiple of 8, when a draw from the sounds' seed
+(`0x89bc72`) has its low five bits at most 1. Such a puff goes after 16
+turns. A lone 75 comes and goes by draws from the same seed but is never
+removed.
+
+`pop-sim` shows the smoke for the tribe a human plays.
+
 ### What is not ported
 
 None of this has been read closely; the addresses are where to start.
@@ -2899,7 +2928,7 @@ None of this has been read closely; the addresses are where to start.
 * A computer player's people going into a building of their own
   accord (`0x43b180`, see "Followers").
 * The building's own turn (`0x403280`) but for a hut calling braves in
-  and making them, and how it is set up (`0x402ec0`). Of a hut: its smoke (`0x40c4e0`), a few checks before
+  and making them, and how it is set up (`0x402ec0`). Of a hut: a few checks before
   it makes a brave (bit 2 of `0x7f`, bit `0x10` of `0x0e`, bit 4 of
   `0x89c668`), and a wild man's soul making him again. Of the shape's turn once there is a building: the
   countdown at `0x94`, the workers fleeing a building in state 4, and
@@ -2928,6 +2957,9 @@ None of this has been read closely; the addresses are where to start.
   training (`0x509290`, `0x504060`), a thing of type 10 and model 3 that
   takes a slot, so that `play` has one thing fewer than the original
   while its trainer trains.
+* The puffs of a full building's smoke, which draw from the sounds'
+  seed (`0x89bc72`), so that `play` has one thing fewer than the
+  original for 16 turns at a time once a building is full.
 * Of the finder: the test for fog,
   the mask of ways that are not safe (byte `0xf` of a cell, `0x419480`),
   and `0x5178d0` in full (whether one can stand in a cell; `pop-sim`
