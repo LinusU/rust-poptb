@@ -5,7 +5,7 @@
 use pop_world::thing::unseen;
 use pop_world::{PersonKind, ThingClass, ThingId, Tribe, World};
 
-use crate::{armageddon, celebrate, census, site};
+use crate::{armageddon, celebrate, census, huts, site};
 
 /// How often it is looked at, in turns, and from when.
 const EVERY: u64 = 0x10;
@@ -67,8 +67,10 @@ pub fn check(world: &mut World) {
 /// A tribe is beaten (`0x41b8b0`): its stones sink and the cells about
 /// its site are nobody's (unless it is a computer player's, bit 1 of
 /// `0x93f`: not ported). Then, newest first, its ghosts go, its angel of
-/// death is left with 2 life, and the soul of its shaman goes. (Its
-/// buildings fall, bit `0x40` of `0x9c`: not ported.)
+/// death is left with 2 life, the soul of its shaman goes, and its
+/// buildings begin to fall: each is left a little short of the damage it
+/// bears (by 16 for each of the low four bits of its slot), and is
+/// damaged more every turn (see `huts::fall`).
 fn beaten(world: &mut World, tribe: Tribe) {
     armageddon::sink(world, tribe);
     let at = world.tribes[tribe.index()].site;
@@ -88,6 +90,13 @@ fn beaten(world: &mut World, tribe: Tribe) {
             ThingClass::Person(PersonKind::AngelOfDeath) => {
                 if let Some(person) = thing.person.as_mut() {
                     person.life = ANGEL_LEFT;
+                }
+            }
+            ThingClass::Building(kind) => {
+                let short = (id.0 & 0xf) as i16 * 0x10;
+                if let Some(record) = thing.building.as_mut() {
+                    record.falling = true;
+                    record.damage = huts::bears(kind).unwrap_or(0).wrapping_sub(short);
                 }
             }
             ThingClass::Marker(10, unseen::SOUL)

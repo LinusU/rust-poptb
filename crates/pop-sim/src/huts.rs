@@ -103,6 +103,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     build::keep_ground(world, id);
     blaze::catch_fire(world, id);
     forget_the_coming(world, id);
+    fall(world, id);
     wear(world, id, kind, age);
     // Those who no longer belong in the line at its door are taken out
     // of it (bit 8 at `0x49` of the row).
@@ -154,11 +155,37 @@ const MENDS_EVERY: u8 = 4;
 
 /// How much damage a building bears before it loses wood (`0x5a7256` of
 /// its row): the vault of knowledge has none there, and is never worn.
-fn bears(kind: BuildingKind) -> Option<i16> {
+pub(crate) fn bears(kind: BuildingKind) -> Option<i16> {
     match kind {
         BuildingKind::VaultOfKnowledge => None,
         BuildingKind::Prison => Some(22000),
         _ => Some(2000),
+    }
+}
+
+/// How much a falling building is damaged each turn: this much, and up
+/// to [`FALLS_MORE`] more.
+const FALLS_BY: i16 = 0x18;
+const FALLS_MORE: u32 = 0x7f;
+
+/// A building of a beaten tribe is damaged more every turn (`0x403432`),
+/// until it is worn away.
+fn fall(world: &mut World, id: ThingId) {
+    if !world
+        .things
+        .get(id)
+        .and_then(|thing| thing.building.as_ref())
+        .is_some_and(|record| record.falling)
+    {
+        return;
+    }
+    let more = (world.random.next() & FALLS_MORE) as i16 + FALLS_BY;
+    if let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+    {
+        record.damage = record.damage.wrapping_add(more);
     }
 }
 

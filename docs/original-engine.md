@@ -2328,9 +2328,18 @@ A tribe beaten (`0x41b8b0`), unless a computer player's (bit 1 of
 Armageddon's does (see "Armageddon"), and the cells about its site are
 made nobody's (`0x44ff80(site, -1, 0)`). Then, through the things in
 use, newest first, those of its tribe: a building falls (bit `0x40` of
-`0x9c`, not ported); a ghost (flag `0x800` of `0x10`) is removed; an
+`0x9c`, below); a ghost (flag `0x800` of `0x10`) is removed; an
 angel of death is left with 2 life; and the soul of its shaman (type
 10, model 12, of kind 7) is removed.
+
+A falling building's damage (`0x9e`) is set to what its kind bears
+(`0x5a7256` of its row) less 16 for each of the low four bits of its
+slot (`0x24`). In each of its turns (`0x403280`, after `0x408ed0` and
+before it wears, `0x4092a0`) it is damaged by `0x18` and a draw of up
+to `0x7f` more, so that it loses wood every few turns, under way again
+from the first, until none is left and it is gone. In `beaten-hut` a
+hut made for blue just before it is beaten falls so from turn 831 and
+is gone on turn 886.
 
 A tribe out is passed over when mana is shared out, and Armageddon
 (`0x419480`) sees it in play only while its `0x949` is `0x60` or less.

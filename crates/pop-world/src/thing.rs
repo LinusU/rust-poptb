@@ -1353,6 +1353,8 @@ pub struct Building {
     pub unsettled: u8,
     /// A trainer is training those inside (bit `0x80` of `0x9c`).
     pub training: bool,
+    /// Its tribe is beaten, and it is falling (bit `0x40` of `0x9c`).
+    pub falling: bool,
     /// The mana a trainer asks for training them (`0x96`), and what it
     /// has been given towards it (`0x98`).
     pub price: u16,
@@ -1460,6 +1462,7 @@ impl Building {
             low_points: 0,
             unsettled: 0,
             training: false,
+            falling: false,
             price: 0,
             paid: 0,
             nearly_paid: false,

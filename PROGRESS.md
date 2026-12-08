@@ -581,8 +581,9 @@ Each step is checked against the oracle.
    and F9); loading plays the level again from its start. Ten seconds
    after a level is won the next one opens, and ten seconds after the
    player is beaten the level begins again (`poptb/src/levels.rs`; the
-   original's own end screen is not drawn). Not yet: a beaten tribe's
-   buildings falling, and games of several human players.
+   original's own end screen is not drawn). A beaten tribe's buildings
+   fall, damaged more every turn until they are gone (`beaten-hut`).
+   Not yet: games of several human players.
 
 ### The front end
 

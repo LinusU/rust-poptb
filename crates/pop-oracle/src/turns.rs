@@ -727,6 +727,7 @@ impl Raw<'_> {
             low_points: self.u16_at(0x5f),
             unsettled: self.0[0x67],
             training: self.0[0x9c] & 0x80 != 0,
+            falling: self.0[0x9c] & 0x40 != 0,
             price: if trainer { self.u16_at(0x96) } else { 0 },
             paid: if trainer { self.u16_at(0x98) } else { 0 },
             nearly_paid: trainer && self.u32_at(0x14) & 0x1000 != 0,
