@@ -42,8 +42,10 @@ const GRAVITY: i32 = 32;
 /// How much a person in the air slows along each axis every turn.
 const DRAG: i32 = 2;
 /// How much a person sliding over the ground slows along each axis every
-/// turn. (The original has some kinds of ground hold it harder.)
+/// turn, in a cell all of land and in one of the shore (columns 10 and 11
+/// of its row of movement).
 const FRICTION: i32 = 28;
+const SHORE_FRICTION: i32 = 72;
 /// How far either side a person off its feet feels for the bottom of a
 /// hollow.
 const HOLLOW: i32 = 0x4c;
@@ -302,8 +304,7 @@ pub(crate) fn downhill(land: &Land, at: WorldPos) -> (i32, i32) {
 /// movement, which the original fills from the balance file). Says
 /// whether it did.
 ///
-/// (The original also has it bounce off buildings, and slide further on
-/// some kinds of ground.)
+/// (The original also has it bounce off buildings.)
 fn tumble(
     thing: &mut Thing,
     motion: &mut Motion,
@@ -330,8 +331,15 @@ fn tumble(
         motion.velocity[0] += down_x;
         motion.velocity[2] += down_z;
         if land.is_ground(thing.pos) {
-            motion.velocity[0] = slowed(motion.velocity[0], FRICTION);
-            motion.velocity[2] = slowed(motion.velocity[2], FRICTION);
+            // Harder on ground in a cell not all land.
+            let (cx, cz) = thing.pos.cell();
+            let friction = if land.is_all_land(cx as i32, cz as i32) {
+                FRICTION
+            } else {
+                SHORE_FRICTION
+            };
+            motion.velocity[0] = slowed(motion.velocity[0], friction);
+            motion.velocity[2] = slowed(motion.velocity[2], friction);
         }
         motion.velocity = clamped(motion.velocity, gait);
         thing.pos = thing.pos.offset(motion.velocity[0], motion.velocity[2]);

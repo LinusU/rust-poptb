@@ -2207,8 +2207,9 @@ by 700 (`0x5aa534`), at 100 or more a sound plays; it is posed, and dust
 rises where it was (debris, type 7 model 3, set up at `0x50c380` with 4
 on the count and speed 20, so it rises 10 a turn and draws nothing from
 the game's seed). Then it is pushed down the slope (`0x4ebc20`, the slope of
-`0x4ebd10`, nothing within `0x4c` of level), slowed by 28 (by 72 on some
-ground; not ported) and moved, heading the way it moves (or the other
+`0x4ebd10`, nothing within `0x4c` of level), slowed, where it may stand
+(the bitmap at `0x96aa74`), by 28 in a cell of land and by 72 in one of
+the shore (columns 10 and 11 of its row, by the cell's kind), and moved, heading the way it moves (or the other
 way, shown back to front). In the air it falls, slows by 2, moves and
 spins by `0x93`. It finds its feet (`0x4e9160`) on the ground at speeds
 no more than its pace and a quarter (column 0 of its row of movement,
