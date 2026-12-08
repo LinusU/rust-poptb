@@ -515,14 +515,14 @@ Each step is checked against the oracle.
    caught up and thrown out, the tree losing its wood, and the pile
    caught up and thrown into the sea); Swarm on an enemy hut
    (`scenarios/cast-swarm-hut.jsonl`: the swarm finding the hut and its
-   insects flying about it);
+   insects flying about it); Volcano by an enemy hut
+   (`scenarios/cast-volcano-hut.jsonl`: rocks bouncing off the hut);
    `turns`
    and `play` match on every turn, but for the original's query marker
    under the mouse in `cast-erosion`, which is the interface's. Not
    yet:
    a pile of wood sinking off land, Swarm stinging those inside a
-   building it goes after (ported, never seen), rocks bouncing off
-   buildings, what else a ghost or a hypnotised person does differently, the Angel of
+   building it goes after (ported, never seen), what else a ghost or a hypnotised person does differently, the Angel of
    death attacking another angel or being struck down,
    and the other spells. The site's
    levelling in `effects.rs` and its shots in `shots.rs` are effects and

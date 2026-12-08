@@ -196,8 +196,11 @@ pub fn turn(world: &mut World, id: ThingId) {
 /// Sliding, on the ground it bounces if it came down fast, and the
 /// ground pushes it downhill (`0x4ebc20`) and slows it; in the air it is
 /// pulled down, and slowed by 2. Where it can lie, it stops sliding once
-/// it slides no faster than its pace (`0x4e9160`). (The original also
-/// has it bounce off buildings, `0x4e9be0`; not ported.)
+/// it slides no faster than its pace (`0x4e9160`).
+///
+/// Thrown, it is backed out of any building or stone head it has come
+/// into after its thrown move, and sliding, after its move, turning back
+/// (`0x4e9be0`).
 fn roll(world: &World, rock: &mut Rock, at: WorldPos, height: i16) -> (WorldPos, i16) {
     let land = &world.land;
     let slowed = |along: i32, by: i32| {
@@ -224,8 +227,10 @@ fn roll(world: &World, rock: &mut Rock, at: WorldPos, height: i16) -> (WorldPos,
     if rock.thrown {
         *velocity = clamped(*velocity);
         at = at.offset(velocity[0], velocity[2]);
-        height = (height + velocity[1]).max(land.height_at(at) as i32);
+        height += velocity[1];
         velocity[1] -= GRAVITY;
+        motion::back_out_of(land, &mut at, velocity, false);
+        height = height.max(land.height_at(at) as i32);
     }
     let at = if !rock.sliding {
         // What it rose or fell by is kept, but nothing else.
@@ -281,8 +286,9 @@ fn roll(world: &World, rock: &mut Rock, at: WorldPos, height: i16) -> (WorldPos,
             velocity[2] = slowed(velocity[2], DRAG);
         }
         *velocity = clamped(*velocity);
-        let at = at.offset(velocity[0], velocity[2]);
+        let mut at = at.offset(velocity[0], velocity[2]);
         height += velocity[1];
+        motion::back_out_of(land, &mut at, velocity, true);
         let [x, _, z] = *velocity;
         if !rock.airborne && !too_steep(world, at) && x * x + z * z <= PACE * PACE + PACE / 4 {
             rock.sliding = false;

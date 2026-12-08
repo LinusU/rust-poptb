@@ -931,8 +931,11 @@ not sliding, it keeps 22 32nds of its speed, and at 2 or less lies
 still (state 1) for `0x80` turns (`0x7c`). Lying, at sea level the
 ground counts as new under it; at 0 turns it is gone. Sinking, it lies
 again where there is ground to stand on, and otherwise goes 64 down,
-gone 192 under the ground. (It bounces off buildings, `0x4e9be0`; not
-ported.) A wave throws a rock as it does debris (flags `0x2000` and
+gone 192 under the ground. Thrown, it is backed out of the cells of a
+building or stone head it has come into after its thrown move, and
+sliding, after its move, turning back (`0x4e9be0`, as a piece; see "In
+the air" under "People"): in `cast-volcano-hut` rocks the volcano throws
+up bounce off a hut, and come out the same. A wave throws a rock as it does debris (flags `0x2000` and
 `0x80000`; it has bit `0x100` of `0x10`): the throw is added to its
 velocity, and while the flag stays, its mover first moves it by that
 velocity, kept within its row's limits and no lower than the ground,
