@@ -1415,6 +1415,17 @@ pub fn turns(
             if apart != 0 && shown < show {
                 shown += 1;
                 println!("turn {turn}: the land differs at {apart} points afterwards");
+                // The first few of them, as (x, z) grid points.
+                let points = world.land.heights().iter().zip(theirs).enumerate();
+                for (at, (ours, theirs)) in points.filter(|(_, (a, b))| a != b).take(4) {
+                    println!(
+                        "    point {} {}: ours {}, original {}",
+                        at % 128,
+                        at / 128,
+                        *ours as i16,
+                        *theirs as i16
+                    );
+                }
             }
         }
     }
