@@ -4158,7 +4158,10 @@ only in a computer player's tribe (`0xc1f` 1 in the tribe's record).
 * Then, in a computer player's tribe, anyone looks for a finished
   building of its tribe that people go into (flag `0x20` at `0x48` of
   its row), not a tower, with room (`0xa6` below `0x20` of its row),
-  within 16 cells, and goes into it (`0x43b180`). Not ported.
+  within 16 cells, the first in the tribe's list of buildings, and is
+  given an order to go into it (`0x43b180`, kind 8) the same way, kept
+  to it (bit 1 of `0x14`). In level 3 a brave of the computer's goes
+  into a hut so at turn 1749.
 
 Finding nothing, the count is put back to 128, so it looks again 128
 turns on. The workers a shape counts are only those that have taken up
@@ -7002,8 +7005,6 @@ None of this has been read closely; the addresses are where to start.
   of kinds 11, 24 and 25 and the vehicles that it looks at. The order
   given is kept as a walk, without its flags `0x20`; a person who stops
   to look up turns to the first player, as the player at this machine.
-* A computer player's people going into a building of their own
-  accord (`0x43b180`, see "Followers").
 * The building's own turn (`0x403280`) but for a hut calling braves in
   and making them, and how it is set up (`0x402ec0`). Of a hut: a few checks before
   it makes a brave (bit 2 of `0x7f`, bit `0x10` of `0x0e`, bit 4 of

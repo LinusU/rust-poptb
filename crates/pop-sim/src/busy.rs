@@ -26,7 +26,7 @@ pub const OTHERWISE: u8 = 6;
 /// (`0x5a7248`), for those whose people count as at home in it (flag
 /// `0x20` of its row at `0x5a7270`); and whether it trains people (flag
 /// 1). Neither for the rest.
-fn home(kind: BuildingKind) -> Option<u8> {
+pub(crate) fn home(kind: BuildingKind) -> Option<u8> {
     match kind {
         BuildingKind::SmallHut => Some(3),
         BuildingKind::MediumHut => Some(4),

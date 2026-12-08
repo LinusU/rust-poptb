@@ -977,10 +977,9 @@ const COMPUTER: u8 = 1;
 /// it looks again 128 turns on. A
 /// shaman does not look, nor a spy of a human player's tribe.
 ///
-/// (A computer player's people would then look for a building of theirs
-/// to go into, `0x43b180`, and anyone with flag `0x40000` at `0x10` first
-/// for something else, `0x4d9f00`; neither is ported, nothing seen setting
-/// that flag.)
+/// One sent back towards its tribe (flag `0x40000` at `0x10`) first walks
+/// back, if it is far. One of a computer player's people last looks for
+/// a hut of its tribe's to go into, and is sent into it the same way.
 pub(crate) fn look_for_work(world: &mut World, thing: &mut Thing) {
     let (ThingClass::Person(kind), Some(tribe), Some(person)) =
         (thing.class, thing.tribe, thing.person)
@@ -1023,9 +1022,56 @@ pub(crate) fn look_for_work(world: &mut World, thing: &mut Thing) {
         }
         return;
     }
+    if computer && let Some(home) = home_to_go_into(world, thing, tribe) {
+        groups::leave(thing, &world.rules, &mut world.random);
+        if let Some(person) = thing.person.as_mut() {
+            person.kept = true;
+            person.give(Order::Enter(home));
+            person.new_order = true;
+        }
+        return;
+    }
     if let Some(person) = thing.person.as_mut() {
         person.idle = STILL_BORED;
     }
+}
+
+/// How far, in cells, a hut may be for one of a computer player's people
+/// standing idle to go into it: 16, squared.
+const GOES_IN_WITHIN: i32 = 0x100;
+
+/// The hut of a computer player's that one of its people standing idle
+/// goes into (`0x4d9bd0`, `0x43b180`): the first of its tribe's buildings
+/// that is a hut (one its people count as at home in, flag `0x20` of the
+/// row at `0x5a7270`, but a guard tower), finished, with room in it (by
+/// the row at `0x5a7248`), within [`GOES_IN_WITHIN`] (in whole cells each
+/// way, the short way round, squared and added, `0x49c720`).
+fn home_to_go_into(world: &World, thing: &Thing, tribe: pop_world::Tribe) -> Option<ThingId> {
+    let half = |at: u16| ((at >> 8) as u8) & 0xfe;
+    let apart = |a: u8, b: u8| {
+        let d = (a as i32 - b as i32).abs();
+        let d = if d >= 0x81 { 0x100 - d } else { d };
+        (d >> 1) * (d >> 1)
+    };
+    let (x, z) = (half(thing.pos.x), half(thing.pos.z));
+    crate::ideas::buildings_of(world, tribe)
+        .into_iter()
+        .find(|building| {
+            let ThingClass::Building(kind) = building.class else {
+                return false;
+            };
+            let Some(holds) = crate::busy::home(kind) else {
+                return false;
+            };
+            let Some(record) = building.building else {
+                return false;
+            };
+            kind != BuildingKind::GuardTower
+                && !record.under_way
+                && record.people_inside() < holds as usize
+                && apart(x, half(building.pos.x)) + apart(z, half(building.pos.z)) <= GOES_IN_WITHIN
+        })
+        .map(|building| building.id)
 }
 
 /// How far from its tribe one sent back must be for it to walk back:
