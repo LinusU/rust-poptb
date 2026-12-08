@@ -994,10 +994,9 @@ fn firestorm(world: &mut World, id: ThingId) {
 
 /// Where a fireball comes down (model 28, set up at `0x511800`): it
 /// throws out debris as it was handed, starts a fire, or on the sea
-/// stirs up a gust, and sends out a wave as a Blast's. It is there as
-/// long as the debris may fly, and has its first turn at once.
-///
-/// (A building in its cell is also damaged: not ported.)
+/// stirs up a gust, sends out a wave as a Blast's, and strikes the
+/// building that has its cell, as Lightning does. It is there as long
+/// as the debris may fly, and has its first turn at once.
 pub fn impact(
     world: &mut World,
     tribe: Option<Tribe>,
@@ -1021,6 +1020,14 @@ pub fn impact(
         crate::fire::start(world, at, FIREBALL_FIRE, false, false, false);
     }
     wave(world, tribe, at, true);
+    if let Some(building) = world.land.taken_by(cx as i32, cz as i32)
+        && world
+            .things
+            .get(building)
+            .is_some_and(|there| matches!(there.class, ThingClass::Building(_)))
+    {
+        crate::blaze::strike(world, building, tribe);
+    }
     update(world, id);
 }
 

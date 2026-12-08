@@ -666,8 +666,9 @@ on a cell of sea (bit 2 of its kind's row at `0x5aa328`) a gust (model
 the middle of its cell, no mark) with bit 1 of `0x90` (no smoke), set to
 burn 22 turns (`0x4a8c60`); and a wave, model 1, set up as Lightning's
 but with bit 1 of `0x7a`, so that it knocks people off their feet and
-sets them burning (above). A building in its cell is damaged
-(`0x408cb0`, not ported). The shot gives it its turn at once: the count
+sets them burning (above). After the wave, the building that has taken
+its cell, if any, is struck (`0x408cb0`, set burning by the shot's tribe,
+see "Burning"). The shot gives it its turn at once: the count
 goes down, and it is removed when it reaches 0.
 
 All of this comes out the same in `cast-firestorm`, where the storm
