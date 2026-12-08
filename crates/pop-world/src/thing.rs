@@ -1523,6 +1523,10 @@ pub struct Thing {
 /// state 8), hanging where it would.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Mark {
+    /// What the discovery it shows is (`0x7a`) and which (`0x74`), as
+    /// [`Discovery::what`] and [`Discovery::which`].
+    pub what: u8,
+    pub which: u32,
     /// It has been put where it hangs (stage 1 of state 8).
     pub begun: bool,
     /// Its glow (`0x78`).

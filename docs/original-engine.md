@@ -500,7 +500,10 @@ Its turn:
   `0x7a` is `0x52`, `0x7e` the tribe, `0x7f` 6 (see "Discoveries").
 * After going off its nearness is 0. If it goes off only so many times
   and that was the last, what it is linked to (unless another trigger is
-  linked to it too, `0x4fc290`) and the trigger itself are gone.
+  linked to it too, `0x4fc290`) and the trigger itself are gone. A
+  discovery gone so (`0x4ef180`) takes with it the first mark in the
+  things' order showing one like it (the same `0x7a` as its `0x7c`, the
+  same `0x74`), and that mark's glow; then its own glow goes.
   Otherwise, the first time, `0xa2 / 4` is added to `0x9a`; it is no
   longer armed, its head is shown, and it rests `0x94` turns.
 
@@ -558,12 +561,13 @@ Its turn:
   in the low nibble of its charges, up to the most it holds; with 3 at
   `0x80` it also has one more use once, in the high nibble, up to 15.
   Buildings (`0x408e30`, `0x408e90`) and mana (`0x41a500`) are not
-  ported.
+  ported. Gone, it takes its mark with it as above.
 
 A level shows where a discovery waits with a mark: general model 10 in
 state 8 (`0x4fc570`), its glow at `0x78`. On its first turn (`0x2d` still
 0) it hangs as a discovery does, with a glow of its own; it is
-otherwise still. On map 4 the two vaults of knowledge each have one.
+otherwise still. Its record has what the discovery is at `0x7a` and
+which at `0x74`. On map 4 the two vaults of knowledge each have one.
 
 In `trigger-near` the trigger's copy of the discovery of spell 14 is made
 on turn 1407 as blue's. Its glow is gone on turn 1413, the icon reaches

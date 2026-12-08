@@ -19,10 +19,8 @@ pub const GLOW_LASTS: u8 = 6;
 
 /// A turn of a discovery (state 4, `0x4facf0`).
 ///
-/// On its first it is set up: it hangs 800 above the ground, over the
-/// yard of a building in its cell if there is one (in a vault of
-/// knowledge, `0x404540`, not ported), and a glow (type 6,
-/// model 8) is made just below it, or kept if it has one. Then, once
+/// On its first it is set up: it hangs as [`hang`] says, and a glow
+/// (type 6, model 8) is made just below it, or kept if it has one. Then, once
 /// found, the glow goes when its turns are up, and when the discovery's
 /// are, it is given to the tribe that found it and is gone. A spell
 /// given so is the tribe's, with a charge more, or for how 3, a charge
@@ -62,6 +60,34 @@ pub fn turn(world: &mut World, id: ThingId) {
     }
     if let Some(tribe) = Tribe::ALL.get(record.finder as usize).copied() {
         give(world, tribe, &record);
+    }
+    put(world, id, record);
+    remove(world, id);
+}
+
+/// A discovery is gone (`0x4ef180`): first the mark that shows where it
+/// waits, the first in the things' order that shows one like it (the
+/// same what and which), and that mark's glow; then its own glow, and it.
+pub fn remove(world: &mut World, id: ThingId) {
+    let Some(record) = world.things.get(id).and_then(|thing| thing.discovery) else {
+        world.things.remove(id);
+        return;
+    };
+    let mark = world.things.turn_order().into_iter().find(|&there| {
+        world.things.get(there).is_some_and(|thing| {
+            thing
+                .mark
+                .is_some_and(|mark| mark.what == record.what && mark.which == record.which)
+        })
+    });
+    if let Some(mark) = mark {
+        if let Some(glow) = world.things.get(mark).and_then(|it| it.mark?.glow) {
+            world.things.remove(glow);
+        }
+        world.things.remove(mark);
+    }
+    if let Some(glow) = record.glow {
+        world.things.remove(glow);
     }
     world.things.remove(id);
 }

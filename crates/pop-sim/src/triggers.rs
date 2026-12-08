@@ -383,7 +383,7 @@ fn go_off(world: &mut World, id: ThingId, record: &mut trigger::Trigger) {
     }
     for link in record.links.into_iter().flatten() {
         if !linked_elsewhere(world, id, link) {
-            world.things.remove(link);
+            crate::discoveries::remove(world, link);
         }
     }
     world.things.remove(id);

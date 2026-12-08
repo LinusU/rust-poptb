@@ -419,7 +419,11 @@ impl World {
                         things.make(ThingClass::Marker(6, DISCOVERY_MARKER), None, read.pos)
                     {
                         mark.height = height;
-                        mark.mark = Some(Mark::default());
+                        mark.mark = Some(Mark {
+                            what: raw.extra[0],
+                            which: raw.extra[1] as u32,
+                            ..Mark::default()
+                        });
                     }
                 }
                 continue;

@@ -1032,6 +1032,8 @@ impl Raw<'_> {
                 glow: self.id_at(0x78),
             }),
             mark: (class == ThingClass::Marker(6, pop_world::DISCOVERY_MARKER)).then(|| Mark {
+                what: self.0[0x7a],
+                which: self.u32_at(0x74),
                 begun: self.0[0x2c] == 8 && self.0[0x2d] != 0,
                 glow: self.id_at(0x78),
             }),
