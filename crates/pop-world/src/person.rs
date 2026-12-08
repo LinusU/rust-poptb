@@ -137,6 +137,9 @@ pub struct Person {
     pub until_tree: u8,
     /// The same for going to the water.
     pub until_water: u8,
+    /// How high above the ground it stands on watch in a guard tower
+    /// (`0x1c`); 0 elsewhere.
+    pub perch: i16,
 }
 
 /// How many orders a person's queue holds.

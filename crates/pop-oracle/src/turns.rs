@@ -228,6 +228,7 @@ impl Raw<'_> {
             inside: self.0[0xe] & 0x80 != 0,
             until_tree: self.0[0x7b],
             until_water: self.0[0x7c],
+            perch: self.i16_at(0x1c),
         });
         let effect = match (kind, model) {
             (7, effect::LEVELLING) => Some(Effect::Levelling {

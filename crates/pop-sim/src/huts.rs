@@ -664,8 +664,32 @@ fn take_in(world: &mut World, thing: &mut Thing, building: ThingId) {
     if let Some(person) = thing.person.as_mut() {
         person.inside = true;
     }
-    world.things.leave_cell(thing.id);
+    if let Some((at, height)) = perch(world, building) {
+        // One going up a guard tower stays on the map, on watch at the
+        // top (`0x40a3f0`, `0x4ee580`).
+        thing.pos = at;
+        if let Some(person) = thing.person.as_mut() {
+            person.perch = height;
+        }
+    } else {
+        world.things.leave_cell(thing.id);
+    }
 }
+
+/// Where one on watch in a building stands, and how high above the
+/// ground, if the building is a guard tower.
+fn perch(world: &World, building: ThingId) -> Option<(WorldPos, i16)> {
+    let target = world.things.get(building)?;
+    let ThingClass::Building(kind @ BuildingKind::GuardTower) = target.class else {
+        return None;
+    };
+    let corner = target.building.as_ref()?.corner;
+    let tribe = target.tribe?;
+    world
+        .shapes
+        .place_on(kind, tribe.index(), target.look, corner, target.angle, 1)
+}
+
 
 /// How long one inside a building stands before it stands still: the
 /// length of its walking animation (`0x4d3250`), six turns for a brave.
