@@ -67,9 +67,9 @@ pub(crate) fn come_down(world: &mut World, id: ThingId, why: u8) {
 /// ruin. Unless more came to it than it holds, its cells are free again
 /// (`0x403860`); and it is gone.
 ///
-/// (Neither the land its tribe may build on, `0x4f6cc0`, nor the count
-/// of buildings brought down, `0x41b550`, is ported; nor what a guard
-/// tower, temple or prison coming down does to its tribe.)
+/// (Neither the count of buildings brought down, `0x41b550`, is ported,
+/// nor what a guard tower, temple or prison coming down does to its
+/// tribe.)
 pub(crate) fn turn(world: &mut World, id: ThingId) {
     let Some(record) = world
         .things
@@ -130,10 +130,14 @@ pub(crate) fn everyone_out(world: &mut World, id: ThingId) {
     }
 }
 
-/// A building is pulled down (`0x403860`): those inside come out, its
-/// cells are free again (`0x403a00`, modes 0 and 4), and its shape,
-/// what shows a vehicle being made, its smoke and its add-on are gone.
+/// A building is pulled down (`0x403860`): it no longer marks the land
+/// its tribe may build on, those inside come out, its cells are free
+/// again (`0x403a00`, modes 0 and 4), and its shape, what shows a vehicle
+/// being made, its smoke and its add-on are gone.
 fn pull_down(world: &mut World, id: ThingId) {
+    if let Some(building) = world.things.get(id).cloned() {
+        crate::territory::pulled_down(world, &building);
+    }
     everyone_out(world, id);
     for (cx, cz) in build::building_cells(world, id) {
         world.land.set_built(cx, cz, None);

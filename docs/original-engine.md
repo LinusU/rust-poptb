@@ -2373,9 +2373,10 @@ whole computer player. In order:
 4. Its script runs (`0x48c6b0`; below).
 5. The rest: a step of one of its tasks (`0x4623e0`, see "Tasks"), but
    on two turns in 64 `0x4625e0` or a reach worked out from its people;
-   `0x45ff30`, `0x4c6a20`, `0x4c6760`, `0x4f6c20`, `0x4c6680`,
-   `0x4d0860`; and every 16 turns, people sent to tasks (not ported,
-   but the steps of tasks of kind `0x18`).
+   `0x45ff30`, `0x4c6a20`, `0x4c6760`, `0x4f6c20` (the land it may
+   build on, see below), `0x4c6680`, `0x4d0860`; and every 16 turns,
+   people sent to tasks (not ported, but the steps of tasks of kind
+   `0x18` and the land).
 
 As the level begins, each tribe the computer plays is set up by
 `0x461d70` (from `0x42b660`, which marks the tribe 1, or 2 for the
@@ -2472,7 +2473,8 @@ token. Those ported, which only set what the player keeps:
   and makes the cells about its site nobody's (`0x44ff80(site, -1, 0)`);
   on clears it.
 * `0x90`: flag `0x40000` (the buckets) on or off; `0x91`: a spell's
-  bucket length (`0x53f + 4 × spell`); `0xa8`: `0x5be`.
+  bucket length (`0x53f + 4 × spell`); `0xa8`: `0x5be`, how far its
+  buildings reach (see "The land a tribe may build on").
 
 And of those that do more:
 
@@ -2594,6 +2596,39 @@ A person is kept (bit 1 of `0x14`) when, idle long enough, it finds
 something to do of its own accord (`0x4d9bd0`), and when a preacher is
 sent to rest (`0x4d6f90`, not ported), and is no longer kept once an
 order of its is done (`0x432a65`) or it is picked for a task.
+
+### The land a tribe may build on
+
+The high four bits of a cell's `0x0f` say which tribes may build there,
+a bit for each by number (read by `0x4f3ef0`): the land its buildings
+reach. `0x4f6cc0` marks it for a thing, or with its third argument
+unmarks it. From the half cell the thing is in (x and z each `& 0xfe`),
+it goes through `2 × n - 1` rows of half cells two apart along z, from
+`2 × (n - 1)` before it to as many after, each row the half cells two
+apart along x from `2 × r` before it to as many after, `r` from the
+table at `0x5d56b4` for `n` 5, `0x5d56bc` for 7, `0x5d56c8` for 9, and
+`0x5d56d8` (`n` 11) for anything else:
+
+| `n` | `r` by row, the first ones first |
+| --- | --- |
+| 5 | 2, 3, 4, 4, 4 |
+| 7 | 3, 4, 5, 6, 6, 6, 6 |
+| 9 | 3, 5, 6, 7, 7, 8, 8, 8, 8 |
+| 11 | 5, 6, 8, 8, 9, 10, 10, 10, 10, 10, 10 |
+
+after which the rows go back, from the last but one to the second. Only
+cells that are land all over (bit 1 of their kind's row at `0x5aa328`)
+are marked. `n` is the tribe's computer player's `0x5be` (11 to begin
+with, set by the script's command `0xa8`), 11 for any other tribe.
+
+Every tribe in the game not out does this on its turn (`0x4f6c20`, from
+the players' turn, see above), when its number times 8 plus the turn
+plus `0x11` is a multiple of 128: for each of its buildings (its list
+at `0x885`). (It also counts a byte at `0x5d56b0` round from 1 to `0xff`,
+clearing the `0x4000` bytes at `0xa64e88` as it starts over; not looked
+into.) A building pulled down (`0x403860`) unmarks the land it reached,
+even what another of its tribe's buildings reaches, until they next
+mark it.
 
 ## The land
 
@@ -5948,9 +5983,9 @@ has its first turn in state 3 at once (`0x406f40`):
   tribe). Unless more came to it than it holds (`0x40` of `0x14`), it is
   then pulled down (`0x403860`): those inside come out, its cells are
   freed (`0x403a00` modes 0 and 4: no tribe, no slot, flags `0x200` and
-  `0x20000` cleared) and its shape, hull, smoke and add-on removed (the
-  land its tribe may build on, `0x4f6cc0`, and what a guard tower,
-  temple or prison does to its tribe are not ported); and a count of
+  `0x20000` cleared), it no longer marks the land its tribe may build on
+  (`0x4f6cc0`), and its shape, hull, smoke and add-on are removed (what
+  a guard tower, temple or prison does to its tribe is not ported); and a count of
   buildings brought down is kept for the tribe at `0xaf` (`0x41b550`;
   not ported). Then it is removed.
 

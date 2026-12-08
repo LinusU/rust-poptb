@@ -3749,6 +3749,9 @@ pub(crate) fn grow_hut(world: &mut World, id: ThingId, next: BuildingKind) {
     // come out first, and its cells are free again (`0x403860`, which
     // would take its add-on away too, had it not been handed on).
     if !record.crowded {
+        if let Some(hut) = world.things.get(id).cloned() {
+            crate::territory::pulled_down(world, &hut);
+        }
         for person in record.inside.into_iter().flatten() {
             let Some(mut thing) = world.things.get(person).cloned() else {
                 continue;

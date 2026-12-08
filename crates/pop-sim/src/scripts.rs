@@ -46,9 +46,10 @@ const GAME: i32 = 2;
 /// attributes.
 const ATTRIBUTES: i32 = 1000;
 
-/// Runs each computer player's script (`0x461510`, which runs the rest of
-/// a computer player's turn round it, not ported): for each tribe in the
-/// game not beaten that the computer plays.
+/// The players' turn (`0x461510`): for each tribe in the game not
+/// beaten, the computer's player runs its script and the rest of its turn
+/// (`0x4615f0`, only some of it ported); a tribe the computer does not
+/// play only sees to the land it may build on (`0x4f6c20`).
 pub fn turn(world: &mut World) {
     // While Armageddon is on nobody plays (bit `0x100000` of `0x895da4`).
     if world.armageddon.is_some() {
@@ -57,7 +58,11 @@ pub fn turn(world: &mut World) {
     for tribe in Tribe::ALL {
         let state = &world.tribes[tribe.index()];
         let beaten = !state.in_play || state.out > 0x60;
-        if beaten || state.player != 1 {
+        if beaten {
+            continue;
+        }
+        if state.player != 1 {
+            crate::territory::turn(world, tribe);
             continue;
         }
         before(world, tribe);
@@ -69,6 +74,8 @@ pub fn turn(world: &mut World) {
         if (turn + 0xd) & 0x3f != 0 && (turn + 1) & 0x3f != 0 {
             crate::tasks::turn(world, tribe);
         }
+        // (`0x45ff30`, `0x4c6a20` and `0x4c6760` are not ported.)
+        crate::territory::turn(world, tribe);
     }
 }
 

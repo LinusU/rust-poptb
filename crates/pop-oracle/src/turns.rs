@@ -1251,6 +1251,9 @@ struct Row {
     pools: Pools,
     /// The heights and folds of the land, if it had changed.
     land: Option<(Vec<u16>, Vec<bool>)>,
+    /// Which tribes may build on each cell, if the land had changed and
+    /// the recording has it.
+    builders: Option<Vec<u8>>,
     routes: Option<Routes>,
     wood: Option<WoodFinder>,
 }
@@ -1327,6 +1330,10 @@ impl Row {
             made,
             trees: pools["trees"].as_u64().unwrap_or(0) as u8,
         };
+        let builders = match row["land"]["builders"].as_str() {
+            Some(builders) => Some(decode_hex(builders)?),
+            None => None,
+        };
         let land = match (
             row["land"]["heights"].as_str(),
             row["land"]["folds"].as_str(),
@@ -1353,6 +1360,7 @@ impl Row {
             computers,
             pools,
             land,
+            builders,
             routes,
             wood,
         })
@@ -1693,6 +1701,9 @@ pub fn turns(
     let mut tally: BTreeMap<(u8, u8, u8), Tally> = BTreeMap::new();
     let mut shown = 0;
     let mut lands = (0, 0);
+    let mut builders = (0, 0);
+    // The original's, as last recorded.
+    let mut their_builders: Option<Vec<u8>> = None;
     let mut tribes = (0, 0);
     let mut seeds = (0, 0);
     let mut routes = (0, 0);
@@ -1707,6 +1718,10 @@ pub fn turns(
         let now = before.as_ref().expect("just put there");
         if let Some((heights, folds)) = &was.land {
             land = land.reshaped(heights.clone(), folds.clone());
+        }
+        if let Some(theirs) = &was.builders {
+            land.set_builders(theirs);
+            their_builders = Some(theirs.clone());
         }
         world.land = land.clone();
         if let Some(routes) = &was.routes {
@@ -1985,6 +2000,39 @@ pub fn turns(
         land.shallows_as(&world.land);
         land.slopes_as(&world.land);
         land.standing_as(&world.land);
+        land.set_builders(world.land.all_builders());
+        if let Some(theirs) = &now.builders {
+            their_builders = Some(theirs.clone());
+        }
+        if let Some(theirs) = &their_builders {
+            let apart: Vec<usize> = world
+                .land
+                .all_builders()
+                .iter()
+                .zip(theirs)
+                .enumerate()
+                .filter(|(_, (ours, theirs))| ours != theirs)
+                .map(|(at, _)| at)
+                .collect();
+            builders.0 += 1;
+            builders.1 += !apart.is_empty() as usize;
+            if !apart.is_empty() && shown < show {
+                shown += 1;
+                println!(
+                    "turn {turn}: who may build differs on {} cells afterwards",
+                    apart.len()
+                );
+                for &at in apart.iter().take(4) {
+                    println!(
+                        "    cell {} {}: ours {:#x}, original {:#x}",
+                        at % 128,
+                        at / 128,
+                        world.land.all_builders()[at],
+                        theirs[at]
+                    );
+                }
+            }
+        }
         // With everything that changes the land ported, ours is the
         // original's at the end of the turn.
         if all_ported || now.land.is_some() {
@@ -2034,6 +2082,10 @@ pub fn turns(
     println!(
         "the land after a turn: compared on {} turns, different on {}",
         lands.0, lands.1
+    );
+    println!(
+        "who may build on the land after a turn: compared on {} turns, different on {}",
+        builders.0, builders.1
     );
     println!(
         "the seed before the things' turns: compared on {} turns, different on {}",

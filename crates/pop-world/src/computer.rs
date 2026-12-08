@@ -107,7 +107,9 @@ pub struct Computer {
     pub number: u16,
     /// A number the script sets (`0x5ba`).
     pub choice: u8,
-    /// A number the script sets (`0x5be`): 11 to begin with.
+    /// How far its tribe's buildings reach, for the land it may build on
+    /// (`0x5be`), as the script sets it: 5, 7, 9, or anything else for
+    /// 11, which it is to begin with.
     pub limit: u8,
     /// Where to defend (`0x46e`), as a cell in the low and high bytes.
     pub defend_at: u16,

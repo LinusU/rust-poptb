@@ -42,6 +42,9 @@ pub struct Land {
     /// Per cell, whether the ground has moved under the building there
     /// since it last saw to it (flag `0x20000`).
     moved_under: Vec<bool>,
+    /// Per cell, a bit for each tribe whose buildings reach it, the land
+    /// it may build on (the high four bits of `0x0f`).
+    builders: Vec<u8>,
     /// The quarters of cells that the search for the gentler way takes
     /// for too steep although they are not. See [`Land::footing`].
     mistaken: Vec<bool>,
@@ -230,6 +233,7 @@ impl Land {
             yards: vec![false; MAP_SIZE * MAP_SIZE],
             standing: vec![false; MAP_SIZE * MAP_SIZE],
             moved_under: vec![false; MAP_SIZE * MAP_SIZE],
+            builders: vec![0; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
             steepness: vec![0; MAP_SIZE * MAP_SIZE],
             held: vec![false; MAP_SIZE * MAP_SIZE],
@@ -284,6 +288,7 @@ impl Land {
             yards: vec![false; MAP_SIZE * MAP_SIZE],
             standing: vec![false; MAP_SIZE * MAP_SIZE],
             moved_under: vec![false; MAP_SIZE * MAP_SIZE],
+            builders: vec![0; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
             steepness: vec![0; MAP_SIZE * MAP_SIZE],
             held: vec![false; MAP_SIZE * MAP_SIZE],
@@ -319,6 +324,7 @@ impl Land {
             sites: self.sites.clone(),
             standing: self.standing.clone(),
             moved_under: self.moved_under.clone(),
+            builders: self.builders.clone(),
             mistaken: self.mistaken.clone(),
             ..Self::from_parts(heights, folds)
         }
@@ -599,6 +605,32 @@ impl Land {
     /// last saw to it.
     pub fn moved_under(&self, cx: i32, cz: i32) -> bool {
         self.moved_under[index(cx, cz)]
+    }
+
+    /// The tribes that may build on each cell, row by row along x.
+    pub fn all_builders(&self) -> &[u8] {
+        &self.builders
+    }
+
+    /// Takes which tribes may build on each cell, row by row along x.
+    pub fn set_builders(&mut self, builders: &[u8]) {
+        self.builders.copy_from_slice(builders);
+    }
+
+    /// The tribes that may build on a cell, a bit each by number.
+    pub fn builders(&self, cx: i32, cz: i32) -> u8 {
+        self.builders[index(cx, cz)]
+    }
+
+    /// Lets a tribe build on a cell, or no longer.
+    pub fn mark_builder(&mut self, cx: i32, cz: i32, tribe: Tribe, may: bool) {
+        let bit = 1 << tribe.index();
+        let builders = &mut self.builders[index(cx, cz)];
+        if may {
+            *builders |= bit;
+        } else {
+            *builders &= !bit;
+        }
     }
 
     /// Has the ground of the cells within a number of cells of one, on
