@@ -5034,6 +5034,16 @@ removed; on land it raises dust (model 3) and draws, and on an even draw
 with a bounce of `0x20` or more it rises again at half that bounce; else
 it is removed.
 
+In `scenarios/cast-quake-huts.jsonl` a medium hut placed over two small
+ones by the debug packet is shaken on turn 122: it is begun again with a
+shape, a pile of wood falls from it, and about thirty pieces fly off.
+When the land splits on turn 158, braves stuck among the huts' cells
+are bounced out (see "In the air"), and the pile left on the sunken
+side comes down after the ground. On turn 159 the cracks' hot ground
+sets both huts burning (state 4), and they are brought down (state 3)
+and gone by turn 162; that is not ported, and the recording stops
+before it.
+
 ### Training
 
 The temple and the spy's, warrior's and firewarrior's trainers (bit 1
