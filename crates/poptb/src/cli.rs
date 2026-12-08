@@ -26,7 +26,9 @@ Options:
                        with the mouse; may be given more than once
 
 Controls: WASD/arrows move, Q/E or right-drag rotate, wheel zooms,
-R/F tilt, PageUp/PageDown switch level. Click one of the blue tribe's
+R/F tilt, PageUp/PageDown switch level, F5 saves to
+saves/quicksave.jsonl and F9 loads it again (which --commands takes
+too). Click one of the blue tribe's
 people to pick it (shift-click to pick more), click the ground to send
 them there, right-click to let them go.";
 

@@ -53,7 +53,7 @@ fn describe_level(world: Res<GameWorld>, mut text: Query<&mut Text, With<HudText
     let info = &world.0.info;
     for mut text in &mut text {
         text.0 = format!(
-            "Level {}  ·  landscape {}  ·  {} tribes\nWASD move   Q/E turn   R/F tilt   wheel zoom   PgUp/PgDn level   H hide",
+            "Level {}  ·  landscape {}  ·  {} tribes\nWASD move   Q/E turn   R/F tilt   wheel zoom   PgUp/PgDn level   F5/F9 save/load   H hide",
             info.number,
             char::from_digit(info.land_style as u32, 36).unwrap_or('?'),
             info.num_players,

@@ -255,6 +255,75 @@ impl Command {
     }
 }
 
+impl Command {
+    /// The tribe that gives the command and the original's packet that
+    /// stands for it (its type and two arguments), as
+    /// [`Command::from_packet`] reads them. `None` for what no packet
+    /// stands for here: changing the land, and making things.
+    pub fn to_packet(&self) -> Option<(Tribe, u8, u32, u32)> {
+        let half_cells = |at: (u8, u8)| at.0 as u32 | (at.1 as u32) << 8;
+        let place = |at: WorldPos| at.x as u32 | (at.z as u32) << 16;
+        let keep = |keep_picked: bool| if keep_picked { 0x20000 } else { 0 };
+        Some(match *self {
+            Self::Select { tribe, thing, add } => (tribe, packet::SELECT, add as u32, thing.0),
+            Self::SelectAll { tribe } => (tribe, packet::SELECT_ALL, 0, 0),
+            Self::Deselect { tribe } => (tribe, packet::DESELECT, 0, 0),
+            Self::Walk { tribe, to } => (
+                tribe,
+                packet::ORDER,
+                packet::WALK,
+                (to.x >> 8) as u32 | ((to.z >> 8) as u32) << 8,
+            ),
+            Self::Enter {
+                tribe,
+                building,
+                keep_picked,
+            } => (
+                tribe,
+                packet::ORDER,
+                building.0 << 16 | packet::ENTER,
+                keep(keep_picked),
+            ),
+            Self::Worship {
+                tribe,
+                head,
+                keep_picked,
+            } => (
+                tribe,
+                packet::ORDER,
+                head.0 << 16 | packet::WORSHIP,
+                keep(keep_picked),
+            ),
+            Self::Pray {
+                tribe,
+                vault,
+                keep_picked,
+            } => (
+                tribe,
+                packet::ORDER,
+                vault.0 << 16 | packet::PRAY,
+                keep(keep_picked),
+            ),
+            Self::Build {
+                tribe,
+                kind,
+                facing,
+                at,
+            } => (
+                tribe,
+                packet::BUILD,
+                kind.number() as u32 | (facing as u32 & 3) << 8,
+                half_cells(at),
+            ),
+            Self::GiveUp { tribe, at } => (tribe, packet::GIVE_UP, 0, half_cells(at)),
+            Self::Cast { tribe, spell, at } => (tribe, packet::CAST, spell as u32, place(at)),
+            Self::FillSpells { tribe } => (tribe, packet::FILL_SPELLS, 0, 0),
+            Self::AllSpells { tribe } => (tribe, packet::ALL_SPELLS, 0, 0),
+            Self::Make { .. } | Self::AdjustLand { .. } => return None,
+        })
+    }
+}
+
 /// Makes a thing for the debug packet. A tree or a plant (`0x4a67d0`) is
 /// in the middle of its cell, on the ground, owned by nobody and full
 /// grown.

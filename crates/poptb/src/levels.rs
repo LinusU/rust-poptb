@@ -31,3 +31,10 @@ impl Opener {
         Ok(world)
     }
 }
+
+/// The levels there are, and the one being played.
+#[derive(Resource)]
+pub struct LevelList {
+    pub levels: Vec<u16>,
+    pub current: u16,
+}

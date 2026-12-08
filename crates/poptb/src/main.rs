@@ -6,6 +6,7 @@ mod game;
 mod hud;
 mod levels;
 mod orders;
+mod saves;
 
 use std::path::PathBuf;
 
@@ -18,7 +19,7 @@ use pop_render::{GameFiles, GameWorld, PopRenderPlugin};
 use pop_world::{BuildingShapes, Rules};
 
 use crate::cli::Args;
-use crate::levels::Opener;
+use crate::levels::{LevelList, Opener};
 
 fn main() {
     let args = match Args::parse() {
@@ -111,6 +112,7 @@ fn main() {
     .add_plugins(hud::HudPlugin)
     .add_plugins(game::GamePlugin)
     .add_plugins(orders::OrdersPlugin)
+    .add_plugins(saves::SavesPlugin)
     .insert_resource(hud::HudVisible(args.screenshot.is_none()))
     .insert_resource(GameFiles(game))
     .insert_resource(GameWorld(world))
@@ -151,18 +153,13 @@ fn assets_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets")
 }
 
-#[derive(Resource)]
-struct LevelList {
-    levels: Vec<u16>,
-    current: u16,
-}
-
 /// Page Up / Page Down step through the levels.
 fn switch_level(
     keys: Res<ButtonInput<KeyCode>>,
     opener: Res<Opener>,
     mut list: ResMut<LevelList>,
     mut world: ResMut<GameWorld>,
+    mut played: ResMut<game::Played>,
 ) {
     let step: i32 = if keys.just_pressed(KeyCode::PageDown) {
         1
@@ -179,6 +176,7 @@ fn switch_level(
         Ok(opened) => {
             list.current = next;
             world.0 = opened;
+            played.0.clear();
         }
         Err(e) => error!("cannot load {e}"),
     }
