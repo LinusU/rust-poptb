@@ -487,7 +487,16 @@ Its turn:
   1)²`, and is set off at `0x9a × most²` (kept there); its head is
   shown counting. Otherwise it falls back by `most²`, to no less than 0.
   Kind 1 counts its turns in the first count and is set off at `0x8e`.
-  Kinds 2 and 4 are not ported.
+  Kind 4 has the player's tribe (`0x89c6f0`) at `0xa0` every turn; every
+  fourth, if the player's shaman is in state 10 under an order of kind
+  33 (`0xa7`), it finds the building it is under: the one at `0x92`, if
+  still there, else the thing at its cell (kept at `0x92`). If she
+  stands in a vault of knowledge's cells (`0x40a3f0` with 18) or in the
+  cell of the building's yard, the player's count is 1 and it comes 1
+  nearer, up to `0x9a`; otherwise the count is 0 and it falls back 1,
+  to 0. It is never set off of itself: the shaman sets it off (see "The
+  order to pray at a vault"). It also pins itself to the query panel
+  (`0x509290`, not ported). Kind 2 is not ported.
 * Set off (or with flag 2), at a draw of one in `0x6a` it goes off; one
   of kind 3 first waits `0x33` turns (`0x9e`).
 * Going off, each thing it is linked to is copied out where it is
@@ -3494,6 +3503,89 @@ turns later. `pop-sim` keeps the frame only for this.
 and has them worship it from turn 27. They take places 0 to 5 by turn 35
 and pray and rest by turns until the recording ends at 1700. `turns`
 and `play` match on every turn, with the sounds' seed given (below).
+
+### The order to pray at a vault
+
+A vault of knowledge is building model 18. It holds a discovery: the
+trigger in its cell (kind 4) is linked to it, and the level marks it
+(see "Discoveries"). Its model (`0x33`) is how it is shown: `0x9a` shut
+as it stands at first, `0x99` open, `0x9b` shut again once emptied, and
+`0x98` turning from one to another (`0x4f14b0`: from `0x74` to `0x76`,
+over the frames at `0x71`, 40 here; only its drawing moves on, so `0x33`
+stays `0x98` until set). It takes its turn after the other things' (see
+"A turn").
+
+A shaman under an order of kind 33 (`0x43c7a0`, flags `0x80210a`:
+shaman only, cancelled when the vault is gone, resting where the order
+says, not in groups; `0x444f60` gives a shaman's order only to the
+shaman) prays at a vault until it opens and empties it. Begun (stage 0),
+she keeps the vault (the order's thing at `0x72`) at `0x89` and is at
+stage 1; with it gone she is done. By stage (`0x2d`; the stages' first
+turns as with the order to worship):
+
+* **1, to the yard.** On its first turn flag `0x200000` of `0x0c` is
+  set; she goes by her route to the vault's yard (`0x4044b0`,
+  `0x4e9d80`) and walks (`0x4d4f40`); she is to rest in the middle of
+  the cell of the yard of the building standing there, if any, else of
+  the yard (`0x68`, `0x82` cleared). The vault keeps the slot of the
+  trigger in its cell (`0x508f70`) at `0xa4`. In a vault's cells
+  already (`0x40a3f0` with 18), she goes on to 4 if the trigger has come
+  as near as it needs, or to 7 with no trigger; elsewhere, with no
+  trigger, she is done. Then, within 12 of where she goes on both axes,
+  she goes on to 4 if the vault turns to open (`0x76` is `0x99`), else
+  to 2.
+* **2, praying.** On its first turn she stops and faces the vault's
+  front (`0x40a980`: the front in its footprint, as `0x404420`, with
+  `0x586074`; flags `0x1080`). Every turn she is shown praying
+  (`0x4d4040` with `0x5a6d86`: 744). Not within 12 of where she went, 1
+  again; within it, once the trigger has come as near as it needs (its
+  `0x96` up to `0x9a`), 3.
+* **3, the vault opens.** On its first turn `0x70` is 40, a sound, and
+  the vault turns from `0x9a` to `0x99`. At 0, 4, and the vault is open
+  (`0x33` is `0x99`, `0x4ee700`).
+* **4, to the front.** On its first turn she may walk into the cells of
+  the building she works at (`0x10` & `0xfffefff8` | 2) and goes
+  straight to the vault's front (`0x404420`, `0x4e9dd0`), walking.
+  Within 12 of it, 5.
+* **5, kneeling.** 24 turns; at 0 the trigger in the vault's cell is set
+  off (`0x4fbf40`: flag 2 at its `0x6d`), and 6.
+* **6, rising.** 24 turns, then 7.
+* **7, back.** On its first turn she keeps out of buildings' cells again
+  (`0x10` & `0xfffefff8`) and goes straight to the vault's yard. Within
+  12 of it, 8.
+* **8, the vault closes.** On its first turn she stops (`0x4d4ee0`),
+  faces the front, and `0x70` is 40; a sound; the vault is emptied
+  (state 5, `0x4ed640`: `0x0c` |= `0x2100000`), turns from `0x99` to
+  `0x9b`, and its `0xa7` is 40. At 0, 9.
+* **9, away.** On its first turn she walks; the place 1024 from the
+  yard at the vault's angle plus a quarter turn (`0x4e6a70`) is where
+  she rests (by the yard of a building there, as at 1) and goes straight
+  to. Within 12 of it she is done, and rests there.
+
+Every turn, after stage 1 and before the rest, a vault turning to open
+(`0x76` is `0x99`) turns to close (from `0x99` to `0x9b`) while she is
+at 1, 2, 8 or 9 (the table at `0x43d00f`); and at 3 to 7 one turning to
+close (`0x9b`) turns to open (from `0x9b` to `0x99`). In stages 4 to 8
+she is not picked and cannot be (`0x4458d0`; `0x10` |= `0x80`, `0x0c`
+|= `0x10000`; otherwise those are off and `0x10` has `0x100`). Done, a
+vault with no trigger in its cell left, neither coming down nor emptied,
+is emptied, and one not shown emptied (`0x33` not `0x9b`) turns to
+close.
+
+An emptied vault's turn (`0x407060`): while it is not shown emptied,
+`0xa7` counts down, and at 0 it is shown so (`0x33` is `0x9b`) with
+`0xa7` 64. That counts down to 0, when `0x14` gets `0x400000` (with
+`0x89ce61` 2 and `0x40baf0`, not ported). Then it sinks 6 a turn
+(`0x41`; a sound every 32nd turn of its own), and below -799 it is
+pulled down unless crowded and gone, as a building coming down is.
+
+On map 4 the vault at cell (38, 10) (slot 616) has trigger 1837 (kind 4,
+needing 50) linked to discovery 1839, the building 4. In `vault-pray`
+blue's shaman is sent to it on turn 82; she waits at its yard from turn
+293 as the trigger comes nearer every fourth turn, it opens from 487,
+she kneels and sets the trigger off on turn 566, the discovery is found
+there and then and given on 648, the vault is emptied on 608 and sinks
+from 712 until it is gone on 851, and she is done on 665.
 
 ### The order to fight
 

@@ -170,7 +170,7 @@ const AT_THE_SPOT: i32 = 0xc;
 
 /// What one worshipping is shown doing as it prays (`0x5a6d86` by its
 /// kind, through `0x5a6858`), and how many frames that takes.
-fn praying(kind: PersonKind) -> (u16, u8) {
+pub(crate) fn praying(kind: PersonKind) -> (u16, u8) {
     match kind {
         PersonKind::Shaman => (744, 1),
         _ => (0x40, 6),

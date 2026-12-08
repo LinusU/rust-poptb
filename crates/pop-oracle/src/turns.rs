@@ -29,7 +29,7 @@ use pop_world::{
     Drift, Effect, Entering, Fight, Figure, Flame, Flight, GROUP_SIZE, Group, GuardPost, Head,
     MOST_WORKERS, Mark, Melee, Motion, Order, Person, Piece, Pools, Quarter, Rock, RockState,
     Route, Routes, Ruin, Rules, SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing,
-    ThingClass, ThingId, Things, Timber, Tribe, TribeState, Trigger, Vehicle, Want, Wings,
+    ThingClass, ThingId, Things, Timber, Tribe, TribeState, Trigger, Vault, Vehicle, Want, Wings,
     WoodFinder, WoodWanted, World, WorldPos,
 };
 use serde_json::Value;
@@ -129,6 +129,7 @@ impl Raw<'_> {
                 6 => Some(Order::Build(thing)),
                 8 => Some(Order::Enter(thing)),
                 27 => Some(Order::Worship(thing)),
+                33 => Some(Order::Pray(thing)),
                 21 => Some(Order::Fight {
                     cell: (record[6], record[7]),
                     reach: record[8],
@@ -707,6 +708,7 @@ impl Raw<'_> {
             _ => None,
         };
         let trainer = matches!(class, ThingClass::Building(kind) if kind.trains().is_some());
+        let vault = class == ThingClass::Building(BuildingKind::VaultOfKnowledge);
         let building = matches!(class, ThingClass::Building(_)).then(|| Building {
             under_way: self.state() == 1,
             progress: self.0[0x78],
@@ -716,7 +718,7 @@ impl Raw<'_> {
             coming: self.0[0xad] as i8,
             coming_for: self.0[0xae],
             crowded: self.u32_at(0x14) & 0x40 != 0,
-            sprog: self.i16_at(0xa4),
+            sprog: if vault { 0 } else { self.i16_at(0xa4) },
             growth: self.i16_at(0xa0),
             wood_search: self.0[0x66],
             no_wood: !trainer && self.u32_at(0x14) & 0x1000 != 0,
@@ -744,6 +746,14 @@ impl Raw<'_> {
             damage: self.i16_at(0x9e),
             burning: (self.state() == 4).then_some(self.0[0xa7]),
             coming_down: (self.state() == 3).then_some(self.0[0x2d]),
+            vault: vault.then(|| Vault {
+                model: self.u16_at(0x33),
+                from: self.u16_at(0x74),
+                to: self.u16_at(0x76),
+                trigger: self.id_at(0xa4),
+                emptied: (self.state() == 5).then_some(self.0[0xa7]),
+                sinking: self.u32_at(0x14) & 0x40_0000 != 0,
+            }),
         });
         let timber = matches!(
             class,

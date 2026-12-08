@@ -416,9 +416,10 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 !matches!(order, Order::Fight { .. } | Order::Guard { .. });
             match order {
                 Order::Walk(to) | Order::Fetch(to, _) => go_to(world, thing, to),
-                Order::Build(shape) | Order::Enter(shape) | Order::Worship(shape) => {
-                    thing.person.as_mut()?.target = Some(shape)
-                }
+                Order::Build(shape)
+                | Order::Enter(shape)
+                | Order::Worship(shape)
+                | Order::Pray(shape) => thing.person.as_mut()?.target = Some(shape),
                 Order::Guard { .. } => crate::guard::begin(world, thing, order),
                 Order::MakeSite(_) | Order::Fight { .. } => {}
             }
@@ -584,6 +585,7 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         // Done, it rests where the order said (flag `0x100` of the
         // kind).
         Order::Worship(head) => (None, crate::heads::worship(world, thing, head)),
+        Order::Pray(_) => (None, crate::vaults::pray(world, thing)),
         // Done, it rests in the cell it was sent to (flag `0x20` of the
         // kind).
         // A guard is never done.

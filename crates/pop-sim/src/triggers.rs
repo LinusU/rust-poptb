@@ -3,8 +3,8 @@
 //! "Triggers" in `docs/original-engine.md`.
 
 use pop_world::trigger::{
-    self, ARMED, COUNTING, PEOPLE_NEAR, SET_OFF, SHAMAN_NEAR, SHAMAN_NEAR_TOO, TOLD, TURNS,
-    WAITED_LONGER,
+    self, ARMED, COUNTING, PEOPLE_NEAR, PLAYER_SHAMAN, SET_OFF, SHAMAN_NEAR, SHAMAN_NEAR_TOO, TOLD,
+    TURNS, WAITED_LONGER,
 };
 use pop_world::{PersonKind, SceneryKind, State, Thing, ThingClass, ThingId, Tribe, World};
 
@@ -33,8 +33,10 @@ const DISCOVERY: u8 = 2;
 ///   up to `needed` times `most²`, when it is set off; with none it falls
 ///   back by `most²`. Its head is shown counting while it counts.
 /// * 1: its first count goes up a turn, and at `most` it is set off.
-/// * 2 (by the script) and 4 (the player's shaman at its head) are not
-///   ported.
+/// * 4: its top is the player's tribe, and every fourth turn it comes
+///   nearer while the player's shaman prays at the building over it (see
+///   [`watch_shaman`]).
+/// * 2 (by the level's script) is not ported.
 ///
 /// Set off, at a draw of one in `chance` (none with 0), a trigger of kind
 /// 3 waits `0x33` turns. Then it goes off: each thing it is linked to is
@@ -83,6 +85,12 @@ pub fn turn(world: &mut World, id: ThingId) {
             record.counts[0] += 1;
             off = record.most <= record.counts[0];
         }
+        PLAYER_SHAMAN => {
+            record.top = Some(PLAYER);
+            if age & 3 == 0 {
+                watch_shaman(world, &mut record, pos);
+            }
+        }
         _ => {}
     }
     if record.flags & SET_OFF != 0 {
@@ -107,6 +115,60 @@ pub fn turn(world: &mut World, id: ThingId) {
         return;
     }
     go_off(world, id, &mut record);
+}
+
+/// The tribe whose shaman a trigger of kind 4 watches: the player's
+/// (`0x89c6f0`), blue in what is recorded.
+const PLAYER: Tribe = Tribe::Blue;
+
+/// A trigger of kind 4 comes a turn nearer to going off while the
+/// player's shaman prays at the building it is under, and falls back a
+/// turn while she does not, up to `needed` and down to 0. It is never
+/// set off of itself: she sets it off.
+fn watch_shaman(world: &mut World, record: &mut trigger::Trigger, pos: pop_world::WorldPos) {
+    let praying = crate::spells::shaman(world, PLAYER)
+        .and_then(|shaman| world.things.get(shaman))
+        .filter(|shaman| {
+            shaman.person.is_some_and(|person| {
+                person.state == State::UNDER_ORDERS
+                    && matches!(person.order(), Some(pop_world::Order::Pray(_)))
+            })
+        })
+        .cloned();
+    let mut there = false;
+    if let Some(shaman) = praying {
+        let (cx, cz) = pos.cell();
+        let building = record
+            .head
+            .filter(|&head| world.things.get(head).is_some())
+            .or_else(|| {
+                let built = world.land.built(cx as i32, cz as i32)?.building;
+                world.things.get(built).is_some().then_some(built)
+            });
+        if let Some(building) = building {
+            record.head = Some(building);
+            let (sx, sz) = shaman.pos.cell();
+            let inside = world
+                .land
+                .built(sx as i32, sz as i32)
+                .and_then(|built| world.things.get(built.building))
+                .is_some_and(|it| {
+                    it.class == ThingClass::Building(pop_world::BuildingKind::VaultOfKnowledge)
+                });
+            there = inside
+                || crate::build::building_yard(world, building)
+                    .is_some_and(|yard| yard.cell() == (sx, sz));
+        }
+    }
+    let at = PLAYER.index();
+    record.counts[at] = there as i16;
+    if there {
+        if record.tally < record.needed {
+            record.tally += 1;
+        }
+    } else if record.tally != 0 {
+        record.tally -= 1;
+    }
 }
 
 /// Puts a trigger's record back.

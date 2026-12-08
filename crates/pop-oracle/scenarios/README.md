@@ -1,9 +1,10 @@
 # Scenarios
 
 Orders for `pop-oracle record --commands`, one packet per line; the packet
-types are described in `docs/original-engine.md`. All are for map 84, a
-small multiplayer map without a script, where blue's six braves have the
-slots 1775 to 1780 and its shaman 1784:
+types are described in `docs/original-engine.md`. All but `vault-pray`
+(map 4, `--level 4`) are for map 84, a small multiplayer map without a
+script, where blue's six braves have the slots 1775 to 1780 and its
+shaman 1784:
 
 ```bash
 cargo run -p pop-oracle -- record --level 84 --turns 420 \
@@ -74,3 +75,4 @@ cargo run -p pop-oracle -- record --level 84 --turns 420 \
 | `boat-work.jsonl` | 2300 | As `build-boat.jsonl`, then four braves are sent into the finished boat hut on turn 805. They go in on turns 807 to 815 and work at the boat; two at a time are sent out for wood, and with the first 100 in, on turn 1022, the boat being made shows. On turn 1443 the hut has the 400 a boat takes and makes the boat, one of them at the helm, sent out to sea: it sets off on turn 1447, comes in to land and from turn 1491 stands. On turn 1898 the hut makes a second boat, which the original sends to the cell beside where ours does (not understood). |
 | `pile-rots.jsonl` | 10850 | A pile of wood is made (debug packet `0x86`) on turn 2 and lies untouched until it rots away on turn 10802 or so. |
 | `fight-braves.jsonl` | 400 | A blue warrior is made (debug packet `0x86`) by six red braves. They see it, one sets on it on turn 3 and they come to blows hand to hand on turn 13; the others join the melee from turn 15. The warrior kills five of them, the first on turn 42, before it dies on turn 203; the last brave goes to rest in the cell it was sent to. |
+| `vault-pray.jsonl` | 1000 | Map 4 (`--level 4`). Blue's shaman (1807) is selected on turn 80 and sent to pray at the vault of knowledge at cell (38, 10) (order kind 33) on turn 82. She waits at its yard from turn 293 while its trigger (kind 4) comes nearer, the vault opens from 487, she kneels at its front and sets the trigger off on turn 566: the discovery of building 4 is copied out over the vault, found by blue there and then, its mark and glow gone, and given on 648. The vault is emptied on 608 and sinks from 712 until it is gone on 851; she is done on 665. In `turns` the vault, its trigger, the discovery and its mark and the shaman match on every turn; the rest of the level does not (green is a computer player). |

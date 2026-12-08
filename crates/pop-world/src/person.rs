@@ -394,6 +394,9 @@ pub enum Order {
     Enter(ThingId),
     /// Go to a stone head and worship it (kind 27), until it is gone.
     Worship(ThingId),
+    /// A shaman's: go to a vault of knowledge and pray there until it
+    /// opens, and empty it (kind 33).
+    Pray(ThingId),
     /// Fetch wood from near a place. A hut that is to grow gives one of
     /// those inside it this order, before going back in. With nobody to
     /// take the wood in after, the order comes to know what asks where
@@ -425,7 +428,9 @@ impl Order {
     /// thing is gone (flags `0x246` of the kind's row at `0x5a7dc4`).
     pub fn about(self) -> Option<ThingId> {
         match self {
-            Self::Build(thing) | Self::Enter(thing) | Self::Worship(thing) => Some(thing),
+            Self::Build(thing) | Self::Enter(thing) | Self::Worship(thing) | Self::Pray(thing) => {
+                Some(thing)
+            }
             Self::Walk(_)
             | Self::MakeSite(_)
             | Self::Fetch(..)
@@ -444,8 +449,14 @@ impl Order {
         match self {
             Self::Walk(_) | Self::Build(_) | Self::Enter(_) => 2,
             Self::MakeSite(_) | Self::Fetch(..) | Self::Fight { .. } | Self::Guard { .. } => 1,
-            Self::Worship(_) => 3,
+            Self::Worship(_) | Self::Pray(_) => 3,
         }
+    }
+
+    /// Whether only a shaman may be given it (the first byte of the
+    /// kind's row, `0x80`).
+    pub fn shaman_only(self) -> bool {
+        matches!(self, Self::MakeSite(_) | Self::Pray(_))
     }
 
     /// Whether those told to do it walk there in groups (flag `0x10` of

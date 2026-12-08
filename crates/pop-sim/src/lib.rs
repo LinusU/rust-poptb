@@ -55,6 +55,7 @@ pub mod swarm;
 pub mod teleport;
 pub mod train;
 pub mod triggers;
+pub mod vaults;
 pub mod vehicles;
 pub mod volcano;
 pub mod whirlwind;
@@ -93,6 +94,9 @@ pub mod packet {
     /// The kind of order to worship a stone head, whose slot is in the
     /// high half of the packet's first argument.
     pub const WORSHIP: u32 = 27;
+    /// The kind of order for a shaman to pray at a vault of knowledge,
+    /// whose slot is in the high half of the packet's first argument.
+    pub const PRAY: u32 = 33;
 }
 
 /// An order from a player, applied at the start of a tick.
@@ -129,6 +133,13 @@ pub enum Command {
     Worship {
         tribe: Tribe,
         head: ThingId,
+        keep_picked: bool,
+    },
+    /// Sends the picked shaman to pray at a vault of knowledge; picked
+    /// after as with [`Command::Enter`].
+    Pray {
+        tribe: Tribe,
+        vault: ThingId,
         keep_picked: bool,
     },
     /// Lays out a building for the picked people to build, on a cell
@@ -219,6 +230,11 @@ impl Command {
             packet::ORDER if a & 0xffff == packet::WORSHIP => Some(Self::Worship {
                 tribe,
                 head: ThingId(a >> 16),
+                keep_picked: b & 0x20000 != 0,
+            }),
+            packet::ORDER if a & 0xffff == packet::PRAY => Some(Self::Pray {
+                tribe,
+                vault: ThingId(a >> 16),
                 keep_picked: b & 0x20000 != 0,
             }),
             packet::MAKE => Some(Self::Make {
@@ -420,7 +436,7 @@ fn followers(world: &mut World, tribe: Tribe) -> impl Iterator<Item = &mut pop_w
 }
 
 /// Gives the tribe's picked people an order, replacing what they were
-/// doing (`0x444f60`).
+/// doing (`0x444f60`); a shaman's order only the shaman.
 fn tell(world: &mut World, tribe: Tribe, order: Order) {
     // They are told one after another, the oldest first.
     let mut told = world.things.turn_order();
@@ -430,7 +446,8 @@ fn tell(world: &mut World, tribe: Tribe, order: Order) {
             thing.selected
                 && thing.tribe == Some(tribe)
                 && !thing.dormant
-                && matches!(thing.class, ThingClass::Person(kind) if people::takes_orders(kind))
+                && matches!(thing.class, ThingClass::Person(kind) if people::takes_orders(kind)
+                    && (kind == PersonKind::Shaman || !order.shaman_only()))
         })
     });
     // First each has the order it had taken away, which takes it
@@ -480,6 +497,16 @@ pub fn apply(world: &mut World, command: &Command) {
             keep_picked,
         } => {
             tell(world, tribe, Order::Worship(head));
+            if !keep_picked {
+                followers(world, tribe).for_each(|follower| follower.selected = false);
+            }
+        }
+        Command::Pray {
+            tribe,
+            vault,
+            keep_picked,
+        } => {
+            tell(world, tribe, Order::Pray(vault));
             if !keep_picked {
                 followers(world, tribe).for_each(|follower| follower.selected = false);
             }

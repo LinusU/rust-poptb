@@ -122,6 +122,10 @@ pub fn turn(world: &mut World, id: ThingId) {
         downfall::turn(world, id);
         return;
     }
+    if record.vault.is_some_and(|vault| vault.emptied.is_some()) {
+        crate::vaults::emptied_turn(world, id);
+        return;
+    }
     if record.burning.is_some() {
         blaze::turn(world, id);
         return;

@@ -1392,13 +1392,49 @@ pub struct Building {
     /// too far off; 2, too many of them under water. The turns it stands
     /// are counted at [`Building::unsettled`].
     pub coming_down: Option<u8>,
+    /// For a vault of knowledge.
+    pub vault: Option<Vault>,
+}
+
+/// The models a vault of knowledge shows (`0x33`).
+pub mod vault {
+    /// Turning from one of the others to another.
+    pub const TURNING: u16 = 0x98;
+    /// Open.
+    pub const OPEN: u16 = 0x99;
+    /// Shut, as it stands at first.
+    pub const SHUT: u16 = 0x9a;
+    /// Shut again, once emptied.
+    pub const EMPTIED: u16 = 0x9b;
+}
+
+/// What a vault of knowledge keeps besides.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Vault {
+    /// The model it shows (`0x33`), one of those in [`vault`].
+    pub model: u16,
+    /// The models it turns from and to (`0x74`, `0x76`), 0 before it
+    /// has turned.
+    pub from: u16,
+    pub to: u16,
+    /// The trigger in its cell, once a shaman has come to pray there
+    /// (`0xa4`).
+    pub trigger: Option<ThingId>,
+    /// Emptied (state 5): the turns before it shows itself emptied, and
+    /// then before it sinks (`0xa7`).
+    pub emptied: Option<u8>,
+    /// It sinks (bit `0x400000` of `0x14`).
+    pub sinking: bool,
 }
 
 impl Building {
-    /// It is finished (state 2): neither being built, burning nor coming
-    /// down.
+    /// It is finished (state 2): neither being built, burning, coming
+    /// down nor, a vault of knowledge, emptied.
     pub fn finished(&self) -> bool {
-        !self.under_way && self.burning.is_none() && self.coming_down.is_none()
+        !self.under_way
+            && self.burning.is_none()
+            && self.coming_down.is_none()
+            && self.vault.is_none_or(|vault| vault.emptied.is_none())
     }
 }
 
@@ -1439,6 +1475,7 @@ impl Building {
             damage: 0,
             burning: None,
             coming_down: None,
+            vault: None,
         }
     }
 

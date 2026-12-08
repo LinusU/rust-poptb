@@ -533,10 +533,13 @@ Each step is checked against the oracle.
    and the discovery of a spell it copies out (`pop-sim::discoveries`) are
    ported (`trigger-near`, 1700 turns): six braves kneel at the head
    until the trigger goes off, and blue is given the spell. `turns` and
-   `play` match on every turn but for the query marker. Left of them:
-   triggers of kinds 2 and 4 (the script, the player's shaman),
-   discoveries of buildings or mana or found by an order of kind 29, and
-   vaults of knowledge. A boat with a driver is
+   `play` match on every turn but for the query marker. A shaman praying
+   at a vault of knowledge (order kind 33, `pop-sim::vaults`) is ported
+   on map 4 (`vault-pray`, 1000 turns): its trigger of kind 4, the vault
+   opening, emptied and sinking, the discovery of a building and its
+   mark match on every turn in `turns`. Left of them: triggers of kind 2
+   (the script), discoveries of mana or found by an order of kind 29. A
+   boat with a driver is
    ported (`pop-sim::drive`, `boat-work` recorded for 2300 turns): it
    sets off, goes the way its driver's route takes it, comes in to land
    and stands, all as the original up to turn 1897. A second boat from
