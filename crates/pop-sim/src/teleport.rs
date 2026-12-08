@@ -116,7 +116,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     crate::spells::rest_here(&mut her, at);
     if let (pop_world::ThingClass::Person(kind), Some(person)) = (her.class, her.person.as_mut()) {
         person.came_from = person.state;
-        person.state = crate::people::default_state(kind);
+        person.state = crate::people::default_state(world, kind);
     }
     crate::fights::stop(&mut her);
     crate::build::go_straight(world, &mut her, at);

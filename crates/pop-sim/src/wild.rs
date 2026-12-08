@@ -41,7 +41,7 @@ mod stage {
 /// state he is to go into next, if the state he is in has run its course.
 pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
     let state = thing.person?.state;
-    let home = default_state(PersonKind::Wild);
+    let home = default_state(world, PersonKind::Wild);
     match state {
         State::ROAMING => {
             roam(world, thing);
@@ -255,7 +255,7 @@ fn wrapped(cell: usize, step: i32) -> usize {
 
 /// A turn on the way to a tree.
 fn to_tree(world: &mut World, thing: &mut Thing) -> Option<State> {
-    let home = default_state(PersonKind::Wild);
+    let home = default_state(world, PersonKind::Wild);
     if catches_eye(world, thing) {
         return None;
     }
@@ -282,7 +282,7 @@ fn to_tree(world: &mut World, thing: &mut Thing) -> Option<State> {
 
 /// A turn on the way to the water.
 fn to_water(world: &mut World, thing: &mut Thing) -> Option<State> {
-    let home = default_state(PersonKind::Wild);
+    let home = default_state(world, PersonKind::Wild);
     if catches_eye(world, thing) {
         return None;
     }

@@ -199,7 +199,7 @@ pub(crate) fn going_to_cast(world: &mut World, thing: &mut Thing) -> Option<Stat
                     thing.person.as_mut()?.countdown = STANDS;
                     let here = thing.pos;
                     rest_here(thing, here);
-                    people::enter(world, thing, default_state(kind));
+                    people::enter(world, thing, default_state(world, kind));
                     thing.motion.as_mut()?.speed = 0;
                     go_straight(world, thing, here);
                     let heading = thing.motion?.heading;
@@ -208,7 +208,7 @@ pub(crate) fn going_to_cast(world: &mut World, thing: &mut Thing) -> Option<Stat
             }
             let person = thing.person.as_mut()?;
             person.countdown -= 1;
-            (person.countdown == 0).then(|| default_state(kind))
+            (person.countdown == 0).then(|| default_state(world, kind))
         }
         _ => None,
     }
@@ -255,7 +255,7 @@ pub(crate) fn casting(world: &mut World, thing: &mut Thing) -> Option<State> {
     let motion = thing.motion.as_mut()?;
     settle(motion);
     motion.among = false;
-    Some(default_state(kind))
+    Some(default_state(world, kind))
 }
 
 /// What a person in the state of casting starts with (`0x4d2740`): she

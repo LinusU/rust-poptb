@@ -282,7 +282,7 @@ pub(crate) fn whirled(world: &mut World, thing: &mut Thing) -> Option<State> {
     }
     // (The original also notes the whirlwind's tribe as the one that
     // threw it, at `0xb0`.)
-    Some(people::default_state(kind))
+    Some(people::default_state(world, kind))
 }
 
 /// Where one caught up in a whirlwind is at a stage of going round in it

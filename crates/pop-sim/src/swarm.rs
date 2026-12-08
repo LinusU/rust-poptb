@@ -332,7 +332,7 @@ pub(crate) fn begin_stung(world: &mut World, thing: &mut Thing) {
 /// A turn of one stung (state 26): it runs on until its time is up,
 /// and then is back in its kind's default state, meaning to rest in the
 /// middle of the cell it is in.
-pub(crate) fn stung(thing: &mut Thing) -> Option<State> {
+pub(crate) fn stung(world: &World, thing: &mut Thing) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {
         return None;
     };
@@ -347,5 +347,5 @@ pub(crate) fn stung(thing: &mut Thing) -> Option<State> {
     );
     person.spot_slot = 0;
     person.spot_sharers = 0;
-    Some(people::default_state(kind))
+    Some(people::default_state(world, kind))
 }

@@ -25,7 +25,13 @@ pub(crate) fn cell_middle(of: WorldPos) -> WorldPos {
 }
 
 /// The state a kind of person is in when it has nothing else to be in.
-pub fn default_state(kind: PersonKind) -> State {
+///
+/// During Armageddon (flag 2 of `0x89d17c`) a shaman's is the arena's,
+/// state 39.
+pub fn default_state(world: &World, kind: PersonKind) -> State {
+    if world.armageddon.is_some() && kind == PersonKind::Shaman {
+        return State::ARMAGEDDON;
+    }
     match kind {
         PersonKind::Wild => State::ROAMING,
         PersonKind::AngelOfDeath => State(28),
@@ -65,7 +71,7 @@ pub fn update(world: &mut World, id: ThingId) {
         if let Some(motion) = thing.motion.as_mut() {
             settle(motion);
         }
-        enter(world, &mut thing, default_state(kind));
+        enter(world, &mut thing, default_state(world, kind));
         if let Some(person) = thing.person.as_mut() {
             person.new_order = false;
         }
@@ -126,7 +132,7 @@ pub fn update(world: &mut World, id: ThingId) {
                 settle(motion);
                 motion.among = false;
             }
-            enter(world, &mut thing, default_state(kind));
+            enter(world, &mut thing, default_state(world, kind));
         }
         routes::follow(world, &mut thing);
     }
@@ -152,7 +158,7 @@ pub fn update(world: &mut World, id: ThingId) {
             crate::build::face_the_player(world, &mut thing);
             Some(State::DYING)
         }
-        Some(State::STUNG) => crate::swarm::stung(&mut thing),
+        Some(State::STUNG) => crate::swarm::stung(world, &mut thing),
         Some(State::FLYING) => {
             crate::angel::turn(world, &mut thing);
             None
@@ -227,7 +233,7 @@ pub fn make(
         ..Person::default()
     });
     let mut thing = thing.clone();
-    enter(world, &mut thing, default_state(kind));
+    enter(world, &mut thing, default_state(world, kind));
     if kind == PersonKind::AngelOfDeath {
         crate::angel::set_up(world, &mut thing);
     } else {
@@ -377,7 +383,7 @@ fn order_now(world: &mut World, id: ThingId, order: Order, from_player: bool) {
     };
     person.give(order);
     settle(motion);
-    enter(world, &mut thing, default_state(kind));
+    enter(world, &mut thing, default_state(world, kind));
     if from_player && let Some(person) = thing.person.as_mut() {
         person.came_from = State::NONE;
     }
@@ -390,7 +396,7 @@ fn anyones(world: &mut World, thing: &mut Thing) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {
         return None;
     };
-    let home = default_state(kind);
+    let home = default_state(world, kind);
     let jolted = thing.motion?.jolted();
     match thing.person?.state {
         State::WAITING => {

@@ -306,5 +306,5 @@ pub(crate) fn on_fire(world: &mut World, thing: &mut Thing) -> Option<State> {
     );
     person.spot_slot = 0;
     person.spot_sharers = 0;
-    Some(crate::people::default_state(kind))
+    Some(crate::people::default_state(world, kind))
 }

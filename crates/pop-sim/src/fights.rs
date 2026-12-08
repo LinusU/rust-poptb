@@ -1118,7 +1118,7 @@ pub(crate) fn in_fight(world: &World, thing: &Thing) -> Option<State> {
     if fight.is_some_and(|fight| world.things.get(fight).is_some()) {
         return None;
     }
-    Some(crate::people::default_state(kind))
+    Some(crate::people::default_state(world, kind))
 }
 
 /// Takes the fights' turns (`0x518630` for each in the list at
