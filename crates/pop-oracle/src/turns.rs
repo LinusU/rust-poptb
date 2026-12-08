@@ -293,6 +293,8 @@ impl Raw<'_> {
             } else {
                 0
             },
+            // Not compared: see `but_for_kills`.
+            killer: Tribe::from_owner(self.0[0xb0] as i8),
             bloodlust: if self.u32_at(0x14) & 0x8_0000 != 0 {
                 self.0[0xb1]
             } else {
@@ -1322,6 +1324,16 @@ fn but_for_arena(mut thing: Thing) -> Thing {
     thing
 }
 
+/// The same for who killed a person, which is not noted for all the
+/// ways there are to die (and people made with the level have tribe 0
+/// there): it is seen in the mana a shaman's death brings its killer.
+fn but_for_kills(mut thing: Thing) -> Thing {
+    if let Some(person) = thing.person.as_mut() {
+        person.killer = None;
+    }
+    thing
+}
+
 /// The lines of two things' descriptions that are not the same.
 fn differences(ours: &Thing, theirs: &Thing) -> Vec<String> {
     let (ours, theirs) = (format!("{ours:#?}"), format!("{theirs:#?}"));
@@ -1532,7 +1544,8 @@ pub fn turns(
                 .thing(id.0)
                 .map(but_for_leftovers)
                 .map(but_for_peace)
-                .map(but_for_arena);
+                .map(but_for_arena)
+                .map(but_for_kills);
             let ours = world
                 .things
                 .get(id)
@@ -1540,7 +1553,8 @@ pub fn turns(
                 .map(but_for_show)
                 .map(but_for_leftovers)
                 .map(but_for_peace)
-                .map(but_for_arena);
+                .map(but_for_arena)
+                .map(but_for_kills);
             let entry = tally.entry(key).or_default();
             if ours == theirs {
                 entry.same += 1;

@@ -778,7 +778,7 @@ fn strike_down(world: &mut World, tribe: Option<Tribe>, aim: WorldPos) {
         .take(world.rules.lightning_kills as usize + 1)
         .collect();
     for other in struck {
-        people::strike_down(world, other);
+        people::strike_down(world, other, tribe);
     }
 }
 

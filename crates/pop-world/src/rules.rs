@@ -122,6 +122,11 @@ pub struct Rules {
     /// What the mana a tribe's people bring is taken at, in 256ths, for a
     /// human player and for a computer (`0x5aa41c`, `0x5aa420`).
     pub mana_taken_at: [i32; 2],
+    /// What a tribe loses of its mana when its shaman dies, and what her
+    /// killer gains of it, in 256ths (`SHAMEN_DEAD_MANA_%_LOST` and
+    /// `_GAIN`, `0x5aa4e8` and `0x5aa4ec`, percentages in the file).
+    pub shaman_dead_lost: i32,
+    pub shaman_dead_gain: i32,
     /// The mana every tribe has to begin with (`0x5aa40c`).
     pub start_mana: i32,
     /// The most mana a computer player's tribe can have (`0x5aa408`).
@@ -248,6 +253,8 @@ impl Default for Rules {
             special_mana: [4, 5],
             shaman_mana: 32,
             mana_taken_at: [0x200, 0x40],
+            shaman_dead_lost: 0x40,
+            shaman_dead_gain: 0,
             start_mana: 42000,
             most_mana: 1_000_000,
             spells: {
@@ -536,6 +543,12 @@ impl Rules {
             if let Some(percent) = constants.get(name) {
                 rules.mana_taken_at[index] = (percent * 0x100 / 100) as i32;
             }
+        }
+        if let Some(percent) = constants.get("SHAMEN_DEAD_MANA_%_LOST") {
+            rules.shaman_dead_lost = (percent * 0x100 / 100) as i32;
+        }
+        if let Some(percent) = constants.get("SHAMEN_DEAD_MANA_%_GAIN") {
+            rules.shaman_dead_gain = (percent * 0x100 / 100) as i32;
         }
         // Each spell by the names the file gives its cost and its most
         // charges.

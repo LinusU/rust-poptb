@@ -23,6 +23,8 @@ const OWED_OVER: i32 = 24;
 const OWED_MOST: i32 = 1500;
 const OWED_OVER_WHEN_BIG: i32 = 240;
 const BIG: i32 = 241;
+/// How many turns mana owed waits before it starts to come in.
+const OWED_WAIT: i16 = 1000;
 
 /// As the level begins, once the tribes are counted, their people bring
 /// their mana.
@@ -245,4 +247,44 @@ pub fn fill(world: &mut World, tribe: Tribe) {
         .filter(|&model| has(state, spells[model].sort, model))
         .map(|model| state.spell_mana[model])
         .sum();
+}
+
+/// A tribe's shaman has died (`0x4d5fe0`): it loses a part of its mana,
+/// taken from its spells as mana taken away is, and her killer, if
+/// another tribe, is owed its part of that. A human player's
+/// mana is what its spells and its trainers hold, a computer's its pool.
+/// (The players are also told, which only shows.)
+pub fn shaman_died(world: &mut World, tribe: Tribe, killer: Option<Tribe>) {
+    let rules = &world.rules;
+    let state = &world.tribes[tribe.index()];
+    let mana = if state.player == HUMAN {
+        let held: i32 = world
+            .things()
+            .filter(|thing| {
+                thing.tribe == Some(tribe)
+                    && matches!(thing.class, ThingClass::Building(kind) if kind.trains().is_some())
+            })
+            .filter_map(|thing| thing.building.as_ref().map(|it| it.paid as i32))
+            .sum();
+        held + state.mana
+    } else {
+        state.mana_pool
+    };
+    let (lost, gained) = (
+        rules.shaman_dead_lost * mana / 256,
+        rules.shaman_dead_gain * mana / 256,
+    );
+    world.tribes[tribe.index()].mana_in -= lost;
+    if gained != 0
+        && let Some(killer) = killer.filter(|&killer| killer != tribe)
+    {
+        owe(&mut world.tribes[killer.index()], gained);
+    }
+}
+
+/// A tribe is owed mana (`0x41a500`): it starts to come in after a wait.
+/// (A shorter one, 50, with bit 8 of `0x89c661`, not seen.)
+fn owe(state: &mut TribeState, mana: i32) {
+    state.mana_owed += mana;
+    state.owed_wait = OWED_WAIT;
 }

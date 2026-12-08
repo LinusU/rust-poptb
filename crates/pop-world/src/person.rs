@@ -159,6 +159,9 @@ pub struct Person {
     /// How long it stays shielded, in eighths of its turns (`0xa5`, with
     /// flag `0x8000` of `0x14`); 0 if it is not.
     pub shielded: u8,
+    /// The tribe that killed it (`0xb0`), credited when a shaman dies.
+    /// Only Lightning notes it here so far.
+    pub killer: Option<crate::Tribe>,
     /// How long its bloodlust lasts, in eighths of its turns (`0xb1`,
     /// with flag `0x80000` of `0x14`); 0 if it has none.
     pub bloodlust: u8,

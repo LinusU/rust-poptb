@@ -58,9 +58,10 @@ fn struck(thing: &mut Thing) -> Option<State> {
     (person.stage == STRUCK_FOR).then_some(State::DYING)
 }
 
-/// Strikes a person down with Lightning: its life is gone, and unless it
-/// is past saving already, it is struck (state 44).
-pub fn strike_down(world: &mut World, id: ThingId) {
+/// Strikes a person down with Lightning of a tribe's: its life is gone,
+/// it is noted as the tribe's kill (`0x4da0d0`), and unless it is past
+/// saving already, it is struck (state 44).
+pub fn strike_down(world: &mut World, id: ThingId, by: Option<Tribe>) {
     let Some(mut thing) = world.things.get(id).cloned() else {
         return;
     };
@@ -68,6 +69,9 @@ pub fn strike_down(world: &mut World, id: ThingId) {
         return;
     };
     person.life = 0;
+    if thing.tribe.is_some() && by.is_some() {
+        person.killer = by;
+    }
     if !past_saving(person.state) {
         enter(world, &mut thing, State::STRUCK);
     }
@@ -380,6 +384,11 @@ fn die(world: &mut World, thing: &mut Thing) -> bool {
         return false;
     }
     souls::rise(world, thing);
+    if thing.class == ThingClass::Person(PersonKind::Shaman)
+        && let Some(tribe) = thing.tribe
+    {
+        crate::mana::shaman_died(world, tribe, thing.person.and_then(|it| it.killer));
+    }
     world.things.remove(thing.id);
     true
 }

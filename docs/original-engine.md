@@ -553,13 +553,14 @@ shot, which is sent `0x600` short of where it is cast, `0x400` up):
   and one more (`0x5aa4d4`, 16 built in; `constant.dat` does not name
   it): all but its tribe's shaman, an angel of death, or one with bit
   `0x20000` or `0x8000` of `0x14`. Each has life 0 and the bolt's tribe
-  as its killer (`0xb0`, `0x4da0d0`; not ported), and unless it is past
-  saving (flag `0x100000` of `0x0c`) goes into state 44: speed 0, flags
-  `0x40100000` of `0x0c`. In state 44 (in `0x4d32b0`) it counts its
-  stage up; at 2 it is shown struck (`0x4d4040`), at 18 the flag
-  `0x100000` is taken off and it dies (state 3). (With bit 8 of
-  `0x89c661`, a game of several players, the player's shaman in state 42
-  dies too if the bolt is another's; not seen.) And the bolt is removed.
+  as its killer (`0xb0`, `0x4da0d0`, see "A shaman's death" under
+  "Mana"), and unless it is past saving (flag `0x100000` of `0x0c`) goes
+  into state 44: speed 0, flags `0x40100000` of `0x0c`. In state 44 (in
+  `0x4d32b0`) it counts its stage up; at 2 it is shown struck
+  (`0x4d4040`), at 18 the flag `0x100000` is taken off and it dies (state
+  3). (With bit 8 of `0x89c661`, a game of several players, the player's
+  shaman in state 42 dies too if the bolt is another's; not seen.) And
+  the bolt is removed.
 * **The strike** (set up in `0x509c10`: count `0x6c` 0, 9 points at
   `0x76`, and the game's seed as it is then at `0x72`; turn `0x511ae0`)
   counts its turns. On the first, a building in the cell of `0x57` is
@@ -1771,6 +1772,27 @@ is done for every tribe in the game with nothing at `0x949`
 
 So on map 84 blue's 30067 is shared among its 11 spells as 2733 each,
 the 4 over lost, and every fourth turn it gets 6 more each.
+
+**A shaman's death** (`0x4d5fe0`, as she is gone at the end of state 3,
+`0x4d5cf0`, after her soul is made) costs her tribe a part of its mana.
+Its mana is, for a human player (`0xc1f` 2), `0x959` and what its
+trainers hold (`0x98` of each of its buildings whose row has bit 1 at
+`0x5a7270`, `0x41ae60`), and otherwise its pool, `0x94d`. Of that it
+loses `SHAMEN_DEAD_MANA_%_LOST` (25%, kept in 256ths at `0x5aa4e8`, 64)
+from what has come in (`0x955`, `0x41a4f0`), so taken from its spells at
+the end of the turn. Her killer (`0xb0`, if a tribe and another one) is
+owed `SHAMEN_DEAD_MANA_%_GAIN` of it (25% in `constant.dat`, none built
+in, at `0x5aa4ec`) through `0x41a500`, which adds to `0x951` and has it
+wait 1000 turns (`0xa05`; 50 with bit 8 of `0x89c661`). Both players are
+told, which only shows. In `cast-armageddon` blue's shaman, struck down
+by red's Lightning, takes 11902 of blue's 47608, and red is owed as
+much.
+
+A person's killer is set by `0x4da0d0` (unless it or the tribe is
+`0xff`) by what kills it: Lightning, a swamp and others not yet looked
+at. `pop-sim` notes it only for Lightning so far, and the oracle reads
+it but leaves it out of its comparisons: those the level loads have 0
+there, and shamans `0xff`.
 
 ## The land
 
