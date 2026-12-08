@@ -25,6 +25,14 @@ pub const PACKET_SIZE: u32 = 15;
 /// opens a window that pauses the game (the first, `0x25d`, from world
 /// turn 1440), so the oracle marks them all shown as the level starts.
 pub const HINTS_SHOWN: u32 = 0x89b739;
+/// The window open over the game (byte): 2 or 3 while one is, which
+/// pauses the game. A level's script opens one to show a message (opcode
+/// `0x94` of `0x48cc60`, through `0x430bd0` and `0x4314c0`), which hints
+/// being shown does not stop.
+pub const WINDOW: u32 = 0x89bb81;
+/// The game's flags (`u32`); bit 2 is set while it is paused.
+pub const GAME_FLAGS: u32 = 0x89c661;
+pub const PAUSED: u32 = 2;
 /// Number of turns simulated so far (`u32`).
 pub const GAME_TURN: u32 = 0x89d184;
 /// The simulation's random seed (`u32`). Each draw is

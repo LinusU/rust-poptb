@@ -314,9 +314,25 @@ impl Session {
             let turn = self.drydock.read_u32(layout::GAME_TURN)?;
             if turn != self.turn {
                 self.turn = turn;
+                self.close_window()?;
                 return Ok(());
             }
         }
+    }
+
+    /// Closes a window a message opened, as a player would at once, so
+    /// that the game is not paused.
+    fn close_window(&mut self) -> AnyResult<()> {
+        let window = self.drydock.read(layout::WINDOW, 1)?[0];
+        if window == 2 || window == 3 {
+            self.drydock.write(layout::WINDOW, &[0])?;
+        }
+        let flags = self.drydock.read_u32(layout::GAME_FLAGS)?;
+        if flags & layout::PAUSED != 0 {
+            self.drydock
+                .write(layout::GAME_FLAGS, &(flags & !layout::PAUSED).to_le_bytes())?;
+        }
+        Ok(())
     }
 
     fn seed(&mut self) -> AnyResult<u32> {

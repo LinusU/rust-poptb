@@ -97,6 +97,14 @@ player's tribe has mana enough; its window opens a few turns later.
 `pop-oracle` sets every bit of the mask as the level starts, so that no
 hint pauses a recording.
 
+A level's script opens such a window too, to show a message (opcode
+`0x94` of the script interpreter `0x48cc60`, through `0x430bd0` and the
+list of messages at `0x4314c0`, unless bit `0x1000000` of `0x89c669` is
+set, which the script itself sets and clears and which keeps back other
+things of the script as well). Level 1 shows one on turn 76.
+`pop-oracle` closes the window as each turn ends, as a player would at
+once (`0x89bb81` to 0), and takes the pause off (bit 1 of `0x89c661`).
+
 The last of those, `0x4ec6f0`, is where the things take their turns. It
 does nothing while bit 1 of `0x89c661` is set, the game being paused.
 In order, as far as it has been read:
