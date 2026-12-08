@@ -4087,6 +4087,8 @@ A person under an order of kind 21 (`0x51a2a0`) finds its way round
 things only once it has taken the order up. Its stages (`0x2d`, newly
 begun by flag `0x40000000` of `0x0c`):
 
+* Newly at any stage, it may go into no building (flags 7 and `0x10000`
+  of `0x10` cleared).
 * **0**, on the way. Newly begun it is sent to the middle of the
   order's cell and, unless it is already about it, walks (a speed drawn,
   `0x4d4f40`). (Where buildings cover every cell about it, the original
@@ -4108,9 +4110,19 @@ begun by flag `0x40000000` of `0x0c`):
   no way found, it gives up. There, if the target is in no fight it sets
   on it (`0x51e150`, below); in a fight between two, it goes to stage 8;
   hand to hand, it gives up. On the way, with the target in a fight and
-  its goal within `0x118`, stage 8. (Every fourth turn the original
-  looks whether the target stands in a building, to go for that; not
-  ported.)
+  its goal within `0x118`, stage 8. Newly begun and every fourth turn,
+  before going, it looks whether the target stands in a cell a building
+  stands on (flag `0x200`): if so the building there (`0x08` of the
+  cell) is its target, and it goes to stage 6.
+* **6**, going for a person among a building's cells. While the person
+  is alive and in no fight (else it gives up), its work is the
+  building. Newly begun, if it and the person both stand in cells the
+  building has taken, it sets on the person at once, at the building
+  (`0x51e150` with 2); else `0xa8` is `0x1e`, the countdown `0x40`, and
+  it goes to the yard (`0x438f20` with `0x38`) until the countdown runs
+  out (it gives up). There, if the person still stands in the
+  building's cells it sets on it there, else it goes to stage 2. Its
+  work is the person again at the end of each turn.
 * **8**, waiting by a fight: newly begun, a countdown of 8, speed 0. It
   fidgets one turn in 8 (`0x4d4da0`), and waits (`0x4391a0`: every 32
   turns it looks another way, drawn, and the countdown goes down). When
@@ -4198,7 +4210,9 @@ dormant) where the other stands, at its height: the one who set on it at
 into state 29 (`0x518480`: on the ground, slowing to a stop, turning at
 once), keeping which building they may go into, with the fight at
 `0x9d`. The one set on stands (stage 4) and stops; the other charges
-(stage 5). The fight then takes its first turn.
+(stage 5). Set on at a building (mode 2), the fight's `0x68` is the
+building that has taken the cell of the one set on, and both begin at
+stage 1. The fight then takes its first turn.
 
 The fights take their turns (`0x518630`, the list at `0x89035c`) after
 the groups' and before the things', the oldest first: a new one is put at
@@ -4208,6 +4222,29 @@ not in it, of the other's tribe, or not in state 29 at its turn; both
 are let go and it is removed. The one who set on the other takes its
 turn first, then the other:
 
+* **1** to **3**, at a building: the fight is over when the building at
+  `0x68` is gone or not standing (`0x2a` not 2); its work is the
+  building.
+  * **1**, to the front: newly begun, `0xa8` `0x1f`, a countdown of 100.
+    Every turn it finds no way round things (`0x2000000` of `0x0c`
+    cleared); below 0 the fight is over. It goes to the front
+    (`0x439030`, as one going for a building does), and there goes to
+    stage 2.
+  * **2**, at the front: newly begun, `0xa8` 4, a countdown of 100, and
+    it is put at the front (`0x4ee580`). It waits (`0x4391a0`); at 0 the
+    fight is over. When the other is at stage 2 too, both go to 3.
+  * **3**, shoving off: only in the turn of the one set on. Newly begun,
+    both may go into the building (flag 4 of `0x10`); the other is sent
+    straight to the yard and stops; the one set on is shown back to
+    front, turned at once the way from the front to the yard, with a
+    countdown of 6, speed 0 and 100 at `0xaa`. Every turn that it stands
+    in a cell a building stands on it is knocked off its feet (flags
+    `0x80000` of `0x0c`, `0x2000` of `0x10`), shown with frame `0x80`
+    (row 11 of `0x5a6d50`), and pushed (`0x4e93f0`) its heading by
+    `0xaa`, which then, from 40, goes to three quarters of itself, but no
+    less than 30. When the countdown runs out the other charges (stage
+    5). On its feet again it stands (stage 4) shown the right way round,
+    and the other charges then if it was not yet.
 * **4**, standing: newly begun, a countdown of `0x28`, it stops and its
   aim is the way to the other, its route given up. It fidgets one turn
   in 8. At 0 the fight is over.

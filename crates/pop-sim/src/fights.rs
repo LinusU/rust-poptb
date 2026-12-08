@@ -306,6 +306,8 @@ mod order_stage {
     pub const PERSON: u8 = 2;
     /// Going for an enemy's building.
     pub const BUILDING: u8 = 3;
+    /// Going for an enemy person who stands among a building's cells.
+    pub const AT_BUILDING: u8 = 6;
     /// Failed to join the melee it was at.
     pub const JOINED: u8 = 7;
     /// Going to join a fight its enemy is in.
@@ -487,6 +489,12 @@ fn set_joining(thing: &mut Thing, activity: u8) {
 
 /// The stages of one in a fight (`0x2d` in state 29).
 mod stage {
+    /// Going to the front of the building where it is fought.
+    pub const TO_FRONT: u8 = 1;
+    /// Waiting at its front for the other.
+    pub const AT_FRONT: u8 = 2;
+    /// The one set on is shoved off the building's cells.
+    pub const SHOVE: u8 = 3;
     /// Standing to take it.
     pub const STAND: u8 = 4;
     /// Running at the other.
@@ -696,7 +704,12 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
         return true;
     };
     let mut done = false;
-    thing.motion.as_mut().unwrap().finds_way = true;
+    let motion = thing.motion.as_mut().unwrap();
+    motion.finds_way = true;
+    // Newly at a stage, it goes into no building.
+    if person.entered {
+        motion.entering = Entering::No;
+    }
     if person.stage == order_stage::BEGIN {
         let mut look = thing.age & 3 == 0;
         if person.entered {
@@ -766,6 +779,7 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
         .filter(|target| target.person.is_some());
     let mut give_up = true;
     let mut set_on = None;
+    let mut on_building = false;
     if let Some(target) = target.cloned()
         && target.tribe != thing.tribe
         && target.person.is_some_and(|their| their.life > 0)
@@ -774,15 +788,27 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
         match person.stage {
             order_stage::PERSON => {
                 give_up = false;
+                let mut look = thing.age & 3 == 0;
                 if person.entered {
                     let person = thing.person.as_mut().unwrap();
                     person.target = Some(target.id);
                     person.countdown = 0x40;
                     person.entered = false;
+                    look = true;
                 }
-                // (Every fourth turn the original looks whether the one
-                // it goes for stands in a building, to go for that
-                // instead; not ported.)
+                // Every fourth turn it looks whether the one it goes for
+                // stands among a building's cells, to go for it there.
+                let (cx, cz) = target.pos.cell();
+                if let Some(built) = look
+                    .then(|| world.land.built(cx as i32, cz as i32))
+                    .flatten()
+                {
+                    let person = thing.person.as_mut().unwrap();
+                    person.stage = order_stage::AT_BUILDING;
+                    person.entered = true;
+                    person.target = Some(built.building);
+                    return done;
+                }
                 let mut join = false;
                 match approach(world, thing, CLOSE_ENOUGH) {
                     Approach::There => match their.fight {
@@ -825,7 +851,23 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
                     }
                 }
             }
-            // Fights at buildings and vehicles: not ported.
+            order_stage::AT_BUILDING if their.fight.is_none() => {
+                give_up = false;
+                match at_building(world, thing, &target) {
+                    AtBuilding::Going => {}
+                    AtBuilding::SetOn => {
+                        set_on = Some(target.id);
+                        on_building = true;
+                    }
+                    AtBuilding::Left => {
+                        let person = thing.person.as_mut().unwrap();
+                        person.stage = order_stage::PERSON;
+                        person.entered = true;
+                    }
+                    AtBuilding::GaveUp => give_up = true,
+                }
+            }
+            // Fights at vehicles: not ported.
             _ => {}
         }
     }
@@ -836,9 +878,60 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
         return done;
     }
     if let Some(defender) = set_on {
-        start(world, thing, defender);
+        start(world, thing, defender, on_building);
     }
     done
+}
+
+/// How going for one at a building ends for the turn.
+enum AtBuilding {
+    Going,
+    /// Both stand among its cells: it sets on the other there.
+    SetOn,
+    /// The other has left them.
+    Left,
+    GaveUp,
+}
+
+/// Goes for an enemy person who stands among a building's cells
+/// (`0x51a2a0`, stage 6): standing among them too, it sets on it at
+/// once; else it goes to the building's yard, and there sets on it if
+/// it is still among them.
+fn at_building(world: &mut World, thing: &mut Thing, target: &Thing) -> AtBuilding {
+    let person = thing.person.unwrap();
+    let Some(building) = person.target.and_then(|id| world.things.get(id)).cloned() else {
+        return AtBuilding::GaveUp;
+    };
+    let taken = |at: WorldPos| {
+        let (cx, cz) = at.cell();
+        world.land.taken_by(cx as i32, cz as i32)
+    };
+    let theirs = taken(target.pos);
+    if person.entered {
+        let mine = taken(thing.pos);
+        let person = thing.person.as_mut().unwrap();
+        person.entered = false;
+        if mine == Some(building.id) && theirs == Some(building.id) {
+            return AtBuilding::SetOn;
+        }
+        person.fresh = true;
+        person.countdown = 0x40;
+        person.activity = crate::siege::step::TO_YARD;
+    }
+    let person = thing.person.as_mut().unwrap();
+    person.countdown -= 1;
+    if person.countdown < 0 {
+        return AtBuilding::GaveUp;
+    }
+    // It goes as one working at the building.
+    person.work = Some(building.id);
+    let there = crate::siege::to_yard(world, thing, &building);
+    thing.person.as_mut().unwrap().work = Some(target.id);
+    match there {
+        false => AtBuilding::Going,
+        true if theirs == Some(building.id) => AtBuilding::SetOn,
+        true => AtBuilding::Left,
+    }
 }
 
 /// The cell a person stands in, in half cells as orders name them.
@@ -1138,7 +1231,10 @@ pub(crate) fn forget_attackers(thing: &mut Thing) {
 /// where the other is, and both are in it. The one set on stops and
 /// stands to take it, and the other runs at it. The fight takes its
 /// first turn there and then.
-fn start(world: &mut World, attacker: &mut Thing, defender: ThingId) {
+///
+/// At a building (mode 2), the one set on stands among its cells: the
+/// fight is the building's too, and both begin by going to its front.
+fn start(world: &mut World, attacker: &mut Thing, defender: ThingId, at_building: bool) {
     let Some(mut other) = world.things.get(defender).cloned() else {
         return;
     };
@@ -1146,13 +1242,17 @@ fn start(world: &mut World, attacker: &mut Thing, defender: ThingId) {
         return;
     }
     let class = ThingClass::Marker(10, unseen::FIGHT);
+    let (cx, cz) = other.pos.cell();
+    let building = at_building
+        .then(|| world.land.taken_by(cx as i32, cz as i32))
+        .flatten();
     let Some(fight) = world.things.make(class, None, other.pos) else {
         return;
     };
     fight.fight = Some(Fight {
         attacker: Some(attacker.id),
         defender: Some(defender),
-        building: None,
+        building,
         tribes: [attacker.tribe, other.tribe],
     });
     fight.height = other.height;
@@ -1167,13 +1267,21 @@ fn start(world: &mut World, attacker: &mut Thing, defender: ThingId) {
         }
         one.person.as_mut().unwrap().fight = Some(id);
     }
-    let person = attacker.person.as_mut().unwrap();
-    person.stage = stage::CHARGE;
-    person.entered = true;
-    let person = other.person.as_mut().unwrap();
-    person.stage = stage::STAND;
-    person.entered = true;
-    stop(&mut other);
+    if at_building {
+        for one in [&mut *attacker, &mut other] {
+            let person = one.person.as_mut().unwrap();
+            person.stage = stage::TO_FRONT;
+            person.entered = true;
+        }
+    } else {
+        let person = attacker.person.as_mut().unwrap();
+        person.stage = stage::CHARGE;
+        person.entered = true;
+        let person = other.person.as_mut().unwrap();
+        person.stage = stage::STAND;
+        person.entered = true;
+        stop(&mut other);
+    }
     world.things.put_back(other);
     turn(world, id, Some(attacker));
 }
@@ -1251,7 +1359,7 @@ fn turn(world: &mut World, id: ThingId, mut me: Option<&mut Thing>) {
     if let (Some(a), Some(d)) = (attacker.as_mut(), defender.as_mut())
         && a.tribe != d.tribe
     {
-        over = !take_turns(world, a, d, &mut close);
+        over = !take_turns(world, a, d, fight.building, &mut close);
     }
     if over || close {
         for one in [attacker.as_mut(), defender.as_mut()].into_iter().flatten() {
@@ -1278,6 +1386,7 @@ fn take_turns(
     world: &mut World,
     attacker: &mut Thing,
     defender: &mut Thing,
+    building: Option<ThingId>,
     close: &mut bool,
 ) -> bool {
     for which in 0..2 {
@@ -1293,6 +1402,67 @@ fn take_turns(
         let other_stage = other.person.unwrap().stage;
         let person = one.person.unwrap();
         let mut swings = false;
+        if (stage::TO_FRONT..=stage::SHOVE).contains(&person.stage) {
+            let Some(building) = building
+                .and_then(|id| world.things.get(id))
+                .filter(|building| building.building.is_some())
+                .cloned()
+            else {
+                return false;
+            };
+            one.person.as_mut().unwrap().work = Some(building.id);
+            match person.stage {
+                stage::TO_FRONT => {
+                    if person.entered {
+                        let person = one.person.as_mut().unwrap();
+                        person.entered = false;
+                        person.activity = crate::siege::step::TO_FRONT;
+                        person.fresh = true;
+                        person.countdown = 100;
+                    }
+                    one.motion.as_mut().unwrap().finds_way = false;
+                    let person = one.person.as_mut().unwrap();
+                    person.countdown -= 1;
+                    if person.countdown < 0 {
+                        return false;
+                    }
+                    if crate::siege::to_front(world, one, &building) {
+                        let person = one.person.as_mut().unwrap();
+                        person.stage = stage::AT_FRONT;
+                        person.entered = true;
+                    }
+                }
+                stage::AT_FRONT => {
+                    if person.entered {
+                        let person = one.person.as_mut().unwrap();
+                        person.entered = false;
+                        person.activity = WAITING;
+                        person.fresh = true;
+                        person.countdown = 100;
+                        if let Some((front, _)) =
+                            crate::build::building_front_and_yard(world, building.id)
+                        {
+                            one.pos = front;
+                            one.height = world.land.height_at(front);
+                        }
+                    }
+                    if waited(world, one) {
+                        return false;
+                    }
+                    if other_stage == stage::AT_FRONT {
+                        for thing in [&mut *one, &mut *other] {
+                            let person = thing.person.as_mut().unwrap();
+                            person.stage = stage::SHOVE;
+                            person.entered = true;
+                        }
+                    }
+                }
+                // The one set on is shoved, in its own turn.
+                _ if which == 1 => shove(world, one, other, &building),
+                _ => {}
+            }
+            continue;
+        }
         match person.stage {
             stage::STAND => {
                 if person.entered {
@@ -1399,6 +1569,80 @@ fn take_turns(
         }
     }
     true
+}
+
+/// What one waiting at a building's front for the other is at (`0xa8`).
+const WAITING: u8 = 4;
+
+/// How hard the one set on at a building is first shoved, and how long
+/// before the other runs at it.
+const SHOVE_FORCE: u8 = 100;
+const SHOVE_TURNS: i16 = 6;
+
+/// The one set on at a building is shoved off its cells, the other
+/// going to its yard to wait (`0x518630`, stage 3): newly begun, the one
+/// set on faces from the front to the yard, backwards; while it stands
+/// among the building's cells it is knocked off its feet and pushed on
+/// that way, less hard each turn. A few turns on the other runs at it,
+/// and back on its feet the one set on stands to take it.
+fn shove(world: &mut World, defender: &mut Thing, attacker: &mut Thing, building: &Thing) {
+    if defender.person.unwrap().entered {
+        defender.person.as_mut().unwrap().entered = false;
+        let Some((front, yard)) = crate::build::building_front_and_yard(world, building.id) else {
+            return;
+        };
+        for one in [&mut *attacker, &mut *defender] {
+            one.motion.as_mut().unwrap().entering = Entering::Its;
+        }
+        go_straight(world, attacker, yard);
+        stop(attacker);
+        defender.motion.as_mut().unwrap().faces_backwards = true;
+        let (dx, dz) = front.delta_to(yard);
+        turn_at_once(defender, bearing(dx, dz) & 0x7ff);
+        let person = defender.person.as_mut().unwrap();
+        person.countdown = SHOVE_TURNS;
+        person.settling = SHOVE_FORCE;
+        defender.motion.as_mut().unwrap().speed = 0;
+    }
+    let (cx, cz) = defender.pos.cell();
+    if world.land.built(cx as i32, cz as i32).is_some() {
+        let motion = defender.motion.as_mut().unwrap();
+        motion.lost_footing = true;
+        motion.knocked = true;
+        defender.person.as_mut().unwrap().anim = anim::KNOCKED;
+        defender.motion.as_mut().unwrap().faces_backwards = true;
+        let force = defender.person.unwrap().settling as i32;
+        let heading = defender.motion.unwrap().heading;
+        push(world, defender, force, heading);
+        let person = defender.person.as_mut().unwrap();
+        if person.settling >= 40 {
+            person.settling = (person.settling as i32 * 12 / 16).max(30) as u8;
+        }
+    }
+    let charge = |attacker: &mut Thing| {
+        attacker.motion.as_mut().unwrap().entering = Entering::No;
+        let person = attacker.person.as_mut().unwrap();
+        person.stage = stage::CHARGE;
+        person.entered = true;
+    };
+    let person = defender.person.as_mut().unwrap();
+    if person.countdown != 0 {
+        person.countdown -= 1;
+        if person.countdown == 0 {
+            charge(attacker);
+        }
+    }
+    if !defender.motion.unwrap().lost_footing {
+        if defender.person.unwrap().countdown != 0 {
+            charge(attacker);
+        }
+        let motion = defender.motion.as_mut().unwrap();
+        motion.entering = Entering::No;
+        motion.faces_backwards = false;
+        let person = defender.person.as_mut().unwrap();
+        person.stage = stage::STAND;
+        person.entered = true;
+    }
 }
 
 /// The person of the one who set on the other, of the two taking a turn.

@@ -11,7 +11,7 @@ use crate::people;
 use crate::queue::moved;
 
 /// What one fighting at a building is at (`0xa8`).
-mod step {
+pub(crate) mod step {
     /// Going about its front, to a place drawn there.
     pub const TO_SPOT: u8 = 0x17;
     /// Going to its yard.
@@ -355,7 +355,7 @@ fn face(thing: &mut Thing, to: pop_world::WorldPos) {
 /// Goes to a building's yard (`0x438f20` with `0x38`): newly begun it is
 /// sent there, finding its way, facing it, and walks. Whether it is
 /// there.
-fn to_yard(world: &mut World, thing: &mut Thing, building: &Thing) -> bool {
+pub(crate) fn to_yard(world: &mut World, thing: &mut Thing, building: &Thing) -> bool {
     if thing.person.unwrap().fresh {
         thing.person.as_mut().unwrap().fresh = false;
         let yard = build::building_yard(world, building.id).unwrap_or(building.pos);
@@ -370,7 +370,7 @@ fn to_yard(world: &mut World, thing: &mut Thing, building: &Thing) -> bool {
 /// into the building's cells, and is sent there (by its way when far
 /// from the yard, though it finds none, else straight); facing it, it
 /// walks. Whether it is there.
-fn to_front(world: &mut World, thing: &mut Thing, building: &Thing) -> bool {
+pub(crate) fn to_front(world: &mut World, thing: &mut Thing, building: &Thing) -> bool {
     if thing.person.unwrap().fresh {
         thing.person.as_mut().unwrap().fresh = false;
         let Some((front, yard)) = build::building_front_and_yard(world, building.id) else {
