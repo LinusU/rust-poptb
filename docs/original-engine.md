@@ -672,6 +672,58 @@ and to a swarm, is not ported.
 All of this comes out the same in `cast-whirlwind`, the warrior caught up
 twice and some braves once.
 
+**Swarm** (model 21, state 22; set up at `0x510020`, turn at `0x510120`)
+is made where the spell comes down, 200 above the ground, with 200 turns
+to last (`0x6c`), 60 insects to make (`0x72`, a byte), where it was made
+to keep near (`0x75`) and `0x50` for its speed (`0x5f`). It draws the way
+it goes (`0x57`, `& 0x7ff`) and how long before it turns (`0x70`,
+`& 0x1f`), but the spell then writes where it was aimed over `0x57` and
+`0x59`, so it sets off the way the aim's x reads as an angle. Every turn,
+in order:
+
+* Stage 0 (`0x2d`), its first turn: it makes its insects (`0x510d40`).
+  For each, three draws: `(draw & 0x1ff) - 0x100` off it along x, the
+  same along z, and `(draw & 0x7f) - 0x40` for the height above the
+  ground it is to keep (`0x72`). One made (model 27, state 67) is put
+  `0x32` above the ground, and draws `& 0x7f` for its velocity along x,
+  up and along z (`0x49`, `0x4b`, `0x4d`) and then ten
+  `(draw & 0x1ff) - 0x100` (`0x76` on, which it uses about a building).
+  It also draws what it looks like from another seed (`0x89bc72`). The
+  swarm names the first at `0x6e`, and each the next. Then stage 1.
+* Stage 1: more than `0x900000` from where it was made (squared,
+  `0x450450`), it draws how long before it turns again, `& 0x1f`, and
+  goes the way back there plus `(draw & 0x7f) - 0x40`. Otherwise the
+  turns before it turns go down, and past 0 it draws them again,
+  `& 0x1f`, and a new way, `& 0x7ff`. (Every 64th turn it also looks for
+  a building of another tribe in the first 167 cells of the square rings
+  round it, to fly about and spoil in stage 2: not ported.)
+* Every eighth turn (its turns left `& 7` 0) it stings in its own cell
+  and the first seven cells of the square ring round it (`0x49c890`: from
+  the cell one before along x and one after along z, on along x and
+  round; the eighth is missed). Each person there of another tribe, not
+  inside, not in state 23, and not a shaman or the angel of death (flag
+  `0x100` of the kind's row at `0x5a7090`), goes into state 26 again or
+  anew and loses `SWARM_PERSON_DAMAGE` (100) life.
+* It goes its way, 200 above the ground.
+* Each insect in stage 0 keeps with it (`0x511020`): its velocity along
+  each axis goes on by 32 times the distance to the swarm along it over
+  the distance along both, and is kept within `0x80` either way; it
+  moves by that, and if above the height it keeps above the ground it
+  comes down by `0x23`, no further; below the ground, it is put 2 above
+  it. An insect whose number ends in the turns the swarm has left
+  (`& 0xf` against the whole count) goes.
+* The turns left go down; at 0 the swarm and its insects are gone.
+
+One stung (state 26, set up in `0x4d2740`) runs at `0x6e` a way drawn
+`& 0x7ff`, after the draw of its speed, for 64 turns (`0x70`), and gives
+up any route it was on. Then it is back in its kind's default state,
+meaning to rest in the middle of the cell it is in. (One in a cell of a
+building is also put by it: not ported.)
+
+All of this comes out the same in `cast-swarm`, where the swarm stings a
+wild man to death on turn 123. Nobody there lives through a sting, so
+the running about of one stung is not checked.
+
 **A burst** (model 9, state 8; set up at `0x50ccd0`) is put 90 above
 where it was made and at once makes 32 pieces of debris there. For each
 one that there was a slot for, three draws: the count is 1 or 2, then

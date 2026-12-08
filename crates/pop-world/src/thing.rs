@@ -434,6 +434,9 @@ pub mod effect {
     pub const EROSION: u8 = 23;
     /// Whirlwind, going about the land.
     pub const WHIRLWIND: u8 = 20;
+    /// Swarm, and one of its insects.
+    pub const SWARM: u8 = 21;
+    pub const INSECT: u8 = 27;
     /// A piece of a whirlwind's funnel.
     pub const FUNNEL: u8 = 41;
     /// What a whirlwind stirs up at the foot of its funnel, for a few
@@ -553,6 +556,36 @@ pub enum Effect {
     },
     /// A piece of a whirlwind's funnel, and the one below it (`0x74`).
     Funnel { next: Option<ThingId> },
+    /// A swarm of insects going about the land, stinging the people of
+    /// other tribes.
+    Swarm {
+        /// How many turns it has left (`0x6c`).
+        turns: i16,
+        /// It has made its insects (stage 1 at `0x2d`).
+        begun: bool,
+        /// How many turns before it turns again (`0x70`), and the way it
+        /// goes (`0x57`).
+        until_turning: i16,
+        heading: i32,
+        /// Where it was made, which it keeps near (`0x75`).
+        home: WorldPos,
+        /// The first of its insects; each names the next (`0x6e`).
+        insects: Option<ThingId>,
+    },
+    /// One of a swarm's insects.
+    Insect {
+        /// How far it goes each turn (`0x49`, `0x4b`, `0x4d`).
+        velocity: [i16; 3],
+        /// How high above the ground it keeps to, at most (`0x72`).
+        lift: i16,
+        /// What it is doing (`0x2d`): 0 is keeping with the swarm.
+        stage: u8,
+        /// Where about the building the swarm goes after it flies
+        /// (`0x76`, five pairs).
+        about: [i16; 10],
+        /// The next insect of the swarm (`0x6e`).
+        next: Option<ThingId>,
+    },
     /// Lightning's bolt, high above where it is to strike: on its first
     /// turn it makes the strike, and goes. It is aimed where the spell
     /// was (`0x57`, `0x5b`).

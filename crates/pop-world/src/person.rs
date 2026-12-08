@@ -44,6 +44,8 @@ impl State {
     pub const CASTING: State = State(22);
     /// Caught up in a whirlwind, going round and up with it.
     pub const WHIRLED: State = State(24);
+    /// Stung by a swarm, running about.
+    pub const STUNG: State = State(26);
     /// Turned to something that caught its eye.
     /// Fighting another hand to hand.
     pub const MELEE: State = State(25);

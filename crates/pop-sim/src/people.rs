@@ -124,6 +124,7 @@ pub fn update(world: &mut World, id: ThingId) {
             anyones(world, &mut thing)
         }
         Some(State::WHIRLED) => crate::whirlwind::whirled(world, &mut thing),
+        Some(State::STUNG) => crate::swarm::stung(&mut thing),
         _ if kind == PersonKind::Wild => wild::turn(world, &mut thing),
         _ => followers::turn(world, &mut thing),
     };
@@ -453,6 +454,9 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     }
     if state == State::CASTING {
         crate::spells::begin_casting(thing);
+    }
+    if state == State::STUNG {
+        crate::swarm::begin_stung(world, thing);
     }
     followers::leave_spot(world, thing, state);
     let next = followers::begin(world, thing, state);

@@ -69,3 +69,27 @@ pub fn cells_from(heading: i32, first: usize, last: usize) -> impl Iterator<Item
             .copied()
     })
 }
+
+/// The step to a cell of the square rings round a cell (`0x49c890`),
+/// counted from 0 at the cell one before along x and one after along z,
+/// going on along x round the ring one away, and so on out. The cell
+/// itself is not among them.
+pub fn square(index: u32) -> (i32, i32) {
+    let mut ring = 1;
+    while (ring + 1) * ring * 4 <= index {
+        ring += 1;
+    }
+    let (mut x, mut z) = (-(ring as i32), ring as i32);
+    for step in 0..index - (ring - 1) * ring * 4 {
+        if step < ring * 2 {
+            x += 1;
+        } else if step < ring * 4 {
+            z -= 1;
+        } else if step < ring * 6 {
+            x -= 1;
+        } else if step < ring * 8 {
+            z += 1;
+        }
+    }
+    (x, z)
+}

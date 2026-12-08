@@ -62,7 +62,7 @@ const LEAST_HURT: i32 = 0x20;
 
 /// How far apart two places are, squared, the shorter way round
 /// (`0x450450`).
-fn distance_squared(a: WorldPos, b: WorldPos) -> i32 {
+pub(crate) fn distance_squared(a: WorldPos, b: WorldPos) -> i32 {
     let (dx, dz) = a.delta_to(b);
     dx * dx + dz * dz
 }

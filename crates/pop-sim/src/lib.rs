@@ -32,6 +32,7 @@ pub mod shots;
 pub mod site;
 pub mod souls;
 pub mod spells;
+pub mod swarm;
 pub mod train;
 pub mod vehicles;
 pub mod whirlwind;

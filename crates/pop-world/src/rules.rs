@@ -29,6 +29,8 @@ pub struct Rules {
     /// How hard each kind of person hits in a fight at full life, by
     /// [`PersonKind`] (`0x17` of the people table's row).
     pub fight_damage: [i32; 8],
+    /// How much life a sting of a swarm takes (`0x5aa514`).
+    pub swarm_hurt: i32,
     /// How much life each kind of person gets back every eighth turn, by
     /// [`PersonKind`] (`0x16` of the people table's row).
     pub heals: [i32; 8],
@@ -166,6 +168,7 @@ impl Default for Rules {
             carries: [0, 100, 0, 0, 0, 0, 0, 0],
             life: [32, 1400, 1800, 1400, 1400, 1200, 900, 10000],
             fight_damage: [0, 60, 180, 60, 60, 180, 60, 60],
+            swarm_hurt: 100,
             heals: [0, 4, 6, 4, 4, 6, 32, 0],
             tree_wood: [400; 6],
             tree_growth: [2; 6],
@@ -295,6 +298,9 @@ impl Rules {
             if let Some(damage) = constants.get(name) {
                 rules.fight_damage[kind as usize] = damage as i32;
             }
+        }
+        if let Some(hurt) = constants.get("SWARM_PERSON_DAMAGE") {
+            rules.swarm_hurt = hurt as i32;
         }
         for species in 0..6 {
             if let Some(wood) = constants.get(&format!("TREE{}_WOOD_VALUE", species + 1)) {

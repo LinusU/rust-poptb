@@ -304,6 +304,21 @@ impl Raw<'_> {
                 away_from: place(0x57),
                 funnel: self.id_at(0x74),
             }),
+            (7, effect::SWARM) => Some(Effect::Swarm {
+                turns: self.i16_at(0x6c),
+                begun: self.0[0x2d] != 0,
+                until_turning: self.i16_at(0x70),
+                heading: self.u16_at(0x57) as i32,
+                home: place(0x75),
+                insects: self.id_at(0x6e),
+            }),
+            (7, effect::INSECT) => Some(Effect::Insect {
+                velocity: [self.i16_at(0x49), self.i16_at(0x4b), self.i16_at(0x4d)],
+                lift: self.i16_at(0x72),
+                stage: self.0[0x2d],
+                about: std::array::from_fn(|index| self.i16_at(0x76 + 2 * index)),
+                next: self.id_at(0x6e),
+            }),
             (7, effect::FUNNEL) => Some(Effect::Funnel {
                 next: self.id_at(0x74),
             }),
