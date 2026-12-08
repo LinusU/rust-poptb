@@ -164,8 +164,12 @@ pub struct Computer {
     /// and then how far it watches, in half cells (`0x5b8`).
     pub watch_marker: u8,
     pub watch_reach: u8,
-    /// A marker of the level's (`0x5a6`): the place it marks, as a cell
-    /// in the low and high bytes.
+    /// With [`flags::PLACE`], a place the script gives (`0x5a4`), x in
+    /// the low byte and z in the high, as it gives them. (What reads it
+    /// is not looked into.)
+    pub place: u16,
+    /// With [`flags::MARKER`], a marker of the level's (`0x5a6`): the
+    /// place it marks, as a cell in the low and high bytes.
     pub marker: u16,
     /// A number the script sets (`0x5a8`), from a value's own number.
     pub number: u16,
@@ -232,6 +236,10 @@ pub mod flags {
     pub const ENEMY_FOUND: u32 = 8;
     /// [`super::Computer::watch_marker`] is set.
     pub const WATCH: u32 = 0x10;
+    /// [`super::Computer::place`] is set.
+    pub const PLACE: u32 = 0x20;
+    /// [`super::Computer::marker`] is set.
+    pub const MARKER: u32 = 0x40;
     /// [`super::Computer::defend_at`] is set.
     pub const DEFEND: u32 = 0x100;
     /// Set by commands `0x51`, `0x59`, `0x5f` and `0x61` (and the first
@@ -303,6 +311,7 @@ impl Default for Computer {
             wait: 0,
             watch_marker: 0,
             watch_reach: 0,
+            place: 0,
             marker: 0,
             number: 0,
             choice: 0,

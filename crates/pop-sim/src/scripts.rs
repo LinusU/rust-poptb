@@ -591,6 +591,24 @@ impl Run<'_> {
                     bucket.size = size as u8;
                 }
             }
+            // A place (`0x4f5280`) or the place of a marker (`0x4f44b0`)
+            // to keep.
+            0x29 => {
+                let x = self.next_value();
+                let z = self.next_value();
+                self.at += 1;
+                let computer = &mut self.world.tribes[tribe].computer;
+                computer.flags |= flags::PLACE;
+                computer.place = (x as u8 as u16) | (z as u8 as u16) << 8;
+            }
+            0x2d => {
+                let marker = self.next_value();
+                self.at += 1;
+                let at = crate::tasks::marker(self.world, marker as i16);
+                let computer = &mut self.world.tribes[tribe].computer;
+                computer.flags |= flags::MARKER;
+                computer.marker = at;
+            }
             0xa8 => {
                 let limit = self.next_value();
                 self.at += 1;

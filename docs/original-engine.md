@@ -2493,6 +2493,9 @@ token. Those ported, which only set what the player keeps:
 * `0x25` clears flag `0x10`; `0x26` sets it and a marker's number at
   `0x5b7`; `0x27` sets `0x5b8`: the place a task of kind 9 watches
   about (the marker, `0x89b7a5 + 2 × n`) and how far.
+* `0x29`: a place (x, z), at `0x5a4` as bytes, and flag `0x20`
+  (`0x4f5280`); `0x2d`: a marker, its place at `0x5a6` and flag `0x40`
+  (`0x4f44b0`). What reads them is not looked into.
 * `0x35`: `0x5a8` is the number of a value, not what it is.
 * `0x51` and `0x52` set and clear flag `0x400`; `0x59`, `0x5f`, `0x61`
   set `0x800`, `0x2000`, `0x4000`; `0x6c` sets `0x10000`.
