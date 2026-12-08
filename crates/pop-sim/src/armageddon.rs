@@ -16,7 +16,7 @@ use pop_world::{
     World, WorldPos,
 };
 
-use crate::{census, effects, people};
+use crate::{census, effects, heads, people};
 
 /// How many tribes there may be.
 const TRIBES: usize = 4;
@@ -127,25 +127,6 @@ fn take_out_at(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i1
     }
 }
 
-/// Whether a stone head is the only one in its cell.
-fn lone_head(world: &World, id: ThingId) -> bool {
-    let Some(thing) = world.things.get(id) else {
-        return false;
-    };
-    let (cx, cz) = thing.pos.cell();
-    world
-        .things
-        .in_cell(cx, cz)
-        .filter(|&there| {
-            world
-                .things
-                .get(there)
-                .is_some_and(|thing| thing.class == ThingClass::Scenery(SceneryKind::StoneHead))
-        })
-        .count()
-        <= 1
-}
-
 /// Clears the world (`0x477b90`), going through the things newest first.
 fn clear(world: &mut World, itself: ThingId) {
     for id in world.things.turn_order() {
@@ -165,15 +146,14 @@ fn clear(world: &mut World, itself: ThingId) {
             ThingClass::Building(_) => false,
             // Scenery goes with a light where it stood, as people do; all
             // but trees, fires and stones. A stone head that is the only
-            // one in its cell sinks instead (state 12, `0x4a6e20`; its
-            // sinking is not ported).
+            // one in its cell sinks instead (`0x4a6e20`).
             ThingClass::Scenery(kind) => {
                 let goes = kind.flags() & scenery::GROWS == 0
                     && !matches!(kind, SceneryKind::Fire | SceneryKind::ReincarnationPillar);
                 if goes {
                     take_out(world, id);
                 }
-                goes && !(kind == SceneryKind::StoneHead && lone_head(world, id))
+                goes && !(kind == SceneryKind::StoneHead && heads::sinks(world, id))
             }
             ThingClass::Marker(7, model) => {
                 id != itself && model != effect::ARMAGEDDON && model != effect::KINDLING

@@ -28,6 +28,7 @@ pub mod followers;
 pub mod ghosts;
 pub mod groups;
 pub mod guard;
+pub mod heads;
 pub mod huts;
 pub mod hypnotise;
 pub mod mana;
@@ -341,6 +342,7 @@ pub fn take_turn(world: &mut World, id: ThingId) {
         ThingClass::Shape => build::shape_turn(world, id),
         ThingClass::Building(_) => huts::turn(world, id),
         ThingClass::Scenery(_) if fire::burning(thing) => fire::burn(world, id),
+        ThingClass::Scenery(SceneryKind::StoneHead) => heads::sink_turn(world, id),
         ThingClass::Scenery(
             SceneryKind::Tree(_) | SceneryKind::Plant(_) | SceneryKind::WoodPile,
         ) => wood::tree_turn(world, id),

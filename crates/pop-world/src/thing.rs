@@ -1319,6 +1319,27 @@ pub struct Thing {
     pub cast: Option<Cast>,
     /// For what shows the angel of death.
     pub figure: Option<Figure>,
+    /// For a stone head.
+    pub head: Option<Head>,
+}
+
+/// A stone head (scenery model 9).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Head {
+    /// What the trigger in its cell makes of it as the level is loaded
+    /// (`0x97`, `0x4fbd20`): 0 with none, 2 if the trigger is linked to a
+    /// discovery with 3 at `0x80`, 3 if to one with 1 there, else 4 (1
+    /// and 5 for triggers of kinds 3 and 5 at `0x68`, not read). How
+    /// deep it sinks goes by it.
+    pub kind: u8,
+    /// It is sinking (state 12), has begun to (stage 1), waits so many
+    /// turns first (`0x7c`), then goes down so much a turn (`0x86`), and
+    /// is so far down (`0x93`).
+    pub sinking: bool,
+    pub begun: bool,
+    pub wait: i16,
+    pub by: i16,
+    pub sunk: i16,
 }
 
 /// The model of the thing of type 6 that shows the angel of death.
@@ -1382,6 +1403,7 @@ impl Thing {
             post: None,
             cast: None,
             figure: None,
+            head: None,
         })
     }
 }

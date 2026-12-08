@@ -390,6 +390,39 @@ round from there, wrapping to its first; the extra cell at a ring's end
 is then the one it began at. That is "ahead of" someone: what lies in
 the direction it faces comes first (`rings::cells_from`).
 
+### A stone head
+
+A stone head is scenery model 9. As the level is loaded (`0x4851e0`),
+each trigger (general model 6) has bits `0x10` and `0x20` of its `0x6d`
+taken off, then set by what it is linked to (`0x72`, ten links): `0x20`
+for a discovery (general model 2) with 3 at `0x80`, `0x10` for one with
+1 there. The newest stone head in the trigger's cell then gets its kind
+from it at `0x97` (`0x4fbd20`, which also picks how it is shown): 1 for
+a trigger of kind 3 at `0x68`, 5 for one of kind 5, else 2 with `0x20`,
+3 with `0x10`, and 4. On map 84 the head beside blue is of kind 2.
+`0x68` is not read, so `pop-world` never makes 1 or 5.
+
+A head that is to go (`0x4a6e20`) sinks instead if it is the only head
+in its cell and not sinking already: state 12, flag `0x100000` of `0x0c`
+taken off. So Armageddon has it (see "Armageddon"). In state 12
+(`0x4a8950`):
+
+* On its first turn (`0x4a8860`, stage to 1, flag `0x100000`), one of
+  kind 5 waits 128 turns (`0x7c`) and others none (flag `0x400000` of
+  `0x14`); it is to go down by `0x5a79bc` of its row (-3) a turn
+  (`0x86`), from 0 (`0x93`).
+* While it waits, it counts down and does nothing more.
+* Every 32nd turn of its own it plays a sound and shakes the buildings
+  in its cell and those about it (`0x4a9030`, by a quarter of a row's
+  `0x5a7256`; not ported).
+* `0x93` goes down by `0x86`. At 700 down for kind 1, 600 for 2, and
+  550 otherwise, it goes (`0x4a6e20` again: removed, and the flags of
+  its cell worked out anew, `0x44fad0`, so its cell can be walked
+  through). Otherwise it is put `0x93` below the ground under it.
+
+In `cast-armageddon` the head beside blue sinks from turn 100 and is gone
+on 298.
+
 ## Effects
 
 Effects are things of type 7 whose model says what they do. The code for
@@ -1211,7 +1244,8 @@ gets its place in order at `0x80` and on, and has bit `0x100` of
   by its tribe). Other people stay. A building is emptied (not ported).
   Scenery goes with a light too, but for trees (flag `0x10` of its row
   at `0x5a79c4`), fires and stones; a stone head that is the only one in
-  its cell sinks instead (state 12, `0x4a6e20`; not ported). Effects go
+  its cell sinks instead (state 12, `0x4a6e20`; see "A stone head").
+  Effects go
   but for Armageddon and kindling, a shape no one has begun to build is
   given up (not ported), and anything else goes. Then the slots of what
   went are freed (flag 1 cleared at once), and **the lists of the things
@@ -3987,8 +4021,8 @@ scenery's turn) counts up `0x99`, the turns it has lain, from 0 as it is
 made. At `0x2a30` (10800, a quarter of an hour) it rots away
 (`0x4a6e20`): it is removed (`0x4edcf0`) and its cell's flags 2 and
 `0x80000` worked out again (`0x44fad0`). That routine has more for
-model 9 and for scenery whose row has bit 0 at `0x5a79c5`, neither of
-which a pile is.
+model 9 (see "A stone head") and for scenery whose row has bit 0 at
+`0x5a79c5`, neither of which a pile is.
 
 ### The finished hut
 

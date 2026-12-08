@@ -26,10 +26,10 @@ use pop_world::thing::{effect, unseen};
 use pop_world::wood::{Place, Search};
 use pop_world::{
     Aim, Brings, Building, BuildingKind, BuildingShapes, Burning, Cast, DeadEnd, Drift, Effect,
-    Entering, Fight, Figure, Flame, Flight, GROUP_SIZE, Group, GuardPost, MOST_WORKERS, Melee,
-    Motion, Order, Person, Pools, Quarter, Rock, RockState, Route, Routes, Rules, SceneryKind,
-    Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass, ThingId, Things, Timber, Tribe,
-    TribeState, Want, Wings, WoodFinder, WoodWanted, World, WorldPos,
+    Entering, Fight, Figure, Flame, Flight, GROUP_SIZE, Group, GuardPost, Head, MOST_WORKERS,
+    Melee, Motion, Order, Person, Pools, Quarter, Rock, RockState, Route, Routes, Rules,
+    SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass, ThingId, Things,
+    Timber, Tribe, TribeState, Want, Wings, WoodFinder, WoodWanted, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -886,6 +886,26 @@ impl Raw<'_> {
                     view_angle: self.u16_at(0x5f) as i32,
                 }
             }),
+            head: (class == ThingClass::Scenery(SceneryKind::StoneHead)).then(|| Head {
+                kind: self.0[0x97],
+                sinking: self.0[0x2c] == 12,
+                begun: self.0[0x2c] == 12 && self.0[0x2d] != 0,
+                wait: if self.0[0x2c] == 12 {
+                    self.i16_at(0x7c)
+                } else {
+                    0
+                },
+                by: if self.0[0x2c] == 12 {
+                    self.i16_at(0x86)
+                } else {
+                    0
+                },
+                sunk: if self.0[0x2c] == 12 {
+                    self.i16_at(0x93)
+                } else {
+                    0
+                },
+            }),
         }))
     }
 }
@@ -1500,7 +1520,9 @@ pub fn turns(
                 || thing.melee.is_some()
                 || thing.post.is_some()
                 || thing.cast.is_some()
-                || thing.figure.is_some();
+                || thing.figure.is_some()
+                // A stone head only once it sinks.
+                || thing.head.is_some_and(|head| head.sinking);
             all_ported &= ported;
             if !ported {
                 continue;

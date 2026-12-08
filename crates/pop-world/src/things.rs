@@ -253,6 +253,7 @@ impl Things {
             post: None,
             cast: None,
             figure: None,
+            head: None,
         });
         self.slots[slot as usize].as_mut()
     }

@@ -28,7 +28,7 @@ pub use route::{DeadEnd, Route, Routes};
 pub use rules::Rules;
 pub use thing::{
     Aim, Armageddon, Brings, Building, BuildingKind, Cast, Drift, Effect, Fight, Figure, Flight,
-    GROUP_SIZE, Group, GuardPost, MOST_WORKERS, Melee, Motion, PersonKind, Rock, RockState,
+    GROUP_SIZE, Group, GuardPost, Head, MOST_WORKERS, Melee, Motion, PersonKind, Rock, RockState,
     SceneryKind, Shape, Shot, Soul, Stone, Thing, ThingClass, ThingId, Tribe, VehicleKind,
 };
 pub use things::{Pools, Things};
@@ -426,8 +426,52 @@ impl World {
                 random.next();
             }
         }
-        for (index, id) in loaded {
+        for &(index, id) in &loaded {
             things.set_dormant(id, dormant.contains(&index));
+        }
+        // A stone head in a trigger's cell is told what the trigger is
+        // linked to (`0x4851e0`): the newest there, if any.
+        for thing in things.iter_mut() {
+            if thing.class == ThingClass::Scenery(SceneryKind::StoneHead) {
+                thing.head = Some(Head::default());
+            }
+        }
+        for trigger in &level.things {
+            if (trigger.kind, trigger.model) != (ThingKind::General, 6) {
+                continue;
+            }
+            let found = |index: u16| {
+                level.things.iter().find(|raw| {
+                    raw.index == index && (raw.kind, raw.model) == (ThingKind::General, DISCOVERY)
+                })
+            };
+            let found: Vec<u8> = trigger.extra[6..26]
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .filter_map(|&link| u16::from_le_bytes(link).checked_sub(1))
+                .filter_map(found)
+                .map(|discovery| discovery.extra[2])
+                .collect();
+            let kind = if found.contains(&3) {
+                2
+            } else if found.contains(&1) {
+                3
+            } else {
+                4
+            };
+            let cell = WorldPos::new(trigger.pos_x, trigger.pos_z).cell();
+            let newest = loaded.iter().rev().map(|&(_, id)| id).find(|&id| {
+                things
+                    .get(id)
+                    .is_some_and(|thing| thing.head.is_some() && thing.pos.cell() == cell)
+            });
+            if let Some(head) = newest.and_then(|id| things.get_mut(id)) {
+                head.head = Some(Head {
+                    kind,
+                    ..Head::default()
+                });
+            }
         }
         // Nobody walks through the cell of a stone head or a portal.
         // (The original lets some portals be walked through; which is
