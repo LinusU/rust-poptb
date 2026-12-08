@@ -28,9 +28,9 @@ const BOUNCES_FROM: i16 = 0x20;
 /// the stage shows and the stage before does too. Each is made where
 /// the middle of its corners is, round the building as it stands,
 /// scaled by its model, and set off at once. (A building turned from
-/// angle 0 turns its model's points first: not ported. Nor is a corner
-/// over ground the building does not stand on being raised or lowered
-/// with it.)
+/// angle 0 turns its model's points first: not ported.) A corner over a
+/// cell whose ground has moved under the building is raised or lowered
+/// with the ground there.
 pub(crate) fn break_off(world: &mut World, thing: &Thing, was: u8) {
     let ThingClass::Building(kind) = thing.class else {
         return;
@@ -41,10 +41,24 @@ pub(crate) fn break_off(world: &mut World, thing: &Thing, was: u8) {
         return;
     };
     let scale = model.scale as i32;
+    // A point over a cell whose ground has moved under the building is
+    // raised or lowered with the ground there.
     let points: Vec<[i32; 3]> = model
         .points
         .iter()
-        .map(|point| point.map(|along| (along as i32 * scale) >> 8))
+        .map(|point| {
+            let [x, y, z] = point.map(|along| (along as i32 * scale) >> 8);
+            let at = WorldPos::new(
+                pos.x.wrapping_add((x as i16 as u16).wrapping_mul(2)),
+                pos.z.wrapping_add((z as i16 as u16).wrapping_mul(2)),
+            );
+            let (cx, cz) = at.cell();
+            if world.land.moved_under(cx as i32, cz as i32) {
+                [x, y + world.land.height_at(at) as i32 - height as i32, z]
+            } else {
+                [x, y, z]
+            }
+        })
         .collect();
     let mut pieces = Vec::new();
     for (number, face) in model.faces.iter().enumerate() {

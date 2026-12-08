@@ -33,6 +33,15 @@ pub struct Land {
     sites: Vec<Option<Tribe>>,
     /// Per cell, whether it is the yard of a shape (flag `0x4000`).
     yards: Vec<bool>,
+    /// Per cell, whether a building has taken it as its own (flag
+    /// `0x200`), as its setting up, its finishing or its being built
+    /// again does; a building pulled down frees it. Unlike
+    /// [`Land::built`], a building that grows out of another does not
+    /// have it where the other stood until it is finished.
+    standing: Vec<bool>,
+    /// Per cell, whether the ground has moved under the building there
+    /// since it last saw to it (flag `0x20000`).
+    moved_under: Vec<bool>,
     /// The quarters of cells that the search for the gentler way takes
     /// for too steep although they are not. See [`Land::footing`].
     mistaken: Vec<bool>,
@@ -219,6 +228,8 @@ impl Land {
             taken: vec![0; MAP_SIZE * MAP_SIZE],
             sites: vec![None; MAP_SIZE * MAP_SIZE],
             yards: vec![false; MAP_SIZE * MAP_SIZE],
+            standing: vec![false; MAP_SIZE * MAP_SIZE],
+            moved_under: vec![false; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
             steepness: vec![0; MAP_SIZE * MAP_SIZE],
             held: vec![false; MAP_SIZE * MAP_SIZE],
@@ -271,6 +282,8 @@ impl Land {
             taken: vec![0; MAP_SIZE * MAP_SIZE],
             sites: vec![None; MAP_SIZE * MAP_SIZE],
             yards: vec![false; MAP_SIZE * MAP_SIZE],
+            standing: vec![false; MAP_SIZE * MAP_SIZE],
+            moved_under: vec![false; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
             steepness: vec![0; MAP_SIZE * MAP_SIZE],
             held: vec![false; MAP_SIZE * MAP_SIZE],
@@ -304,6 +317,8 @@ impl Land {
             built: self.built.clone(),
             taken: self.taken.clone(),
             sites: self.sites.clone(),
+            standing: self.standing.clone(),
+            moved_under: self.moved_under.clone(),
             mistaken: self.mistaken.clone(),
             ..Self::from_parts(heights, folds)
         }
@@ -313,6 +328,13 @@ impl Land {
     /// mistaken about the gentle ground.
     pub fn mistaken_as(&mut self, other: &Land) {
         self.mistaken.clone_from(&other.mistaken);
+    }
+
+    /// Takes which cells another copy of the land has buildings stand
+    /// on, and which have had their ground move under one.
+    pub fn standing_as(&mut self, other: &Land) {
+        self.standing.clone_from(&other.standing);
+        self.moved_under.clone_from(&other.moved_under);
     }
 
     /// Takes what another copy of the land has judged of the shallows.
@@ -555,6 +577,28 @@ impl Land {
     /// Whether a cell is the yard of a shape.
     pub fn is_yard(&self, cx: i32, cz: i32) -> bool {
         self.yards[index(cx, cz)]
+    }
+
+    /// Marks a cell as one a building stands on, or as no longer one.
+    pub fn mark_standing(&mut self, cx: i32, cz: i32, standing: bool) {
+        self.standing[index(cx, cz)] = standing;
+    }
+
+    /// Whether a building stands on a cell as its own.
+    pub fn standing(&self, cx: i32, cz: i32) -> bool {
+        self.standing[index(cx, cz)]
+    }
+
+    /// Marks a cell as one whose ground has moved under the building
+    /// there, or as no longer one.
+    pub fn mark_moved_under(&mut self, cx: i32, cz: i32, moved: bool) {
+        self.moved_under[index(cx, cz)] = moved;
+    }
+
+    /// Whether the ground has moved under the building in a cell since it
+    /// last saw to it.
+    pub fn moved_under(&self, cx: i32, cz: i32) -> bool {
+        self.moved_under[index(cx, cz)]
     }
 
     /// Has the ground of the cells within a number of cells of one, on

@@ -1443,6 +1443,7 @@ pub fn turns(
     rules.take_models(&ModelBank::load_for_level(game, level.header.object_bank)?);
     rules.take_executable(&pop_assets::executable::Executable::load(game)?);
     let mut world = World::from_level(&level, &BuildingShapes::load(game)?, rules);
+    pop_sim::build::stand_all(&mut world);
     let mut land = world.land.clone();
 
     // By the thing's type, model and state before its turn.
@@ -1721,6 +1722,7 @@ pub fn turns(
         land.mistaken_as(&world.land);
         land.shallows_as(&world.land);
         land.slopes_as(&world.land);
+        land.standing_as(&world.land);
         // With everything that changes the land ported, ours is the
         // original's at the end of the turn.
         if all_ported || now.land.is_some() {

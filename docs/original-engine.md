@@ -2126,7 +2126,11 @@ up, so flag `0x80` of `0x89c661` stays as it was.
 `reach` either side of a point. Every thing in the cell of each point
 gets flag 4 at `0x0c` (see "Jolts" under "People"), and so does the
 building or shape that has taken that cell or one of the three at -x,
-at -z and at both (see "Keeping its ground" under "Building"). Then the
+at -z and at both (see "Keeping its ground" under "Building"); of those
+four, a cell taken that a building stands on (flag `0x200`) gets flag
+`0x20000`, its ground moved under the building (which the building
+clears once it has its ground right again, and pieces breaking off it
+go by). Then the
 searches for wood near the point look again (`0x4951b0`, see "Finding
 wood"). That is flag 1. With flag 2, from hot ground, the things get
 flag 8 instead (or as well): a person with it catches fire as it next
@@ -2135,6 +2139,12 @@ named with the jolt, whose flag 8 is taken off again; a person's `0xb0`
 becomes that tribe (not ported), and the buildings get it too, those of
 a cell with flag `0x200` also the tribe at `0xaf` (`0x408d00`; see
 "Burning"). The searches look again only with flag 1.
+
+Flag `0x200` is not quite the cell being a building's: a hut that
+grows takes the cells of the next size (`0x403a00` mode 1) before the
+hut is pulled down (`0x403860`, mode 0), which clears the flag on the
+hut's own; they have it again once the bigger one is finished. A
+level's buildings have it on their cells from the start.
 
 **Cooling** (`0x4509d0(kind, cell, across x, across z)`) keeps up to 100
 blocks of cells, each with how long it has waited. Every sixteenth turn,
@@ -4996,9 +5006,10 @@ prison, with bit `0x80` of byte `0x49` of the row).
   ported). Every building that can be built has 2 and 200.
 * If any point was off, a boat hut on every 32nd turn of its age looks
   at its way to sea: with no effect 83 in its cell and the way shut, it
-  makes one. Once all are level, the countdown and flag 4 are cleared,
-  the building's add-on is put on the ground, and a boat hut looks at
-  its way to sea the same.
+  makes one. Once all are level, the cells it keeps level lose flag
+  `0x20000` (see "Jolts"), the countdown and flag 4 are cleared, the
+  building's add-on is put on the ground, and a boat hut looks at its
+  way to sea the same.
 
 ### Shaken by Earthquake
 
@@ -5025,7 +5036,10 @@ says it belongs to the part that went makes a piece (type 10, model 7):
 for progress 0 the faces with bit 1; for 1, those with bits 2 and `0x20`
 or 1 and `0x10`; for 2, 4 and `0x40` or 2 and `0x20`; for 3, 8 and
 `0x80` or 4 and `0x40`; for 4, those with none of the low four bits, or
-8 and `0x80`. A piece is made at the middle of the face's corners (the
+8 and `0x80`. A point over a cell with flag `0x20000` (see "Jolts") is
+raised or lowered by how far the ground there (`0x44e940`) is from the
+building's height, unless the building has bit `0x100000` of `0x14`. A
+piece is made at the middle of the face's corners (the
 model's points scaled by its size, `>> 8`, and turned by the building's
 angle, which was 0 for every one seen: not ported), twice that along x
 and z from the building and that above the ground, and keeps the face

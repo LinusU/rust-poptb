@@ -1830,18 +1830,25 @@ pub(crate) fn scorch_within(world: &mut World, x: i32, z: i32, reach: i32, tribe
 
 /// The same for the things in the cells within `reach` of a point's own
 /// (`0x44f2f0`); and for each of those points, the buildings that have
-/// taken the four cells round it.
+/// taken the four cells round it, whose ground there has moved under
+/// them.
 pub(crate) fn shake_within(world: &mut World, x: i32, z: i32, reach: i32) {
     for dz in -reach..=reach {
         for dx in -reach..=reach {
             let (px, pz) = (x + dx, z + dz);
             let (cx, cz) = (px.rem_euclid(128) as usize, pz.rem_euclid(128) as usize);
             let mut there: Vec<ThingId> = world.things.in_cell(cx, cz).collect();
-            there.extend(
-                [(px, pz), (px, pz - 1), (px - 1, pz - 1), (px - 1, pz)]
-                    .into_iter()
-                    .filter_map(|(cx, cz)| world.land.taken_by(cx, cz)),
-            );
+            for (cx, cz) in [(px, pz), (px, pz - 1), (px - 1, pz - 1), (px - 1, pz)] {
+                let Some(taken) = world.land.taken_by(cx, cz) else {
+                    continue;
+                };
+                // The ground of a cell a building stands on has moved
+                // under it.
+                if world.land.standing(cx, cz) {
+                    world.land.mark_moved_under(cx, cz, true);
+                }
+                there.push(taken);
+            }
             for id in there {
                 let Some(thing) = world.things.get_mut(id) else {
                     continue;

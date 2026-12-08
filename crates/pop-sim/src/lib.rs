@@ -260,9 +260,11 @@ fn make(world: &mut World, tribe: Tribe, class: ThingClass, at: WorldPos) {
     }
 }
 
-/// What the original does as a level begins, before the first turn: the
-/// tribes are counted, and their people bring their mana.
+/// What the original does as a level begins, before the first turn: its
+/// buildings stand on their cells, the tribes are counted, and their
+/// people bring their mana.
 pub fn begin(world: &mut World) {
+    build::stand_all(world);
     census::count(world);
     mana::start(world);
 }

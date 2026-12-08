@@ -197,6 +197,23 @@ fn cells(world: &World, shape: &Shape, saying: u8) -> Vec<(i32, i32, u8)> {
     cells
 }
 
+/// Has every building stand on the cells it covers (flag `0x200`), as
+/// its setting up does (`0x403a00`): for the buildings a level begins
+/// with.
+pub fn stand_all(world: &mut World) {
+    let buildings: Vec<ThingId> = world
+        .things
+        .iter()
+        .filter(|thing| thing.building.is_some())
+        .map(|thing| thing.id)
+        .collect();
+    for id in buildings {
+        for (cx, cz) in building_cells(world, id) {
+            world.land.mark_standing(cx, cz, true);
+        }
+    }
+}
+
 /// Gives every shape the cells it covers, and no cell to anything else:
 /// for a world put together from parts, where the land does not know.
 pub fn take_cells(world: &mut World) {
@@ -1642,6 +1659,7 @@ fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
     };
     for (cx, cz, _) in cells(world, site, cell::COVERED) {
         world.land.set_built(cx, cz, Some(built));
+        world.land.mark_standing(cx, cz, true);
     }
     settle(world, id);
     Some(id)
@@ -1711,6 +1729,7 @@ pub(crate) fn set_ground(world: &mut World, id: ThingId) {
         };
         for (cx, cz, _) in cells(world, &site, cell::COVERED) {
             world.land.set_built(cx, cz, Some(built));
+            world.land.mark_standing(cx, cz, true);
         }
     }
     level_footing(world, id);
@@ -1803,6 +1822,7 @@ fn finish(world: &mut World, id: ThingId) {
     };
     for (cx, cz, _) in cells(world, &shape, cell::COVERED) {
         world.land.set_built(cx, cz, Some(built));
+        world.land.mark_standing(cx, cz, true);
     }
     to_be_set_up(world, id);
     // No more wood is wanted at its yard.
@@ -2020,7 +2040,7 @@ pub(crate) fn keep_ground(world: &mut World, id: ThingId) {
         return;
     }
     let mut uneven = false;
-    for (x, z, says) in levelled {
+    for &(x, z, says) in &levelled {
         let target = if boat && says & cell::WATER != 0 { 0 } else { height };
         let now = world.land.height(x, z) as i32;
         if now == target {
@@ -2042,6 +2062,9 @@ pub(crate) fn keep_ground(world: &mut World, id: ThingId) {
             dig_out_if_shut(world, &site, tribe, at);
         }
         return;
+    }
+    for &(x, z, _) in &levelled {
+        world.land.mark_moved_under(x, z, false);
     }
     let Some(record) = world.things.get_mut(id).and_then(|thing| thing.building.as_mut()) else {
         return;
@@ -3416,6 +3439,7 @@ fn lose_logs(world: &mut World, id: ThingId, logs: u8) {
     };
     for (cx, cz, _) in cells(world, &site, cell::COVERED) {
         world.land.set_built(cx, cz, Some(built));
+        world.land.mark_standing(cx, cz, true);
     }
 }
 
@@ -3579,6 +3603,7 @@ pub(crate) fn grow_hut(world: &mut World, id: ThingId, next: BuildingKind) {
     if let Some(site) = shape_of(world, next, tribe, look, corner, angle) {
         for (cx, cz, _) in cells(world, &site, cell::COVERED) {
             world.land.set_built(cx, cz, Some(built));
+            world.land.mark_standing(cx, cz, true);
         }
     }
     // The new building keeps the add-on the hut had. A medium or large
@@ -3608,6 +3633,7 @@ pub(crate) fn grow_hut(world: &mut World, id: ThingId, next: BuildingKind) {
         if let Some(site) = shape_of(world, kind, tribe, look, corner, angle) {
             for (cx, cz, _) in cells(world, &site, cell::COVERED) {
                 world.land.set_built(cx, cz, None);
+                world.land.mark_standing(cx, cz, false);
                 world.land.take(cx, cz, None);
             }
         }
