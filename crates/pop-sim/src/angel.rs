@@ -1069,13 +1069,10 @@ fn victim(world: &mut World, thing: &Thing) -> Option<ThingId> {
         (thing.pos.z >> 8) as u8 & 0xfe,
     );
     let mut found: Vec<ThingId> = Vec::new();
-    'cells: for row in 0..=VICTIM_REACH / 2 * 2 {
-        if row % 2 == 1 {
-            continue;
-        }
-        let hz = z.wrapping_sub(VICTIM_REACH).wrapping_add(row);
-        for column in (0..=VICTIM_REACH).step_by(2) {
-            let hx = x.wrapping_sub(VICTIM_REACH).wrapping_add(column);
+    'cells: for row in 0..=VICTIM_REACH {
+        let hz = z.wrapping_sub(VICTIM_REACH).wrapping_add(2 * row);
+        for column in 0..=VICTIM_REACH {
+            let hx = x.wrapping_sub(VICTIM_REACH).wrapping_add(2 * column);
             let (cx, cz) = ((hx >> 1) as usize, (hz >> 1) as usize);
             for id in world.things.in_cell(cx, cz) {
                 let Some(other) = world.things.get(id) else {
