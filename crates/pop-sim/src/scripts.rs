@@ -626,6 +626,13 @@ impl Run<'_> {
                 computer.flags |= flags::MARKER;
                 computer.marker = at;
             }
+            // Which side of the place to build about its buildings go on
+            // (`0x4f3db0`).
+            0x42 => {
+                let side = self.next_value();
+                self.at += 1;
+                self.world.tribes[tribe].computer.side = side as u8;
+            }
             0xa8 => {
                 let limit = self.next_value();
                 self.at += 1;

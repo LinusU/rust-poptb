@@ -198,6 +198,10 @@ pub struct Computer {
     /// The half cell its tribe's shaman was put in as the level was
     /// loaded (`0x5a2`, set at `0x485b9a`), x in the low byte.
     pub shaman_start: u16,
+    /// Which side of the place it builds about its tasks of kind 0 lay
+    /// buildings out on (`0x5b2`), as the script sets it: 0 any, and 1 to
+    /// 8 a side (see `to_build` in `pop-sim`).
+    pub side: u8,
     /// How its shaman goes to defend where it is to (see `defend` in
     /// `pop-sim`).
     pub defence: Defence,
@@ -324,6 +328,7 @@ impl Default for Computer {
             gathered_wait: 0,
             ideas: [Idea::default(); IDEAS],
             shaman_start: 0,
+            side: 0,
             defence: Defence::default(),
         }
     }

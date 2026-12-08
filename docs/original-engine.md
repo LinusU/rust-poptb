@@ -2498,6 +2498,8 @@ token. Those ported, which only set what the player keeps:
   (`0x4f5280`); `0x2d`: a marker, its place at `0x5a6` and flag `0x40`
   (`0x4f44b0`). What reads them is not looked into.
 * `0x35`: `0x5a8` is the number of a value, not what it is.
+* `0x42`: `0x5b2`, the side of the place it builds about that a task of
+  kind 0 lays buildings out on (`0x4f3db0`).
 * `0x51` and `0x52` set and clear flag `0x400`; `0x59`, `0x5f`, `0x61`
   set `0x800`, `0x2000`, `0x4000`; `0x6c` sets `0x10000`.
 * `0x86`: `0x5ba`, a token `0x45e` to `0x461` as 0 to 3, else a value.
