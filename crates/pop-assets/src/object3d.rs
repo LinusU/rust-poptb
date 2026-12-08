@@ -60,6 +60,13 @@ pub struct ModelBank {
 }
 
 impl ModelBank {
+    /// The bank a level uses: the one it names, but not every number has
+    /// a file, and the first bank stands in for those.
+    pub fn load_for_level(game: &GameDir, bank: u8) -> Result<Self> {
+        let has_file = game.exists(&format!("objects/objs0-{bank}.dat")) && bank != 1;
+        Self::load(game, if has_file { bank } else { 0 })
+    }
+
     pub fn load(game: &GameDir, bank: u8) -> Result<Self> {
         let objs = game.read(&format!("objects/objs0-{bank}.dat"))?;
         let pnts = game.read(&format!("objects/pnts0-{bank}.dat"))?;

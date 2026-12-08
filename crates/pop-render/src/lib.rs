@@ -187,7 +187,7 @@ fn setup_level(
     // Things: models from the level's object bank, people as sprites.
     let thing_scope = LevelScoped;
     match (
-        ModelBank::load(&files.0, object_bank_file(&files.0, world.info.object_bank)),
+        ModelBank::load_for_level(&files.0, world.info.object_bank),
         ObjectTextures::load(&files.0, world.info.land_style),
     ) {
         (Ok(bank), Ok(textures)) => {
@@ -235,16 +235,6 @@ fn setup_level(
         world.info.land_style,
         world.things().count()
     );
-}
-
-/// The object bank file to use for a level. Levels name a bank; not every
-/// number has a file.
-fn object_bank_file(files: &GameDir, bank: u8) -> u8 {
-    if files.exists(&format!("objects/objs0-{bank}.dat")) && bank != 1 {
-        bank
-    } else {
-        0
-    }
 }
 
 /// Rebuilds the render field when the simulation has changed the land.
