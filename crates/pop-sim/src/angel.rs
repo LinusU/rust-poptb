@@ -793,6 +793,9 @@ fn fly(world: &mut World, thing: &mut Thing, figure: ThingId) {
     let mut turning = false;
     let mut turning_way = 0;
     let mut still = false;
+    // The speed it makes for this turn is the one it had before how it
+    // flies sets another.
+    let speed_to = wings.speed_to as i32;
     motion.facing_held = false;
     match wings.mode {
         mode::ON => motion.facing_held = true,
@@ -844,7 +847,7 @@ fn fly(world: &mut World, thing: &mut Thing, figure: ThingId) {
         _ => {}
     }
     if !still {
-        let (speed, to) = (motion.speed, wings.speed_to as i32);
+        let (speed, to) = (motion.speed, speed_to);
         if speed != to {
             motion.speed = if to <= speed {
                 (speed * SLOWS / 32).max(to)

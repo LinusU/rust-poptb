@@ -1209,11 +1209,11 @@ Then:
 * With turns left, fewer than `AOD_KILL_COUNT` (`0x5aa5a0`, 40) killed,
   and not spent, it flies on; otherwise it goes to stage 7, or 8 when
   spent, to die.
-* It flies (`0x4ddb30`): by how it flies, it comes to its speed by 38
-  32nds or down by 30, turns `0x38` a turn (`0x70` swooping), moves no
-  more than 192 along each axis and 256 up or down, keeps 100 above what
-  stands under it, and tilts and rolls the figure as it speeds up and
-  turns. The figure swoops after counting 5 turns, and back.
+* It flies (`0x4ddb30`): by how it flies, it comes to the speed it made
+  for before this turn's flight set another by 38 32nds or down by 30,
+  turns `0x38` a turn (`0x70` swooping), moves no more than 192 along
+  each axis and 256 up or down, keeps 100 above what stands under it,
+  and tilts and rolls the figure as it speeds up and turns. The figure swoops after counting 5 turns, and back.
 * With breath it breathes fire (`0x4dd4ae`): a piece of debris from the
   figure's mouth, point 6 of the model of its first wing beat (70
   flying, 63 swooping) at scale 160, turned by the figure's tilt about
