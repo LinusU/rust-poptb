@@ -1398,6 +1398,7 @@ pub fn start_levelling(
         orbit: 0,
         sparks: None,
         hurts: false,
+        converts: false,
     });
     Some(id)
 }
@@ -1679,6 +1680,7 @@ fn level(world: &mut World, id: ThingId) {
         mut orbit,
         mut sparks,
         hurts,
+        converts,
     }) = thing.effect
     else {
         return;
@@ -1731,11 +1733,11 @@ fn level(world: &mut World, id: ThingId) {
             shake(world, x, z);
         }
         // Trees, plants and wood in the cell keep the levelling going
-        // until they are gone. (The original also sets them alight, and
-        // turns wild men to the tribe; neither is in the simulation yet.)
+        // until they are gone. (The original also sets them alight; not
+        // in the simulation yet.)
         let (x, z) = (x.rem_euclid(128) as usize, z.rem_euclid(128) as usize);
-        if hurts {
-            hurt_in_cell(world, tribe, x, z);
+        if hurts || converts {
+            people_in_cell(world, tribe, x, z, hurts, converts);
         }
         scenery |= world
             .things
@@ -1808,15 +1810,25 @@ fn level(world: &mut World, id: ThingId) {
             orbit,
             sparks,
             hurts,
+            converts,
         });
     }
 }
 
-/// What a levelling for a shaman coming back does to other tribes'
-/// people in a cell in its reach: braves, warriors, preachers, spies and
-/// firewarriors not already stung are stung, unless past saving, and
-/// lose half the life their kind is made with (a shield keeps it off).
-fn hurt_in_cell(world: &mut World, tribe: Option<Tribe>, x: usize, z: usize) {
+/// What a levelling does to people in a cell in its reach, one after
+/// another. One a shaman starts for a site turns wild men to its tribe.
+/// One for a shaman coming back stings other tribes' braves, warriors,
+/// preachers, spies and firewarriors not already stung, unless past
+/// saving, and they lose half the life their kind is made with (a
+/// shield keeps it off).
+fn people_in_cell(
+    world: &mut World,
+    tribe: Option<Tribe>,
+    x: usize,
+    z: usize,
+    hurts: bool,
+    converts: bool,
+) {
     let there: Vec<ThingId> = world.things.in_cell(x, z).collect();
     for other in there {
         let Some(mut thing) = world.things.get(other).cloned() else {
@@ -1825,7 +1837,19 @@ fn hurt_in_cell(world: &mut World, tribe: Option<Tribe>, x: usize, z: usize) {
         let (ThingClass::Person(kind), Some(person)) = (thing.class, thing.person) else {
             continue;
         };
-        if thing.tribe.is_none()
+        // A wild man joins the tribe, with a halo of the tribe's where he
+        // stood besides his own brave's (`0x4d7fd0`).
+        if thing.tribe.is_none() {
+            if converts
+                && kind == PersonKind::Wild
+                && let Some(tribe) = tribe
+            {
+                crate::convert::convert(world, other, tribe);
+                crate::convert::halo(world, Some(tribe), thing.pos, None);
+            }
+            continue;
+        }
+        if !hurts
             || thing.tribe == tribe
             || !matches!(
                 kind,

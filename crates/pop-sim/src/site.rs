@@ -191,6 +191,13 @@ pub(crate) fn make(world: &mut World, thing: &mut Thing, place: WorldPos) -> boo
                 if there {
                     let levelling =
                         effects::start_levelling(world, tribe, place, level_height(height));
+                    // It turns wild men to the tribe.
+                    if let Some(pop_world::Effect::Levelling { converts, .. }) = levelling
+                        .and_then(|levelling| world.things.get_mut(levelling))
+                        .and_then(|levelling| levelling.effect.as_mut())
+                    {
+                        *converts = true;
+                    }
                     if let (Some(levelling), Some(person)) = (levelling, thing.person.as_mut()) {
                         person.work = Some(levelling);
                     }

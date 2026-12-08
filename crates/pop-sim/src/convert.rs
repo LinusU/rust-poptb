@@ -170,7 +170,7 @@ fn nearest(world: &mut World, at: WorldPos, reach: i32) -> Option<ThingId> {
 /// The original also notes where it happened for the interface, and
 /// does not send the brave back with bit 2 of the wild man's `0x7f` set,
 /// which nothing seen sets.
-fn convert(world: &mut World, wild: ThingId, tribe: Tribe) {
+pub(crate) fn convert(world: &mut World, wild: ThingId, tribe: Tribe) {
     let Some(man) = world.things.get(wild) else {
         return;
     };
@@ -181,19 +181,24 @@ fn convert(world: &mut World, wild: ThingId, tribe: Tribe) {
     if let Some(person) = world.things.get_mut(brave).and_then(|b| b.person.as_mut()) {
         person.go_back = true;
     }
+    halo(world, None, at, Some(brave));
+    world.things.remove(wild);
+    world.wild_men = (world.wild_men - 1).max(0);
+}
+
+/// Makes a halo (model 58) on the ground, over one or nobody.
+pub(crate) fn halo(world: &mut World, tribe: Option<Tribe>, at: WorldPos, over: Option<ThingId>) {
     let ground = world.land.height_at(at);
     if let Some(halo) = world
         .things
-        .make(ThingClass::Marker(7, effect::HALO), None, at)
+        .make(ThingClass::Marker(7, effect::HALO), tribe, at)
     {
         halo.height = ground;
         halo.effect = Some(Effect::Halo {
             turns: HALO_FOR,
-            over: Some(brave),
+            over,
         });
     }
-    world.things.remove(wild);
-    world.wild_men = (world.wild_men - 1).max(0);
 }
 
 /// A turn of the halo over one just converted (`0x5138b0`, state 45): it

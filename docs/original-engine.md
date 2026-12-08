@@ -616,7 +616,8 @@ record at `0x915`.
   Scenery in the cell that is not a fire, a pillar or a rock keeps the
   effect alive at the end, and trees, plants and wood are set alight
   (effect model 5; not ported). With flag 1 of `0x76`, a wild man there
-  joins the tribe (not ported). With flag 2 (`0x50c830`), as for a
+  joins the tribe (`0x4d7fd0`, as under "Convert"), and a halo (model 58)
+  of the levelling's tribe is made where he stood, after his own. With flag 2 (`0x50c830`), as for a
   shaman coming back, a person of another tribe there, model 2 to 6
   and not in state 26, is put in state 26 (stung) unless past saving,
   and loses half the life its kind is made with (`0x5a7070`, through

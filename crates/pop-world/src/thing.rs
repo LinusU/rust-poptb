@@ -567,6 +567,9 @@ pub enum Effect {
         /// It scatters and hurts other tribes' people in reach, as one
         /// started for a shaman coming back does (`0x76` flag 2).
         hurts: bool,
+        /// It turns wild men in reach to its tribe, as one a shaman
+        /// starts for a site does (`0x76` flag 1).
+        converts: bool,
     },
     /// One of the lights circling a levelling.
     Spark {
