@@ -16,7 +16,7 @@ use pop_world::{
 };
 
 use crate::motion::{self, cosine, sine};
-use crate::people::{cell_middle, face, go_to, settle};
+use crate::people::{cell_middle, default_state, face, go_to, settle};
 use crate::{build, fetch, fights, groups, huts, rings, routes, site, wood};
 
 /// Within this of where it means to rest, on both axes, one who stands
@@ -421,7 +421,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 Order::Fight { .. } | Order::Guard { .. } | Order::Attack { .. }
             );
             match order {
-                Order::Walk(to) | Order::Fetch(to, _) | Order::LayWood(to) => {
+                Order::Walk(to) | Order::Fetch(to, _) | Order::LayWood(to) | Order::Preach(to) => {
                     go_to(world, thing, to)
                 }
                 Order::Build(shape)
@@ -469,6 +469,16 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             // One that has gone into a building is inside it instead.
             if thing.person?.inside {
                 return Some(State::INSIDE);
+            }
+            // A preacher is told to preach where he rests, his other
+            // orders taken away, kept to it unless held for a task. (One
+            // in a building would preach from it, kind 31: not ported.)
+            if kind == PersonKind::Preacher {
+                let person = thing.person.as_mut()?;
+                person.give(Order::Preach(person.rest));
+                person.kept = person.held == 0;
+                settle(thing.motion.as_mut()?);
+                return Some(default_state(world, kind));
             }
             // Already in the cell it is going to, it is at ease at once.
             same_cell(thing.pos, thing.person?.goal).then_some(State::AT_EASE)
@@ -607,6 +617,12 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         // kind).
         Order::Worship(head) => (None, crate::heads::worship(world, thing, head)),
         Order::Pray(_) => (None, crate::vaults::pray(world, thing)),
+        // Done, he rests where he stands, or by the building he stands
+        // in.
+        Order::Preach(at) => {
+            let done = crate::preach::preach(world, thing, at);
+            (done.then(|| huts::rest_after(world, thing)), done)
+        }
         // Done, it rests in the cell it was sent to, or by the yard of a
         // building that stands there (flag `0x20` of the kind).
         // A guard is never done.

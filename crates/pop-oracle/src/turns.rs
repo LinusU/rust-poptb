@@ -124,6 +124,7 @@ impl Raw<'_> {
             let thing = ThingId(u16::from_le_bytes([record[6], record[7]]) as u32);
             match record[0] {
                 3 => Some(Order::Walk(place)),
+                17 => Some(Order::Preach(place)),
                 9 => Some(Order::LayWood(place)),
                 18 => Some(Order::MakeSite(place)),
                 6 => Some(Order::Build(thing)),
@@ -339,6 +340,11 @@ impl Raw<'_> {
             arena_place: self.i16_at(0x74),
             wander: self.0[0xaa] as i8,
             guard: pop_world::Guarding::default(),
+            preach: pop_world::Preaching {
+                showing: self.0[0xb2] & 1 != 0,
+                few: self.0[0xb2] & 2 != 0,
+                heard: self.0[0x76] & 0x40 != 0,
+            },
             in_line: self.u32_at(0x14) & 0x20 != 0,
             behind: self.id_at(0x85),
             moving_up: self.0[0xa9],
@@ -1647,12 +1653,18 @@ fn but_for_peace(mut thing: Thing) -> Thing {
 
 /// The same for a person's place in Armageddon's arena and its wandering
 /// there, kept where other states keep something else: they are only
-/// compared in the arena; and how one guards, only while it guards.
+/// compared in the arena; and how one guards or preaches, only while it
+/// does.
 fn but_for_arena(mut thing: Thing) -> Thing {
     if let Some(person) = thing.person.as_mut() {
         if person.state != State::ARMAGEDDON {
             person.arena_place = 0;
             person.wander = 0;
+        }
+        // How one preaches is only kept while he preaches.
+        if !matches!(person.order(), Some(Order::Preach(_))) || person.state != State::UNDER_ORDERS
+        {
+            person.preach = pop_world::Preaching::default();
         }
         // How one guards is only kept while it guards, under orders.
         if !matches!(person.order(), Some(Order::Guard { .. }))

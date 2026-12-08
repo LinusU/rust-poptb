@@ -286,6 +286,23 @@ pub struct Person {
     pub wings: Option<Wings>,
     /// How it guards, while it carries out an order to guard.
     pub guard: Guarding,
+    /// How it preaches, while it carries out an order to preach.
+    pub preach: Preaching,
+}
+
+/// One carrying out an order to preach (kind 17), in bytes other states
+/// keep other things in. How far about it it preaches is kept where one
+/// waiting in a line keeps its turns to move up ([`Person::moving_up`],
+/// `0xa9`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Preaching {
+    /// It is shown doing one of the things it now and then does as it
+    /// preaches (bit 1 of `0xb2`).
+    pub showing: bool,
+    /// Fewer than five listen to it (bit 2 of `0xb2`).
+    pub few: bool,
+    /// Someone listens to it (bit `0x40` of `0x76`).
+    pub heard: bool,
 }
 
 /// One carrying out an order to guard (kind 11), in bytes other states
@@ -487,6 +504,10 @@ pub enum Order {
     /// without looking about itself, and it does not look in its own
     /// cell for one now and then.
     Attack { cell: (u8, u8), reach: (u8, u8) },
+    /// A preacher's: preach at a place (kind 17), drawing enemies about
+    /// him to listen. He is given it as he comes to rest, and keeps at
+    /// it until given another.
+    Preach(WorldPos),
 }
 
 impl Order {
@@ -503,7 +524,8 @@ impl Order {
             | Self::LayWood(_)
             | Self::Fight { .. }
             | Self::Guard { .. }
-            | Self::Attack { .. } => None,
+            | Self::Attack { .. }
+            | Self::Preach(_) => None,
         }
     }
 
@@ -520,7 +542,11 @@ impl Order {
             | Self::Enter(_)
             | Self::LayWood(_)
             | Self::Attack { .. } => 2,
-            Self::MakeSite(_) | Self::Fetch(..) | Self::Fight { .. } | Self::Guard { .. } => 1,
+            Self::MakeSite(_)
+            | Self::Fetch(..)
+            | Self::Fight { .. }
+            | Self::Guard { .. }
+            | Self::Preach(_) => 1,
             Self::Worship(_) | Self::Pray(_) => 3,
         }
     }

@@ -26,7 +26,7 @@ use pop_assets::level::{Level, Script, ThingKind};
 pub use building::{BuildingShapes, Plan};
 pub use computer::{Bucket, Computer};
 pub use land::{Built, Entering, Land, Pass, Quarter, Shore, Slope};
-pub use person::{Gait, Guarding, Order, Person, State, Wings};
+pub use person::{Gait, Guarding, Order, Person, Preaching, State, Wings};
 pub use random::Random;
 pub use route::{DeadEnd, Route, Routes};
 pub use rules::Rules;

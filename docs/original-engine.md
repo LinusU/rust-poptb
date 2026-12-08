@@ -4006,6 +4006,12 @@ can be rested in: its speed is set to 0 and where it stands becomes its
 resting place. It goes on to state 19 if it is in the cell it was last
 sent to.
 
+A preacher (model 4) does not go on to state 19: once sent, he is given
+an order to preach (kind `0x11`; in a building, `0x1f`, not ported) at
+his resting place, as his only order (`0x436ca0`, `0x436d00`), kept to
+it (bit 1 of `0x14`) unless held for a task (`0xaf`), and goes to his
+default state, 10, where the order begins. See "The order to preach".
+
 **State 19, at ease** (`0x4d73e0`; going in, `0x4d7330`). Going in marks
 the person as having a spot (bit 0 of `0x76`). A shaman (the same bit
 `0x400`) takes none, though: she goes in at stage 8 with speed 0 and
@@ -4266,6 +4272,67 @@ turns later. `pop-sim` keeps the frame only for this.
 and has them worship it from turn 27. They take places 0 to 5 by turn 35
 and pray and rest by turns until the recording ends at 1700. `turns`
 and `play` match on every turn, with the sounds' seed given (below).
+
+### The order to preach
+
+Kind `0x11` (`0x43a4d0`; flags `0x20081` of its row: it sends him to its
+place as it begins, and done, he rests where he stands), for preachers
+alone (the row's mask is `0x10`). Its stage is `0x2d`, the person's age
+`0x2e`.
+
+* Begun (stage 0): stage 1 (5 for kind `0x20`, not ported), bit 2 of
+  `0xb2` cleared, `0xa9` (how far about him he preaches, in cells each
+  way) 3, and flag `0x200000` (he turns at once). In a building, he
+  preaches further: not ported.
+* 1, to a spot, on even turns only. Every fourth, within `0x537` of `0x4f`
+  on both axes, he looks whether it may still be preached at
+  (`0x43a310`: one may stand in it, `0x5178d0`, or it is a guard
+  tower's with room, not ported; and no other preacher who preaches,
+  `0x4df0e0`, makes for the same cell). Within `0xc`, if it may, stage
+  2. When it may not, the rings 0 to 16 about the order's place are
+  gone through for the first cell whose middle may be, and he is sent
+  there; with none, `0x4f` is the place, and he is not sent.
+* 2, kneeling: going in he stops (`0x4d4ee0`) and is shown kneeling
+  (`0x5f`, 160) for its frames, each held two turns: 8. Counted down to
+  0, stage 3.
+* 3, preaching: moved (flags `0x2004`, or a speed) `0xa8` is 1 and
+  that is all. Going in, `0x70` is 0, he is shown preaching (`0x61`,
+  168, six frames) and `0xa8` 0. `0x70` counts up to `0x347`, then
+  stage 4. Every sixteenth turn, unless shown doing something else
+  (bit 1 of `0xb2`), a draw from the sound seed, `& 3`: 0, he waves
+  (`0x63`, 184, 18 frames), 1, he raises his arms (`0x62`, 176, 10
+  frames), with a sound if anyone listens (not ported), until the
+  frames are done. Unless fewer than five listen (bit 2 of `0xb2`), he
+  turns about: with `0xa8` 0, every sixteenth turn a draw from the
+  main seed, `& 3`: 1 sets `0xa8` 1, 2 sets it 2. At 1 he turns `0x18`
+  every eighth turn for `0x28` turns (`0xaa`); at 2 he turns at once to
+  a drawn bearing (`& 0x7ff`), and `0xa8` is 0 again.
+* 4: with an order later in his queue (not cancelled) he is done, and
+  lets the listeners go (`0x43aec0`, below); else he stops and kneels
+  again (stage 2).
+* 5 (for kind `0x20`): where he stands may be preached at, stage 2,
+  else 1.
+
+On even turns while kneeling or preaching the enemies about him are
+drawn to listen (`0x43abf0`; not for a ghost): in the cells within
+`0xa9 / 2` of his, row by row, braves, warriors, spies and firewarriors
+(flag `0x20` of the people table's `0x5a7090`) of another tribe, not
+allied, not in a state with flag `0x20` of `0x5a6f79` (2, 3, 14, 20,
+23 to 26, 28, 29, 31, 37, 39 to 42, 44), with no bloodlust, in no
+vehicle, not a spy disguised as one of his (not ported) and not past
+saving, go to state 23 with `0x89` the preacher. Those in state 23 with
+him at `0x89` are counted, and fewer than five set bit 2 of `0xb2`.
+With any, bit `0x40` of `0x76` is set and he is seen if he was not
+(`0x4da170`); with few, he faces the first. Letting them go
+(`0x43aec0`) is meant to look about him too, but goes through the one
+cell at the corner only, `0xa9` times over: those of another tribe
+there, not shamans or preachers, in state 23, go to their default
+state. (The player is told when one of his is drawn, and the tribes
+count them, `0x431ea0`: not ported. What state 23 does is not ported.)
+
+In level 3 the computer's preacher is trained at turn 1330, comes to
+rest, and preaches by his temple until a task takes him at 1403; `turns`
+matches him on every turn (the shown frames not compared).
 
 ### The order to pray at a vault
 

@@ -953,6 +953,6 @@ pub(crate) fn waiting_spot(world: &mut World, melee: &Thing, me: &Thing) -> Worl
 
 /// Whether a person could step into a place (`0x5178d0`, as it is for
 /// those on foot).
-fn open(world: &World, at: WorldPos) -> bool {
+pub(crate) fn open(world: &World, at: WorldPos) -> bool {
     world.land.footing(Quarter::of(at), Slope::Any) && world.land.is_ground(at)
 }
