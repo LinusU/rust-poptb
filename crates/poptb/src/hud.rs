@@ -4,6 +4,8 @@ use bevy::prelude::*;
 use bevy::text::FontSize;
 use pop_render::GameWorld;
 
+use crate::levels::Ending;
+
 /// Whether the overlay starts visible.
 #[derive(Resource)]
 pub struct HudVisible(pub bool);
@@ -51,9 +53,14 @@ fn spawn_hud(mut commands: Commands, visible: Res<HudVisible>) {
 
 fn describe_level(world: Res<GameWorld>, mut text: Query<&mut Text, With<HudText>>) {
     let info = &world.0.info;
+    let ending = match Ending::of(&world.0) {
+        Some(Ending::Won) => "Won! The next level opens shortly.\n",
+        Some(Ending::Lost) => "Your tribe is beaten. The level begins again shortly.\n",
+        None => "",
+    };
     for mut text in &mut text {
         text.0 = format!(
-            "Level {}  ·  landscape {}  ·  {} tribes\nWASD move   Q/E turn   R/F tilt   wheel zoom   PgUp/PgDn level   F5/F9 save/load   H hide",
+            "{ending}Level {}  ·  landscape {}  ·  {} tribes\nWASD move   Q/E turn   R/F tilt   wheel zoom   PgUp/PgDn level   F5/F9 save/load   H hide",
             info.number,
             char::from_digit(info.land_style as u32, 36).unwrap_or('?'),
             info.num_players,

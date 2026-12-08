@@ -129,7 +129,7 @@ fn main() {
         current: number,
     })
     .insert_resource(camera::OrbitCamera::from_args(&args))
-    .add_systems(Update, switch_level);
+    .add_systems(Update, (switch_level, levels::move_on));
 
     if let Some(path) = args.screenshot.clone() {
         app.insert_resource(ScreenshotJob {

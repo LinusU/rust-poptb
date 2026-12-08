@@ -28,7 +28,8 @@ Options:
 Controls: WASD/arrows move, Q/E or right-drag rotate, wheel zooms,
 R/F tilt, PageUp/PageDown switch level, F5 saves to
 saves/quicksave.jsonl and F9 loads it again (which --commands takes
-too). Click one of the blue tribe's
+too). A while after a level is won the next opens; a while after
+the blue tribe is beaten the level begins again. Click one of the blue tribe's
 people to pick it (shift-click to pick more), click the ground to send
 them there, right-click to let them go.";
 

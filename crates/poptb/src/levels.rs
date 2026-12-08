@@ -4,7 +4,10 @@ use bevy::prelude::*;
 use pop_assets::GameDir;
 use pop_assets::level::Level;
 use pop_assets::object3d::ModelBank;
+use pop_render::GameWorld;
 use pop_world::{BuildingShapes, Rules, World};
+
+use crate::game::{Orders, Played, Script};
 
 /// What every level is opened with: the game's files, the buildings'
 /// shapes and the rules, short of the models, which each level chooses
@@ -37,4 +40,73 @@ impl Opener {
 pub struct LevelList {
     pub levels: Vec<u16>,
     pub current: u16,
+}
+
+/// How long the end of a level is shown before the game moves on, in
+/// turns. The original shows its own screen then; this is the front
+/// end's choice.
+const ENDING_TURNS: u64 = 10 * pop_sim::TICKS_PER_SECOND as u64;
+
+/// How a level has ended, if it has.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Ending {
+    /// Every other tribe is beaten.
+    Won,
+    /// The player's tribe is beaten.
+    Lost,
+}
+
+impl Ending {
+    pub fn of(world: &World) -> Option<Self> {
+        if world.won {
+            Some(Self::Won)
+        } else if world.tribes[pop_world::Tribe::Blue.index()].out != 0 {
+            Some(Self::Lost)
+        } else {
+            None
+        }
+    }
+}
+
+/// A while after a level is won the next one opens (the same one after
+/// the last); a while after it is lost it begins again.
+pub fn move_on(
+    opener: Res<Opener>,
+    mut world: ResMut<GameWorld>,
+    mut list: ResMut<LevelList>,
+    mut played: ResMut<Played>,
+    mut orders: ResMut<Orders>,
+    mut script: ResMut<Script>,
+    mut ended_at: Local<Option<u64>>,
+) {
+    let Some(ending) = Ending::of(&world.0) else {
+        *ended_at = None;
+        return;
+    };
+    let at = *ended_at.get_or_insert(world.0.tick);
+    if world.0.tick < at + ENDING_TURNS {
+        return;
+    }
+    let next = match ending {
+        Ending::Won => list
+            .levels
+            .iter()
+            .copied()
+            .find(|&n| n > list.current)
+            .unwrap_or(list.current),
+        Ending::Lost => list.current,
+    };
+    info!("level {} {ending:?}: opening level {next}", list.current);
+    match opener.open(next) {
+        Ok(opened) => {
+            list.current = next;
+            world.0 = opened;
+            played.0.clear();
+            orders.0.clear();
+            // The orders of `--commands` were for the level as it began.
+            *script = Script::default();
+            *ended_at = None;
+        }
+        Err(e) => error!("cannot load {e}"),
+    }
 }
