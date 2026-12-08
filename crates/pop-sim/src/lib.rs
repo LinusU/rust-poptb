@@ -242,6 +242,11 @@ fn make(world: &mut World, tribe: Tribe, class: ThingClass, at: WorldPos) {
         build::made(world, tribe, kind, at);
         return;
     }
+    // A vehicle is set up as a hut's is, but not marked as made by one.
+    if let ThingClass::Vehicle(kind) = class {
+        vehicles::set_up(world, kind, Some(tribe), at, false);
+        return;
+    }
     // A pile of wood is laid down as a person lays one (`0x4a6cc0`).
     if class == ThingClass::Scenery(SceneryKind::WoodPile) {
         wood::pile(world, at);

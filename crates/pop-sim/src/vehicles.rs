@@ -368,7 +368,7 @@ fn launch(world: &mut World, hut: ThingId, kind: VehicleKind, driver: ThingId, a
         let (cx, cz) = standing.cell();
         world.land.clear_shallows(cx as i32 + dx, cz as i32 + dz);
     }
-    let Some(id) = set_up(world, kind, tribe, at) else {
+    let Some(id) = set_up(world, kind, tribe, at, true) else {
         return;
     };
     if let Some(hull) = world
@@ -465,12 +465,13 @@ fn out_to_sea(land: &pop_world::Land, at: WorldPos, far: i32) -> WorldPos {
 
 /// Makes a vehicle for a tribe and sets it up (`0x4631b0`, `0x463ba0`):
 /// it stands on the ground of the nearest place for it, facing out over
-/// the water there, whole, waiting.
-fn set_up(
+/// the water there, whole, waiting. One a hut makes is marked so.
+pub(crate) fn set_up(
     world: &mut World,
     kind: VehicleKind,
     tribe: Option<Tribe>,
     at: WorldPos,
+    by_hut: bool,
 ) -> Option<ThingId> {
     let id = world.things.make(ThingClass::Vehicle(kind), tribe, at)?.id;
     let at = place_for(world, id, kind, at, None).unwrap_or_else(|at| at);
@@ -483,7 +484,7 @@ fn set_up(
     thing.angle = angle;
     thing.vehicle = Some(Vehicle {
         state: 1,
-        flags: flag::MADE_BY_HUT | flag::SET_UP | flag::LOOK_ROUND,
+        flags: if by_hut { flag::MADE_BY_HUT } else { 0 } | flag::SET_UP | flag::LOOK_ROUND,
         life,
         last_in: tribe,
         ..Vehicle::default()
