@@ -498,6 +498,10 @@ impl Raw<'_> {
                 bearing: self.u16_at(0x57) as i32,
                 next: self.id_at(0x6e),
             }),
+            (7, effect::MARK) => Some(Effect::Mark {
+                life: self.i16_at(0x6c),
+                shaken: self.u32_at(0x0c) & 4 != 0,
+            }),
             (7, effect::CHANNEL) => Some(Effect::Channel {
                 reach: self.i16_at(0x6c),
                 widening: self.i16_at(0x70),
@@ -506,7 +510,6 @@ impl Raw<'_> {
                 7,
                 effect::BURST
                 | effect::DUST
-                | effect::MARK
                 | effect::FLASH
                 | effect::GLARE
                 | effect::STREAK

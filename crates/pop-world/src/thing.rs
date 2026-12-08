@@ -661,6 +661,9 @@ pub enum Effect {
         turns: i16,
         beacon: Option<ThingId>,
     },
+    /// The mark a fire leaves on the ground (`0x50be00`), for so many
+    /// turns; jolted (flag 4 of `0x0c`), it is put back on the ground.
+    Mark { life: i16, shaken: bool },
     /// Brings its tribe's shaman to it, after a while.
     Teleport {
         /// Turns it has had (`0x6c`).

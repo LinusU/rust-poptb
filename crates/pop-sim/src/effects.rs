@@ -1276,6 +1276,23 @@ pub fn update(world: &mut World, id: ThingId) {
         Some(Effect::Strike { .. }) => strike(world, id),
         Some(Effect::Blast { .. }) => blast(world, id),
         Some(Effect::Channel { .. }) => crate::build::dig_channel(world, id),
+        Some(Effect::Mark { life, shaken }) => {
+            let ground = world.land.height_at(thing.pos);
+            let Some(thing) = world.things.get_mut(id) else {
+                return;
+            };
+            if shaken {
+                thing.height = ground;
+            }
+            if life >= 0 && life - 1 <= 0 {
+                world.things.remove(id);
+            } else {
+                thing.effect = Some(Effect::Mark {
+                    life: if life >= 0 { life - 1 } else { life },
+                    shaken: false,
+                });
+            }
+        }
         // One with no life set is there for good.
         Some(Effect::Passing { life }) if life >= 0 => {
             if life <= 1 {
@@ -1698,6 +1715,9 @@ pub(crate) fn shake_within(world: &mut World, x: i32, z: i32, reach: i32) {
                 }
                 if let Some(flame) = thing.flame.as_mut() {
                     flame.shaken = true;
+                }
+                if let Some(Effect::Mark { shaken, .. }) = thing.effect.as_mut() {
+                    *shaken = true;
                 }
             }
         }

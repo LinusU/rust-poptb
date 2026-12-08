@@ -206,7 +206,10 @@ pub(crate) fn flame_turn(world: &mut World, id: ThingId) {
             let id = mark.id;
             let life = (world.random.next() & MARK_LIFE_SPREAD) as i16 + MARK_LIFE;
             if let Some(mark) = world.things.get_mut(id) {
-                mark.effect = Some(Effect::Passing { life });
+                mark.effect = Some(Effect::Mark {
+                    life,
+                    shaken: false,
+                });
             }
         }
     }
