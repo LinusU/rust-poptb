@@ -857,6 +857,19 @@ pub(crate) fn look_for_work(world: &mut World, thing: &mut Thing) {
     if kind == PersonKind::Spy && !computer {
         return;
     }
+    if person.go_back {
+        if let Some(person) = thing.person.as_mut() {
+            person.go_back = false;
+        }
+        if let Some(to) = way_back(world, thing, tribe) {
+            groups::leave(thing, &world.rules, &mut world.random);
+            if let Some(person) = thing.person.as_mut() {
+                person.give(Order::Walk(to));
+                person.new_order = true;
+            }
+            return;
+        }
+    }
     if kind == PersonKind::Brave
         && let Some(site) = site_to_join(world, thing, tribe, computer)
     {
@@ -870,6 +883,28 @@ pub(crate) fn look_for_work(world: &mut World, thing: &mut Thing) {
     if let Some(person) = thing.person.as_mut() {
         person.idle = STILL_BORED;
     }
+}
+
+/// How far from its tribe one sent back must be for it to walk back:
+/// 16 cells, squared.
+const FAR_FROM_HOME: i32 = 0x100;
+
+/// Where one sent back towards its tribe walks to (`0x4d9f00`): the
+/// corner of the half cell of the tribe's reincarnation site, if that is
+/// 16 cells away or more (each way the short way round, in whole cells,
+/// `0x49c720`). (With a guard tower standing the original goes to the
+/// nearest of its tribe's towers instead, which is not ported.)
+fn way_back(world: &World, thing: &Thing, tribe: pop_world::Tribe) -> Option<WorldPos> {
+    let half = |at: u16| ((at >> 8) as u8) & 0xfe;
+    let site = world.tribes[tribe.index()].site;
+    let (to_x, to_z) = (half(site.x), half(site.z));
+    let apart = |a: u8, b: u8| {
+        let d = (a as i32 - b as i32).abs();
+        let d = if d >= 0x81 { 0x100 - d } else { d };
+        (d >> 1) * (d >> 1)
+    };
+    let far = apart(half(thing.pos.x), to_x) + apart(half(thing.pos.z), to_z);
+    (far >= FAR_FROM_HOME).then(|| WorldPos::new((to_x as u16) << 8, (to_z as u16) << 8))
 }
 
 /// The building site of a tribe's that one of its braves standing idle

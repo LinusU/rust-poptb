@@ -2193,9 +2193,16 @@ state 1, 4, 13, 17, 18 or 19, with nothing at `0x9f` (not understood),
 whose count at `0x87` has reached 256, looks for something to do; a spy
 only in a computer player's tribe (`0xc1f` 1 in the tribe's record).
 
-* With flag `0x40000` at `0x10` it first clears the flag and looks for
-  something else (`0x4d9f00`, `0x43b2a0`). Nothing is seen to set it;
-  not ported.
+* With flag `0x40000` at `0x10` (set on one Convert has just made) it
+  first clears the flag and looks for a place to walk back to
+  (`0x4d9f00`): with any guard tower of its tribe finished (`0xb85`),
+  the place by the nearest of its tribe's towers (model 4, from the
+  list at `0xa4d`, `0x4044b0`; not ported), otherwise the tribe's
+  reincarnation site (`0x911`), either rounded down to a grid point.
+  If that is 16 cells away or more (the squares of each way's whole
+  cells, the short way round, `0x49c720`, at least `0x100`), it is
+  given an order to walk there (`0x43b2a0`, which also leaves its
+  group), and looks for nothing else this turn.
 * A brave then looks for a building site to work on. It goes through
   the things in use (the list at `0x890324`, the newest first) for the
   first shape of its tribe with fewer workers (`0x9a`) than `0x16` of

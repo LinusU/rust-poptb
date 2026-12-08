@@ -222,6 +222,7 @@ impl Raw<'_> {
             at: self.0[0xa6],
             cancelled: 0,
             new_order: has(flag::NEW_ORDER),
+            go_back: self.u32_at(0x10) & 0x4_0000 != 0,
             rest: WorldPos::new(self.u16_at(0x68), self.u16_at(0x6a)),
             life: self.i16_at(0x6e),
             most_life: self.i16_at(0x6c),

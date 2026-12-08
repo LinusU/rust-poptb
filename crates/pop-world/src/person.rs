@@ -120,6 +120,10 @@ pub struct Person {
     /// The order is new: on its next turn the person drops what it is
     /// doing for it.
     pub new_order: bool,
+    /// The next time it looks for something to do it first walks back
+    /// towards its tribe, as one just converted does (flag `0x40000` of
+    /// `0x10`).
+    pub go_back: bool,
     /// The middle of the cell it goes to rest in when it has no orders.
     pub rest: WorldPos,
     /// The cell its own spot to stand on is in.
