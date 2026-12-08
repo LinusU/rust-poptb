@@ -5082,8 +5082,10 @@ its cell (flag `0x200`) and has it lose a log (`0x4980a0` with 1):
   so the last building to take a cell two share has it.
 * For each log, while the shape has wood: a pile of wood of no tribe is
   laid down at the building as a person lays one (see "Laying wood
-  down"), and the shape has 100 less (`0x4ba2c0`). (With no wood the
-  building and its shape are removed, `0x40b130`; not ported.)
+  down"), and the shape has 100 less (`0x4ba2c0`). With no wood left
+  the shape and the building are removed (`0x40b130`, as when a
+  building burns down: see "Burning"); the shape's cells are first
+  marked (`0x40b230`; not ported).
 
 If the building is gone, or how much of it stands (`0x78`) has changed,
 pieces of it break off (`0x407860`, with the progress it had) and a

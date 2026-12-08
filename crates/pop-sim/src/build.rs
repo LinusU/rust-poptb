@@ -3401,8 +3401,11 @@ pub(crate) const A_LOG: i16 = 100;
 /// the wood it takes, and is under way (`0x498140`); then for each log,
 /// while the shape has wood, a pile with a log is laid where the building
 /// stands and the shape has a log less, which shows on the building.
-/// (With no wood left the building and its shape would be gone,
-/// `0x40b130`: not ported.)
+/// With no wood left the shape and the building are gone (`0x40b130`).
+///
+/// (Before it goes, the shape has its cells marked, `0x40b230`: not
+/// ported. The count of buildings its tribe has lost, `0x41b550`, is not
+/// either.)
 fn lose_logs(world: &mut World, id: ThingId, logs: u8) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -3438,6 +3441,13 @@ fn lose_logs(world: &mut World, id: ThingId, logs: u8) {
         }
     }
     under_way_cells(world, id, shape);
+    let Some(site) = world.things.get(shape).and_then(|shape| shape.shape) else {
+        return;
+    };
+    if site.wood < 1 {
+        take_away(world, shape, &site);
+        crate::downfall::remove(world, id);
+    }
 }
 
 /// A building's cells are those of one under way again (`0x403a00`).
