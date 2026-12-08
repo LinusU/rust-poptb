@@ -1702,6 +1702,8 @@ pub(crate) fn made(world: &mut World, tribe: Tribe, kind: BuildingKind, at: Worl
     if matches!(kind, BuildingKind::MediumHut | BuildingKind::LargeHut) {
         give_add_on(world, id, at);
     }
+    // Finished as it goes into state 2, a hut gets its head start.
+    head_start(world, id);
 }
 
 /// A building made without its ground set sets it on its first turn

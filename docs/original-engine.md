@@ -4828,7 +4828,9 @@ it (`0x89243a` clear). It draws its look (`0x40b170`) as one a shape
 makes, keeps the corner of the cell of the point it is made at, stands
 where a level's building would by that point (see "Where a building
 stands"), faces angle 0 and is at the ground's height there. It is
-finished, state 2, with 4 at `0x78`; a medium or large hut (`0x5a7266`
+finished, state 2, with 4 at `0x78`: going into state 2 (`0x4030c0`)
+finishes it as wood would (`0x4049d0`), so a hut gets its head start
+towards its first brave (see "Making braves"); a medium or large hut (`0x5a7266`
 of the row not 0) gets an add-on six times in sixteen, drawn as the one
 a hut that grows gets. Its ground is not set up then but flagged
 (`0x8000000` of `0x0c`), and on its first turn, which it takes in the
