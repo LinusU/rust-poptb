@@ -724,6 +724,11 @@ pub(crate) fn stump_turn(world: &mut World, id: ThingId) {
     });
     match grown {
         Some(tree) => {
+            // Made, a tree is put on the searches near it, as a pile is
+            // (`0x4a6210`, flag 4 of its model's row at `0x5a79c4`).
+            if let Some(at) = world.things.get(tree).map(|thing| thing.pos) {
+                tell_searches(world, at);
+            }
             change(world, tree, A_LOG);
             world.things.remove(id);
         }
@@ -1225,7 +1230,7 @@ fn by_the_yard(world: &World, place: WorldPos) -> WorldPos {
     place
 }
 
-/// Puts the block of a new pile on the lists of the searches whose yard
+/// Puts the block of a new pile or tree on the lists of the searches whose yard
 /// is near enough (`0x494f50`). (A search of the player's own tribe in a
 /// game for one leaves out a cell in the fog; there is taken to be
 /// none.)

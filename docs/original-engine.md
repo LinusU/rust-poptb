@@ -6134,7 +6134,10 @@ model (`0x6a`) is made there (`0x4ed8a0`, owned as the stump is at
 `0x2f`), which puts it in the middle of the cell; its growth (`0x86`)
 is that of its row (`0x5a79b6`), its wood 0, and a log is added
 (`0x4a79f0`). The stump is then removed. With no cell, or no free slot,
-the count is set to 256 and it tries again then.
+the count is set to 256 and it tries again then. Being made, the tree
+(as any scenery whose model has flag 4 of its row at `0x5a79c4`,
+`0x4a6210`) has its block put on the lists of the searches near it, as
+a new pile does (`0x494f50`); in level 3 one grows so at turn 2904.
 
 One who sets out for a tree tells it (`0x4a8e20`): the byte at `0x32`
 is set to 64 and the byte at `0x31`, how many are coming, goes up by
