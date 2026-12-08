@@ -452,8 +452,9 @@ pub fn advance(
         if fidgeting != 0 {
             // Fidgeting, it turns by as much each turn as has it face
             // its way when the fidget is over. (The heading is not kept
-            // within a full turn here.)
-            let apart = wanted - motion.heading;
+            // within a full turn here, and the difference is taken in 16
+            // bits.)
+            let apart = (wanted - motion.heading) as i16 as i32;
             let (size, way) = if apart.abs() > HALF_TURN {
                 (FULL_TURN - apart.abs(), -apart.signum())
             } else {

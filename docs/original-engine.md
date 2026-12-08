@@ -3044,7 +3044,10 @@ steep for it, by what it may go into.
 A person fidgeting (`0x7e`, the frames of the idle it shows: 8, 9 and 7
 for frames `0x180`, `0x188` and `0x190`) counts down after the check for
 new orders and is posed at 0. Meanwhile it turns by the difference over
-what is left toward its aim, and does not turn at once.
+what is left toward its aim, and does not turn at once. The difference is
+taken in 16 bits and the heading is not brought back within a turn, so a
+heading left outside one by an earlier fidget turns the short way
+(`cast-armageddon`).
 
 ### Life
 
