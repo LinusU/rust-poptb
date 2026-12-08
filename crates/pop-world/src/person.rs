@@ -197,6 +197,15 @@ pub struct Person {
     /// It has gone into a building (bit `0x800000` of `0x0c`). It still
     /// takes its turns, but is off the map.
     pub inside: bool,
+    /// How busy its tribe's player reckons it, for choosing whom to send
+    /// on a task (bits 12 to 14 of `0x76`): see `busy` in `pop-sim`.
+    pub busy: u8,
+    /// Kept for work it was sent to on its own (bit 1 of `0x14`): set as
+    /// it looks for work, cleared as an order is done or it is picked.
+    pub kept: bool,
+    /// Held to a task of its player's (`0xaf`, 99 when it is sent on
+    /// one): while it is not 0 the person never counts as free.
+    pub held: u8,
     /// For a wild man: how long until he next looks for a tree, counted
     /// down every fourth turn he is roaming.
     pub until_tree: u8,

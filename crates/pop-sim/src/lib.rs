@@ -17,6 +17,7 @@ pub mod armageddon;
 pub mod blaze;
 pub mod bridge;
 pub mod build;
+pub mod busy;
 pub mod celebrate;
 pub mod census;
 pub mod charms;
@@ -440,6 +441,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     groups::muster(world);
     census::count(world);
     mana::end_turn(world);
+    busy::reckon(world);
     world.land.set_up_changed();
     world.land.cool_held(world.tick as u32);
     world.things.end_turn();

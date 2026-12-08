@@ -325,6 +325,9 @@ impl Raw<'_> {
             settling: self.0[0xaa],
             wood: self.i16_at(0x78),
             inside: self.0[0xe] & 0x80 != 0,
+            busy: (self.u16_at(0x76) >> 12) as u8 & 7,
+            kept: self.u32_at(0x14) & 1 != 0,
+            held: self.0[0xaf],
             until_tree: self.0[0x7b],
             until_water: self.0[0x7c],
             perch: self.i16_at(0x1c),
@@ -1802,6 +1805,7 @@ pub fn turns(
         // shared out, the trainers' first, and the land is set up.
         pop_sim::census::count(&mut world);
         pop_sim::mana::end_turn(&mut world);
+        pop_sim::busy::reckon(&mut world);
         world.land.set_up_changed();
         // Then the game is drawn, and a spell's icon may reach the panel.
         for (&slot, after) in &now.things {

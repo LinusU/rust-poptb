@@ -2485,6 +2485,25 @@ on every turn of 1000. What differs is the rest of the player: its flag
 `0x2`, set and cleared every few turns (`0x4f5cda` and on), and its
 people put to work.
 
+### How busy
+
+At the end of every turn, after the mana is shared, the player of one
+tribe, the turn's number counted up modulo the number of players,
+reckons how busy each of its people is (bits 12 to 14 of `0x76`,
+`0x4f42c0`), for choosing whom to send on a task: 0 if free, at ease or
+the like (flag 8 of the state's row at `0x5a6f79`) and not held (`0xaf`
+0), or kept (bit 1 of `0x14`); 1 if in state 10 or 33 with an order of
+kind 6 not cancelled; inside a building of a kind marked `0x20` in the
+buildings' table at `0x5a7270` (the huts and the guard tower) 2 for a
+large hut, else 4 if it is full (`0xa6` at its capacity, `0x5a7248`)
+and 3 if not; 5 in one marked 1 (the temple and the training
+buildings); and 6 otherwise.
+
+A person is kept (bit 1 of `0x14`) when, idle long enough, it finds
+something to do of its own accord (`0x4d9bd0`), and when a preacher is
+sent to rest (`0x4d6f90`, not ported), and is no longer kept once an
+order of its is done (`0x432a65`) or it is picked for a task.
+
 ## The land
 
 Each of the 128 x 128 cells has a record of 16 bytes at `0x8a03e4`, row by

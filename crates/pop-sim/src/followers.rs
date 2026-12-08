@@ -605,8 +605,12 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
     if !done {
         return None;
     }
-    // With the order done it is in no group any more, and it rests in
-    // the cell it was sent to (`0x432590`, `0x4366b0`).
+    // With the order done it is no longer kept for work, it is in no
+    // group any more, and it rests in the cell it was sent to
+    // (`0x432590`, `0x4366b0`).
+    if let Some(person) = thing.person.as_mut() {
+        person.kept = false;
+    }
     groups::leave(thing, &world.rules, &mut world.random);
     // An order let go takes with it what it came to know of (`0x4364d0`).
     if let Some(Order::Fetch(_, Some(marker))) = thing.person?.order() {
@@ -868,7 +872,8 @@ const COMPUTER: u8 = 1;
 /// At the end of its turn, a follower of a tribe who has stood idle long
 /// enough looks for something to do (`0x4d9bd0`): a brave for a building
 /// site of its tribe's to work on, which it is then sent to as if its
-/// player had sent it. Finding nothing, it looks again 128 turns on. A
+/// player had sent it, kept for it (bit 1 of `0x14`). Finding nothing,
+/// it looks again 128 turns on. A
 /// shaman does not look, nor a spy of a human player's tribe.
 ///
 /// (A computer player's people would then look for a building of theirs
@@ -899,6 +904,7 @@ pub(crate) fn look_for_work(world: &mut World, thing: &mut Thing) {
         if let Some(to) = way_back(world, thing, tribe) {
             groups::leave(thing, &world.rules, &mut world.random);
             if let Some(person) = thing.person.as_mut() {
+                person.kept = true;
                 person.give(Order::Walk(to));
                 person.new_order = true;
             }
@@ -910,6 +916,7 @@ pub(crate) fn look_for_work(world: &mut World, thing: &mut Thing) {
     {
         groups::leave(thing, &world.rules, &mut world.random);
         if let Some(person) = thing.person.as_mut() {
+            person.kept = true;
             person.give(Order::Build(site));
             person.new_order = true;
         }
