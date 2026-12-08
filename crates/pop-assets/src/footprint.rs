@@ -37,10 +37,16 @@ pub struct Footprint {
     /// 4 one that has to be clear of trees, and bit `0x20` the cell before
     /// its door.
     pub cells: Vec<u8>,
+    /// Where its cells start among those of every footprint.
+    pub start: usize,
 }
 
 #[derive(Debug, Clone)]
-pub struct Footprints(Vec<Footprint>);
+pub struct Footprints {
+    records: Vec<Footprint>,
+    /// The cells of every footprint, one after another.
+    cells: Vec<u8>,
+}
 
 impl Footprints {
     pub fn load(game: &GameDir) -> Result<Self> {
@@ -86,12 +92,27 @@ impl Footprints {
                 places,
                 add_ons,
                 cells: cells[start..end].to_vec(),
+                start,
             });
         }
-        Ok(Self(footprints))
+        Ok(Self {
+            records: footprints,
+            cells: cells.to_vec(),
+        })
     }
 
     pub fn get(&self, index: usize) -> Option<&Footprint> {
-        self.0.get(index)
+        self.records.get(index)
+    }
+
+    /// A cell's byte as the original reads it, counted from the first
+    /// cell of a footprint, row by row, with no care for where the
+    /// footprint ends: past it are the next footprint's cells. 0 past the
+    /// end of the file.
+    pub fn byte(&self, footprint: &Footprint, offset: usize) -> u8 {
+        self.cells
+            .get(footprint.start + offset)
+            .copied()
+            .unwrap_or(0)
     }
 }
