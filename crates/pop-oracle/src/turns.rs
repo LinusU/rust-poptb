@@ -588,8 +588,6 @@ impl Raw<'_> {
                 debris: self.0[0x6e] & 1 != 0,
                 glows: self.0[0x6e] & 2 != 0,
                 glow: self.id_at(0x94),
-                target: self.id_at(0x98),
-                follows: self.0[0x6e] & 4 != 0,
             }
         });
         let called = class == ThingClass::Marker(8, pop_world::thing::shot::CALL);
@@ -614,6 +612,8 @@ impl Raw<'_> {
                 }),
                 _ => None,
             },
+            target: self.id_at(0x98),
+            follows: self.0[0x6e] & 4 != 0,
             flight,
         });
         let stone = (class == ThingClass::Scenery(SceneryKind::ReincarnationPillar)

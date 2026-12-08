@@ -1565,7 +1565,14 @@ What makes a thing can hand it up to five numbers on a small stack
 
 Shots are things of type 8 (set up at `0x4bab10`, turn at `0x4bae30`).
 One model is ported, 1, which a shaman calls up the stones of her site
-with (`0x4baf00`).
+with (`0x4baf00`), and which carries most spells (see "Casting").
+
+Before anything else in its turn, a shot with bit 4 of `0x6e` follows
+the thing at `0x98`: while that is there (in use, of a type), the place
+it goes to (`0x76`, with the height) is where that thing is now;
+otherwise `0x98` is cleared. A spell sets the bit when it is cast at a
+thing and its row says so (see "Casting"), so a Lightning cast at a
+shaman comes down on her and not short of her.
 
 It is made where it is to land and remembers that place and height
 (`0x76`). Where it sets off from is at `0x70` (x, z) and `0x74`
@@ -3294,7 +3301,10 @@ towards the caster (`0x4e6a70` at the angle from there to her,
 higher. A shot of model 1, as all but Blast's are, is set up
 (`0x4bab10`) as the shaman's for a stone of her site: speed 1400 over 20
 steps, its puffs lasting 4 turns (`0x7f`), and nothing to make where it
-lands.
+lands. It is given what the spell was cast at (`0x98`), and follows it
+(bit 4 of `0x6e`, see "Shots") when the spell's row has flag `0x40` at
+`0x1b`: a Lightning cast at a person sets off for the place short of her
+and above, and from its next turn on goes for her.
 Once the shot is gone, unless the spell's row has `0x2f` set (Burn,
 Blast, Lightning, Whirlwind and Plague) and a shielded person (bit
 `0x8000` of `0x14`) not of the spell's tribe is in the cell of its place,

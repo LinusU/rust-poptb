@@ -897,6 +897,10 @@ pub struct Shot {
     /// How long the puffs it trails last before they fade.
     pub trail_life: i16,
     pub brings: Option<Brings>,
+    /// The thing it goes for (`0x98`), and whether it follows it there
+    /// (bit 4 of `0x6e`).
+    pub target: Option<ThingId>,
+    pub follows: bool,
     /// For a shot that flies at a speed of its own with things following
     /// it, as Blast's does.
     pub flight: Option<Flight>,
@@ -921,10 +925,6 @@ pub struct Flight {
     /// glow (`0x94`).
     pub glows: bool,
     pub glow: Option<ThingId>,
-    /// The thing it goes for (`0x98`), and whether it follows it there
-    /// (bit 4 of `0x6e`).
-    pub target: Option<ThingId>,
-    pub follows: bool,
 }
 
 /// What a shot does where it lands.

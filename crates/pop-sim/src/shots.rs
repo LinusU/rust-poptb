@@ -42,6 +42,8 @@ pub fn call(
         flying: false,
         trail_life: 0,
         brings: Some(brings),
+        target: None,
+        follows: false,
         flight: None,
     });
 }
@@ -82,8 +84,6 @@ pub fn send(
             .things
             .make(ThingClass::Marker(8, model), Some(tribe), from)?;
         thing.height = caster.1;
-        // (It would follow what it was cast at, with bit 4 of `0x6e`:
-        // not ported.)
         thing.shot = Some(Shot {
             from,
             from_height,
@@ -92,6 +92,8 @@ pub fn send(
             flying: false,
             trail_life: SPELL_TRAIL_LIFE,
             brings: None,
+            target,
+            follows: follows && target.is_some(),
             flight: None,
         });
         return Some(thing.id);
@@ -116,6 +118,8 @@ pub fn send(
         flying: false,
         trail_life: 0,
         brings: None,
+        target,
+        follows: follows && target.is_some(),
         flight: Some(Flight {
             speed: BLAST_SPEED,
             arrived: false,
@@ -125,8 +129,6 @@ pub fn send(
             debris: true,
             glows: false,
             glow: None,
-            target,
-            follows: follows && target.is_some(),
         }),
     });
     Some(id)
@@ -224,12 +226,6 @@ fn fly(world: &mut World, id: ThingId) {
         return;
     };
     let (mut at, mut height) = (thing.pos, thing.height);
-    if flight.follows {
-        match flight.target.and_then(|target| world.things.get(target)) {
-            Some(target) => (shot.to, shot.to_height) = (target.pos, target.height),
-            None => flight.target = None,
-        }
-    }
     if flight.arrived {
         world.things.remove(id);
         return;
@@ -389,10 +385,23 @@ pub fn update(world: &mut World, id: ThingId) {
     let Some(mut shot) = thing.shot else {
         return;
     };
+    // One that follows what it goes for goes where that is now.
+    if shot.follows {
+        match shot.target.and_then(|target| world.things.get(target)) {
+            Some(target) => (shot.to, shot.to_height) = (target.pos, target.height),
+            None => shot.target = None,
+        }
+        if let Some(thing) = world.things.get_mut(id) {
+            thing.shot = Some(shot);
+        }
+    }
     if shot.flight.is_some() {
         fly(world, id);
         return;
     }
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
     let (tribe, mut at, mut height) = (thing.tribe, thing.pos, thing.height);
     if !shot.flying {
         shot.flying = true;
