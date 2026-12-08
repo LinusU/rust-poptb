@@ -243,6 +243,8 @@ impl Things {
             soul: None,
             flame: None,
             wants: None,
+            fight: None,
+            melee: None,
         });
         self.slots[slot as usize].as_mut()
     }

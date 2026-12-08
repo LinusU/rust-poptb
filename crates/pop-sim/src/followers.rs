@@ -16,7 +16,7 @@ use pop_world::{
 
 use crate::motion::{self, cosine, sine};
 use crate::people::{cell_middle, face, go_to, settle};
-use crate::{build, fetch, groups, huts, rings, site, wood};
+use crate::{build, fetch, fights, groups, huts, rings, site, wood};
 
 /// Within this of where it means to rest, on both axes, one who stands
 /// alone stays where it is.
@@ -392,6 +392,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             motion.speed = speed;
             motion.slows_to_stop = true;
             motion.going_round = false;
+            motion.re_aim = true;
             motion.detour = 0;
             motion.blocked = 0;
             let person = thing.person.as_mut()?;
@@ -400,8 +401,10 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             person.activity = 0;
             person.fresh = true;
             person.settling = 0;
-            // Under orders it finds its way.
-            thing.motion.as_mut()?.finds_way = true;
+            // Under orders it finds its way, but one sent to fight
+            // (flag `0x1000` of the order's kind) only once it takes it
+            // up.
+            thing.motion.as_mut()?.finds_way = !matches!(order, Order::Fight { .. });
             match order {
                 Order::Walk(to) | Order::Fetch(to, _) => go_to(world, thing, to),
                 Order::Build(shape) | Order::Enter(shape) => {
@@ -449,6 +452,10 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
         }
         State::INSIDE => {
             huts::begin_inside(world, thing);
+            None
+        }
+        State::MELEE | State::FIGHTING => {
+            fights::begin(world, thing);
             None
         }
         State::AT_EASE => {
@@ -500,6 +507,7 @@ pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
             same_cell(thing.pos, person.goal).then_some(State::AT_EASE)
         }
         State::AT_EASE => at_ease(world, thing),
+        State::MELEE | State::FIGHTING => fights::in_fight(world, thing),
         State::INSIDE => {
             huts::inside(thing);
             None
@@ -550,7 +558,15 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
             let done = huts::go_in(world, thing, building);
             (done.then(|| huts::rest_after(world, thing)), done)
         }
-        Order::Fight { .. } => (None, false),
+        // Done, it rests in the cell it was sent to (flag `0x20` of the
+        // kind).
+        Order::Fight { cell: (x, z), .. } => {
+            let done = fights::order_turn(world, thing, order);
+            (
+                done.then(|| WorldPos::new((x as u16) << 8, (z as u16) << 8)),
+                done,
+            )
+        }
     };
     // One whose order was cancelled does not look for company first.
     if thing.person?.groups && !cancelled {

@@ -5,8 +5,7 @@
 //! has to be exact, down to how each division rounds: where everyone
 //! stands decides everything else that happens in a game.
 //!
-//! Not here yet: being pushed or thrown, swimming, and buildings being in
-//! the way. See "Walking" in `docs/original-engine.md`.
+//! Not here yet: swimming, and buildings being in the way. See "Walking" in `docs/original-engine.md`.
 
 use std::f64::consts::{PI, TAU};
 use std::sync::LazyLock;
@@ -42,6 +41,14 @@ const SIDESTEPS: i32 = 11;
 const GRAVITY: i32 = 32;
 /// How much a person in the air slows along each axis every turn.
 const DRAG: i32 = 2;
+/// How much a person sliding over the ground slows along each axis every
+/// turn. (The original has some kinds of ground hold it harder.)
+const FRICTION: i32 = 28;
+/// How far either side a person off its feet feels for the bottom of a
+/// hollow.
+const HOLLOW: i32 = 0x4c;
+/// How far a person tumbling through the air spins every turn.
+const SPIN: i32 = 0x93;
 
 /// Sine of every angle as 16.16 fixed point, rounded towards zero.
 static SINES: LazyLock<Vec<i32>> = LazyLock::new(|| {
@@ -237,41 +244,150 @@ fn step_aside(
 ///
 /// (The original also has it bounce off buildings and stone heads.)
 fn fall(thing: &mut Thing, motion: &mut Motion, gait: Gait, land: &Land) {
-    let slowed = |along: i32| {
-        if along.abs() >= DRAG {
-            along - DRAG * along.signum()
-        } else {
-            0
-        }
-    };
-    motion.velocity = [
-        slowed(motion.velocity[0]).clamp(-gait.longest_step, gait.longest_step),
-        (motion.velocity[1] - GRAVITY).clamp(-gait.fastest_fall, gait.fastest_fall),
-        slowed(motion.velocity[2]).clamp(-gait.longest_step, gait.longest_step),
-    ];
+    motion.airborne = true;
+    motion.velocity = clamped(
+        [
+            slowed(motion.velocity[0], DRAG),
+            motion.velocity[1] - GRAVITY,
+            slowed(motion.velocity[2], DRAG),
+        ],
+        gait,
+    );
     thing.pos = thing.pos.offset(motion.velocity[0], motion.velocity[2]);
     let height = thing.height as i32 + motion.velocity[1];
     let ground = land.height_at(thing.pos) as i32;
     if height <= ground {
         motion.re_aim = true;
+        motion.airborne = false;
     }
     thing.height = height.max(ground) as i16;
 }
 
+/// Slows a velocity along one axis by so much, down to nothing.
+fn slowed(along: i32, by: i32) -> i32 {
+    if along.abs() >= by {
+        along - by * along.signum()
+    } else {
+        0
+    }
+}
+
+/// Keeps a velocity within what a person can go at.
+fn clamped(velocity: [i32; 3], gait: Gait) -> [i32; 3] {
+    [
+        velocity[0].clamp(-gait.longest_step, gait.longest_step),
+        velocity[1].clamp(-gait.fastest_fall, gait.fastest_fall),
+        velocity[2].clamp(-gait.longest_step, gait.longest_step),
+    ]
+}
+
+/// Which way the ground pushes something lying on it (`0x4ebc20`): the
+/// way it falls, but not along an axis where it is at the bottom of a
+/// hollow, the ground rising a little way to either side.
+fn downhill(land: &Land, at: WorldPos) -> (i32, i32) {
+    let (mut x, mut z) = land.slope_at(at);
+    if land.slope_at(at.offset(HOLLOW, 0)).0 <= -1 && land.slope_at(at.offset(-HOLLOW, 0)).0 >= 1 {
+        x = 0;
+    }
+    if land.slope_at(at.offset(0, HOLLOW)).1 <= -1 && land.slope_at(at.offset(0, -HOLLOW)).1 >= 1 {
+        z = 0;
+    }
+    (x, z)
+}
+
+/// Moves a person that has lost its footing: on the ground it slides
+/// downhill and slows, facing the way it slides; in the air it falls,
+/// spinning. Back on the ground it gets up when it slides no faster than
+/// it walks. Says whether it did.
+///
+/// (The original also has it raise dust where it comes down, hurt by a
+/// hard fall, bounce off buildings, and slide further on some kinds of
+/// ground.)
+fn tumble(thing: &mut Thing, motion: &mut Motion, gait: Gait, land: &Land) -> bool {
+    let ground = land.height_at(thing.pos);
+    let from = thing.pos;
+    let mut height = thing.height as i32;
+    if thing.height <= ground {
+        if motion.airborne {
+            motion.airborne = false;
+            thing.motion = Some(*motion);
+            crate::fights::pose(thing);
+        }
+        let (down_x, down_z) = downhill(land, thing.pos);
+        motion.velocity[0] += down_x;
+        motion.velocity[2] += down_z;
+        if land.is_ground(thing.pos) {
+            motion.velocity[0] = slowed(motion.velocity[0], FRICTION);
+            motion.velocity[2] = slowed(motion.velocity[2], FRICTION);
+        }
+        motion.velocity = clamped(motion.velocity, gait);
+        thing.pos = thing.pos.offset(motion.velocity[0], motion.velocity[2]);
+        height += motion.velocity[1];
+        let (dx, dz) = from.delta_to(thing.pos);
+        motion.heading = bearing(dx, dz) & (FULL_TURN - 1);
+        thing.angle = if motion.faces_backwards {
+            (motion.heading + HALF_TURN) & (FULL_TURN - 1)
+        } else {
+            motion.heading
+        };
+    } else {
+        motion.airborne = true;
+        motion.velocity[1] -= GRAVITY;
+        motion.velocity[0] = slowed(motion.velocity[0], DRAG);
+        motion.velocity[2] = slowed(motion.velocity[2], DRAG);
+        motion.velocity = clamped(motion.velocity, gait);
+        thing.pos = thing.pos.offset(motion.velocity[0], motion.velocity[2]);
+        height += motion.velocity[1];
+        motion.heading = (motion.heading + SPIN) & (FULL_TURN - 1);
+        thing.angle = motion.heading;
+    }
+    thing.height = height.max(land.height_at(thing.pos) as i32) as i16;
+
+    // Finding its feet (`0x4e9160`).
+    let [along_x, _, along_z] = motion.velocity;
+    let slow = along_x * along_x + along_z * along_z <= gait.pace * gait.pace + gait.pace / 4;
+    if motion.airborne || !land.is_ground(thing.pos) || !slow {
+        return false;
+    }
+    motion.lost_footing = false;
+    if motion.knocked {
+        motion.knocked = false;
+        thing.motion = Some(*motion);
+        crate::fights::pose(thing);
+        return false;
+    }
+    true
+}
+
 /// Moves a person through one turn: turns it towards its aim and steps it
 /// forward over the land. [`Thing::age`] is to have been counted up for
-/// the turn already.
-pub fn advance(thing: &mut Thing, land: &Land, pass: Pass, way_out: Option<WayOut>) {
+/// the turn already. Says whether a person that had lost its footing
+/// found it again, as it does after a fall.
+pub fn advance(thing: &mut Thing, land: &Land, pass: Pass, way_out: Option<WayOut>) -> bool {
     let ThingClass::Person(kind) = thing.class else {
-        return;
+        return false;
     };
     let Some(mut motion) = thing.motion else {
-        return;
+        return false;
     };
     if motion.held {
-        return;
+        return false;
     }
     let gait = Gait::of(kind);
+
+    // Thrown, it flies before anything else moves it.
+    if motion.thrown {
+        motion.velocity = clamped(motion.velocity, gait);
+        thing.pos = thing.pos.offset(motion.velocity[0], motion.velocity[2]);
+        let height = thing.height as i32 + motion.velocity[1];
+        motion.velocity[1] -= GRAVITY;
+        thing.height = height.max(land.height_at(thing.pos) as i32) as i16;
+    }
+    if motion.lost_footing {
+        let found = tumble(thing, &mut motion, gait, land);
+        thing.motion = Some(motion);
+        return found;
+    }
 
     if thing.age & 3 == 0 {
         motion.re_aim = true;
@@ -286,7 +402,19 @@ pub fn advance(thing: &mut Thing, land: &Land, pass: Pass, way_out: Option<WayOu
             }
             Aim::Point(_) => motion.heading,
         };
-        if motion.turns_at_once {
+        let fidgeting = thing.person.map_or(0, |person| person.fidgeting) as i32;
+        if fidgeting != 0 {
+            // Fidgeting, it turns by as much each turn as has it face
+            // its way when the fidget is over. (The heading is not kept
+            // within a full turn here.)
+            let apart = wanted - motion.heading;
+            let (size, way) = if apart.abs() > HALF_TURN {
+                (FULL_TURN - apart.abs(), -apart.signum())
+            } else {
+                (apart.abs(), apart.signum())
+            };
+            motion.heading = (motion.heading + size / fidgeting * way) & 0xffff;
+        } else if motion.turns_at_once {
             motion.heading = wanted;
         } else {
             (motion.heading, still_turning) = turn_towards(motion.heading, wanted, gait.turn);
@@ -304,8 +432,9 @@ pub fn advance(thing: &mut Thing, land: &Land, pass: Pass, way_out: Option<WayOu
     if thing.height > land.height_at(thing.pos) {
         fall(thing, &mut motion, gait, land);
         thing.motion = Some(motion);
-        return;
+        return false;
     }
+    motion.airborne = false;
 
     let mut speed = motion.speed;
     if motion.slows_to_stop
@@ -381,4 +510,5 @@ pub fn advance(thing: &mut Thing, land: &Land, pass: Pass, way_out: Option<WayOu
     thing.height = land.height_at(thing.pos);
 
     thing.motion = Some(motion);
+    false
 }

@@ -126,6 +126,8 @@ impl Recorded {
             soul: None,
             flame: None,
             wants: None,
+            fight: None,
+            melee: None,
             person: None,
             motion: Some(Motion {
                 heading: self.u16_at(0x5d) as i32,
@@ -153,6 +155,8 @@ impl Recorded {
                 detour: self.i16_at(0x61),
                 blocked: self.raw[0x66],
                 lost_footing: false,
+                airborne: false,
+                knocked: false,
                 shaken: false,
                 thrown: false,
                 held: false,

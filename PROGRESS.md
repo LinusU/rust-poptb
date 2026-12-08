@@ -426,13 +426,20 @@ Each step is checked against the oracle.
    The boat or balloon made once the hut has the wood is left for step
    8; the list with addresses is "What is not ported" under "Building"
    in the doc.
-6. Combat and conversion. Nothing read yet. Training is done (step 5),
-   so a scenario can train its fighters. Then: a person's life and the states of
-   fighting, braves becoming warriors, firewarriors, preachers and
-   spies, a preacher's converting, the shaman dying and coming back at
-   her site. `scenarios/spawn-blast.jsonl` shows how to make a person of
-   any kind out of nothing with a packet, which saves training one to
-   get a scenario.
+6. Combat and conversion. Fighting on foot is done (`fight-braves`,
+   400 turns, `pop-sim::fights` and `pop-sim::melee`): watching for
+   enemies, the order to fight and choosing what to go for, a fight
+   between two with its charge, swing and knock back, the melee with its
+   places, blows and joiners, being knocked off one's feet, life,
+   healing and dying, and the soul of one who fell. `turns` matches on
+   every turn; `play` parts on turn 14, where the shamans cast spells
+   (step 7). Left: fights at buildings and in vehicles, the
+   firewarrior's, preacher's and shaman's own ways of fighting and
+   watching, a preacher's converting, the shaman dying and coming back at
+   her site, and a wild man coming back from a soul.
+   `scenarios/spawn-blast.jsonl` shows how to make a person of any kind
+   out of nothing with a packet, which saves training one to get a
+   scenario.
 7. Spells one at a time, with terrain deformation
    (`scenarios/spawn-blast.jsonl` charges the spells and has the shaman
    cast Blast; it is recorded but nothing of it is ported). The site's

@@ -40,6 +40,7 @@ pub fn update(world: &mut World, id: ThingId) {
     let ThingClass::Person(kind) = thing.class else {
         return;
     };
+    fights::forget_attackers(&mut thing);
     // Jolted, it forgets what it knew of going round things.
     if let Some(motion) = thing.motion.as_mut()
         && motion.jolted()
@@ -56,6 +57,15 @@ pub fn update(world: &mut World, id: ThingId) {
             person.new_order = false;
         }
     }
+    // A fidget over, it is shown as before.
+    if let Some(person) = thing.person.as_mut()
+        && person.fidgeting != 0
+    {
+        person.fidgeting -= 1;
+        if person.fidgeting == 0 {
+            fights::pose(&mut thing);
+        }
+    }
     // The route it had ended short of where it is going: it asks for
     // another from where it is now.
     if let Some(motion) = thing.motion.as_mut()
@@ -70,7 +80,15 @@ pub fn update(world: &mut World, id: ThingId) {
         let pass = pass(world, &thing);
         let way_out = build::way_out(world, &thing, pass);
         let among = thing.motion.is_some_and(|motion| motion.among);
-        motion::advance(&mut thing, &world.land, Pass { among, ..pass }, way_out);
+        let found_feet = motion::advance(&mut thing, &world.land, Pass { among, ..pass }, way_out);
+        // On its feet again after a fall, it starts afresh.
+        if found_feet {
+            if let Some(motion) = thing.motion.as_mut() {
+                settle(motion);
+                motion.among = false;
+            }
+            enter(world, &mut thing, default_state(kind));
+        }
         routes::follow(world, &mut thing);
     }
     // Whoever looks through the cells this turn finds it where it is.
@@ -92,6 +110,9 @@ pub fn update(world: &mut World, id: ThingId) {
         _ => followers::turn(world, &mut thing),
     };
     if let Some(state) = next {
+        enter(world, &mut thing, state);
+    }
+    if let Some(state) = live(world, &mut thing) {
         enter(world, &mut thing, state);
     }
     fights::watch(world, &mut thing);
@@ -154,6 +175,40 @@ pub fn kill(world: &mut World, id: ThingId) {
     };
     enter(world, &mut thing, State::DYING);
     world.things.put_back(thing);
+}
+
+/// Whether a person in a state looks to its life (not flag 1 of the
+/// state's row at `0x5a6f79`): not drowning or dying, and so on.
+fn looks_to_life(state: State) -> bool {
+    !matches!(state.0, 2 | 3 | 22 | 24 | 27 | 28 | 37 | 40 | 42 | 44)
+}
+
+/// A person looks to its life (`0x4d43a0`): with none left it dies, and
+/// every eighth turn of the game one of a kind that heals gets some back.
+/// Not while it is off its feet. Gives the state it goes into.
+/// (The original also has it drown in the sea, and notes when it is
+/// weak.)
+fn live(world: &World, thing: &mut Thing) -> Option<State> {
+    let ThingClass::Person(kind) = thing.class else {
+        return None;
+    };
+    if thing.motion.is_some_and(|motion| motion.lost_footing) {
+        return None;
+    }
+    let person = thing.person.as_mut()?;
+    if !looks_to_life(person.state) {
+        return None;
+    }
+    if person.life <= 0 {
+        return Some(State::DYING);
+    }
+    // The world's turn (`0x89d188`) is counted before the things take
+    // theirs.
+    let turn = world.tick + 1;
+    if kind.life_varies() && turn & 7 == 0 && person.life < person.most_life {
+        person.life += world.rules.heals[kind as usize] as i16;
+    }
+    None
 }
 
 /// A turn of dying (state 3, `0x4d5cf0`): the stage counts down first,
@@ -280,8 +335,10 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     person.stage = 0;
     person.countdown = 0;
     person.idle = 0;
+    // With its work it forgets the fight it was in (`0x4a3940`).
     if !state.keeps_work() {
         person.work = None;
+        person.fight = None;
     }
     match state {
         State::WAITING => {
@@ -327,6 +384,7 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
         }
         State::DYING => {
             motion.speed = 0;
+            person.life = 0;
             person.target = None;
         }
         State::LOOKING_UP => {
@@ -349,8 +407,10 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
         wood::change(world, tree, -1);
     }
     followers::leave_spot(world, thing, state);
+    let next = followers::begin(world, thing, state);
+    fights::pose(thing);
     // A state may send it straight on to another.
-    if let Some(next) = followers::begin(world, thing, state) {
+    if let Some(next) = next {
         enter(world, thing, next);
     }
 }

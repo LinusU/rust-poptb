@@ -22,6 +22,7 @@ pub mod followers;
 pub mod groups;
 pub mod huts;
 pub mod mana;
+pub mod melee;
 pub mod motion;
 pub mod people;
 pub mod queue;
@@ -216,6 +217,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     followers::cancel_orders(world);
     groups::turns(world);
     wood::turn(world);
+    fights::turns(world);
     // What is made during a turn waits for the next to take its own.
     for id in world.things.turn_order() {
         take_turn(world, id);

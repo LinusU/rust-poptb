@@ -416,7 +416,10 @@ impl Land {
     pub fn set_up_later(&mut self, x: i32, z: i32, reach: i32) {
         for dz in -reach..=reach {
             for dx in -reach..=reach {
-                let point = ((x + dx).rem_euclid(MAP_SIZE as i32), (z + dz).rem_euclid(MAP_SIZE as i32));
+                let point = (
+                    (x + dx).rem_euclid(MAP_SIZE as i32),
+                    (z + dz).rem_euclid(MAP_SIZE as i32),
+                );
                 self.changed.push(point);
             }
         }
@@ -578,6 +581,31 @@ impl Land {
             h00 + along(h11 - h10, fz) + along(h10 - h00, fx)
         };
         height as i16
+    }
+
+    /// Which way the ground falls under a position, along x and along z:
+    /// how much higher the near side of its triangle is than the far
+    /// side, three eighths of it (`0x4ebd10`).
+    pub fn slope_at(&self, pos: WorldPos) -> (i32, i32) {
+        let (cx, cz) = ((pos.x >> 9) as i32, (pos.z >> 9) as i32);
+        let (fx, fz) = (((pos.x & 0x1fe) >> 1) as i32, ((pos.z & 0x1fe) >> 1) as i32);
+        let h00 = self.height(cx, cz) as i32;
+        let h10 = self.height(cx + 1, cz) as i32;
+        let h01 = self.height(cx, cz + 1) as i32;
+        let h11 = self.height(cx + 1, cz + 1) as i32;
+        let (x, z) = if self.folds[index(cx, cz)] {
+            if fx + fz <= 0xff {
+                (h00 - h10, h00 - h01)
+            } else {
+                (h01 - h11, h10 - h11)
+            }
+        } else if fx <= fz {
+            (h01 - h11, h00 - h01)
+        } else {
+            (h00 - h10, h10 - h11)
+        };
+        let part = |fall: i32| (fall as i16 as i32 * 3) >> 3;
+        (part(x), part(z))
     }
 
     /// Whether a grid point or any of the eight around it is above the sea.

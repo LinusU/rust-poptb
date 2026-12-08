@@ -24,10 +24,10 @@ use pop_assets::{Constants, GameDir};
 use pop_world::thing::{effect, unseen};
 use pop_world::wood::{Place, Search};
 use pop_world::{
-    Aim, Brings, Building, BuildingKind, BuildingShapes, Burning, DeadEnd, Effect, Entering, Flame,
-    GROUP_SIZE, Group, MOST_WORKERS, Motion, Order, Person, Pools, Quarter, Route, Routes, Rules,
-    SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass, ThingId, Things,
-    Timber, Tribe, TribeState, Want, WoodFinder, WoodWanted, World, WorldPos,
+    Aim, Brings, Building, BuildingKind, BuildingShapes, Burning, DeadEnd, Effect, Entering, Fight,
+    Flame, GROUP_SIZE, Group, MOST_WORKERS, Melee, Motion, Order, Person, Pools, Quarter, Route,
+    Routes, Rules, SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass, ThingId,
+    Things, Timber, Tribe, TribeState, Want, WoodFinder, WoodWanted, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -200,6 +200,8 @@ impl Raw<'_> {
             detour: self.i16_at(0x61) as i32,
             blocked: self.0[0x66],
             lost_footing: has(flag::LOST_FOOTING),
+            airborne: self.u32_at(0x10) & 0x400 != 0,
+            knocked: self.u32_at(0x10) & 0x2000 != 0,
             shaken: has(flag::SHAKEN),
             thrown: has(flag::THROWN),
             held: has(flag::HELD),
@@ -220,6 +222,13 @@ impl Raw<'_> {
             rest: WorldPos::new(self.u16_at(0x68), self.u16_at(0x6a)),
             life: self.i16_at(0x6e),
             most_life: self.i16_at(0x6c),
+            attackers: self.0[0x31],
+            attacked_for: self.0[0x32],
+            beset: self.u32_at(0x10) & 0x10_0000 != 0,
+            beset_by_fire: self.u32_at(0x10) & 0x20_0000 != 0,
+            fight: self.id_at(0x9d),
+            anim: self.u16_at(0x33),
+            fidgeting: self.0[0x7e],
             spot_cell: (self.0[0x80] >> 1, self.0[0x81] >> 1),
             spot_slot: self.0[0x82] & 0xf,
             spot_sharers: self.0[0x82] >> 4,
@@ -440,6 +449,28 @@ impl Raw<'_> {
             }
             wanted
         });
+        let fight = (class == ThingClass::Marker(10, unseen::FIGHT)).then(|| Fight {
+            building: self.id_at(0x68),
+            attacker: self.id_at(0x6a),
+            defender: self.id_at(0x6c),
+            tribes: [
+                Tribe::from_owner(self.0[0x6e] as i8),
+                Tribe::from_owner(self.0[0x6f] as i8),
+            ],
+        });
+        let melee = (class == ThingClass::Marker(10, unseen::MELEE)).then(|| Melee {
+            fighters: std::array::from_fn(|place| self.id_at(0x70 + 2 * place)),
+            count: self.0[0x68],
+            tribes: [
+                Tribe::from_owner(self.0[0x69] as i8),
+                Tribe::from_owner(self.0[0x6a] as i8),
+            ],
+            winner: Tribe::from_owner(self.0[0x6b] as i8),
+            middle: self.id_at(0x6c),
+            attackers: self.0[0x31],
+            attacked_for: self.0[0x32],
+            beset: self.u32_at(0x10) & 0x10_0000 != 0,
+        });
         Some(but_for_show(Thing {
             id: ThingId(slot),
             class,
@@ -471,6 +502,8 @@ impl Raw<'_> {
             soul,
             flame,
             wants,
+            fight,
+            melee,
         }))
     }
 }
@@ -866,6 +899,21 @@ fn but_for_leftovers(mut thing: Thing) -> Thing {
     thing
 }
 
+/// The same for what a person is shown doing, which only a fight goes
+/// by: out of one it is left as it was.
+fn but_for_peace(mut thing: Thing) -> Thing {
+    if let Some(person) = thing.person.as_mut() {
+        let fighting = matches!(person.state, State::MELEE | State::FIGHTING)
+            || (person.state == State::UNDER_ORDERS
+                && matches!(person.order(), Some(Order::Fight { .. })));
+        if !fighting {
+            person.anim = 0;
+            person.fidgeting = 0;
+        }
+    }
+    thing
+}
+
 /// The lines of two things' descriptions that are not the same.
 fn differences(ours: &Thing, theirs: &Thing) -> Vec<String> {
     let (ours, theirs) = (format!("{ours:#?}"), format!("{theirs:#?}"));
@@ -983,6 +1031,7 @@ pub fn turns(
         pop_sim::followers::cancel_orders(&mut world);
         pop_sim::groups::turns(&mut world);
         pop_sim::wood::turn(&mut world);
+        pop_sim::fights::turns(&mut world);
         if let Some(&(_, seed)) = was.turns_taken.first() {
             seeds.0 += 1;
             seeds.1 += (seed != world.random.seed) as usize;
@@ -991,7 +1040,17 @@ pub fn turns(
         for (index, &(slot, seed)) in was.turns_taken.iter().enumerate() {
             let id = ThingId(slot);
             let Some(raw) = was.things.get(&slot) else {
-                // Only for show.
+                // Made this turn before the things took theirs, as a melee
+                // is in the fights', it takes its turn with them.
+                let melee = world
+                    .things
+                    .get(id)
+                    .is_some_and(|thing| thing.melee.is_some());
+                if !made_before.contains(&id) && melee {
+                    world.random.seed = seed;
+                    pop_sim::take_turn(&mut world, id);
+                }
+                // Otherwise only for show.
                 continue;
             };
             let key = (raw[0x2a], raw[0x2b], raw[0x2c]);
@@ -1010,7 +1069,9 @@ pub fn turns(
                 || thing.stump.is_some()
                 || thing.soul.is_some()
                 || thing.flame.is_some()
-                || thing.wants.is_some();
+                || thing.wants.is_some()
+                || thing.fight.is_some()
+                || thing.melee.is_some();
             all_ported &= ported;
             if !ported {
                 continue;
@@ -1052,13 +1113,14 @@ pub fn turns(
             });
         let compared: Vec<_> = took_turn.iter().copied().chain(made).collect();
         for (id, key) in compared {
-            let theirs = now.thing(id.0).map(but_for_leftovers);
+            let theirs = now.thing(id.0).map(but_for_leftovers).map(but_for_peace);
             let ours = world
                 .things
                 .get(id)
                 .cloned()
                 .map(but_for_show)
-                .map(but_for_leftovers);
+                .map(but_for_leftovers)
+                .map(but_for_peace);
             let entry = tally.entry(key).or_default();
             if ours == theirs {
                 entry.same += 1;

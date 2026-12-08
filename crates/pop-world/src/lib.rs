@@ -27,8 +27,8 @@ pub use random::Random;
 pub use route::{DeadEnd, Route, Routes};
 pub use rules::Rules;
 pub use thing::{
-    Aim, Brings, Building, BuildingKind, Effect, GROUP_SIZE, Group, MOST_WORKERS, Motion,
-    PersonKind, SceneryKind, Shape, Shot, Soul, Stone, Thing, ThingClass, ThingId, Tribe,
+    Aim, Brings, Building, BuildingKind, Effect, Fight, GROUP_SIZE, Group, MOST_WORKERS, Melee,
+    Motion, PersonKind, SceneryKind, Shape, Shot, Soul, Stone, Thing, ThingClass, ThingId, Tribe,
     VehicleKind,
 };
 pub use things::{Pools, Things};

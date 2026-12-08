@@ -1,7 +1,16 @@
 //! Fighting: a tribe's people watch for enemies about them and are told
 //! to fight there. See "Fighting" in `docs/original-engine.md`.
 
-use pop_world::{Order, PersonKind, State, Thing, ThingClass, ThingId, Tribe, World};
+use pop_world::thing::unseen;
+use pop_world::{
+    Aim, Entering, Fight, Order, PersonKind, State, Thing, ThingClass, ThingId, Tribe, World,
+    WorldPos,
+};
+
+use crate::build::{go_straight, near, turn_at_once};
+use crate::motion::{bearing, stride};
+use crate::people::{enter, go_to};
+use crate::{melee, routes};
 
 /// A person watches on the turns whose age has none of these bits, by
 /// [`PersonKind`] (`0x2b` of the people table's row).
@@ -124,7 +133,10 @@ fn look_about(world: &mut World, thing: &mut Thing, kind: PersonKind, tribe: Tri
         return;
     };
     let reach = reach(thing, kind) / 2 * 2;
-    let cell = ((thing.pos.x >> 8) as u8 & 0xfe, (thing.pos.z >> 8) as u8 & 0xfe);
+    let cell = (
+        (thing.pos.x >> 8) as u8 & 0xfe,
+        (thing.pos.z >> 8) as u8 & 0xfe,
+    );
     // At rest it also looks for buildings.
     let buildings = person.state.looks_up();
     let Some(seen) = search(world, kind, tribe, cell, reach, buildings) else {
@@ -233,5 +245,1092 @@ fn is_enemy(kind: PersonKind, tribe: Tribe, other: &Thing) -> bool {
         PersonKind::Preacher => matches!(their_kind, PersonKind::Preacher | PersonKind::Shaman),
         PersonKind::Firewarrior | PersonKind::AngelOfDeath => true,
         _ => their_kind != PersonKind::AngelOfDeath,
+    }
+}
+
+/// The stages of a fight order (`0x2d` under orders).
+mod order_stage {
+    /// On the way to where it was told to fight, looking for an enemy.
+    pub const BEGIN: u8 = 0;
+    /// Going to join a melee.
+    pub const MELEE: u8 = 1;
+    /// Going for an enemy person.
+    pub const PERSON: u8 = 2;
+    /// Failed to join the melee it was at.
+    pub const JOINED: u8 = 7;
+    /// Going to join a fight its enemy is in.
+    pub const JOIN: u8 = 8;
+}
+
+/// What one going to join a melee is at (`0xa8`).
+mod joining {
+    /// Going to it.
+    pub const GOING: u8 = 0x22;
+    /// Going to wait by it.
+    pub const TO_WAIT: u8 = 0x26;
+    /// Waiting by it, looking away and looking on.
+    pub const LOOKING_AWAY: u8 = 0x27;
+    pub const LOOKING_ON: u8 = 0x28;
+}
+
+/// How going to join a melee ends for the turn.
+enum Joining {
+    Going,
+    GaveUp,
+    Join(ThingId),
+}
+
+/// How near a melee one goes to join it.
+const MELEE_NEAR: i32 = 0xe0;
+/// Within this of a melee along both, one that has no place in it goes
+/// to wait by it.
+const WAIT_NEAR: i32 = 0x1f8;
+/// Within this of the place to wait at along both, one is at it.
+const AT_WAIT: i32 = 0x70;
+
+/// A turn of going to join a melee (case 1 of `0x51a2a0`): it goes to
+/// the melee and joins it if it has a place for it. If not, it goes to
+/// wait by it, and there stands looking on and now and then away, until
+/// one it waits with has gone or joined, when it goes for it again.
+/// Taking too long, or finding no way, or the melee gone, it gives up,
+/// one fewer coming for it.
+fn to_melee(world: &mut World, thing: &mut Thing) -> Joining {
+    let person = thing.person.unwrap();
+    let Some(melee) = person
+        .work
+        .and_then(|id| world.things.get(id))
+        .filter(|melee| melee.melee.is_some())
+        .cloned()
+    else {
+        return Joining::GaveUp;
+    };
+    let count = melee.melee.unwrap().count;
+    if person.entered {
+        let person = thing.person.as_mut().unwrap();
+        person.target = Some(melee.id);
+        person.entered = false;
+        person.activity = joining::GOING;
+        person.fresh = true;
+        person.settling = count;
+    }
+    // Whether it goes for it again when the melee's numbers change.
+    let mut recount = true;
+    let mut how = Joining::Going;
+    let mut give_up = false;
+    match thing.person.unwrap().activity {
+        joining::GOING => {
+            if thing.person.unwrap().fresh {
+                let person = thing.person.as_mut().unwrap();
+                person.countdown = 0x40;
+                person.settling = count;
+            }
+            recount = false;
+            match approach(world, thing, MELEE_NEAR) {
+                Approach::There => {
+                    if melee::slot(world, &melee, thing) != 0 {
+                        how = Joining::Join(melee.id);
+                    } else {
+                        set_joining(thing, joining::TO_WAIT);
+                    }
+                }
+                Approach::GaveUp => give_up = true,
+                Approach::Going => {
+                    let person = thing.person.unwrap();
+                    if near(person.goal, thing.pos, WAIT_NEAR)
+                        && melee::slot(world, &melee, thing) == 0
+                    {
+                        set_joining(thing, joining::TO_WAIT);
+                    }
+                    if count != person.settling && melee::slot(world, &melee, thing) == 0 {
+                        give_up = true;
+                    }
+                }
+            }
+        }
+        joining::TO_WAIT => {
+            if thing.person.unwrap().fresh {
+                thing.person.as_mut().unwrap().countdown = 0x40;
+                approach(world, thing, 0);
+            }
+            let person = thing.person.as_mut().unwrap();
+            person.countdown -= 1;
+            if person.countdown != 0 {
+                let spot = melee::waiting_spot(world, &melee, thing);
+                go_straight(world, thing, spot);
+                let airborne = thing.motion.is_some_and(|motion| motion.airborne);
+                if near(spot, thing.pos, AT_WAIT) && !airborne {
+                    world.things.move_to(thing.id, spot);
+                    thing.pos = spot;
+                    thing.height = world.land.height_at(spot);
+                    stop(thing);
+                    set_joining(thing, joining::LOOKING_ON);
+                }
+            } else {
+                give_up = true;
+            }
+        }
+        joining::LOOKING_AWAY | joining::LOOKING_ON => {
+            let activity = thing.person.unwrap().activity;
+            if thing.person.unwrap().fresh {
+                thing.person.as_mut().unwrap().fresh = false;
+                let (dx, dz) = thing.pos.delta_to(melee.pos);
+                let mut way = bearing(dx, dz) & 0x7ff;
+                if activity == joining::LOOKING_AWAY {
+                    way = (way + 0x400) & 0x7ff;
+                }
+                turn_at_once(thing, way);
+                thing.person.as_mut().unwrap().countdown = 0x10;
+                stop(thing);
+            }
+            let (next, every, spread) = if activity == joining::LOOKING_ON {
+                (joining::LOOKING_AWAY, 1, 0x71)
+            } else {
+                (joining::LOOKING_ON, 3, 0x11c)
+            };
+            if thing.age & every == 0 {
+                let draw = (world.random.next() % spread) as i32;
+                let heading = thing.motion.unwrap().heading;
+                let way = (heading - spread as i32 / 2 + draw) & 0xffff;
+                routes::give_up(&mut world.routes, thing);
+                let motion = thing.motion.as_mut().unwrap();
+                motion.aim = Aim::Facing(way);
+                motion.re_aim = true;
+            }
+            fidget(world, thing, 0x20);
+            let person = thing.person.as_mut().unwrap();
+            person.countdown -= 1;
+            if person.countdown == 0 {
+                set_joining(thing, next);
+            }
+            if thing.age & 7 == 0 {
+                let spot = melee::waiting_spot(world, &melee, thing);
+                if !near(spot, thing.pos, AT_WAIT) {
+                    set_joining(thing, joining::TO_WAIT);
+                }
+            }
+        }
+        _ => {}
+    }
+    if recount && count != thing.person.unwrap().settling {
+        set_joining(thing, joining::GOING);
+    }
+    if give_up {
+        if let Some(fight) = world
+            .things
+            .get_mut(melee.id)
+            .and_then(|melee| melee.melee.as_mut())
+        {
+            fight.beset = false;
+            fight.attackers = fight.attackers.saturating_sub(1);
+        }
+        how = Joining::GaveUp;
+    }
+    how
+}
+
+/// Sets one going to join a melee at something new.
+fn set_joining(thing: &mut Thing, activity: u8) {
+    let person = thing.person.as_mut().unwrap();
+    person.activity = activity;
+    person.fresh = true;
+}
+
+/// The stages of one in a fight (`0x2d` in state 29).
+mod stage {
+    /// Standing to take it.
+    pub const STAND: u8 = 4;
+    /// Running at the other.
+    pub const CHARGE: u8 = 5;
+    /// Swinging at the other.
+    pub const SWING: u8 = 6;
+    /// Knocked back by a swing.
+    pub const KNOCKED: u8 = 7;
+    /// Running at the other again, to close with it.
+    pub const CLOSE: u8 = 8;
+}
+
+/// The first frames of what people are shown doing (`0x33`), as the
+/// fights go by them: standing, walking or running, the idle ones they
+/// fidget with, a swing and being knocked back.
+pub(crate) mod anim {
+    pub const STAND: u16 = 0x30;
+    pub const WALK: u16 = 0x28;
+    pub const IDLE: [u16; 3] = [0x30, 0x50, 0xd0];
+    pub const FIDGETS: [u16; 3] = [0x180, 0x188, 0x190];
+    /// How many turns each fidget takes: its frames, each shown once.
+    /// (The original has some kinds show each twice.)
+    pub const FIDGET_TURNS: [u8; 3] = [8, 9, 7];
+    pub const SWING: u16 = 0x78;
+    pub const KNOCKED: u16 = 0x80;
+    pub const FALLEN: u16 = 0x128;
+    /// How many turns a swing takes: its frames, each shown once.
+    pub const SWING_TURNS: i16 = 6;
+}
+
+/// How near the place it goes for must be to the one set on, and to it,
+/// to come to blows (`0x439850` with `0xe0`).
+const CLOSE_ENOUGH: i32 = 0xe0;
+
+/// How near one running at another must come to it.
+const AT_HAND: i32 = 0x13a;
+
+/// How far apart two places are along x and along z, as the original
+/// takes them: from one coordinate to the other with no wrapping round.
+fn apart(a: WorldPos, b: WorldPos) -> (i32, i32) {
+    let along = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs();
+    (along(a.x, b.x), along(a.z, b.z))
+}
+
+/// Whether two places are within a reach of each other, along both.
+fn within(a: WorldPos, b: WorldPos, reach: i32) -> bool {
+    let (dx, dz) = apart(a, b);
+    dx < reach && dz < reach
+}
+
+/// The integer square root as the original works it out (`0x586000`):
+/// a guess from the highest bit set, then Newton's steps until they no
+/// longer go down.
+fn square_root(n: u32) -> u32 {
+    const GUESSES: [u32; 32] = [
+        1, 2, 2, 4, 5, 8, 0xb, 0x10, 0x16, 0x20, 0x2d, 0x40, 0x5a, 0x80, 0xb5, 0x100, 0x16a, 0x200,
+        0x2d4, 0x400, 0x5a8, 0x800, 0xb50, 0x1000, 0x16a0, 0x2000, 0x2d41, 0x4000, 0x5a82, 0x8000,
+        0xb504, 0xffff,
+    ];
+    if n == 0 {
+        return 0;
+    }
+    let mut guess = GUESSES[31 - n.leading_zeros() as usize];
+    loop {
+        let other = n / guess;
+        if other as i32 >= guess as i32 {
+            return guess;
+        }
+        guess = (guess + other) >> 1;
+    }
+}
+
+/// How far apart two places are (`0x4503f0`), the shorter way round.
+fn distance(a: WorldPos, b: WorldPos) -> u32 {
+    let (dx, dz) = a.delta_to(b);
+    square_root((dx * dx + dz * dz) as u32)
+}
+
+/// The middle of the cell an order names in half cells.
+fn middle((x, z): (u8, u8)) -> WorldPos {
+    WorldPos::new(((x & 0xfe) as u16 + 1) << 8, ((z & 0xfe) as u16 + 1) << 8)
+}
+
+/// Whether a person is about where it was told to fight (`0x438af0`):
+/// within the order's reach of the middle of its cell, and a cell more.
+fn in_area(thing: &Thing, kind: PersonKind, cell: (u8, u8), reach: u8) -> bool {
+    let reach = if reach == 0 {
+        self::reach(thing, kind)
+    } else {
+        reach as i32 + 1
+    };
+    within(thing.pos, middle(cell), (reach + 1) * 0x200 + 0x38)
+}
+
+/// How a person is shown as it goes into a state (`0x4d3ea0`): in a
+/// fight standing, otherwise walking or standing as it moves or not.
+/// (Some states have poses of their own; not ported, as only a fight
+/// goes by what it is shown doing.)
+pub(crate) fn pose(thing: &mut Thing) {
+    let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion) else {
+        return;
+    };
+    person.anim = if motion.lost_footing {
+        anim::FALLEN
+    } else if matches!(person.state, State::MELEE | State::FIGHTING) || motion.speed == 0 {
+        anim::STAND
+    } else {
+        anim::WALK
+    };
+}
+
+/// Stops a person where it stands (`0x4d4ee0`).
+pub(crate) fn stop(thing: &mut Thing) {
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.speed = 0;
+    }
+    if let Some(person) = thing.person.as_mut() {
+        person.anim = if thing.motion.is_some_and(|motion| motion.lost_footing) {
+            anim::FALLEN
+        } else {
+            anim::STAND
+        };
+    }
+    if let Some(motion) = thing.motion.as_mut()
+        && motion.lost_footing
+    {
+        motion.faces_backwards = false;
+    }
+}
+
+/// Sets a person walking at a newly drawn speed (`0x4d4f40`).
+pub(crate) fn walk(world: &mut World, thing: &mut Thing) {
+    let ThingClass::Person(kind) = thing.class else {
+        return;
+    };
+    let speed = world.rules.roll_speed(kind, &mut world.random);
+    if let (Some(motion), Some(person)) = (thing.motion.as_mut(), thing.person.as_mut()) {
+        motion.speed = speed;
+        person.anim = anim::WALK;
+    }
+}
+
+/// Sets a person running at a newly drawn speed (`0x4d5010`).
+fn run(world: &mut World, thing: &mut Thing) {
+    let ThingClass::Person(kind) = thing.class else {
+        return;
+    };
+    let speed = world.rules.roll_run(kind, &mut world.random);
+    if let (Some(motion), Some(person)) = (thing.motion.as_mut(), thing.person.as_mut()) {
+        motion.speed = speed;
+        person.anim = anim::WALK;
+    }
+}
+
+/// Has one standing about fidget now and then (`0x4d4da0`): one in
+/// `every` turns, drawn, it does something idle for a while.
+fn fidget(world: &mut World, thing: &mut Thing, every: u32) {
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    if !anim::IDLE.contains(&person.anim) {
+        person.anim = anim::STAND;
+        return;
+    }
+    if world.random.next().is_multiple_of(every) {
+        let which = (world.random.next() % 3) as usize;
+        person.anim = anim::FIDGETS[which];
+        person.fidgeting = anim::FIDGET_TURNS[which];
+    }
+}
+
+/// Has a person face a way there and then, with its aim the same way.
+pub(crate) fn face_now(thing: &mut Thing, angle: i32) {
+    turn_at_once(thing, angle);
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.aim = Aim::Facing(angle);
+        motion.re_aim = true;
+    }
+}
+
+/// Takes a person's turn under an order to fight (`0x51a2a0`). Whether
+/// it is done with the order.
+pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> bool {
+    let Order::Fight {
+        cell,
+        reach,
+        buildings,
+        ..
+    } = order
+    else {
+        return true;
+    };
+    let ThingClass::Person(kind) = thing.class else {
+        return true;
+    };
+    let Some(person) = thing.person else {
+        return true;
+    };
+    let mut done = false;
+    thing.motion.as_mut().unwrap().finds_way = true;
+    if person.stage == order_stage::BEGIN {
+        let mut look = thing.age & 3 == 0;
+        if person.entered {
+            look = true;
+            thing.person.as_mut().unwrap().entered = false;
+            // It makes for the middle of the cell. (Where buildings
+            // cover all the cells about it, the original makes for one of
+            // them instead; not ported.)
+            go_to(world, thing, middle(cell));
+            if !in_area(thing, kind, cell, reach) {
+                walk(world, thing);
+            }
+        }
+        thing.person.as_mut().unwrap().groups = true;
+        if look && in_area(thing, kind, cell, reach) {
+            // Failing any about where it was told, it looks about itself.
+            let own = own_cell(thing);
+            let around = (self::reach(thing, kind) & 0xfe) as u8;
+            let found = choose(world, thing, kind, cell, reach, buildings)
+                .or_else(|| choose(world, thing, kind, own, around, false));
+            match found {
+                Some(target) => go_for(world, thing, target),
+                None => done = true,
+            }
+        }
+        if thing.person.unwrap().stage == order_stage::BEGIN {
+            return done;
+        }
+    }
+    // Now and then it looks for one in its own cell to go for instead.
+    if thing.age & 3 == 0
+        && let Some(target) = choose(world, thing, kind, own_cell(thing), 0, false)
+    {
+        go_for(world, thing, target);
+    }
+    let person = thing.person.unwrap();
+    if person.stage == order_stage::MELEE {
+        match to_melee(world, thing) {
+            Joining::Going => {}
+            Joining::GaveUp => {
+                let person = thing.person.as_mut().unwrap();
+                person.stage = order_stage::BEGIN;
+                person.entered = true;
+            }
+            Joining::Join(id) => {
+                if !melee::join(world, thing, id) {
+                    thing.person.as_mut().unwrap().stage = order_stage::JOINED;
+                }
+            }
+        }
+        return done;
+    }
+    let target = person
+        .work
+        .and_then(|id| world.things.get(id))
+        .filter(|target| target.person.is_some());
+    let mut give_up = true;
+    let mut set_on = None;
+    if let Some(target) = target.cloned()
+        && target.tribe != thing.tribe
+        && target.person.is_some_and(|their| their.life > 0)
+    {
+        let their = target.person.unwrap();
+        match person.stage {
+            order_stage::PERSON => {
+                give_up = false;
+                if person.entered {
+                    let person = thing.person.as_mut().unwrap();
+                    person.target = Some(target.id);
+                    person.countdown = 0x40;
+                    person.entered = false;
+                }
+                // (Every fourth turn the original looks whether the one
+                // it goes for stands in a building, to go for that
+                // instead; not ported.)
+                let mut join = false;
+                match approach(world, thing, CLOSE_ENOUGH) {
+                    Approach::There => match their.fight {
+                        Some(fight) if is_fight(world, fight) => join = true,
+                        Some(_) => give_up = true,
+                        None => set_on = Some(target.id),
+                    },
+                    Approach::Going => {
+                        let goal = thing.person.unwrap().goal;
+                        join = their.fight.is_some() && within(goal, thing.pos, 0x118);
+                    }
+                    Approach::GaveUp => give_up = true,
+                }
+                if join {
+                    let person = thing.person.as_mut().unwrap();
+                    person.stage = order_stage::JOIN;
+                    person.entered = true;
+                }
+            }
+            order_stage::JOIN => {
+                give_up = false;
+                if person.entered {
+                    let person = thing.person.as_mut().unwrap();
+                    person.countdown = 8;
+                    person.fresh = false;
+                    person.entered = false;
+                    thing.motion.as_mut().unwrap().speed = 0;
+                }
+                fidget(world, thing, 8);
+                let mut again = !their.fight.is_some_and(|fight| is_fight(world, fight));
+                if waited(world, thing) {
+                    again = true;
+                }
+                if again {
+                    let own = own_cell(thing);
+                    let around = (self::reach(thing, kind) & 0xfe) as u8;
+                    match choose(world, thing, kind, own, around, false) {
+                        Some(next) => go_for(world, thing, next),
+                        None => give_up = true,
+                    }
+                }
+            }
+            // Fights at buildings and vehicles: not ported.
+            _ => {}
+        }
+    }
+    if give_up {
+        let person = thing.person.as_mut().unwrap();
+        person.stage = order_stage::BEGIN;
+        person.entered = true;
+        return done;
+    }
+    if let Some(defender) = set_on {
+        start(world, thing, defender);
+    }
+    done
+}
+
+/// The cell a person stands in, in half cells as orders name them.
+fn own_cell(thing: &Thing) -> (u8, u8) {
+    (
+        (thing.pos.x >> 8) as u8 & 0xfe,
+        (thing.pos.z >> 8) as u8 & 0xfe,
+    )
+}
+
+/// Whether a thing is a fight between two.
+fn is_fight(world: &World, id: ThingId) -> bool {
+    world
+        .things
+        .get(id)
+        .is_some_and(|thing| thing.fight.is_some())
+}
+
+/// Has a person go for what it chose (`0x520300`, and what comes before).
+fn go_for(world: &mut World, thing: &mut Thing, chosen: Chosen) {
+    let (stage, target) = match chosen {
+        Chosen::Melee(id) => (order_stage::MELEE, id),
+        Chosen::Person(id) => (order_stage::PERSON, id),
+    };
+    if let Some(person) = thing.person.as_mut() {
+        person.stage = stage;
+        person.entered = true;
+        person.work = Some(target);
+        person.groups = false;
+    }
+    walk(world, thing);
+}
+
+/// How going for one ends for the turn.
+enum Approach {
+    Going,
+    There,
+    GaveUp,
+}
+
+/// Goes for the one a person sets on (`0x439850`): newly begun, it sets
+/// off for it facing it; it keeps after it as it moves off, and gives up
+/// when its countdown runs out or it finds no way.
+fn approach(world: &mut World, thing: &mut Thing, near: i32) -> Approach {
+    let target = thing
+        .person
+        .and_then(|person| person.target)
+        .and_then(|id| world.things.get(id))
+        .map(|target| target.pos);
+    if thing.person.is_some_and(|person| person.fresh) {
+        thing.person.as_mut().unwrap().fresh = false;
+        thing.motion.as_mut().unwrap().entering = Entering::No;
+        walk(world, thing);
+        if let Some(to) = target {
+            go_to(world, thing, to);
+            let (dx, dz) = thing.pos.delta_to(to);
+            turn_at_once(thing, bearing(dx, dz) & 0x7ff);
+        }
+        thing.motion.as_mut().unwrap().slows_to_stop = true;
+    }
+    let mut how = Approach::GaveUp;
+    if let Some(to) = target {
+        let person = thing.person.as_mut().unwrap();
+        person.countdown -= 1;
+        if person.countdown != 0 {
+            if !within(person.goal, to, near / 2 + 0x38) {
+                go_to(world, thing, to);
+            }
+            let goal = thing.person.unwrap().goal;
+            how = if within(goal, thing.pos, near + 0x38) {
+                Approach::There
+            } else {
+                Approach::Going
+            };
+        }
+    }
+    let motion = thing.motion.as_mut().unwrap();
+    if motion.no_way {
+        motion.no_way = false;
+        how = Approach::GaveUp;
+    }
+    how
+}
+
+/// Waits where it is (`0x4391a0`): every 32 turns it looks another way,
+/// drawn. Whether its countdown has run out.
+fn waited(world: &mut World, thing: &mut Thing) -> bool {
+    if thing.person.is_some_and(|person| person.fresh) {
+        thing.person.as_mut().unwrap().fresh = false;
+        stop(thing);
+    }
+    if thing.age & 0x1f == 0 {
+        let angle = (world.random.next() & 0x7ff) as i32;
+        routes::give_up(&mut world.routes, thing);
+        let motion = thing.motion.as_mut().unwrap();
+        motion.aim = Aim::Facing(angle);
+        motion.re_aim = true;
+    }
+    let person = thing.person.as_mut().unwrap();
+    person.countdown -= 1;
+    person.countdown == 0
+}
+
+/// What one chooses to go for.
+#[derive(Debug, Clone, Copy)]
+enum Chosen {
+    /// A melee to join.
+    Melee(ThingId),
+    /// An enemy person.
+    Person(ThingId),
+}
+
+/// Chooses what to go for about a place (`0x51c4c0`): of the enemy
+/// people there not fighting hand to hand, and the melees, in bands by
+/// how much further they are than the nearest (`0x200` a band), the
+/// first in the nearest band, a melee it could join before a person,
+/// that not enough are coming for already; failing any, the first of
+/// them. Failing those, a melee it cannot join that not enough are coming
+/// for, or with `any_melee` any. It counts as one more coming for what
+/// it chose. (Buildings, and what is in them, are not ported.)
+fn choose(
+    world: &mut World,
+    thing: &Thing,
+    kind: PersonKind,
+    (x, z): (u8, u8),
+    reach: u8,
+    any_melee: bool,
+) -> Option<Chosen> {
+    let tribe = thing.tribe?;
+    let mut found: Vec<(ThingId, u32)> = Vec::new();
+    'cells: for row in 0..=reach {
+        let hz = z.wrapping_sub(reach).wrapping_add(2 * row);
+        for column in 0..=reach {
+            let hx = x.wrapping_sub(reach).wrapping_add(2 * column);
+            let (cx, cz) = ((hx >> 1) as usize, (hz >> 1) as usize);
+            for id in world.things.in_cell(cx, cz) {
+                let Some(other) = world.things.get(id) else {
+                    continue;
+                };
+                let in_melee = other
+                    .person
+                    .and_then(|person| person.fight)
+                    .is_some_and(|fight| !is_fight(world, fight));
+                if other.melee.is_some() || (is_enemy(kind, tribe, other) && !in_melee) {
+                    found.push((id, distance(thing.pos, other.pos)));
+                    if found.len() >= 64 {
+                        break 'cells;
+                    }
+                }
+            }
+        }
+    }
+    // Sorted by how far, those as far kept in the order found.
+    found.sort_by_key(|&(_, far)| far);
+    let nearest = found.first().map_or(0, |&(_, far)| far);
+    let mut joinable = Vec::new();
+    let mut people = Vec::new();
+    let mut full = Vec::new();
+    for &(id, far) in &found {
+        let band = (far - nearest) >> 9;
+        let other = world.things.get(id).unwrap();
+        if other.melee.is_none() {
+            people.push((id, band));
+        } else if melee::slot(world, other, thing) != 0 {
+            joinable.push((id, band));
+        } else {
+            full.push((id, band));
+        }
+    }
+    let fire = kind == PersonKind::Firewarrior;
+    let beset = |id: ThingId| {
+        world
+            .things
+            .get(id)
+            .is_some_and(|other| match (other.melee, other.person) {
+                (Some(melee), _) => !fire && melee.beset,
+                (_, Some(person)) if fire => person.beset_by_fire,
+                (_, Some(person)) => person.beset,
+                _ => false,
+            })
+    };
+    let chosen = if !joinable.is_empty() || !people.is_empty() {
+        let last = found.last().map_or(0, |&(_, far)| (far - nearest) >> 9);
+        let first = |pick: &dyn Fn(ThingId) -> bool| {
+            (0..=last).find_map(|band| {
+                let melee = joinable.iter().find(|&&(id, at)| at == band && pick(id));
+                let person = people.iter().find(|&&(id, at)| at == band && pick(id));
+                melee
+                    .map(|&(id, _)| Chosen::Melee(id))
+                    .or(person.map(|&(id, _)| Chosen::Person(id)))
+            })
+        };
+        first(&|id| !beset(id)).or_else(|| first(&|_| true))?
+    } else {
+        let id = full
+            .iter()
+            .find(|&&(id, _)| !beset(id))
+            .or(full.first().filter(|_| any_melee))?
+            .0;
+        Chosen::Melee(id)
+    };
+    match chosen {
+        Chosen::Melee(id) => count_coming(world, id),
+        Chosen::Person(id) => {
+            let person = world.things.get_mut(id)?.person.as_mut()?;
+            // Set on by one more (`0x51fe40`).
+            if fire {
+                person.attacked_for = 0x30;
+                person.beset_by_fire = true;
+            } else if !person.beset {
+                person.attackers = person.attackers.wrapping_add(1);
+                person.attacked_for = 0x30;
+                if person.attackers >= 3 {
+                    person.beset = true;
+                }
+            }
+        }
+    }
+    Some(chosen)
+}
+
+/// One more is coming to join a melee: once there are as many coming as
+/// four and the middle's strength in braves, it is beset.
+fn count_coming(world: &mut World, id: ThingId) {
+    let Some(melee) = world.things.get(id).and_then(|thing| thing.melee) else {
+        return;
+    };
+    let Some(ThingClass::Person(middle)) = melee
+        .middle
+        .and_then(|middle| world.things.get(middle))
+        .map(|middle| middle.class)
+    else {
+        return;
+    };
+    let strength = &world.rules.fight_damage;
+    let enough = strength[middle as usize] / strength[PersonKind::Brave as usize] + 4;
+    let melee = world.things.get_mut(id).unwrap().melee.as_mut().unwrap();
+    if melee.attackers as i32 >= enough {
+        melee.beset = true;
+    } else {
+        melee.attacked_for = 0x20;
+        melee.attackers = melee.attackers.wrapping_add(1);
+    }
+}
+
+/// Lets a person forget, little by little, those who set on it
+/// (`0x51fed0`), at the start of its turn.
+pub(crate) fn forget_attackers(thing: &mut Thing) {
+    let age = thing.age;
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    if !person.beset {
+        return;
+    }
+    if age & 1 == 0 {
+        if person.attackers != 0 {
+            person.attackers -= 1;
+        } else {
+            person.beset = false;
+            person.beset_by_fire = false;
+        }
+    }
+    if person.attacked_for != 0 {
+        person.attacked_for -= 1;
+        if person.attacked_for == 0 {
+            person.attackers = 0;
+            person.beset = false;
+            person.beset_by_fire = false;
+        }
+    }
+}
+
+/// One sets on another (`0x51e150`): the fight between them is made
+/// where the other is, and both are in it. The one set on stops and
+/// stands to take it, and the other runs at it. The fight takes its
+/// first turn there and then.
+fn start(world: &mut World, attacker: &mut Thing, defender: ThingId) {
+    let Some(mut other) = world.things.get(defender).cloned() else {
+        return;
+    };
+    if other.person.is_none_or(|person| person.fight.is_some()) {
+        return;
+    }
+    let class = ThingClass::Marker(10, unseen::FIGHT);
+    let Some(fight) = world.things.make(class, None, other.pos) else {
+        return;
+    };
+    fight.fight = Some(Fight {
+        attacker: Some(attacker.id),
+        defender: Some(defender),
+        building: None,
+        tribes: [attacker.tribe, other.tribe],
+    });
+    fight.height = other.height;
+    let id = fight.id;
+    world.things.set_dormant(id, true);
+    for one in [&mut *attacker, &mut other] {
+        // It keeps which building it may go into.
+        let entering = one.motion.map(|motion| motion.entering);
+        enter(world, one, State::FIGHTING);
+        if let (Some(motion), Some(entering)) = (one.motion.as_mut(), entering) {
+            motion.entering = entering;
+        }
+        one.person.as_mut().unwrap().fight = Some(id);
+    }
+    let person = attacker.person.as_mut().unwrap();
+    person.stage = stage::CHARGE;
+    person.entered = true;
+    let person = other.person.as_mut().unwrap();
+    person.stage = stage::STAND;
+    person.entered = true;
+    stop(&mut other);
+    world.things.put_back(other);
+    turn(world, id, Some(attacker));
+}
+
+/// Puts a person into the fight it was set on, or set on in
+/// (`0x518480`, entering state 29), or into a melee (`0x5184e0`, state
+/// 25): on the ground, slowing to a stop, turning at once.
+pub(crate) fn begin(world: &World, thing: &mut Thing) {
+    thing.height = world.land.height_at(thing.pos);
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.airborne = false;
+        motion.slows_to_stop = true;
+        motion.turns_at_once = true;
+    }
+    if let Some(person) = thing.person.as_mut() {
+        person.stage = 0;
+        person.entered = true;
+    }
+}
+
+/// What a person in a fight does in its own turn (`0x518560`): while the
+/// fight lasts nothing, after it it goes back to its kind's default
+/// state.
+pub(crate) fn in_fight(world: &World, thing: &Thing) -> Option<State> {
+    let ThingClass::Person(kind) = thing.class else {
+        return None;
+    };
+    let fight = thing.person?.fight;
+    if fight.is_some_and(|fight| world.things.get(fight).is_some()) {
+        return None;
+    }
+    Some(crate::people::default_state(kind))
+}
+
+/// Takes the fights' turns (`0x518630` for each in the list at
+/// `0x89035c`), after the groups' and before the things'.
+pub fn turns(world: &mut World) {
+    let fights: Vec<ThingId> = world
+        .things
+        .turn_order()
+        .into_iter()
+        .filter(|&id| is_fight(world, id))
+        .collect();
+    // A melee a fight comes to waits for the next turn to take its own.
+    let melees = melee::all(world);
+    for id in fights {
+        turn(world, id, None);
+    }
+    melee::turns(world, melees);
+}
+
+/// A fight's turn (`0x518630`): the one who set on the other runs at it
+/// and swings, and the other stands, is knocked back, and stands again;
+/// then they close and fight hand to hand. When either is no longer in
+/// the fight, or they are of a tribe, it is over. One of the two may be
+/// in the middle of its own turn, and so out of the world: `me`.
+fn turn(world: &mut World, id: ThingId, mut me: Option<&mut Thing>) {
+    let Some(fight) = world.things.get(id).and_then(|thing| thing.fight) else {
+        return;
+    };
+    let take = |world: &World, of: Option<ThingId>, me: &Option<&mut Thing>| -> Option<Thing> {
+        let of = of?;
+        match me {
+            Some(me) if me.id == of => Some((**me).clone()),
+            _ => world.things.get(of).cloned(),
+        }
+        .filter(|thing| thing.person.is_some())
+    };
+    let mut attacker = take(world, fight.attacker, &me);
+    let mut defender = take(world, fight.defender, &me);
+    let mut over = true;
+    let mut close = false;
+    if let (Some(a), Some(d)) = (attacker.as_mut(), defender.as_mut())
+        && a.tribe != d.tribe
+    {
+        over = !take_turns(world, a, d, &mut close);
+    }
+    if over || close {
+        for one in [attacker.as_mut(), defender.as_mut()].into_iter().flatten() {
+            one.person.as_mut().unwrap().fight = None;
+        }
+        world.things.remove(id);
+    }
+    // Closing, they fight hand to hand.
+    if close && let (Some(a), Some(d)) = (attacker.as_mut(), defender.as_mut()) {
+        melee::start(world, a, d);
+    }
+    for one in [attacker, defender].into_iter().flatten() {
+        match me.as_deref_mut() {
+            Some(me) if me.id == one.id => *me = one,
+            _ => world.things.put_back(one),
+        }
+    }
+}
+
+/// The two in a fight take their turns in it, the one who set on the
+/// other first. Whether the fight goes on; `close` says they come to
+/// fight hand to hand.
+fn take_turns(
+    world: &mut World,
+    attacker: &mut Thing,
+    defender: &mut Thing,
+    close: &mut bool,
+) -> bool {
+    for which in 0..2 {
+        let (one, other) = if which == 0 {
+            (&mut *attacker, &mut *defender)
+        } else {
+            (&mut *defender, &mut *attacker)
+        };
+        if one.person.unwrap().state != State::FIGHTING {
+            return false;
+        }
+        let other_pos = other.pos;
+        let other_stage = other.person.unwrap().stage;
+        let person = one.person.unwrap();
+        let mut swings = false;
+        match person.stage {
+            stage::STAND => {
+                if person.entered {
+                    let person = one.person.as_mut().unwrap();
+                    person.entered = false;
+                    person.countdown = 0x28;
+                    stop(one);
+                    let (dx, dz) = one.pos.delta_to(other_pos);
+                    let angle = bearing(dx, dz) & 0x7ff;
+                    routes::give_up(&mut world.routes, one);
+                    let motion = one.motion.as_mut().unwrap();
+                    motion.aim = Aim::Facing(angle);
+                    motion.re_aim = true;
+                }
+                fidget(world, one, 8);
+                if one.person.unwrap().countdown <= 0 {
+                    return false;
+                }
+            }
+            stage::CHARGE | stage::CLOSE => {
+                if person.entered {
+                    let person = one.person.as_mut().unwrap();
+                    person.entered = false;
+                    person.countdown = 0x28;
+                    run(world, one);
+                }
+                go_straight(world, one, other_pos);
+                let person = one.person.as_mut().unwrap();
+                person.countdown -= 1;
+                if person.countdown <= 0 {
+                    return false;
+                }
+                if within(other_pos, one.pos, AT_HAND + 1) && other_stage == stage::STAND {
+                    if person.stage == stage::CLOSE {
+                        *close = true;
+                    } else {
+                        swings = true;
+                    }
+                }
+            }
+            stage::SWING => {
+                if person.entered {
+                    let person = one.person.as_mut().unwrap();
+                    person.entered = false;
+                    person.anim = anim::SWING;
+                    person.countdown = anim::SWING_TURNS;
+                    one.motion.as_mut().unwrap().speed = 0;
+                    let (dx, dz) = one.pos.delta_to(other_pos);
+                    face_now(one, bearing(dx, dz) & 0x7ff);
+                    routes::give_up(&mut world.routes, one);
+                }
+                let person = one.person.as_mut().unwrap();
+                person.countdown -= 1;
+                if person.countdown == 2 {
+                    let theirs = defender_of(which, one, other);
+                    theirs.stage = stage::KNOCKED;
+                    theirs.entered = true;
+                }
+                let person = one.person.as_mut().unwrap();
+                if person.countdown <= 0 {
+                    person.stage = stage::CLOSE;
+                    person.entered = true;
+                }
+            }
+            stage::KNOCKED => {
+                if person.entered {
+                    let person = one.person.as_mut().unwrap();
+                    person.entered = false;
+                    person.countdown = 2;
+                    person.anim = anim::KNOCKED;
+                    let motion = one.motion.as_mut().unwrap();
+                    motion.thrown = true;
+                    motion.lost_footing = true;
+                    motion.knocked = true;
+                    let (dx, dz) = one.pos.delta_to(other_pos);
+                    let angle = bearing(dx, dz) & 0x7ff;
+                    face_now(one, angle);
+                    routes::give_up(&mut world.routes, one);
+                    let way = world.random.next();
+                    let force = world.random.next();
+                    let angle = (angle + (way % 0x2aa) as i32 + 0x2ab) & 0x7ff;
+                    push(world, one, (force % 100 + 100) as i32, angle);
+                }
+                let lost_footing = one.motion.unwrap().lost_footing;
+                let person = one.person.as_mut().unwrap();
+                if person.countdown >= 1 {
+                    person.countdown -= 1;
+                    if person.countdown == 0 {
+                        stop(one);
+                    }
+                } else if !lost_footing {
+                    person.stage = stage::STAND;
+                    person.entered = true;
+                }
+            }
+            // Fights at buildings: not ported.
+            _ => return false,
+        }
+        // The one who set on the other swings at it, reached standing.
+        if swings {
+            let theirs = attacker_of(which, one, other);
+            theirs.stage = stage::SWING;
+            theirs.entered = true;
+        }
+    }
+    true
+}
+
+/// The person of the one who set on the other, of the two taking a turn.
+fn attacker_of<'a>(
+    which: usize,
+    one: &'a mut Thing,
+    other: &'a mut Thing,
+) -> &'a mut pop_world::Person {
+    let thing = if which == 0 { one } else { other };
+    thing.person.as_mut().unwrap()
+}
+
+/// The person of the one set on, of the two taking a turn.
+fn defender_of<'a>(
+    which: usize,
+    one: &'a mut Thing,
+    other: &'a mut Thing,
+) -> &'a mut pop_world::Person {
+    attacker_of(1 - which, one, other)
+}
+
+/// Pushes a person off the way of an angle (`0x4e93f0`), the harder
+/// downhill.
+pub(crate) fn push(world: &World, thing: &mut Thing, force: i32, angle: i32) {
+    let (along_x, along_z) = stride(&world.land, thing.pos, force, angle);
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.velocity[0] += along_x;
+        motion.velocity[2] += along_z;
     }
 }

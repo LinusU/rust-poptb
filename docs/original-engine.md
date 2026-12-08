@@ -1662,6 +1662,255 @@ and walks, buildings and goings in are taken for the player's. Preachers,
 firewarriors and the shaman watch in their own ways (`0x51e7b0`,
 `0x51e9a0`); not ported.
 
+### The order to fight
+
+A person under an order of kind 21 (`0x51a2a0`) finds its way round
+things only once it has taken the order up. Its stages (`0x2d`, newly
+begun by flag `0x40000000` of `0x0c`):
+
+* **0**, on the way. Newly begun it is sent to the middle of the
+  order's cell and, unless it is already about it, walks (a speed drawn,
+  `0x4d4f40`). (Where buildings cover every cell about it, the original
+  sends it to one of them instead; not ported.) It walks in company. On
+  that turn and every fourth after, if it is about the place
+  (`0x438af0`: within the order's reach of the cell's middle, and a cell
+  more, on both axes) it chooses what to go for there (below); failing
+  that, about itself, as far as it watches; failing that, the order is
+  done.
+* Under every other stage, every fourth turn it chooses again in its
+  own cell alone, and goes for what it finds instead.
+* **2**, going for a person (`0x439850` with `0xe0`): newly begun, the
+  one it goes for is its target and the countdown `0x40`. Newly begun,
+  the going (as for every such going) sets it walking, sends it to the
+  target and turns it to face it at once, slowing to a stop; then every
+  turn the countdown goes down, and it is sent again when its goal is
+  not within `0x38` and half the nearness of the target. It is there
+  when its goal is within the nearness and `0x38` of it; at 0, or with
+  no way found, it gives up. There, if the target is in no fight it sets
+  on it (`0x51e150`, below); in a fight between two, it goes to stage 8;
+  hand to hand, it gives up. On the way, with the target in a fight and
+  its goal within `0x118`, stage 8. (Every fourth turn the original
+  looks whether the target stands in a building, to go for that; not
+  ported.)
+* **8**, waiting by a fight: newly begun, a countdown of 8, speed 0. It
+  fidgets one turn in 8 (`0x4d4da0`), and waits (`0x4391a0`: every 32
+  turns it looks another way, drawn, and the countdown goes down). When
+  the fight its target is in is no longer one between two, or the
+  countdown is out, it chooses again about itself.
+* **1**, joining a melee: see "Fighting hand to hand".
+
+The order is given up, back to stage 0 and newly begun, when what it goes
+for is gone, of its own tribe or dead, or when going for it fails. Done,
+the person rests in the cell the order named (flag `0x20` of kind 21).
+
+**Choosing** (`0x51c4c0`, through `0x51c3c0`; preachers and firewarriors
+have their own) goes over a square of cells as watching does: up to 64
+things, every melee (type 10, model 8) and every enemy person (as
+watching sees them) who is not fighting hand to hand. They are sorted by
+how far they are (`0x4503f0`, a stable bubble sort) and put in bands of
+`0x200` from the nearest. A melee it could join (`0x51dcc0`, below) goes
+in one list, one it could not in another, the people in a third. (Two
+more, buildings, when flag 2 of the order says to look for them, and
+creatures, are not ported.) From the nearest band out, the first of the
+joinable melees, else of the people, that is not beset; failing any, the
+same again beset or not. With neither joinable melees nor people, the
+first other melee not beset, or with flag `0x10` of the order the first
+of them. The orders it chooses with about itself and in its own cell
+carry no flags.
+
+What is chosen counts one more coming for it. A person (`0x51fe40`): for
+a firewarrior's choosing, `0x32` is `0x30` and it is beset by fire (flag
+`0x200000`); else, unless beset already (`0x100000`), `0x31` goes up,
+`0x32` is `0x30`, and at 3 it is beset. It forgets (`0x51fed0`, at the
+start of its turns): while beset, every other turn `0x31` goes down, or
+at 0 it is no longer beset; and `0x32` counts down, and at 0 both go. A
+melee: with `0x31` at the strength (below) of its middle's kind over a
+brave's, plus 4, it is beset; else `0x32` is `0x20` and `0x31` goes up. A
+melee is made with `0x31` at 1 (`0x518620`), and never forgets: the
+forgetting passes type 10 by.
+
+### A fight between two
+
+Setting on another (`0x51e150`) makes a fight (type 10, model 9, made
+dormant) where the other stands, at its height: the one who set on it at
+`0x6a`, the other at `0x6c`, their tribes at `0x6e` and `0x6f`. Both go
+into state 29 (`0x518480`: on the ground, slowing to a stop, turning at
+once), keeping which building they may go into, with the fight at
+`0x9d`. The one set on stands (stage 4) and stops; the other charges
+(stage 5). The fight then takes its first turn.
+
+The fights take their turns (`0x518630`, the list at `0x89035c`) after
+the groups' and before the things'. A fight is over when either is gone,
+not in it, of the other's tribe, or not in state 29 at its turn; both
+are let go and it is removed. The one who set on the other takes its
+turn first, then the other:
+
+* **4**, standing: newly begun, a countdown of `0x28`, it stops and its
+  aim is the way to the other, its route given up. It fidgets one turn
+  in 8. At 0 the fight is over.
+* **5**, charging, and **8**, closing: newly begun, a countdown of `0x28`
+  and running at a speed drawn (`0x4d5010`). Every turn it is sent
+  straight at the other; at 0 the fight is over. Within `0x13a` of it,
+  with the other standing, a charge swings, and a close brings them hand
+  to hand.
+* **6**, swinging: newly begun, frame `0x78` for 6 turns, speed 0,
+  facing the other, its route given up. When 2 turns are left the other
+  is knocked back (stage 7); at the end it closes.
+* **7**, knocked back: newly begun, 2 turns, frame `0x80`, thrown, off
+  its feet and knocked (flags `0x2000` of `0x10`); it faces the other and
+  is pushed (`0x4e93f0`) by 100 and `rand % 100` the way of its facing
+  plus `0x2ab` and `rand % 0x2aa`. After the 2 turns it stops; once on
+  its feet it stands again.
+
+Brought hand to hand the fight is over, and a melee is made of the two.
+In its own turn a person in a fight (`0x518560`) does nothing while the
+fight lasts, and after it goes into its kind's default state.
+
+### Fighting hand to hand
+
+A melee (type 10, model 8, `0x51de60`) is made where the one set on
+stands. Its record: how many are in it (`0x68`), the two tribes
+(`0x69`, the one set on first, and `0x6a`), the winner (`0x6b`), the
+one in the middle (`0x6c`), the six places (`0x70`), with the one set on
+in the first and the middle, the other in the second. Both go into
+state 25 (`0x5184e0`, as for state 29) with the melee at `0x9d`. It is
+turned `rand % 360`. (It is moved off a building's cell or a place with
+no room, `0x519d10`, and the player is told; not ported.)
+
+The melees take their turns (`0x518fb0`, the list at `0x890358`) after
+the fights, all those there were before the fights' turns: one made then
+waits for the next turn. Each turn:
+
+* Who is in it (`0x519a70`): a place is kept by one whose `0x9d` is the
+  melee, in a state that keeps its work (flag `0x10`), with life left;
+  else it is emptied and the count goes down. One further than
+  `0x400000` (squared) from the melee is let go, emptying the place at
+  its index among those kept, as the original has it. With fewer than
+  two tribes left the one left is the winner, and the melee is over:
+  everyone in it is let go and it is removed.
+* The middle (`0x5199f0`): with three or more, the last of the first
+  tribe, or of the second when the first has two or more. When it
+  changes the melee moves to it and turns half round, and the middle
+  changes places with the first.
+* Every 32 turns, one in two drawn, it turns by `rand % 0x155 + 0x71`
+  one way or the other, drawn.
+* Each in it takes its turn there, by its stage:
+  * **0**, to its place: walking; the middle's place, or anyone's with
+    five or more, is the melee's; else `0xb4` out at the melee's angle,
+    and for three the third a quarter round, for four the third and
+    fourth a third and two. Within `0xc` on both axes it is put there
+    and goes to stage 1.
+  * **1**, ready: newly begun it stops and, but for the middle, faces
+    it. In its place, drawn (`r & 0xf`), it picks the one to fight: the
+    middle one drawn of the others, the others the middle. If that one is
+    ready too, a swing (2), thrust (3) or blow (4) by the draw (a shaman:
+    7 and over a blow, else a swing; else below 5 a swing, to 13 a blow,
+    else a thrust); if not, with the draw below 4 and that one near its
+    place (`0x1fa3f` squared), a blow, or with three or more and that one
+    hand to hand, a blow or a thrust drawn. Out of place, back to 0.
+  * **2**, **3**, **4**: frames `0x78`, `0x68`, `0xc8`, for 6, 7 and 7
+    turns; at the end the strike (`0x4a39c0`): each hurts the other by
+    its kind's strength times its life over its most, at least `0x20`,
+    a blow only one way. A ready other is struck: reeling (5) from a
+    swing unless a shaman, else struck (6), facing the striker. Then
+    back to 0.
+  * **5**: frame `0x70` for 4 turns, then 7. **6**: frame `0x70` for 7
+    turns, then 0.
+  * **7**: knocked off its feet as in a fight, pushed by
+    `rand % 0x46 + 0x23` the way behind it; after 2 turns speed 0, and
+    once on its feet the melee moves to the middle of its cell and the
+    fighter goes back to 0.
+
+The strengths (`0x5a707b`, the balance file's `FIGHT_DAMAGE_*`) are 60
+for braves, preachers, spies and the shaman and 180 for warriors and
+firewarriors.
+
+**Joining** (order stage 1): newly begun its target is the melee, `0xa8`
+is `0x22` and new, and `0xaa` keeps how many are in it.
+
+* `0x22`, going: new, a countdown of `0x40` and the count kept again.
+  It goes for the melee (`0x439850` with `0xe0`). There, with a place
+  for it it joins; without, it goes to wait. On the way, with its goal
+  within `0x1f7` on both axes and no place, it goes to wait; with the
+  count changed and no place it gives up.
+* `0x26`, going to wait: new, a countdown of `0x40` and going for it
+  with nearness 0. Every turn the countdown goes down (at 0 it gives
+  up), and it is sent straight to a place to wait (`0x51f750`). Within
+  `0x70` of it on both axes, not in the air, it is put there and stops,
+  and looks on.
+* `0x28` and `0x27`, looking on and looking away: new, it turns at once
+  to face the melee, or away from it, with a countdown of `0x10`, and
+  stops. Looking on, every other turn, and looking away every fourth, it
+  gives up its route and aims at its heading less `0x38` plus
+  `rand % 0x71`, or less `0x8e` plus `rand % 0x11c`. It fidgets one turn
+  in `0x20`; at the end of the countdown it looks the other way. Every
+  eighth turn, not within `0x70` of the place to wait, it goes there
+  again.
+* But going, when the count has changed it goes for the melee again.
+
+Giving up, the melee is no longer beset and one fewer is coming. A place
+for one (`0x51dcc0`) is only for a tribe of the melee; a firewarrior
+gets `0xff`, which is none. While two or fewer of its tribe are in it,
+the first empty place; else the place of one of its tribe of lower rank
+(byte `0x13` of the kind's row: 1 for braves, preachers and spies, 2 for
+warriors and the shaman, 3 for firewarriors). Joining (`0x51ddc0`) puts
+whoever had the place out of the melee (`0x4a3920`: its `0x9d` and work
+cleared, to take new orders), or adds one to the count; the joiner goes
+into state 25. With two or more of each tribe in it then, the last of
+each split off (`0x51df90`) into a melee made where it is, turned
+`rand % 360`, both newly at stage 0; the old one has no middle and two
+fewer.
+
+A place to wait (`0x51f750`) is `0x1c0` from the melee, the way from it
+to the one waiting rounded down to `0x40`, then `0x40` either side of
+that, and so on for 32 tries; the first a person could step into
+(`0x5178d0`; ours asks only for footing on ground), and the first time
+round not where another thing stands exactly. Failing that, ways from
+one drawn (`(r & 0x1f) << 6`); failing all, the melee's place.
+
+### Off its feet
+
+A person thrown off its feet (flags of `0x10`: `0x400` in the air,
+`0x2000` knocked) moves by its own speed (`0x4e6d00`). Thrown, it first
+moves at its speed, height by its upward speed, which then falls by 32,
+and no lower than the ground. Off its feet on the ground, newly landed it
+is posed; it is pushed down the slope (`0x4ebc20`, the slope of
+`0x4ebd10`, nothing within `0x4c` of level), slowed by 28 (by 72 on some
+ground; not ported) and moved, heading the way it moves (or the other
+way, shown back to front). In the air it falls, slows by 2, moves and
+spins by `0x93`. It finds its feet (`0x4e9160`) on the ground at speeds
+no more than its pace and a quarter (column 0 of its kind's speeds): off
+its feet no longer, and if it was knocked, posed; else it settles and
+goes into its default state.
+
+A person fidgeting (`0x7e`, the frames of the idle it shows: 8, 9 and 7
+for frames `0x180`, `0x188` and `0x190`) counts down after the check for
+new orders and is posed at 0. Meanwhile it turns by the difference over
+what is left toward its aim, and does not turn at once.
+
+### Life
+
+Every turn, after its state's code, a person looks to its life
+(`0x4d43a0`), but not off its feet or in states 2, 3, 22, 24, 27, 28,
+37, 40, 42 and 44. With none left it dies (state 3, which sets its life
+to 0). Every eighth world turn (`0x89d188`, counted before the things
+take their turns) a kind with flag 8 gets back 4, or 6 for warriors and
+firewarriors, 32 for the shaman, up to its most.
+
+The soul of one of a tribe's people who fell on land (`0x4eeff0`: not in
+the sea) does not rise at once. Stage 0 (4 turns), it falls; 1 (`0x80`
+turns), it lies on the ground; 2 (3 turns), it fades, and in the sea
+makes a splash (type 7, model `0x41`; not ported). Then it rises as a
+wild man's does. What the person carried is dropped as piles of wood once
+the soul is `0x200` above the ground (not ported). Done waiting, a
+shaman's comes back (not ported); any other's goes when there is no room
+for a wild man to come back in its place.
+
+Checked with `pop-oracle turns` on `fight-braves`: a warrior of the
+blue tribe set upon by red braves near their huts, the melee, joiners,
+deaths and souls over 400 turns. `play` parts at turn 14, where both
+shamans cast a spell.
+
 ## The reincarnation site
 
 A shaman's opening order (kind 18; `0x433a10`) makes her tribe's site

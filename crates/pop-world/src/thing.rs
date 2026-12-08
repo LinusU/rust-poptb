@@ -340,6 +340,11 @@ pub struct Motion {
     /// It could not go on or round, and where it stands is no place to
     /// stand either. (What becomes of it then is not in the simulation yet.)
     pub lost_footing: bool,
+    /// It is off the ground (flag `0x400` of `0x10`).
+    pub airborne: bool,
+    /// Knocked off its feet in a fight, it keeps to what it was doing
+    /// when it finds them again (flag `0x2000` of `0x10`).
+    pub knocked: bool,
     /// The ground under it has just changed. Lasts until its turn is over.
     pub shaken: bool,
     /// Something has just thrown it. Lasts until its turn is over.
@@ -386,6 +391,8 @@ impl Motion {
             detour: 0,
             blocked: 0,
             lost_footing: false,
+            airborne: false,
+            knocked: false,
             shaken: false,
             thrown: false,
             held: false,
@@ -506,6 +513,48 @@ pub mod unseen {
     pub const SOUL: u8 = 12;
     /// Where wood fetched from about a place is wanted.
     pub const WOOD_WANTED: u8 = 18;
+    /// Two people fighting.
+    pub const FIGHT: u8 = 9;
+    /// People of two tribes fighting hand to hand.
+    pub const MELEE: u8 = 8;
+}
+
+/// The most who fight hand to hand in one place.
+pub const MELEE_PLACES: usize = 6;
+
+/// People of two tribes fighting hand to hand (type 10, model 8), round
+/// the first of them. When one tribe is left it is over.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Melee {
+    /// Who fights, in their places (`0x70`).
+    pub fighters: [Option<ThingId>; MELEE_PLACES],
+    /// How many of them there are (`0x68`).
+    pub count: u8,
+    /// The tribes fighting (`0x69`, `0x6a`).
+    pub tribes: [Option<Tribe>; 2],
+    /// The tribe left when it is over (`0x6b`).
+    pub winner: Option<Tribe>,
+    /// The one the others stand round (`0x6c`).
+    pub middle: Option<ThingId>,
+    /// How many people are coming to join it, and for how long it counts
+    /// them (`0x31`, `0x32`), as for a person set upon.
+    pub attackers: u8,
+    pub attacked_for: u8,
+    /// As many are coming to join it as it takes (flag `0x100000`). It
+    /// is not forgotten: what has a person forget those who set on it
+    /// passes melees by.
+    pub beset: bool,
+}
+
+/// Two people fighting (type 10, model 9): the one who set on the other
+/// (`0x6a`) and the other (`0x6c`), and their tribes (`0x6e`, `0x6f`).
+/// When the other stands in a building's cell, the building (`0x68`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Fight {
+    pub attacker: Option<ThingId>,
+    pub defender: Option<ThingId>,
+    pub building: Option<ThingId>,
+    pub tribes: [Option<Tribe>; 2],
 }
 
 /// What rises from a person who has died (type 10, model 12, state 12):
@@ -730,6 +779,8 @@ pub struct Thing {
     pub flame: Option<Flame>,
     /// For what knows where wood fetched from about it is wanted.
     pub wants: Option<WoodWanted>,
+    pub fight: Option<Fight>,
+    pub melee: Option<Melee>,
 }
 
 impl Thing {
@@ -766,6 +817,8 @@ impl Thing {
             soul: None,
             flame: None,
             wants: None,
+            fight: None,
+            melee: None,
         })
     }
 }

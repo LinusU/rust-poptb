@@ -41,6 +41,10 @@ impl State {
     /// Inside a building.
     pub const INSIDE: State = State(21);
     /// Turned to something that caught its eye.
+    /// Fighting another hand to hand.
+    pub const MELEE: State = State(25);
+    /// Set on another, or set upon, and not yet hand to hand.
+    pub const FIGHTING: State = State(29);
     pub const STARING: State = State(34);
     /// Stopped to look at the player, a building having been laid out
     /// near it.
@@ -156,6 +160,24 @@ pub struct Person {
     /// kind whose life does not vary.
     pub life: i16,
     pub most_life: i16,
+    /// How many have lately set on it (`0x31`), and the turns until
+    /// that is forgotten (`0x32`). Enough have (flag `0x100000` of
+    /// `0x10`; `0x200000` when a firewarrior set on it) and others look
+    /// for someone else.
+    pub attackers: u8,
+    pub attacked_for: u8,
+    pub beset: bool,
+    pub beset_by_fire: bool,
+    /// The fight it is in (`0x9d`), which is also where the vehicle it
+    /// is in would be.
+    pub fight: Option<ThingId>,
+    /// The first frame of what it is shown doing (`0x33`). Only what it
+    /// does in a fight goes by it; elsewhere it is left as it was.
+    pub anim: u16,
+    /// Turns left of a fidget (`0x7e`): while it lasts the person turns
+    /// only so far each turn as to face its way when it ends, and then it
+    /// is shown as before.
+    pub fidgeting: u8,
 }
 
 /// How many orders a person's queue holds.
@@ -323,6 +345,10 @@ pub struct Gait {
     pub longest_step: i32,
     /// The fastest it rises or falls.
     pub fastest_fall: i32,
+    /// Its walking pace (the default of [`crate::Rules::pace`]): knocked
+    /// off its feet, it finds them again once it slides no faster than
+    /// this.
+    pub pace: i32,
 }
 
 impl Gait {
@@ -332,10 +358,12 @@ impl Gait {
             PersonKind::AngelOfDeath => (2048, 256),
             _ => (256, 512),
         };
+        let pace = [40, 64, 48, 48, 64, 32, 56, 140][kind as usize];
         Self {
             turn,
             longest_step: 192,
             fastest_fall,
+            pace,
         }
     }
 }

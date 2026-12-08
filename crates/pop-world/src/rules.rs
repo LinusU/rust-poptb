@@ -13,6 +13,8 @@ pub struct Rules {
     /// turn, by [`PersonKind`]. A stretch of walking is done at this or
     /// up to a quarter more.
     pub pace: [i32; 8],
+    /// How fast each kind of person runs at the least (`0x5a7b96`).
+    pub run: [i32; 8],
     /// How many turns each kind of person fidgets for when it does, by
     /// [`PersonKind`]; 0 for those that do not. (The original has the
     /// lengths of the animations it plays for it, which these are for
@@ -24,6 +26,12 @@ pub struct Rules {
     /// The life each kind of person is made with, by [`PersonKind`]
     /// (`0x0c` of the people table's row). See [`Rules::roll_life`].
     pub life: [i32; 8],
+    /// How hard each kind of person hits in a fight at full life, by
+    /// [`PersonKind`] (`0x17` of the people table's row).
+    pub fight_damage: [i32; 8],
+    /// How much life each kind of person gets back every eighth turn, by
+    /// [`PersonKind`] (`0x16` of the people table's row).
+    pub heals: [i32; 8],
     /// How much wood there is in a full-grown tree of each species.
     pub tree_wood: [i16; 6],
     /// How much a tree's wood grows by every sixteenth turn.
@@ -110,11 +118,14 @@ impl Default for Rules {
     fn default() -> Self {
         Self {
             pace: [40, 64, 48, 48, 64, 32, 56, 140],
+            run: [56, 110, 110, 110, 110, 64, 100, 140],
             fidget: [0, 12, 14, 0, 0, 28, 0, 0],
             // (These are the balance file's as the game comes, not what
             // is built in, which has not all been read.)
             carries: [0, 100, 0, 0, 0, 0, 0, 0],
             life: [32, 1400, 1800, 1400, 1400, 1200, 900, 10000],
+            fight_damage: [0, 60, 180, 60, 60, 180, 60, 60],
+            heals: [0, 4, 6, 4, 4, 6, 32, 0],
             tree_wood: [400; 6],
             tree_growth: [2; 6],
             vehicle_wood: [600, 1000],
@@ -213,6 +224,18 @@ impl Rules {
         ] {
             if let Some(life) = constants.get(name) {
                 rules.life[kind as usize] = life as i32;
+            }
+        }
+        for (kind, name) in [
+            (PersonKind::Brave, "FIGHT_DAMAGE_BRAVE"),
+            (PersonKind::Warrior, "FIGHT_DAMAGE_WARR"),
+            (PersonKind::Preacher, "FIGHT_DAMAGE_PREACH"),
+            (PersonKind::Spy, "FIGHT_DAMAGE_SPY"),
+            (PersonKind::Firewarrior, "FIGHT_DAMAGE_SWARR"),
+            (PersonKind::Shaman, "FIGHT_DAMAGE_SHAMEN"),
+        ] {
+            if let Some(damage) = constants.get(name) {
+                rules.fight_damage[kind as usize] = damage as i32;
             }
         }
         for species in 0..6 {
@@ -413,5 +436,11 @@ impl Rules {
     pub fn roll_speed(&self, kind: PersonKind, random: &mut Random) -> i32 {
         let pace = self.pace[kind as usize];
         pace + (random.next() % (pace as u32 >> 2).max(1)) as i32
+    }
+
+    /// Draws a running speed for a kind of person, as for walking.
+    pub fn roll_run(&self, kind: PersonKind, random: &mut Random) -> i32 {
+        let run = self.run[kind as usize];
+        run + (random.next() % (run as u32 >> 2).max(1)) as i32
     }
 }
