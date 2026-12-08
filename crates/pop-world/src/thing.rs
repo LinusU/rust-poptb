@@ -1262,9 +1262,46 @@ pub struct Building {
     /// In a boat or balloon hut, what shows the vehicle being made
     /// (`0x84`).
     pub hull: Option<ThingId>,
+    /// Made without the ground under it set: that is done on its next
+    /// turn (flag `0x8000000` of `0x0c`).
+    pub ground_unset: bool,
 }
 
 impl Building {
+    /// A building just made, to be built (state 1), placed by a corner,
+    /// with the shape its builders work on, if any.
+    pub fn begun(corner: WorldPos, shape: Option<ThingId>) -> Self {
+        Self {
+            under_way: true,
+            progress: 0,
+            shape,
+            corner,
+            inside: [None; 6],
+            coming: 0,
+            coming_for: 0,
+            crowded: false,
+            sprog: 0,
+            growth: 0,
+            wood_search: 0,
+            no_wood: false,
+            add_on: None,
+            shaken: false,
+            low_points: 0,
+            unsettled: 0,
+            training: false,
+            price: 0,
+            paid: 0,
+            nearly_paid: false,
+            smoke: None,
+            line: None,
+            next_in: 0,
+            line_broken: false,
+            broken_at: 0,
+            hull: None,
+            ground_unset: false,
+        }
+    }
+
     /// How many are inside it.
     pub fn people_inside(&self) -> usize {
         self.inside.iter().flatten().count()

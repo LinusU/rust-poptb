@@ -233,6 +233,11 @@ fn make(world: &mut World, tribe: Tribe, class: ThingClass, at: WorldPos) {
         effects::spell_effect(world, model, tribe, at, height, (at, height));
         return;
     }
+    // A building is made standing.
+    if let ThingClass::Building(kind) = class {
+        build::made(world, tribe, kind, at);
+        return;
+    }
     // A pile of wood is laid down as a person lays one (`0x4a6cc0`).
     if class == ThingClass::Scenery(SceneryKind::WoodPile) {
         wood::pile(world, at);

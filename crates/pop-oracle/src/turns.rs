@@ -710,6 +710,7 @@ impl Raw<'_> {
             } else {
                 None
             },
+            ground_unset: has(0x800_0000),
         });
         let timber = matches!(
             class,

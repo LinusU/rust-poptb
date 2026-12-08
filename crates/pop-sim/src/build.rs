@@ -1582,34 +1582,10 @@ fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
     building.look = look;
     building.angle = angle;
     building.height = shape.height;
-    building.building = Some(Building {
-        under_way: true,
-        progress: 0,
-        shape: Some(shape.id),
-        corner: WorldPos::new(placed.x & 0xfe00, placed.z & 0xfe00),
-        inside: [None; 6],
-        coming: 0,
-        coming_for: 0,
-        crowded: false,
-        sprog: 0,
-        growth: 0,
-        wood_search: 0,
-        no_wood: false,
-        add_on: None,
-        shaken: false,
-        low_points: 0,
-        unsettled: 0,
-        training: false,
-        price: 0,
-        paid: 0,
-        nearly_paid: false,
-        smoke: None,
-        line: None,
-        next_in: 0,
-        line_broken: false,
-        broken_at: 0,
-        hull: None,
-    });
+    building.building = Some(Building::begun(
+        WorldPos::new(placed.x & 0xfe00, placed.z & 0xfe00),
+        Some(shape.id),
+    ));
     let id = building.id;
     // From now on the cells are the building's, and only those who may
     // go into it walk there.
@@ -1623,6 +1599,75 @@ fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
     }
     settle(world, id);
     Some(id)
+}
+
+/// A building made standing, out of nothing, by the debug packet
+/// (`0x4ed8a0` with type 2, set up at `0x402ec0` and `0x403610` with
+/// nothing handed to it): it draws its look as one a shape makes, stands
+/// where a level's would by the point it is made at, facing angle 0, and
+/// is finished (state 2). A medium or large hut gets an add-on as one
+/// that grows into it does. Its cells and the ground under it are set on
+/// its first turn (flag `0x8000000`).
+pub(crate) fn made(world: &mut World, tribe: Tribe, kind: BuildingKind, at: WorldPos) {
+    let look = if kind.is_hut() {
+        (world.random.next() % pop_world::building::HUT_LOOKS) as u8
+    } else {
+        0
+    };
+    let corner = WorldPos::new(at.x & 0xfe00, at.z & 0xfe00);
+    let pos = world
+        .shapes
+        .position(kind, tribe.index(), look, at, 0)
+        .unwrap_or(at);
+    let height = world.land.height_at(pos);
+    let Some(building) = world
+        .things
+        .make(ThingClass::Building(kind), Some(tribe), pos)
+    else {
+        return;
+    };
+    building.look = look;
+    building.height = height;
+    building.building = Some(Building {
+        under_way: false,
+        progress: 4,
+        ground_unset: true,
+        ..Building::begun(corner, None)
+    });
+    let id = building.id;
+    if matches!(kind, BuildingKind::MediumHut | BuildingKind::LargeHut) {
+        give_add_on(world, id, at);
+    }
+}
+
+/// A building made without its ground set sets it on its first turn
+/// (`0x403280`): its cells become its own (`0x403a00`), and the ground
+/// under it is levelled (`0x403f00`).
+pub(crate) fn set_ground(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    let tribe = thing.tribe;
+    let Some(record) = thing.building.as_mut().filter(|record| record.ground_unset) else {
+        return;
+    };
+    record.ground_unset = false;
+    let (ThingClass::Building(kind), look, angle, corner) =
+        (thing.class, thing.look, thing.angle, record.corner)
+    else {
+        return;
+    };
+    if let Some(site) = shape_of(world, kind, tribe, look, corner, angle) {
+        let built = Built {
+            building: id,
+            tribe,
+            under_way: false,
+        };
+        for (cx, cz, _) in cells(world, &site, cell::COVERED) {
+            world.land.set_built(cx, cz, Some(built));
+        }
+    }
+    level_footing(world, id);
 }
 
 /// Adds wood to a shape, and has its building, if it has one, show
@@ -3191,6 +3236,53 @@ fn shape_of(
 /// How much wood a hut that grows begins its next size with: a log.
 const GROWN_WITH: i16 = 100;
 
+/// A medium or large hut gets an add-on six times in sixteen: one of
+/// three kinds, and all but the third can stand in two places, by the
+/// point the hut was placed at.
+fn give_add_on(world: &mut World, id: ThingId, placed: WorldPos) {
+    if world.random.next() & 0xf < 10 {
+        return;
+    }
+    let kind = (world.random.next() % 3) as u8;
+    let place = if kind == 2 {
+        2
+    } else {
+        world.random.next() as usize & 1
+    };
+    let Some(hut) = world.things.get(id) else {
+        return;
+    };
+    let ThingClass::Building(model) = hut.class else {
+        return;
+    };
+    let (tribe, look, angle, height) = (hut.tribe, hut.look, hut.angle, hut.height);
+    let index = tribe.map_or(0, Tribe::index);
+    let Some(at) = world
+        .shapes
+        .add_on_position(model, index, look, placed, angle, place)
+    else {
+        return;
+    };
+    let Some(add_on) = world.things.make(
+        ThingClass::Marker(6, pop_world::building::ADD_ON),
+        tribe,
+        at,
+    ) else {
+        return;
+    };
+    add_on.angle = angle;
+    add_on.look = kind;
+    add_on.height = height;
+    let add_on = add_on.id;
+    if let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+    {
+        record.add_on = Some(add_on);
+    }
+}
+
 /// A hut grows into the next size (`0x4050c0`): a building of that size
 /// is made where it stood, to be built, and the hut is gone. Those who
 /// were inside come out, and the braves among them are told to build
@@ -3220,34 +3312,7 @@ pub(crate) fn grow_hut(world: &mut World, id: ThingId, next: BuildingKind) {
     building.look = look;
     building.angle = angle;
     building.height = height;
-    building.building = Some(Building {
-        under_way: true,
-        progress: 0,
-        shape: None,
-        corner,
-        inside: [None; 6],
-        coming: 0,
-        coming_for: 0,
-        crowded: false,
-        sprog: 0,
-        growth: 0,
-        wood_search: 0,
-        no_wood: false,
-        add_on: None,
-        shaken: false,
-        low_points: 0,
-        unsettled: 0,
-        training: false,
-        price: 0,
-        paid: 0,
-        nearly_paid: false,
-        smoke: None,
-        line: None,
-        next_in: 0,
-        line_broken: false,
-        broken_at: 0,
-        hull: None,
-    });
+    building.building = Some(Building::begun(corner, None));
     let new = building.id;
     world.things.move_to(new, pos);
     settle(world, new);
@@ -3285,34 +3350,8 @@ pub(crate) fn grow_hut(world: &mut World, id: ThingId, next: BuildingKind) {
         {
             record.add_on = Some(add_on);
         }
-    } else if world.random.next() & 0xf >= 10 {
-        let kind = (world.random.next() % 3) as u8;
-        let place = if kind == 2 {
-            2
-        } else {
-            world.random.next() as usize & 1
-        };
-        if let Some(at) = world
-            .shapes
-            .add_on_position(next, index, look, corner, angle, place)
-            && let Some(add_on) = world.things.make(
-                ThingClass::Marker(6, pop_world::building::ADD_ON),
-                tribe,
-                at,
-            )
-        {
-            add_on.angle = angle;
-            add_on.look = kind;
-            add_on.height = height;
-            let add_on = add_on.id;
-            if let Some(record) = world
-                .things
-                .get_mut(new)
-                .and_then(|thing| thing.building.as_mut())
-            {
-                record.add_on = Some(add_on);
-            }
-        }
+    } else {
+        give_add_on(world, new, corner);
     }
     // The hut goes. Unless more came to it than it holds, those inside
     // come out first, and its cells are free again (`0x403860`, which

@@ -97,6 +97,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     {
         record.next_in = record.next_in.saturating_sub(1);
     }
+    build::set_ground(world, id);
     build::keep_ground(world, id);
     forget_the_coming(world, id);
     // Those who no longer belong in the line at its door are taken out

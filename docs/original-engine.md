@@ -165,7 +165,7 @@ injecting the packet and watching the result:
 | `0x76` | | Cheat: every spell fully charged (`0x41aeb0`). Each spell the tribe has (sort not 0, its bit in the tribe's spells) has its stored mana (`0x969 + 4 × model`) set to 0 and its charges to the most it can have (`0x4c2d50`, capped at 15 by `0x4c2b60`); the tribe's mana (`0x959`) is then the sum of what its spells store, so 0. A computer player's tribe (`0xc1f` = 1) instead has its mana (`0x94d`) set to the most there can be (`0x5aa408`). |
 | `0x7a` | | Sent when a building is picked in the panel; restarts the count that lets several placements queue up. |
 | `0x7b` | `b` = thing slot, `a` ≠ 0 to add to the selection | Select a thing. Sent by a click on a person. |
-| `0x86` | `a` = type `<< 16 \|` model, `b` = point | Debug: make any thing there, owned by the sender. Handy for scenarios. A tree or a plant is set up (`0x4a67d0`) in the middle of its cell, owned by nobody, and full grown; a pile of wood (model 11) is laid down as a person lays one, with a log. A person is made as a hut makes one (`0x4ed8a0`), of the sender's tribe and facing angle 0. Any other thing is made where the point is, on the ground, of the sender's tribe, and set up by its type (`0x4ed8a0`); an effect is set up as one a spell makes. `pop-sim` understands those and effects; a scenario can make the effect of a spell the level lacks this way. |
+| `0x86` | `a` = type `<< 16 \|` model, `b` = point | Debug: make any thing there, owned by the sender. Handy for scenarios. A tree or a plant is set up (`0x4a67d0`) in the middle of its cell, owned by nobody, and full grown; a pile of wood (model 11) is laid down as a person lays one, with a log. A person is made as a hut makes one (`0x4ed8a0`), of the sender's tribe and facing angle 0. A building is made standing (see "A building made out of nothing"). Any other thing is made where the point is, on the ground, of the sender's tribe, and set up by its type (`0x4ed8a0`); an effect is set up as one a spell makes. `pop-sim` understands those and effects; a scenario can make the effect of a spell the level lacks this way. |
 
 Read from the handler with Kuna but not tried yet:
 
@@ -4778,6 +4778,20 @@ half cell of the footprint's origin.
 A cell two buildings cover is the one's whose cells were set last
 (`0x403a00` writes the building's slot into the cell record whatever is
 there).
+
+**A building made out of nothing** (packet `0x86`, `0x4ed8a0` with
+type 2) is set up by `0x402ec0` and `0x403610` with nothing handed to
+it (`0x89243a` clear). It draws its look (`0x40b170`) as one a shape
+makes, keeps the corner of the cell of the point it is made at, stands
+where a level's building would by that point (see "Where a building
+stands"), faces angle 0 and is at the ground's height there. It is
+finished, state 2, with 4 at `0x78`; a medium or large hut (`0x5a7266`
+of the row not 0) gets an add-on six times in sixteen, drawn as the one
+a hut that grows gets. Its ground is not set up then but flagged
+(`0x8000000` of `0x0c`), and on its first turn, which it takes in the
+same turn as the newest thing, `0x403280` clears the flag, gives it its
+cells (`0x403a00`, finished) and sets its ground (`0x403f00`, for every
+model but 10).
 
 ### Finishing the building
 
