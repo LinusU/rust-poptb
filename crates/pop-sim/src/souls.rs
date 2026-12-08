@@ -1,7 +1,7 @@
 //! What rises from one who has died (type 10, model 12; set up at
-//! `0x502910`, turn at `0x5029d0`). So far only a wild man's: one dies
-//! for every brave a hut makes. See "Making braves" under "Building" in
-//! `docs/original-engine.md`.
+//! `0x502910`, turn at `0x5029d0`): a wild man's, as one dies for every
+//! brave a hut makes, and the soul of one of a tribe's people who fell.
+//! See "Making braves" under "Building" in `docs/original-engine.md`.
 
 use pop_world::thing::unseen;
 use pop_world::{PersonKind, Soul, Thing, ThingClass, ThingId, World};
@@ -10,6 +10,12 @@ use crate::census;
 
 /// The stages of a soul (`0x2d`).
 mod stage {
+    /// Falling, as one of a tribe's people who fell on land does.
+    pub const FALLING: u8 = 0;
+    /// Lying where it fell.
+    pub const LYING: u8 = 1;
+    /// Fading away.
+    pub const FADING: u8 = 2;
     /// Rising from where the person fell.
     pub const RISING: u8 = 3;
     /// Waiting where it rose to.
@@ -18,6 +24,10 @@ mod stage {
     pub const DONE: u8 = 5;
 }
 
+/// How many turns a soul falls for, lies for, and fades for.
+const FALLING_FOR: i16 = 4;
+const LYING_FOR: i16 = 0x80;
+const FADING_FOR: i16 = 3;
 /// How many turns a soul rises for, and how far in a turn.
 const RISING_FOR: i16 = 0x20;
 const RISE: i16 = 40;
@@ -26,8 +36,11 @@ const SPIN: i32 = 0x5b;
 /// How many turns it waits before it may be made again.
 const WAITING_FOR: i16 = 300;
 
-/// A person's soul rises where it fell. It has risen once already by the
-/// end of the turn it rose in.
+/// A person's soul rises where it fell: a wild man's, or that of one who
+/// drowned (`0x4eeff0`), there and then; one of a tribe's people who fell
+/// on land first falls, lies there and fades. It has taken its first
+/// turn by the end of the turn it rose in. (What one carried is left
+/// where its soul rises, as piles of wood; not ported.)
 pub fn rise(world: &mut World, person: &Thing) {
     let ThingClass::Person(kind) = person.class else {
         return;
@@ -36,10 +49,16 @@ pub fn rise(world: &mut World, person: &Thing) {
     let Some(soul) = world.things.make(class, person.tribe, person.pos) else {
         return;
     };
+    let drowned =
+        person.height <= world.land.height_at(person.pos) && !world.land.is_ground(person.pos);
     soul.angle = person.angle;
     soul.height = person.height;
     soul.soul = Some(Soul {
-        stage: stage::RISING,
+        stage: if kind == PersonKind::Wild || drowned {
+            stage::RISING
+        } else {
+            stage::FALLING
+        },
         begun: true,
         countdown: 0,
         of: kind,
@@ -58,7 +77,27 @@ pub fn turn(world: &mut World, id: ThingId) {
         return;
     };
     let was = soul.stage;
+    let pos = thing.pos;
     match soul.stage {
+        stage::FALLING | stage::LYING | stage::FADING => {
+            if soul.stage == stage::LYING {
+                thing.height = world.land.height_at(pos);
+            }
+            if soul.begun {
+                soul.begun = false;
+                soul.countdown = match soul.stage {
+                    stage::FALLING => FALLING_FOR,
+                    stage::LYING => LYING_FOR,
+                    _ => FADING_FOR,
+                };
+            }
+            soul.countdown -= 1;
+            if soul.countdown <= 0 {
+                soul.stage += 1;
+                soul.begun = true;
+            }
+            // (Fading in the sea, it makes a splash; not ported.)
+        }
         stage::RISING => {
             if soul.begun {
                 soul.begun = false;
@@ -89,9 +128,10 @@ pub fn turn(world: &mut World, id: ThingId) {
     }
     let done = was == stage::DONE;
     thing.soul = Some(soul);
-    // A wild man's soul goes if there is no room for him to come back.
-    // (Coming back is not ported: it waits on.)
-    if done && soul.of == PersonKind::Wild && !room {
+    // A soul goes if there is no room for a wild man to come back in
+    // its place. (Coming back is not ported: it waits on. Neither is a
+    // shaman's coming back.)
+    if done && soul.of != PersonKind::Shaman && !room {
         world.things.remove(id);
     }
 }
