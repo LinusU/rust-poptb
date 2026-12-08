@@ -15,6 +15,7 @@ pub fn count(world: &mut World) {
     for tribe in &mut world.tribes {
         tribe.people = [0; 8];
         tribe.finished = [0; 20];
+        tribe.standing = [0; 20];
         tribe.ghosts = 0;
         tribe.in_arena = 0;
     }
@@ -53,12 +54,16 @@ pub fn count(world: &mut World) {
             (ThingClass::Person(kind), Some(tribe)) => {
                 world.tribes[tribe.index()].people[kind as usize] += 1;
             }
-            (ThingClass::Building(kind), Some(tribe))
-                if thing.building.is_some_and(|record| record.finished()) =>
-            {
-                if let Some(count) = world.tribes[tribe.index()]
-                    .finished
-                    .get_mut(kind.number() as usize)
+            (ThingClass::Building(kind), Some(tribe)) => {
+                let state = &mut world.tribes[tribe.index()];
+                let number = kind.number() as usize;
+                if thing.building.is_some_and(|record| record.finished())
+                    && let Some(count) = state.finished.get_mut(number)
+                {
+                    *count += 1;
+                }
+                if !matches!(kind, BuildingKind::VaultOfKnowledge | BuildingKind::Prison)
+                    && let Some(count) = state.standing.get_mut(number)
                 {
                     *count += 1;
                 }

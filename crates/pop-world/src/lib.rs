@@ -147,6 +147,9 @@ pub struct TribeState {
     /// How many of its buildings stand finished, by
     /// [`BuildingKind::number`] (from `0xb7d`).
     pub finished: [i16; 20],
+    /// How many of its buildings there are, finished or not, by the same
+    /// number (from `0xbaf`), but for vaults of knowledge and prisons.
+    pub standing: [i16; 20],
     /// The room it has for people besides what its huts make (`0x921`):
     /// six for every tribe.
     pub room: i32,

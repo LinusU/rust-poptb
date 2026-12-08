@@ -1435,6 +1435,9 @@ impl Row {
             for (number, finished) in state.finished.iter_mut().enumerate() {
                 *finished = raw.i16_at(0xb7d + 2 * number);
             }
+            for (number, standing) in state.standing.iter_mut().enumerate() {
+                *standing = raw.i16_at(0xbaf + 2 * number);
+            }
             state.room = raw.u32_at(0x921) as i32;
             state.in_play = raw.0[0xc20] != 0;
             state.out = raw.u32_at(0x949) as i32;

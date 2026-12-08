@@ -4886,7 +4886,10 @@ At the end of every turn (`0x4ecac0`) the game counts everything anew.
 The tribes' records are at `0x89d1c8`, `0xc65` bytes each. For each
 tribe it counts the people of each model 2 to 7 at `0xa29` plus twice
 the model, and the buildings that stand finished at `0xb7d` plus twice
-the model. Wild men (model 1) and the angel (8) are not counted with a
+the model; every building, finished or not, at `0xbaf` plus twice the
+model, and all of them at `0x925`. Vaults of knowledge and prisons
+(models `0x12`, `0x13`) are not counted but put on the list at
+`0x890360` (see "The turn loop"). Wild men (model 1) and the angel (8) are not counted with a
 tribe. The wild men are kept on a list at `0x890334`, whose head is the
 last counted, the oldest. `0x91d` is everyone in the tribe but its
 angels of death: for an angel the count goes past it (`0x4ecf02`). A
