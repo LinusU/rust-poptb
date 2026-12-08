@@ -513,8 +513,7 @@ Each step is checked against the oracle.
    under the mouse in `cast-erosion`, which is the interface's. Not
    yet:
    what Whirlwind does to buildings, trees and other scenery, Swarm
-   going after buildings, rocks bouncing off buildings,
-   vehicles in a wave, what
+   going after buildings, rocks bouncing off buildings, what
    else a ghost or a hypnotised person does differently, the Angel of
    death attacking another angel or being struck down,
    and the other spells. The site's
@@ -526,7 +525,9 @@ Each step is checked against the oracle.
    boat or balloon hut makes once it has the wood (`0x406600`, the rest
    of it): `boat-work.jsonl` recorded for 2300 turns has the boat made
    on turn 1444, its driver at the helm, and the boat setting off on
-   turn 1448.
+   turn 1448. Then what spells do to them: a wave takes 50 of a
+   vehicle's life (`0x98`) on each of its turns if it is of another
+   tribe and throws it (`0x466f00`), and a whirlwind makes a wave at one.
 9. The computer players' script interpreter (`cpscr`/`cpatr`). Nothing
    read yet, and the files are not parsed. Every campaign level leans on
    it: without it the other tribes stand still. Map 84 has no script,
