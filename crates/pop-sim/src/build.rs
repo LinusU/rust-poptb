@@ -2627,8 +2627,7 @@ fn close(thing: &Thing, reach: i32) -> bool {
 /// average, and at least 1; those two also set the cells to be levelled
 /// (bit `0x40000`). Then the ground of the cells about the cell it was
 /// placed by is judged afresh, as far as half the longer side of its
-/// footprint. (A boat hut's cells in the water are set a little lower at
-/// two corners, by the way it faces; not ported.)
+/// footprint.
 fn settle(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -2670,9 +2669,26 @@ fn settle(world: &mut World, id: ThingId) {
     } else {
         cell::COVERED
     };
-    for (x, z) in corners(&cells(world, &site, mask)) {
-        if world.land.height(x, z) as i32 != height {
-            world.land.set_height(x, z, height as u16);
+    for (x, z, says) in cells(world, &site, mask) {
+        let mut set = [height; 4];
+        // A boat hut's cell at the water's edge is a little lower on the
+        // side towards the water: the corners (x, z), (x, z + 1),
+        // (x + 1, z + 1), (x + 1, z) by the way it faces.
+        if kind == BuildingKind::BoatHut && says & cell::SHORE != 0 {
+            let lower = match site.facing & 3 {
+                0 => [false, true, true, false],
+                1 => [false, false, true, true],
+                2 => [true, false, false, true],
+                _ => [true, true, false, false],
+            };
+            for (corner, lower) in set.iter_mut().zip(lower) {
+                *corner -= lower as i32;
+            }
+        }
+        for ((dx, dz), height) in [(0, 0), (0, 1), (1, 1), (1, 0)].into_iter().zip(set) {
+            if world.land.height(x + dx, z + dz) as i32 != height {
+                world.land.set_height(x + dx, z + dz, height as u16);
+            }
         }
     }
     let (cx, cz) = record.corner.cell();
