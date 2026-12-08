@@ -239,6 +239,58 @@ fn catch(world: &mut World, id: ThingId, at: WorldPos) {
     }
 }
 
+/// What becomes of something caught up in a whirlwind in a turn.
+pub(crate) enum Whirl {
+    /// It goes round in it, to here, held there.
+    Round(WorldPos, i16),
+    /// It has gone round in it as far as it goes, and is not held.
+    Past,
+    /// It is thrown out of it, at this velocity.
+    Thrown([i32; 3]),
+}
+
+/// Something caught up in a whirlwind that is not a person (`0x4a8220`):
+/// while the whirlwind is there, up to stage [`THROWN_AT`] it is put
+/// round it at that stage, as a person is (`0x49bcf0`), never lower than
+/// it was, held there, and its stage goes on; past it, nothing is done.
+/// At that
+/// stage, or once the whirlwind is gone (when it first draws a stage, `&
+/// 7`), it is thrown out of it: it draws a way, `& 0x7ff`, and is pushed
+/// [`THROW`] that way, from standing, rising at [`THROW_LIFT`], and its
+/// stage goes on.
+pub(crate) fn whirl(
+    world: &mut World,
+    whirlwind: ThingId,
+    stage: &mut u8,
+    at: WorldPos,
+    height: i16,
+) -> Whirl {
+    let around = world
+        .things
+        .get(whirlwind)
+        .map(|whirlwind| (whirlwind.pos, whirlwind.height));
+    match around {
+        Some((middle, up)) if *stage != THROWN_AT => {
+            if *stage < THROWN_AT {
+                let (place, lift) = round(world, *stage as i32, middle, up);
+                *stage += 1;
+                return Whirl::Round(place, lift.max(height));
+            }
+            return Whirl::Past;
+        }
+        Some(_) => {}
+        None => *stage = (world.random.next() & 7) as u8,
+    }
+    let angle = (world.random.next() & 0x7ff) as i32;
+    let (along_x, along_z) = crate::motion::stride(&world.land, at, THROW, angle);
+    *stage = stage.wrapping_add(1);
+    Whirl::Thrown([along_x, THROW_LIFT, along_z])
+}
+
+/// The stage at which something caught up in a whirlwind that is not a
+/// person is thrown out of it.
+const THROWN_AT: u8 = 0x13;
+
 /// A turn of one caught up in a whirlwind (state 24, `0x4d8e40`). While
 /// the whirlwind is going about, it goes round and up in it for so many
 /// turns; then, or once the whirlwind is gone or dying down, it is thrown

@@ -9,6 +9,7 @@ use pop_world::{Land, Pass, Piece, Thing, ThingClass, ThingId, Tribe, World, Wor
 
 use crate::effects;
 use crate::motion::{self, cosine, sine};
+use crate::whirlwind::Whirl;
 
 /// What the pieces move by: row 0 of the movement table, which no piece
 /// sets (`0x30` is left 0). How far it moves in a turn at most and how
@@ -28,11 +29,6 @@ const SHORE_FRICTION: i32 = 72;
 const DRAG: i32 = 2;
 /// Coming down at least this fast, a sliding piece bounces.
 const BOUNCING: i32 = 0x40;
-/// The stage at which a piece caught up in a whirlwind is thrown out of
-/// it, how hard, and how fast it then rises.
-const THROWN_AT: u8 = 0x13;
-const THROW: i32 = 0xc0;
-const THROW_LIFT: i32 = 0xe6;
 /// How far from straight up a piece is sent: along the land.
 const PITCH: i16 = 0x200;
 /// A piece bounces only while it would rise at least this fast again.
@@ -260,14 +256,9 @@ pub fn turn(world: &mut World, id: ThingId) {
     world.things.remove(id);
 }
 
-/// Goes round in the whirlwind a piece is caught up in (`0x4a8220`):
-/// while the whirlwind is there, up to stage [`THROWN_AT`] it is put
-/// round it at that stage, as a person is (`0x49bcf0`), and its stage
-/// goes on. At that stage, or once the whirlwind is gone (when it first
-/// draws a stage, `& 7`), it is thrown out of it: it draws a way, `&
-/// 0x7ff`, and is pushed [`THROW`] that way, from standing, rising at
-/// [`THROW_LIFT`]; its stage goes on, and it slides about until it finds
-/// its footing.
+/// Goes round in the whirlwind a piece is caught up in, until it is
+/// thrown out of it, and then slides about until it finds its footing:
+/// see [`crate::whirlwind::whirl`].
 fn whirled(
     world: &mut World,
     piece: &mut Piece,
@@ -275,30 +266,17 @@ fn whirled(
     at: WorldPos,
     height: i16,
 ) -> (WorldPos, i16) {
-    let around = world
-        .things
-        .get(whirlwind)
-        .map(|whirlwind| (whirlwind.pos, whirlwind.height));
-    match around {
-        Some((middle, up)) if piece.stage != THROWN_AT => {
-            if piece.stage < THROWN_AT {
-                let (place, lift) = crate::whirlwind::round(world, piece.stage as i32, middle, up);
-                piece.stage += 1;
-                return (place, lift.max(height));
-            }
-            return (at, height);
+    match crate::whirlwind::whirl(world, whirlwind, &mut piece.stage, at, height) {
+        Whirl::Round(at, height) => (at, height),
+        Whirl::Past => fly(world, piece, at, height),
+        Whirl::Thrown(velocity) => {
+            piece.whirled_by = None;
+            piece.thrown = true;
+            piece.sliding = true;
+            piece.velocity = velocity;
+            (at, height)
         }
-        Some(_) => {}
-        None => piece.stage = (world.random.next() & 7) as u8,
     }
-    piece.whirled_by = None;
-    piece.thrown = true;
-    piece.sliding = true;
-    let angle = (world.random.next() & 0x7ff) as i32;
-    let (along_x, along_z) = motion::stride(&world.land, at, THROW, angle);
-    piece.velocity = [along_x, THROW_LIFT, along_z];
-    piece.stage = piece.stage.wrapping_add(1);
-    (at, height)
 }
 
 /// Moves a piece (`0x4e7a80`, by row 0), never lower than the ground.
