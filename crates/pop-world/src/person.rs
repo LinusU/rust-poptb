@@ -69,6 +69,8 @@ impl State {
     pub const ARMAGEDDON: State = State(39);
     /// In the angel of death's claws (see `angel` in `pop-sim`).
     pub const CARRIED: State = State(40);
+    /// Celebrating, the player having won.
+    pub const CELEBRATING: State = State(41);
     /// Struck down by Lightning: it stands still a while, then dies
     /// (see `people` in `pop-sim`).
     pub const STRUCK: State = State(44);

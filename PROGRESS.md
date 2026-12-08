@@ -437,9 +437,9 @@ Each step is checked against the oracle.
    healing and dying, and the soul of one who fell. `turns` and `play`
    match on every turn. Left: fights at buildings and in vehicles, the
    firewarrior's, preacher's and shaman's own ways of fighting and
-   watching, a preacher's converting, and a wild man coming back from a
-   soul. (The shaman's coming back at her site is under spells: Angel of
-   death.)
+   watching, and a preacher's converting. (Coming back from a soul, the
+   shaman at her site and anyone else as a wild man, is under spells:
+   Angel of death.)
    `scenarios/spawn-blast.jsonl` shows how to make a person of any kind
    out of nothing with a packet, which saves training one to get a
    scenario.
@@ -482,9 +482,11 @@ Each step is checked against the oracle.
    running out), Angel of death
    (`scenarios/cast-angel.jsonl`: its beacon, the angel rising, flying
    to show itself to the player and breathing fire, picking whom to
-   hunt, hunting about there, and, over 1500 turns, swooping on its
-   victims, carrying them off and throwing them, and the shaman it threw
-   coming back at her site), Armageddon (`scenarios/cast-armageddon.jsonl`, its effect
+   hunt, hunting about there, and, over 2700 turns, swooping on its
+   victims, carrying them off and throwing them, the shaman it threw
+   coming back at her site, the braves it threw coming back as wild
+   men, the player winning, and the angel fading out with a burst at the
+   end of its time), Armageddon (`scenarios/cast-armageddon.jsonl`, its effect
    made by the debug packet: the world cleared, the tribes gathered at
    their sites, their stones and the stone head sinking, the arena
    raised, everyone brought into it, the fight there, the shamans
@@ -502,7 +504,7 @@ Each step is checked against the oracle.
    bouncing off buildings,
    buildings and vehicles in a wave, what else a ghost or a hypnotised
    person does differently, the Angel of death attacking another angel
-   and its death,
+   or being struck down,
    and the other spells. The site's
    levelling in `effects.rs` and its shots in `shots.rs` are effects and
    shots of the same machinery, and the pattern to follow.
@@ -522,8 +524,10 @@ Each step is checked against the oracle.
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
    nobody's, its ghosts and its shaman's soul go), and a shaman's death
    costs her tribe a quarter of its mana, owed to her killer; seen in
-   `cast-armageddon`. Not yet: the player winning (its people
-   celebrate, state 41), the game ending, a beaten tribe's buildings
+   `cast-armageddon`. When every other tribe is beaten the player has
+   won and its people celebrate (state 41, `pop-sim/src/celebrate.rs`),
+   seen in the long `cast-angel`; not yet two of its stages (2 and 7).
+   Not yet: the game ending, a beaten tribe's buildings
    falling, and games of several human players.
 
 ### The front end

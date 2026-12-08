@@ -5,7 +5,7 @@
 use pop_world::thing::unseen;
 use pop_world::{PersonKind, ThingClass, ThingId, Tribe, World};
 
-use crate::{armageddon, census, site};
+use crate::{armageddon, celebrate, census, site};
 
 /// How often it is looked at, in turns, and from when.
 const EVERY: u64 = 0x10;
@@ -23,9 +23,10 @@ const ANGEL_LEFT: i16 = 2;
 /// player is.
 ///
 /// Each beaten tribe's count of being out goes up first, unless it is
-/// past `0x5f`. (With every other tribe beaten the player has won: its
-/// people celebrate, state 41, and the game is over; not ported. Nor is
-/// the game with several human players, bit 8 of `0x89c661`.)
+/// past `0x5f`. With every other tribe beaten the player has won: its
+/// people celebrate (see [`celebrate::won`]), and the game is over. (The
+/// game with several human players, bit 8 of `0x89c661`, is not
+/// ported.)
 pub fn check(world: &mut World) {
     let turn = world.tick + 1;
     if !turn.is_multiple_of(EVERY) || turn <= EVERY {
@@ -46,11 +47,20 @@ pub fn check(world: &mut World) {
         return;
     }
     let tribes = world.info.num_players as usize;
+    let mut all_beaten = true;
     for tribe in Tribe::ALL.into_iter().take(tribes).skip(1) {
-        if world.tribes[tribe.index()].out == 0 && census::everyone(world, tribe) == 0 {
+        if world.tribes[tribe.index()].out != 0 {
+            continue;
+        }
+        if census::everyone(world, tribe) == 0 {
             world.tribes[tribe.index()].out = 1;
             beaten(world, tribe);
+        } else {
+            all_beaten = false;
         }
+    }
+    if all_beaten {
+        celebrate::won(world, player);
     }
 }
 

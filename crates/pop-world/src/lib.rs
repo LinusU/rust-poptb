@@ -238,6 +238,9 @@ pub struct World {
     /// Armageddon, once it has begun (`0x96aa70`, with flag 2 of
     /// `0x89d17c`).
     pub armageddon: Option<ThingId>,
+    /// The player has won, and its people celebrate (bit `0x2000000` of
+    /// `0x89c661`).
+    pub won: bool,
 }
 
 /// The `General` models of a discovery (a spell or building to be found,
@@ -592,6 +595,7 @@ impl World {
             wild_men_at_start,
             last_wild_man: None,
             armageddon: None,
+            won: false,
         }
     }
 

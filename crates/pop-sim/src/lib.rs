@@ -16,6 +16,7 @@ pub mod angel;
 pub mod armageddon;
 pub mod bridge;
 pub mod build;
+pub mod celebrate;
 pub mod census;
 pub mod charms;
 pub mod convert;

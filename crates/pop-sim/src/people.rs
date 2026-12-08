@@ -203,6 +203,10 @@ pub fn update(world: &mut World, id: ThingId) {
         }
         Some(State::BURNING) => crate::fire::on_fire(world, &mut thing),
         Some(State::CARRIED) => crate::angel::carried(world, &mut thing),
+        Some(State::CELEBRATING) => {
+            crate::celebrate::turn(world, &mut thing);
+            None
+        }
         Some(State::STRUCK) => struck(&mut thing),
         _ if kind == PersonKind::Wild => wild::turn(world, &mut thing),
         _ => followers::turn(world, &mut thing),
@@ -628,6 +632,9 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     }
     if state == State::ARMAGEDDON {
         crate::armageddon::begin(world, thing);
+    }
+    if state == State::CELEBRATING {
+        crate::celebrate::begin(world, thing);
     }
     if state == State::BURNING {
         crate::fire::catch_fire(world, thing);

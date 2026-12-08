@@ -2005,8 +2005,10 @@ things take their turns, unless bit 2 of `0x89c666` or `0x20` of
 * If it has people (`0x91d`), each other tribe of the level (from 1 up
   to the number of players, `0x96eac0`) not out with nobody is beaten:
   `0x949` 1 and `0x41b8b0`. If none is left (or the player's `0x93f`
-  has bit 4), the player has won: its people but angels, unless past
-  saving, go into state 41, and the game is over (not ported).
+  has bit 4), the player has won, once (bit `0x2000000` of
+  `0x89c661`): its people but angels, through its list (`0x881`),
+  unless past saving, go into state 41 (see "Celebrating" under
+  "People"), and the game is over (the interface's part not ported).
 * If it has nobody (or its `0x93f` has bit 2, when its people are
   first unshielded), it is beaten: `0x949` goes up by 1, the game is
   lost, and `0x41b8b0`.
@@ -3675,6 +3677,91 @@ set up:
 way to yet. On the opening of map 84, where two tribes do it, every turn
 of both shamans, their 16 stones and what is known of the tribes comes
 out the same.
+
+### Celebrating
+
+The player having won (see "Beaten" under "Tribes"), its people
+celebrate: state 41, turn at `0x4e0af0`. Going into it (`0x4d2740`),
+one not a shaman has flag `0x80` of `0x10` set and is let go of
+(`0x445750`, the interface's), and it is at stage 0, begun, and has its
+first turn there and then. What it is shown doing (`0x4d4040`, rows of
+`0x5a6d50` by model) only goes by the drawing, but for one off its feet
+on the ground, which is no longer shown facing backwards. `0xa8` is the
+step, `0xa9` how many times it has chosen, `0xaa` a count, `0x70` a
+countdown, `0x72` the leader it follows, `0x74` the next behind it in a
+line, and flag `0x10` of `0x76` that the step is fresh. Each turn, by
+stage:
+
+* 0, as it begins: `0x87`, `0x72` and `0x74` are 0, it drops what wood
+  it carries as piles (not ported), stops, and (one in a building's
+  cells, `0x0e` flag `0x80`, leaves it: not ported) goes to stage 8 if
+  it is the shaman, else 7 in a vehicle (`0x9f`; not ported) or 1, the
+  step 0 and fresh.
+* 1, milling about. As it begins, step 0, fresh, `0x70` and `0xa9` 0.
+  * Step 0, skipping: fresh, a count and `0x70` of a draw `& 7` and 8,
+    and a speed drawn (`0x5a7b94`, doubled in a bloodlust).
+  * Step 1, walking: fresh, a count of a draw `& 0xf` and 16, and a
+    speed drawn and a third of it.
+  * Step 2, cheering: fresh, it stops and has a count of a draw `& 0xf`
+    and 16; every fourth turn (by its age) it turns to its tribe's
+    shaman, if there is one.
+  * The count goes down each turn. Skipping or walking, `0x70` goes
+    down too; at 0, or as it set off skipping, `0x70` is a draw `& 0xf`
+    and 6, and it turns (route given up) to where it rests (`0x68`) and
+    a draw `% 0x58e` less `0x2c7`.
+  * Walking with its count not run out, it looks through its cell for
+    its tribe's celebrating: those milling about skipping or walking,
+    one in stage 3, those in stage 4. With 6 or fewer in stage 4, and
+    one in stage 3 or 3 or more milling about, it stops and goes to
+    stage 4 (to join that ring) or 3 (to make one).
+  * With its count run out it chooses a step. `0xa9` goes up; had it
+    chosen 4 times before, or is nobody near, it chooses at random
+    (`0xa9` back to 0): from skipping, walking on a draw `& 7` of 3 or
+    less, else cheering; from the others, skipping. Otherwise those of
+    its tribe milling about within 400 of it in the nine cells round
+    its own are counted by their step, skipping and walking 1 each and
+    cheering 4 (`0x5d4858`), and it takes the least (sorted from step
+    0 up, a later one only if less). The step is fresh. A firewarrior
+    then goes to stage 2 on a draw `& 3` of 0.
+* 2, a firewarrior shooting into the air (`0x51fbf0`): not ported.
+* 3, a ring. As it begins, a count of a draw `& 0x1f` and 40, a way
+  `0x70` of a draw `& 0x7ff`, and a speed drawn. Each turn those of its
+  tribe celebrating in its cell in stages 3 and 4, it too, are spread
+  evenly round the middle of the cell, `0x80` out, from that way, in
+  the order of the cell's list: one more than 11 off its place on
+  either axis goes straight there (`0x4e9dd0`), slowing to a stop and
+  turning at once, with a speed drawn if it has none; one there stops
+  and is turned at once to face the middle. Six or more, and it goes to
+  stage 5; none, and the count is 0. Every eighth turn the way turns by
+  `0x5b`. Its count run out, stage 1.
+* 4, joining a ring in its cell: with no stage 3 there, or 7 or more in
+  stage 4, it goes to stage 1; as it begins, a speed drawn.
+* 5, leading a dance. As it begins, `0x70` of a draw `& 0xff` and 256,
+  the step 0, fresh, `0x74` 0. The steps (`0x5d4868`): 0 for 11 turns,
+  the line following and the leader turning; 1, 2 and 3 for 2, 2 and 4.
+  Fresh, the count is the step's; it goes down, and run out the next
+  step is fresh. Fresh, it takes the new step (`0x4e2610`: 0 walks, at
+  `0x28` leading and `0x50` in line; 1 stands; 2 and 3 clap), and on
+  step 0 turns (route given up) to its heading and a draw `% 0x471`
+  less `0x238`. Then along its line (each naming the next at `0x74`),
+  while each is celebrating at stage 6: fresh, it takes the old step;
+  on a step the line follows, it goes straight to `0x60` from the one
+  ahead, the way from that one to it, slowing to a stop and turning at
+  once; otherwise it is turned at once to the one ahead. With the whole
+  line so, as it began and every eighth turn, those of its tribe in
+  the cells of the line milling about, shooting or in rings go to stage
+  6 with it as their leader; else `0x70` is 0. `0x70` goes down, and at
+  0 it goes to stage 1, `0x74` 0.
+* 6, in a line: as it begins it goes on the end of its leader's line,
+  unless it is in it already. Once the leader no longer leads (stage 5)
+  it goes to stage 1, `0x72` and `0x74` 0.
+* 7, in a vehicle: not ported.
+* 8, the shaman: as she begins she stops and `0x70` is 0. `0x70` goes
+  down, and at 0 it is a draw `& 0x1f` and 32 and she turns (route
+  given up) a way drawn `& 0x7ff`.
+
+Checked with `pop-oracle turns` and `play` on the long angel run, where
+blue wins on turn 1935 and celebrates to turn 2700.
 
 ## Building
 
