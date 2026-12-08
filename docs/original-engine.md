@@ -5337,7 +5337,10 @@ and gives up, with the order done, if the hut is gone or not finished.
 * Stage 5, to the front: on an even turn within `0x70` of it, the
   person goes in (`0x407150`): into the first free of six places at
   `0x86` of the hut, counted at `0xa6`. Its orders are taken away
-  (`0x4d80e0`), it is held still and inside (bits `0x4000` and
+  (`0x4d80e0`, with `0x436ca0`, for a building whose row at `0x5a7270`
+  has neither flag 1 nor `0x40`: the huts and the guard tower, whereas
+  a trainer or a boat or balloon hut keeps them), those queued after
+  this one too, so that one sent for wood comes back in to stay, it is held still and inside (bits `0x4000` and
   `0x800000` of `0x0c`), and it is taken off its cell's list of things
   (`0x4ee4f0`), though it keeps its slot and takes its turns.
 * In stages 4 and 5 it gives up if the hut is full (`0xa6`).

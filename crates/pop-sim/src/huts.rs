@@ -1216,6 +1216,18 @@ fn take_in(world: &mut World, thing: &mut Thing, building: ThingId) {
     if works_on {
         return;
     }
+    // Its orders are let go, what is queued after this one too
+    // (`0x4d80e0`, `0x436ca0`): a hut or guard tower keeps nobody to
+    // orders.
+    crate::guard::let_go(world, thing);
+    // (The one it carries out is kept until it is done, first in its
+    // queue: the queue then starts again from its first place.)
+    if let Some(person) = thing.person.as_mut() {
+        let order = person.order();
+        person.orders = [None; pop_world::person::ORDERS];
+        person.orders[0] = order;
+        person.at = 0;
+    }
     if let Some(motion) = thing.motion.as_mut() {
         motion.held = true;
     }
