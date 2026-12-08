@@ -6642,8 +6642,9 @@ worth over what one of the kind counts for is how many it makes
 is left over. Each is given an order to walk to the place beyond its
 yard where a hut looks for braves (kind 3, flag `0x20`), and bit `0x10`
 of `0x0c`. Those who went in, but any of the kind it trains already,
-come out (`0x407490`), lose their orders and are removed. Its price and
-what it was given go back to 0, bit 4 of `0x9d` is set and the game's
+come out (`0x407490`), lose their orders and are removed. A computer
+player's tribe (`0xc1f` 1) is given back what it was given (`0x41a4f0`).
+Its price and what it was given go back to 0, bit 4 of `0x9d` is set and the game's
 turn written at `0x7e`.
 
 **The line at the door.** A building whose row has `0x800` at `0x48`

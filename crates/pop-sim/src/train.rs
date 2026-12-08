@@ -57,8 +57,9 @@ fn price(world: &World, tribe: Tribe, kind: PersonKind, count: i32) -> u16 {
     price.min(0xffff) as u16
 }
 
-/// Who plays a tribe that is a human (`0xc1f`).
+/// Who plays a tribe that is a human (`0xc1f`), and the computer.
 pub(crate) const HUMAN: u8 = 2;
+const COMPUTER: u8 = 1;
 
 /// Works out anew whether a trainer is training and what it asks for
 /// (from `0x407150` and `0x407490`, as one goes in or comes out).
@@ -162,7 +163,8 @@ pub(crate) fn turn(world: &mut World, id: ThingId, kind: BuildingKind) {
 /// A trainer has been given all it asked for (`0x405b80`): those inside
 /// come out at its front, as many of the kind it trains as they count
 /// for and braves for what is left over, all sent to walk beyond its
-/// yard; and those who went in are gone.
+/// yard; and those who went in are gone. A computer player is given
+/// back what it paid.
 fn trained(world: &mut World, id: ThingId, tribe: Tribe, trains: PersonKind, worth: i32) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -215,6 +217,15 @@ fn trained(world: &mut World, id: ThingId, tribe: Tribe, trains: PersonKind, wor
         huts::leave(world, &mut thing, id);
         world.things.put_back(thing);
         world.things.remove(*trainee);
+    }
+    // A computer player has what it paid back.
+    let paid = world
+        .things
+        .get(id)
+        .and_then(|thing| thing.building)
+        .map_or(0, |record| record.paid);
+    if world.tribes[tribe.index()].player == COMPUTER {
+        world.tribes[tribe.index()].mana_in += paid as i32;
     }
     if let Some(record) = world
         .things
