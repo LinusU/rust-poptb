@@ -1560,7 +1560,7 @@ pub fn give_up(world: &mut World, at: (u8, u8)) {
 
 /// Takes a shape away (`0x4ef180`): the search for wood at its yard is
 /// dropped (`0x4ba410`) and its cells are free again.
-fn take_away(world: &mut World, id: ThingId, site: &Shape) {
+pub(crate) fn take_away(world: &mut World, id: ThingId, site: &Shape) {
     if let Some(yard) = yard(world, site) {
         wood::end_search_for(world, Quarter::of(yard));
     }

@@ -97,7 +97,20 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
         Some(UNDER_WATER) => fall_in(world, &thing),
         _ => {}
     }
-    if thing.building.is_some_and(|record| !record.crowded) {
+    remove(world, id);
+}
+
+/// A building is removed (`0x403820`, by way of `0x4ef180`): unless more
+/// came to it than it holds, it is pulled down first.
+///
+/// (The count of buildings lost by its tribe, `0x41b550`, is not ported.)
+pub(crate) fn remove(world: &mut World, id: ThingId) {
+    if world
+        .things
+        .get(id)
+        .and_then(|thing| thing.building)
+        .is_some_and(|record| !record.crowded)
+    {
         pull_down(world, id);
     }
     world.things.remove(id);

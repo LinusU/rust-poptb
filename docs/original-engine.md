@@ -5148,8 +5148,11 @@ Its turn in state 4 (`0x408ab0`) counts `0xa7` down:
   there, its own life drawn at its set-up and then `(r & 0xff) + 6000`.
   The shape then sends nobody for wood for `SW_BLDG_DAMAGE_DELAY` turns
   (`0x94`, 1200 here) and is marked as burned by `0xaf` (`0xa0`, not
-  ported). With no wood left the shape and the building are removed (and
-  a count of buildings burned down kept, `0x41b550`; not ported).
+  ported). With no wood left the shape and the building are removed
+  (`0x4ef180`): the shape's cells are freed (`0x4ba410`); the building,
+  unless more came to it than it holds, is pulled down (`0x403820`,
+  which calls `0x403860`, see "Brought down"), and a count of buildings
+  burned down is kept (`0x41b550`; not ported).
 * At 0 it goes into state 1, under way again, with its shape.
 
 The shape of a building, once begun (`0x4b8bb0`), counts `0x94` down by

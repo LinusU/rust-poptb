@@ -12,7 +12,7 @@ use pop_world::{
     BuildingKind, Effect, PersonKind, State, ThingClass, ThingId, Tribe, World, WorldPos,
 };
 
-use crate::{build, huts, people};
+use crate::{build, downfall, huts, people};
 
 /// The turns a building burns for (`0xa7`).
 const BURNS_FOR: u8 = 0x7f;
@@ -243,10 +243,10 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
         return;
     };
     site.smouldering = smoulders_for;
-    let wood = site.wood;
-    if wood < 1 {
-        world.things.remove(shape);
-        world.things.remove(id);
+    let site = *site;
+    if site.wood < 1 {
+        build::take_away(world, shape, &site);
+        downfall::remove(world, id);
     }
 }
 
