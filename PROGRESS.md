@@ -463,7 +463,8 @@ Each step is checked against the oracle.
    (`scenarios/cast-quake.jsonl`: the land sinking, the cracks and the
    vent, the people the cracks set on fire, and its end), Volcano's
    cone, mouth, vent, rocks, shots and flowing fire
-   (`scenarios/cast-volcano.jsonl`), and Convert
+   (`scenarios/cast-volcano.jsonl`), Swamp
+   (`scenarios/cast-swamp.jsonl`: those it sinks), and Convert
    (`scenarios/cast-convert.jsonl`: the wild men it converts, their
    halos, its sparkles, and the braves walking back);
    `turns`

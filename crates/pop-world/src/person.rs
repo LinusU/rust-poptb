@@ -48,6 +48,8 @@ impl State {
     pub const WHIRLED: State = State(24);
     /// Stung by a swarm, running about.
     pub const STUNG: State = State(26);
+    /// Sunk into a swamp.
+    pub const SWAMPED: State = State(27);
     /// On fire, running about.
     pub const BURNING: State = State(31);
     /// Turned to something that caught its eye.

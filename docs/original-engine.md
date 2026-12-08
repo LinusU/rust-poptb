@@ -899,6 +899,35 @@ where the people the shots hurt die otherwise.
 So it lasts as long as it keeps finding wild men, and converts one at
 most every eighth turn.
 
+**Swamp** (model 18, state 19; set up at `0x511340`, turn at
+`0x511400`) is made where the spell comes down with 32000 turns
+(`0x6c`), a draw (`& 3`) at `0x72` for how it looks, and frame `0x34`.
+If its tribe then has more than 29 swamps (counted on the list at
+`0x890374`), the one with the fewest turns left is removed. Each turn
+the turns go down, and below 1 it is removed. Otherwise, on every
+fourth turn of its own (`0x2e & 3` 0), it goes through the three by
+three cells round its own, a row along x at a time from the lowest z:
+
+* A cell held hot (steepness, `0x0a`, `0x80` or more) or of sea (bit 2
+  of its kind's row at `0x5aa328`) counts against it, any other for it.
+* Each person in the cell (from the list's head) that has not flag 2 of
+  `0x0c`, is in no vehicle (`0x9f`), is not in the air (flag `0x400` of
+  `0x10`), is not of a model with bit 1 at `0x5a7ba8` (none is) and is
+  not past saving (flag `0x100000`) is taken: one with flag `0x800` of
+  `0x10` is removed outright (not seen), any other goes into state 27,
+  the swamp's tribe is noted as its killer (`0xb0`, `0x4da0d0`) and the
+  swamp's count at `0x70` goes up. At 10 (`0x5aa4d0`) the swamp is
+  removed, and looks no further.
+
+With more cells against it than for it, it is removed.
+
+Going into state 27 (`0x4d2740`) a person is stopped (`0x4ef100`:
+flags `0x80` of `0x10` and `0x10002` of `0x0c`, speed 0) and is past
+saving. On its turn in state 27 (`0x4d3884`) it turns to face its
+player (`0x4eec80`, as a builder does; see "Building"), and goes into
+state 3, dying. Swamp comes out the same in `cast-swamp`, where it
+takes three braves at once.
+
 **The halo** (model 58, state 45; turn at `0x5138b0`) has 8 turns. Each
 turn, if they are not below 0, they go down, and at 0 it is removed.
 Otherwise, if the one at `0x72` is still there, it is put where that

@@ -961,7 +961,7 @@ pub(crate) fn the_player(world: &World, tribe: Tribe) -> WorldPos {
 
 /// Turns a person, as fast as it turns, to its tribe's player: to where
 /// the player looks at the world from.
-fn face_the_player(world: &mut World, thing: &mut Thing) {
+pub(crate) fn face_the_player(world: &mut World, thing: &mut Thing) {
     let Some(tribe) = thing.tribe else {
         return;
     };

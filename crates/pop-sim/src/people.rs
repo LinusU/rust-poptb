@@ -36,7 +36,7 @@ pub fn default_state(kind: PersonKind) -> State {
 /// Whether a person is past saving (flag `0x100000`, set going into
 /// states 2, 3 and 27): a new order or finding its feet does not put it
 /// in its default state again, nor does being scorched set it on fire.
-fn past_saving(state: State) -> bool {
+pub(crate) fn past_saving(state: State) -> bool {
     matches!(state.0, 2 | 3 | 27)
 }
 
@@ -146,6 +146,12 @@ pub fn update(world: &mut World, id: ThingId) {
             anyones(world, &mut thing)
         }
         Some(State::WHIRLED) => crate::whirlwind::whirled(world, &mut thing),
+        // Sunk into a swamp, it turns to its player and dies
+        // (`0x4d3884`, `0x4eec80`).
+        Some(State::SWAMPED) => {
+            crate::build::face_the_player(world, &mut thing);
+            Some(State::DYING)
+        }
         Some(State::STUNG) => crate::swarm::stung(&mut thing),
         Some(State::BURNING) => crate::fire::on_fire(world, &mut thing),
         _ if kind == PersonKind::Wild => wild::turn(world, &mut thing),

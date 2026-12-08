@@ -471,6 +471,8 @@ pub mod effect {
     pub const FIRESTORM: u8 = 22;
     pub const IMPACT: u8 = 28;
     pub const GLOW: u8 = 79;
+    /// Swamp, sinking whoever comes into it.
+    pub const SWAMP: u8 = 18;
     /// Convert, and the halo over one it has just converted.
     pub const CONVERT: u8 = 73;
     pub const HALO: u8 = 58;
@@ -617,6 +619,15 @@ pub enum Effect {
     /// Goes along with a flying shot; once that has landed, it lies on
     /// the ground for so many turns (`0x6c`), and with none it stays.
     Glow { life: i16 },
+    /// Sinks whoever comes into the cells round it.
+    Swamp {
+        /// Turns left (`0x6c`).
+        turns: i16,
+        /// How many it has taken (`0x70`).
+        taken: i16,
+        /// Which of four ways it looks (`0x72`).
+        look: u8,
+    },
     /// Converts the wild men round it, while it keeps finding them.
     Converting {
         /// Turns left until it goes (`0x6c`).
