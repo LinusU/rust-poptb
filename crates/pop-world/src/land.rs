@@ -1092,6 +1092,11 @@ impl Land {
         self.shallows[index(cx, cz)]
     }
 
+    /// Has a cell no longer count as shallows, until it is set up again.
+    pub fn clear_shallows(&mut self, cx: i32, cz: i32) {
+        self.shallows[index(cx, cz)] = false;
+    }
+
     /// Whether a shore cell lies flat in the water with nothing high and
     /// no building next to it (`0x44e2cf`).
     fn judge_shallows(&self, cx: i32, cz: i32) -> bool {

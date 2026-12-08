@@ -5604,6 +5604,79 @@ kept at `0x84`; standing in a building's cell it is as high as those
 at work there (`0x4fc200`). Should that thing be gone, `0x84` is
 cleared.
 
+### The vehicle a hut makes
+
+Once the hut's wood at `0xa4` is as much as its vehicle takes, and one
+of those inside is idle and the hut has a way out, the rest of
+`0x406600` makes the vehicle. The wood goes to 0. Where it comes out is
+the middle of the first cell of the footprint with flag `0x10`, the
+footprint laid out from the building's corner (`0x7a`, `0x7c`) as the
+way it faces turns it. The shallows (`0x1000000`) of the cells in rings
+0 to 4 round the hut are cleared (`0x40b6d0`), and the vehicle is made
+and set up (`0x4631b0`, `0x463ba0`):
+
+* flags `0x92` get `0x200000` (made by a hut) and `0x80`, and `0xa1` the
+  hut's tribe;
+* it is put in the nearest cell that fits it (`0x464ae0`, below, with
+  no driver), at the height of the ground, facing the way to land there
+  (`0x465580`: the shore's way to the water and `0x400`, or 0 with no
+  shore);
+* its life `0x98` is the model's (`VEHICLE_LIFE_BOAT`,
+  `VEHICLE_LIFE_BALLOON`, both 8000), and it goes into state 1. Going
+  into state 1 (`0x463370`) clears flags 1, `0x100` and `0x10000` and
+  sets `0x4000`, and clears `0x5f` and `0x9f`.
+
+The thing showing the hull is taken away, and the vehicle is moved to
+where it comes out, at the height of the ground and still. It faces
+the way to land there and `0x400`, and gets flags 4 and `0x8000` (of
+`0x0c` and `0x92`). The idle one inside leaves the hut (`0x407490`) and
+gets in (`0x4657d0`): the first free seat (`0x7a` on, a word each) is
+its, flag `0x200` of `0x92` is cleared and 2 set, `0x9a` is 7, `0x9e`
+counts one more aboard, and `0xa1` and the vehicle's tribe are the
+person's. The person is in the air (`0x10` and `0x400`), held (`0x4000`
+of `0x0c`, `0x4d8250`), with `0x9f` the vehicle; its fidget `0x7e`
+ends. Everyone aboard is put in their seat (`0x465ea0`): from the
+vehicle along its facing by the seat's second number, then a quarter
+turn on by its first, and up by its third, facing as the vehicle does.
+The seats (`0x5a89e0`) of a boat are at (-40, -128, 48), (-40, -64, 48),
+(-40, -16, 48), (-40, 64, 48) and (-40, 128, 48); of a balloon at
+(0, -64, 60) and (0, 64, 60).
+
+The driver is then sent off: to where `0x464ae0` finds for the vehicle
+with it as driver, or, failing that, to a cell of the sea or of the
+shallows (`0x464ce0`) round the point `0xc00` from where it came out
+the way the hut faces. The order is a walk (kind 3) to that place
+(`0x438730`: a cell along the shore is gone to `0x200` out to sea from
+its middle), given as the only one (`0x436ca0`, `0x436d00`).
+
+A vehicle fits a cell (`0x464f90`) that has no other vehicle in it; a
+boat besides one with no building standing in it, in the shallows, and
+with one or two of its corners near land. `0x464ae0` looks for one
+from the place asked, then in rings 0 to 16 round it (from their
+middles). With a driver and a boat, the driver must have a way there:
+a route from the vehicle to the cell's middle `0xa2` and then `0x200`
+out to sea; four cells without one and it gives up. For a boat the
+place found is `0xa2` out to sea from the cell's middle.
+
+A cell's kind (the table at `0x5aa318`) is from which of its corners
+are near land, 1 for its own, 2 for the one along z, 4 for the one
+across and 8 for the one along x: kind 0 is land all over, 1 sea all
+over, 2 to 5 have two corners side by side near land, 6 to 9 one, 10
+to 13 three, and 14 and 15 two across from each other. The way out to
+sea (`0x4655f0`) is the column of its row; `0x4ec630` moves a point a
+way along it, or along `0x700` where there is no shore.
+
+The finder (`0x420840`, `0x421130`, `0x422020`) looks over land and
+water at once: each spot it reaches says whether it is afloat. Afloat,
+a cell may be gone through if it is sea all over or has one or two
+corners near land, and no other vehicle is in it (`0x465510`); one
+there is reached within a quarter. One in a vehicle is routed from
+the vehicle, with no shift inland (`0x4ea6b0`).
+
+The vehicle's own turn (`0x463780`) does not come on the turn it is
+made; on its next, `0x9a` counts down by two a turn, and in state 3 it
+sets off.
+
 ### What is not ported
 
 None of this has been read closely; the addresses are where to start.
@@ -5654,9 +5727,12 @@ None of this has been read closely; the addresses are where to start.
   training (`0x509290`, `0x504060`), a thing of type 10 and model 3 that
   takes a slot, so that `play` has one thing fewer than the original
   while its trainer trains.
-* Of boat and balloon huts: the vehicle made once there is wood enough
-  (the rest of `0x406600`), and the dead taken out of the hut
-  (`0x407490` from its turn).
+* Of boat and balloon huts: the dead taken out of the hut (`0x407490`
+  from its turn); a balloon made, which is not snapped to the shore the
+  same way (only another vehicle and cell flag 2 keep it from a cell);
+  the finder's moves between land and water, getting in and out; and
+  the driver's own turn aboard, which on the turn the boat is made sets
+  its `0x49` and `0x4d` and ends its work at the hut.
 * The puffs of a full building's smoke, which draw from the sounds'
   seed (`0x89bc72`), so that `play` has one thing fewer than the
   original for 16 turns at a time once a building is full.
@@ -5721,9 +5797,10 @@ and on turn 805 sends four braves into it. They go in on turns 807 to
 815, walk to the hull and hammer, and two at a time are sent out for
 wood, the first on turn 815. With the first 100 wood in, on turn 1022,
 the boat being made shows; on turn 1443 the hut has the 400 it takes.
-All 1440 turns come out the same in `turns`, and `play` keeps every
-thing in its place. (The boat is made on turn 1444; that is left for
-the vehicles.)
+Recorded for 2300 turns, on turn 1443 the boat is made with one of
+them at the helm and comes out the same, as does every thing before;
+the driver's own turn aboard differs from that turn on, and the boat's
+own turns, setting off on turn 1447, are left for the vehicles.
 
 ## Loading a level
 

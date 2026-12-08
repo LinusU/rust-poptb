@@ -426,9 +426,11 @@ Each step is checked against the oracle.
    for the boat; with wood in, the boat being made shows. A cell is
    shallows by what the land was when it was last set up.
 
-   The boat or balloon made once the hut has the wood is left for step
-   8; the list with addresses is "What is not ported" under "Building"
-   in the doc.
+   The boat the hut makes once it has the wood (`boat-work` recorded
+   for 2300 turns): set up in the shallows, its driver boarded and
+   seated and sent out to sea, with the finder looking over water for
+   one in a boat. The driver's turn aboard and the boat's own turns are
+   step 8.
 6. Combat and conversion. Fighting on foot is done (`fight-braves`,
    400 turns, `pop-sim::fights` and `pop-sim::melee`): watching for
    enemies, the order to fight and choosing what to go for, a fight
@@ -529,11 +531,11 @@ Each step is checked against the oracle.
    shots of the same machinery, and the pattern to follow.
 8. Vehicles, towers, stone heads, vaults, triggers. Triggers come first:
    the things a trigger is linked to are left out of the world at load
-   until something can set a trigger off. Vehicles begin with the one a
-   boat or balloon hut makes once it has the wood (`0x406600`, the rest
-   of it): `boat-work.jsonl` recorded for 2300 turns has the boat made
-   on turn 1444, its driver at the helm, and the boat setting off on
-   turn 1448. Then what spells do to them: a wave takes 50 of a
+   until something can set a trigger off. The boat a hut makes is
+   ported (see step 5); vehicles go on with the driver's turn aboard and
+   the vehicle's own turn (`0x463780`): `boat-work.jsonl` recorded for
+   2300 turns has the boat setting off on turn 1447. Then what spells
+   do to them: a wave takes 50 of a
    vehicle's life (`0x98`) on each of its turns if it is of another
    tribe and throws it (`0x466f00`), and a whirlwind makes a wave at one.
 9. The computer players' script interpreter (`cpscr`/`cpatr`). Nothing

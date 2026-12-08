@@ -4,7 +4,11 @@
 //! enough for the vehicle. See "Boat and balloon huts" in
 //! `docs/original-engine.md`.
 
-use pop_world::{BuildingKind, Entering, Thing, ThingClass, ThingId, VehicleKind, World, WorldPos};
+use pop_world::vehicle::{self, flag};
+use pop_world::{
+    BuildingKind, Entering, Order, Thing, ThingClass, ThingId, Tribe, Vehicle, VehicleKind, World,
+    WorldPos,
+};
 
 use crate::build::{self, WoodFor, go_straight, set_off, turn_at_once};
 use crate::queue::moved;
@@ -285,6 +289,388 @@ pub(crate) fn turn(world: &mut World, id: ThingId, kind: BuildingKind) {
     // shows (with only one inside it does not).
     if inside.len() >= 2 && first_idle.is_some() && record.sprog != 0 && record.hull.is_none() {
         show_hull(world, id, vehicle);
+    }
+    // With wood enough, the first of those not out for wood takes the
+    // vehicle out.
+    if let Some(driver) = first_idle
+        && record.sprog >= world.rules.vehicle_wood[vehicle as usize]
+        && let Some(at) = way_out(world, id)
+    {
+        if let Some(record) = world
+            .things
+            .get_mut(id)
+            .and_then(|thing| thing.building.as_mut())
+        {
+            record.sprog = 0;
+        }
+        launch(world, id, vehicle, driver, at);
+    }
+}
+
+/// Where a vehicle comes out of its hut: the middle of the first cell of
+/// the hut's footprint that is marked for it (bit `0x10`), laid out from
+/// the corner the hut was placed by.
+fn way_out(world: &World, hut: ThingId) -> Option<WorldPos> {
+    let thing = world.things.get(hut)?;
+    let ThingClass::Building(kind) = thing.class else {
+        return None;
+    };
+    let tribe = thing.tribe.map_or(0, Tribe::index);
+    let print = world
+        .shapes
+        .footprint(kind, tribe, thing.look, thing.angle)?;
+    let corner = thing.building?.corner;
+    let x = ((corner.x >> 8) as u8 & 0xfe).wrapping_sub(print.origin.0);
+    let z = ((corner.z >> 8) as u8 & 0xfe).wrapping_sub(print.origin.1);
+    (0..print.depth)
+        .flat_map(|row| (0..print.width).map(move |column| (row, column)))
+        .find(|&(row, column)| {
+            print.cells[row as usize * print.width as usize + column as usize] & 0x10 != 0
+        })
+        .map(|(row, column)| {
+            let x = x.wrapping_add(2 * column) & 0xfe;
+            let z = z.wrapping_add(2 * row) & 0xfe;
+            WorldPos::new((x as u16 + 1) << 8, (z as u16 + 1) << 8)
+        })
+}
+
+/// How far from the middle of a cell a boat lies, out over the water.
+const OFF_THE_SHORE: i32 = 0xa2;
+/// How far off a boat's first destination is looked for when there is
+/// none nearer.
+const SENT_OFF: i32 = 0xc00;
+/// How many rings of cells are looked through for a place for a
+/// vehicle.
+const PLACE_RINGS: usize = 16;
+/// How many places for a boat are tried for a way there before it is
+/// given up.
+const TRIES: usize = 4;
+/// How many rings of cells round a hut that sends out a vehicle are no
+/// longer shallows (`0x40b6d0`).
+const CLEARED_RINGS: usize = 4;
+
+/// A hut sends out the vehicle it has made (`0x406600`): the shallows
+/// about the hut are cleared, and it comes out where the hut's footprint
+/// says, on the ground; what showed it being made goes; the one who takes it out
+/// leaves the hut, gets in at the first seat and is sent off. Its
+/// destination is the nearest place for the vehicle it finds a way to
+/// (`0x464ae0`), else a place a little way out the way the hut faces,
+/// or the nearest open sea or shallows to it (`0x464ce0`).
+fn launch(world: &mut World, hut: ThingId, kind: VehicleKind, driver: ThingId, at: WorldPos) {
+    let Some((tribe, facing, standing)) = world
+        .things
+        .get(hut)
+        .map(|thing| (thing.tribe, thing.angle, thing.pos))
+    else {
+        return;
+    };
+    for (dx, dz) in crate::rings::cells_from(0, 0, CLEARED_RINGS) {
+        let (cx, cz) = standing.cell();
+        world.land.clear_shallows(cx as i32 + dx, cz as i32 + dz);
+    }
+    let Some(id) = set_up(world, kind, tribe, at) else {
+        return;
+    };
+    if let Some(hull) = world
+        .things
+        .get_mut(hut)
+        .and_then(|thing| thing.building.as_mut())
+        .and_then(|record| record.hull.take())
+    {
+        world.things.remove(hull);
+    }
+    world.things.move_to(id, at);
+    let ground = world.land.height_at(at);
+    if let Some(thing) = world.things.get_mut(id) {
+        thing.height = ground;
+        thing.angle = (shore_way(world_shore(&world.land, at), thing.angle) + 0x400) & 0x7ff;
+        if let Some(record) = thing.vehicle.as_mut() {
+            record.flags |= flag::FROM_HUT | flag::NEW;
+        }
+    }
+    let Some(mut person) = world.things.get(driver).cloned() else {
+        return;
+    };
+    crate::huts::leave(world, &mut person, hut);
+    board(world, &mut person, id);
+    if let Some(record) = person.person.as_mut() {
+        record.fidgeting = 0;
+    }
+    world.things.put_back(person);
+    seat(world, id);
+    let Some(mut person) = world.things.get(driver).cloned() else {
+        return;
+    };
+    if let Some(motion) = person.motion.as_mut() {
+        motion.velocity = [0; 3];
+    }
+    let to = match place_for(world, id, kind, at, Some(&mut person)) {
+        Ok(to) => to,
+        Err(_) => {
+            let out = crate::queue::moved(at, facing & 0x7ff, SENT_OFF);
+            sea_or_shallows(world, id, out)
+        }
+    };
+    let to = walk_to(world, to);
+    crate::guard::let_go(world, &person);
+    if let Some(record) = person.person.as_mut() {
+        record.give(Order::Walk(to));
+        record.new_order = true;
+    }
+    world.things.put_back(person);
+}
+
+/// Where an order to walk somewhere has one go (`0x438730`, kind 3):
+/// into a cell along the shore, 0x200 out over the water from its
+/// middle; into a building's cell, to its yard.
+fn walk_to(world: &World, at: WorldPos) -> WorldPos {
+    let (cx, cz) = at.cell();
+    let (cx, cz) = (cx as i32, cz as i32);
+    let mut to = at;
+    if matches!(world.land.land_corners(cx, cz), 1..=3) {
+        to = out_to_sea(&world.land, crate::people::cell_middle(at), 0x200);
+    }
+    if world.land.standing(cx, cz)
+        && let Some(yard) = world
+            .land
+            .built(cx, cz)
+            .and_then(|built| crate::build::building_yard(world, built.building))
+    {
+        to = yard;
+    }
+    to
+}
+
+/// The way from the water to the land in a cell as it was last set up,
+/// or `otherwise` where there is no shore (`0x465580`).
+fn shore_way(shore: Option<pop_world::Shore>, otherwise: i32) -> i32 {
+    shore.map_or(otherwise & 0x7ff, |shore| {
+        (shore.towards_water + 0x400) & 0x7ff
+    })
+}
+
+/// The shore of the cell a place is in, as it was last set up.
+fn world_shore(land: &pop_world::Land, at: WorldPos) -> Option<pop_world::Shore> {
+    let (cx, cz) = at.cell();
+    land.set_up_shore(cx as i32, cz as i32)
+}
+
+/// Moves a place out over the water of its cell as it was last set up
+/// (`0x4ec630`); where there is no shore, the last eighth of a turn.
+fn out_to_sea(land: &pop_world::Land, at: WorldPos, far: i32) -> WorldPos {
+    let way = world_shore(land, at).map_or(0x700, |shore| shore.towards_water);
+    crate::angel::along(at, way, far)
+}
+
+/// Makes a vehicle for a tribe and sets it up (`0x4631b0`, `0x463ba0`):
+/// it stands on the ground of the nearest place for it, facing out over
+/// the water there, whole, waiting.
+fn set_up(
+    world: &mut World,
+    kind: VehicleKind,
+    tribe: Option<Tribe>,
+    at: WorldPos,
+) -> Option<ThingId> {
+    let id = world.things.make(ThingClass::Vehicle(kind), tribe, at)?.id;
+    let at = place_for(world, id, kind, at, None).unwrap_or_else(|at| at);
+    world.things.move_to(id, at);
+    let ground = world.land.height_at(at);
+    let angle = shore_way(world_shore(&world.land, at), 0);
+    let life = world.rules.vehicle_life[kind as usize];
+    let thing = world.things.get_mut(id)?;
+    thing.height = ground;
+    thing.angle = angle;
+    thing.vehicle = Some(Vehicle {
+        state: 1,
+        flags: flag::MADE_BY_HUT | flag::SET_UP | flag::AT_REST,
+        life,
+        last_in: tribe,
+        ..Vehicle::default()
+    });
+    Some(id)
+}
+
+/// Whether a vehicle may be in a cell (`0x464f90`): one nobody else's
+/// building stands on, with no other vehicle in it, and for a boat
+/// shallows along a shore. (Cells with flag 4 are not for one either;
+/// not kept.)
+fn fits(world: &World, id: ThingId, kind: VehicleKind, cx: i32, cz: i32) -> bool {
+    if world.land.standing(cx, cz) {
+        return false;
+    }
+    let other = world
+        .things
+        .in_cell(cx.rem_euclid(128) as usize, cz.rem_euclid(128) as usize)
+        .any(|other| {
+            other != id
+                && world
+                    .things
+                    .get(other)
+                    .is_some_and(|thing| matches!(thing.class, ThingClass::Vehicle(_)))
+        });
+    match kind {
+        VehicleKind::Boat => {
+            !other
+                && world.land.is_shallows(cx, cz)
+                && matches!(world.land.land_corners(cx, cz), 1 | 2)
+        }
+        // (Nor where scenery fills the cell, flag 2; not kept.)
+        VehicleKind::Balloon => !other,
+    }
+}
+
+/// The nearest place for a vehicle (`0x464ae0`): where it is, if it may
+/// be there, else the middle of the nearest cell it may be in, rings 0 to
+/// 16 about it. With someone to take it there, a boat's place is one he
+/// finds a way to, from where the vehicle is, the way he would go to
+/// what lies off it; after four without, none. A boat lies off the
+/// middle of its place, out over the water. `Err` with the place itself
+/// with none found.
+fn place_for(
+    world: &mut World,
+    id: ThingId,
+    kind: VehicleKind,
+    at: WorldPos,
+    mut driver: Option<&mut Thing>,
+) -> Result<WorldPos, WorldPos> {
+    let (cx, cz) = at.cell();
+    let (cx, cz) = (cx as i32, cz as i32);
+    let boat = kind == VehicleKind::Boat;
+    let mut found = None;
+    if fits(world, id, kind, cx, cz) {
+        found = Some(at);
+    } else {
+        let from = world.things.get(id).map_or(at, |thing| thing.pos);
+        let mut tries = 0;
+        for (dx, dz) in crate::rings::cells_from(0, 0, PLACE_RINGS) {
+            let (x, z) = ((cx + dx).rem_euclid(128), (cz + dz).rem_euclid(128));
+            if !fits(world, id, kind, x, z) {
+                continue;
+            }
+            let middle = WorldPos::new(((x * 2 + 1) << 8) as u16, ((z * 2 + 1) << 8) as u16);
+            let Some(driver) = driver.as_deref_mut().filter(|_| boat) else {
+                found = Some(middle);
+                break;
+            };
+            let off = out_to_sea(&world.land, middle, OFF_THE_SHORE);
+            let off = out_to_sea(&world.land, off, 0x200);
+            if crate::routes::try_way_from(world, driver, from, off) {
+                found = Some(middle);
+                break;
+            }
+            tries += 1;
+            if tries >= TRIES {
+                break;
+            }
+        }
+    }
+    match found {
+        Some(place) if boat => Ok(out_to_sea(&world.land, place, OFF_THE_SHORE)),
+        Some(place) => Ok(place),
+        None => Err(at),
+    }
+}
+
+/// The nearest open sea or shallows a vehicle may be in, to send one to
+/// (`0x464ce0`): the place itself, else the middle of the nearest cell,
+/// rings 0 to 16 about it; else the place itself.
+fn sea_or_shallows(world: &World, id: ThingId, at: WorldPos) -> WorldPos {
+    let fits = |cx: i32, cz: i32| {
+        if world.land.standing(cx, cz) {
+            return false;
+        }
+        let other = world
+            .things
+            .in_cell(cx.rem_euclid(128) as usize, cz.rem_euclid(128) as usize)
+            .any(|other| {
+                other != id
+                    && world
+                        .things
+                        .get(other)
+                        .is_some_and(|thing| matches!(thing.class, ThingClass::Vehicle(_)))
+            });
+        !other
+            && match world.land.land_corners(cx, cz) {
+                0 => true,
+                1 | 2 => world.land.is_shallows(cx, cz),
+                _ => false,
+            }
+    };
+    let (cx, cz) = at.cell();
+    let (cx, cz) = (cx as i32, cz as i32);
+    if fits(cx, cz) {
+        return at;
+    }
+    crate::rings::cells_from(0, 0, PLACE_RINGS)
+        .map(|(dx, dz)| ((cx + dx).rem_euclid(128), (cz + dz).rem_euclid(128)))
+        .find(|&(x, z)| fits(x, z))
+        .map_or(at, |(x, z)| {
+            WorldPos::new(((x * 2 + 1) << 8) as u16, ((z * 2 + 1) << 8) as u16)
+        })
+}
+
+/// A person gets into a vehicle, at its first free seat (`0x4657d0`):
+/// it is off the ground and held there, and the vehicle is its tribe's.
+/// (What it is shown doing changes too.)
+fn board(world: &mut World, person: &mut Thing, id: ThingId) {
+    let Some(vehicle) = world.things.get_mut(id) else {
+        return;
+    };
+    let ThingClass::Vehicle(kind) = vehicle.class else {
+        return;
+    };
+    let Some(record) = vehicle.vehicle.as_mut() else {
+        return;
+    };
+    let Some(seat) = record.aboard[..vehicle::seats(kind)]
+        .iter()
+        .position(Option::is_none)
+    else {
+        return;
+    };
+    record.flags &= !flag::EMPTY;
+    record.aboard[seat] = Some(person.id);
+    record.flags |= flag::GOT_IN;
+    record.until_off = 7;
+    record.got_in = record.got_in.wrapping_add(1);
+    record.last_in = person.tribe;
+    vehicle.tribe = person.tribe;
+    if let Some(motion) = person.motion.as_mut() {
+        motion.airborne = true;
+        motion.held = true;
+    }
+    if let Some(record) = person.person.as_mut() {
+        record.vehicle = Some(id);
+    }
+}
+
+/// Those in a vehicle are put in their seats (`0x465ea0`), facing the
+/// way it does.
+fn seat(world: &mut World, id: ThingId) {
+    let Some(vehicle) = world.things.get(id) else {
+        return;
+    };
+    let (ThingClass::Vehicle(kind), Some(record)) = (vehicle.class, vehicle.vehicle) else {
+        return;
+    };
+    let (at, height, angle) = (vehicle.pos, vehicle.height, vehicle.angle);
+    for (index, person) in record.aboard[..vehicle::seats(kind)].iter().enumerate() {
+        let Some(person) = *person else {
+            continue;
+        };
+        let (side, along, up) = vehicle::seat(kind, index);
+        let place = crate::angel::along(at, angle, along);
+        let place = crate::angel::along(place, angle + 0x200, side);
+        world.things.move_to(person, place);
+        let Some(thing) = world.things.get_mut(person) else {
+            continue;
+        };
+        thing.height = height + up;
+        thing.angle = angle;
+        if let Some(motion) = thing.motion.as_mut() {
+            motion.heading = angle;
+            motion.held = true;
+        }
     }
 }
 
