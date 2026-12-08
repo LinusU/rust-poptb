@@ -2367,7 +2367,9 @@ last's from 896 up. Built in they are all 256; the balance file has
 them as percentages (`ALT_BAND_0_SPELL_INCR` to `_7_`, 80 to 150 by tens
 as the game comes), turned into 256ths as its other percentages are. From a guard tower (bit `0x80` of
 `0x0e`, the building of her cell a tower in state 2) a third more.
-Swarm (12) also looks at the land; not ported.
+Land bridge (12) is not near enough either (`-3`) when the cell of the
+point is sea (bit 2 of its kind's row at `0x5aa328`), or when her `0x9f`
+is set (not understood, not ported).
 
 **The spell** is set up by `0x4c14c0` (and `0x4c1b80` for models 1 to
 21): its state is its model, `0x6c` (x, z) and `0x70` (height) where it

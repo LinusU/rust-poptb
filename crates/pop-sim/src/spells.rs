@@ -17,6 +17,8 @@ const COMPUTER: u8 = 1;
 /// The flag of the packet's spell that has the shaman cast it once near
 /// enough. Without it she only goes there.
 const AND_CAST: u8 = 0x80;
+/// The spell that is cast at land only.
+const LAND_BRIDGE: u8 = 12;
 
 /// The stages of a shaman's going to cast (`0x2d`, state 38).
 mod going {
@@ -88,7 +90,8 @@ pub fn cast(world: &mut World, tribe: Tribe, spell: u8, at: WorldPos) {
 /// What a tribe's shaman can do with a spell cast at a place
 /// (`0x4c24f0`): whether she is near enough to cast it. She cannot while
 /// she casts, dies or is in the air, nor before the tribe's wait is
-/// over. (Nor with bit 1 or 2 of her `0x0c`: not understood.)
+/// over, nor Land bridge at sea. (Nor with bit 1 or 2 of her `0x0c`: not
+/// understood.)
 fn near_enough(world: &World, tribe: Tribe, spell: u8, at: WorldPos, me: &Thing) -> bool {
     let state = &world.tribes[tribe.index()];
     let Some(person) = me.person else {
@@ -101,8 +104,14 @@ fn near_enough(world: &World, tribe: Tribe, spell: u8, at: WorldPos, me: &Thing)
         return false;
     }
     // (A computer player's shaman may also be kept from it by the
-    // tribe's `0x5bd`: not ported, nor Swarm's own rule.)
-    reach(world, spell, me) >= distance(me.pos, at) as i32
+    // tribe's `0x5bd`: not ported.)
+    if reach(world, spell, me) < distance(me.pos, at) as i32 {
+        return false;
+    }
+    // Land bridge is cast at land, not sea. (Nor with her `0x9f` set:
+    // not understood, not ported.)
+    let (cx, cz) = at.cell();
+    spell != LAND_BRIDGE || !world.land.is_sea(cx as i32, cz as i32)
 }
 
 /// How far a shaman can cast a spell (`0x4c2e30`): its reach, more the
