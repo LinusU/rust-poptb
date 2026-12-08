@@ -11,7 +11,7 @@ use crate::melee::distance_squared;
 use crate::queue::moved;
 
 /// How many turns it waits for the next wild man after the last, or
-/// after it is cast; a computer player's waits longer.
+/// after it is cast; a computer player's waits longer after it is cast.
 const WAITS: i16 = 0x12;
 const COMPUTER_WAITS: i16 = 0x16;
 /// How many cells round its own it looks, and a computer player's.
@@ -61,7 +61,7 @@ fn waits(world: &World, tribe: Tribe) -> i16 {
 /// the cells within two of its own (three for a computer player), row by
 /// row, for the nearest wild man standing in a cell that is not all sea;
 /// one in such a cell is put to roaming in stage 3 instead. With one, it
-/// waits 18 turns (22) again and converts him. With no turns left it
+/// waits 18 turns again, even for a computer player, and converts him. With no turns left it
 /// goes; otherwise it makes four sparkles, each `0x500` from the middle
 /// of its cell a drawn way.
 ///
@@ -89,7 +89,7 @@ pub fn turn(world: &mut World, id: ThingId) {
             REACH
         };
         if let Some(wild) = nearest(world, at, reach) {
-            turns = waits(world, tribe);
+            turns = WAITS;
             convert(world, wild, tribe);
         }
     }

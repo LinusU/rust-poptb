@@ -1151,7 +1151,7 @@ where the people the shots hurt die otherwise.
   that one as ever, unless he is past saving), at stage 3 (`0x2d`), with
   flag `0x40000000` of `0x0c`; one already in it is put at stage 3 so,
   unless he is at it. With a candidate, the turns go back to 18
-  (22) and he is converted (`0x4d7fd0`): a brave of the tribe is made
+  (for a computer player too) and he is converted (`0x4d7fd0`): a brave of the tribe is made
   where he stands (`0x4ed8a0`), facing his way (`0x26`); unless bit 2 of
   his `0x7f` is set (not seen), the brave gets flag `0x40000` of `0x10`;
   a halo (model 58, of no tribe) is made there, with the brave at
