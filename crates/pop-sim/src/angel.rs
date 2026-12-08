@@ -225,15 +225,15 @@ pub(crate) fn begin(rules: &pop_world::Rules, thing: &mut Thing) {
 ///   ported further).
 /// * It flies (see [`fly`]), and breathes fire while it has breath left
 ///   (see [`breathe`]).
-pub(crate) fn turn(world: &mut World, thing: &mut Thing) {
+pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> bool {
     let Some(figure) = keep_figure(world, thing) else {
-        return;
+        return false;
     };
     let (Some(mut person), Some(mut motion)) = (thing.person, thing.motion) else {
-        return;
+        return false;
     };
     let Some(mut wings) = person.wings else {
-        return;
+        return false;
     };
     if matches!(person.stage, 0 | 10 | 13) {
         motion.finds_way = false;
@@ -307,8 +307,14 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) {
             show_itself(world, thing, figure);
             true
         }
-        // Dying and spent: not ported.
-        7 | 8 => false,
+        7 => {
+            fade(thing);
+            false
+        }
+        8 => {
+            end(world, thing);
+            return true;
+        }
         _ => true,
     };
     if let Some(person) = thing.person.as_mut()
@@ -329,6 +335,61 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) {
         breathe(world, thing, figure);
     }
     hold_in_mouth(world, thing, figure, &attack);
+    false
+}
+
+/// How long the angel fades for at its end, how high it hovers and how
+/// fast it climbs then.
+const FADING_TURNS: i16 = 0x10;
+const FADING_ABOVE: i16 = 500;
+const FADING_CLIMB: i16 = 0xc;
+
+/// Stage 7, its time or its kills run out (`0x4db980`, case 6): it stops
+/// and hovers `500` above the ground for `0x10` turns, then goes to stage
+/// 8. (Its figure shrinks as it fades; that is for the drawing.)
+fn fade(thing: &mut Thing) {
+    let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) else {
+        return;
+    };
+    let Some(wings) = person.wings.as_mut() else {
+        return;
+    };
+    if person.entered {
+        person.entered = false;
+        motion.speed = 0;
+        wings.speed_to = 0;
+        wings.mode = mode::HOVER;
+        wings.above = FADING_ABOVE;
+        wings.climb = FADING_CLIMB;
+        person.countdown = FADING_TURNS;
+    }
+    person.countdown -= 1;
+    if person.countdown == 0 {
+        person.stage = 8;
+        person.entered = true;
+    }
+}
+
+/// How the angel bursts at its end: how fast the debris flies, for how
+/// many turns at most, how many pieces, and from how far above it.
+const END_BURST: [i16; 4] = [0x28, 6, 0x40, 0];
+
+/// Stage 8, its end (`0x4db980`, case 7, and `0x4d4b50`): unless it is
+/// spent, it bursts where it is, `0x40` pieces of debris flying at
+/// `0x28` for 7 turns each; and it is gone, and so is its figure. (The
+/// original also plays a sound.)
+fn end(world: &mut World, thing: &mut Thing) {
+    let spent = thing
+        .person
+        .and_then(|person| person.wings)
+        .is_some_and(|wings| wings.spent);
+    if !spent {
+        crate::effects::burst_handed(world, thing.tribe, thing.pos, thing.height, END_BURST, true);
+    }
+    if let Some(figure) = thing.person.and_then(|person| person.work) {
+        world.things.remove(figure);
+    }
+    world.things.remove(thing.id);
 }
 
 /// How far below its mouth and ahead of it the fire it breathes starts,

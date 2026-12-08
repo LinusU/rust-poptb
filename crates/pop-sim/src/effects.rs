@@ -112,6 +112,29 @@ pub fn burst(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16)
     scatter(world, id, Scatter::default());
 }
 
+/// A burst that throws its debris as it is handed: how fast, for how many
+/// turns at most, how many pieces, from how far above where it is, and
+/// whether each flies for as long as the most.
+pub fn burst_handed(
+    world: &mut World,
+    tribe: Option<Tribe>,
+    at: WorldPos,
+    height: i16,
+    handing: [i16; 4],
+    full_life: bool,
+) {
+    let (things, land) = (&mut world.things, &world.land);
+    let Some(burst) = make(things, land, effect::BURST, tribe, at, height) else {
+        return;
+    };
+    let id = burst.id;
+    let how = Scatter {
+        full_life,
+        ..Scatter::handed(Some(handing))
+    };
+    scatter(world, id, how);
+}
+
 /// How an effect throws debris out (`0x50ccd0`), as the four numbers it
 /// may be handed say; without, they are those of a burst.
 #[derive(Clone, Copy)]
@@ -125,6 +148,10 @@ struct Scatter {
     pieces: i16,
     /// How far above where it is made it throws them from.
     lift: i16,
+    /// Every piece flies for the most turns, rather than for a number
+    /// drawn (the fifth number handed, 1 or 2; 2 also shows them
+    /// otherwise).
+    full_life: bool,
 }
 
 impl Default for Scatter {
@@ -134,6 +161,7 @@ impl Default for Scatter {
             lives: BURST_LIFE,
             pieces: BURST_DEBRIS as i16,
             lift: BURST_HEIGHT,
+            full_life: false,
         }
     }
 }
@@ -146,6 +174,7 @@ impl Scatter {
                 lives,
                 pieces,
                 lift,
+                full_life: false,
             },
             None => Self::default(),
         }
@@ -168,7 +197,11 @@ fn scatter(world: &mut World, id: ThingId, how: Scatter) {
         let Some(piece) = make(things, land, effect::DEBRIS, tribe, at, height) else {
             continue;
         };
-        let life = (world.random.next() % how.lives.max(1) as u32) as i16 + 1;
+        let life = if how.full_life {
+            how.lives + 1
+        } else {
+            (world.random.next() % how.lives.max(1) as u32) as i16 + 1
+        };
         let pitch = (world.random.next() & 0x7ff) as i32;
         let yaw = (world.random.next() & 0x7ff) as i32;
         piece.effect = Some(Effect::Particle {

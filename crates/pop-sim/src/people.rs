@@ -192,7 +192,9 @@ pub fn update(world: &mut World, id: ThingId) {
         }
         Some(State::STUNG) => crate::swarm::stung(world, &mut thing),
         Some(State::FLYING) => {
-            crate::angel::turn(world, &mut thing);
+            if crate::angel::turn(world, &mut thing) {
+                return;
+            }
             None
         }
         Some(State::ARMAGEDDON) => {

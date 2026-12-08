@@ -1335,6 +1335,17 @@ Then:
 * With turns left, fewer than `AOD_KILL_COUNT` (`0x5aa5a0`, 40) killed,
   and not spent, it flies on; otherwise it goes to stage 7, or 8 when
   spent, to die.
+  * Stage 7 (case 6): as it begins it stops (`0x5f`, and 0 at `0x68`)
+    and hovers (how it flies 1) `500` above the ground, climbing by
+    `0xc`, for `0x10` turns (`0x70`), and its figure is marked (`0x36`
+    flag 2); each turn the figure is drawn smaller (its `0x68`, the
+    model's scale times the turns left over 16). Then stage 8.
+  * Stage 8 (case 7): it makes for no speed and flies on (how it flies
+    0); a sound is played; unless spent it bursts where it is (effect
+    9, handed `0x28` fast, 6 turns, `0x40` pieces, 0 above, and 1: every
+    piece flies 7 turns, without a draw for it; see "A burst"); and it
+    is gone (`0x4ef180`, for a person `0x4d4b50`), and with it the
+    figure it keeps at `0x89`.
 * It flies (`0x4ddb30`): by how it flies, it comes to the speed it made
   for before this turn's flight set another by 38 32nds or down by 30,
   turns `0x38` a turn (`0x70` swooping), moves no more than 192 along
@@ -1356,13 +1367,15 @@ Then:
   figure faces, tilted `0x293` more, lasts `0xc` turns, and is then
   gone without fading (`0x10` and `0x200`).
 
-Ported: all of it but its end. `cast-angel` matches on every turn; the
-angel hunts about at stage 5 from turn 230, finding nobody near. Its
-1500-turn run (`cast-angel-long`) matches too: from turn 699 it
+Ported: all of it but being struck. `cast-angel` matches on every turn;
+the angel hunts about at stage 5 from turn 230, finding nobody near.
+Its 2700-turn run (`cast-angel-long`) matches too: from turn 699 it
 attacks, throws four, the red shaman among them, and hunts on; she
 comes back at her site on turn 1264, and from turn 1466 the trees and
-pillars round its way count for where it flies. Not
-ported: stages 7, 8 and 10 to 16 (dying, and being struck), attacking
+pillars round its way count for where it flies. With red beaten on
+turn 1935 it hunts nobody; its turns run out and it fades from turn
+2609, bursting and gone on turn 2625. Not
+ported: stages 10 to 16 (being struck), attacking
 another angel (`0x4e0830`), people in vehicles, alliances, the spy's
 disguise, flag `0x10000` of `0x0c`, the search passing over buildings
 of model 10 while the angel's tribe has 1 at `0xc1f`, and the cells
@@ -1702,9 +1715,11 @@ where it was made and at once makes 32 pieces of debris there. For each
 one that there was a slot for, three draws: the count is 1 or 2, then
 the pitch and the yaw, any angle each; the speed is 60. The burst itself
 is removed on its second turn. The same set-up serves others, which may
-hand it four numbers (and a fifth, how the count is had, here always 0
-for a draw): the speed (60), the most a piece's count is and the
-effect's own (2), how many pieces (32), and how far up (90).
+hand it four numbers and a fifth: the speed (60), the most a piece's
+count is and the effect's own (2), how many pieces (32), how far up
+(90), and how the count is had: 0 a draw; 1 the most and one more, with
+no draw, as the angel of death's end hands it; 2 the same, and the
+pieces shown otherwise.
 
 **Dust** (model 51, state 42; set up at `0x5137c0`) is put 112 below the
 ground and removed on its 20th turn. A rising stone makes it.
