@@ -29,6 +29,7 @@ pub mod people;
 pub mod quake;
 pub mod queue;
 pub mod rings;
+pub mod rocks;
 pub mod routes;
 pub mod shots;
 pub mod site;
@@ -289,6 +290,7 @@ pub fn take_turn(world: &mut World, id: ThingId) {
         ) => wood::tree_turn(world, id),
         ThingClass::Scenery(SceneryKind::Fire) => fire::flame_turn(world, id),
         ThingClass::Scenery(SceneryKind::Stump) => wood::stump_turn(world, id),
+        ThingClass::Scenery(SceneryKind::Rock) => rocks::turn(world, id),
         ThingClass::Marker(10, unseen::SOUL) => souls::turn(world, id),
         ThingClass::Marker(10, unseen::WOOD_WANTED) => fetch::marker_turn(world, id),
         _ => {}

@@ -795,7 +795,8 @@ interface's), and in its last 20 it does nothing. In between, on the
   `0x9fe` away; from 35 to 70 a shot (model 8, `+100` high, or a few of
   model 7) up to `0xfe` away; and from 40 on a model 64 that flows (bit
   `0x400000` at `0x10`). Two draws give how far (`& 0x1ff` or `& 0x7f`,
-  doubled) and which way (`& 0x7ff`, `0x4e6a70`). Not ported yet.
+  doubled) and which way (`& 0x7ff`, `0x4e6a70`). The rock is ported
+  (see below); the rest not yet.
 * On turn 30 each person in the 6 by 6 cells from 3 before its own (but
   its tribe's shaman) is scorched (flag 8, `0x4da0d0`), and each building
   there falls (state 3, stage 1).
@@ -808,8 +809,37 @@ interface's), and in its last 20 it does nothing. In between, on the
 * The land 7 round it is set up at the end of the turn and jolted
   (flag 1).
 
-The volcano itself, the cone, the mouth and the vent come out the same
-in `cast-volcano`; what it throws up does not yet.
+**A rock** (scenery model 13; set up at `0x4ed8a0` and `0x4a5ef0`, turn
+at `0x4a6480`) is made at the volcano's height in the middle of its
+cell, owned by nobody, rolling (state 7), which draws its speed (`0x5f`,
+`0x80` and `& 0x7f`, `0x4a6210`). The ground being new under it
+(`0x4a80b0`), on ground too steep it slides (`0x80000` of `0x0c`) and
+enters state 7 again, drawing its speed again; otherwise it lies on the
+ground; on the ground where none can stand, it sinks (state 2). Then it
+is put at a spot of its cell by the next two draws (`& 0x1ff`, x then
+z), peeked at without being drawn, and slides if that is too steep.
+Too steep for a rock (`0x4e90e0`) is the highest corner of the
+triangle under it more than 24 above the lowest (`0x44f750`).
+
+Its row of movement (11 of `0x5a7b94`) has pace 4, step 192, fall 512,
+pull down 32 and slowing 8, or 72 on the shore. Rolling, it moves
+(`0x4e7a80`): not sliding, it heads at its speed for the corner of the
+map at height 0 (its `0x57`, never set), keeping its last rise or fall
+and half the step, less the pull down, and is slowed by 2; on the
+ground it neither rises nor falls. Sliding, on the ground it bounces
+when it came down faster than 64, is pushed downhill (`0x4ebc20`) and
+slowed; in the air it is pulled down and slowed by 2; where it can lie
+it stops sliding once no faster than its pace. Then, on the ground and
+not sliding, it keeps 22 32nds of its speed, and at 2 or less lies
+still (state 1) for `0x80` turns (`0x7c`). Lying, at sea level the
+ground counts as new under it; at 0 turns it is gone. Sinking, it lies
+again where there is ground to stand on, and otherwise goes 64 down,
+gone 192 under the ground. (It bounces off buildings, `0x4e9be0`; not
+ported.) Earthquake and Volcano jolting the land make the ground new
+under it as they do under timber.
+
+The volcano itself, the cone, the mouth, the vent and the rocks come out
+the same in `cast-volcano`; the shots and flowing fire do not yet.
 
 **Whirlwind** (model 20, state 21; set up at `0x50f270`, turn at
 `0x50f490`) is made where the spell comes down, with the place it was

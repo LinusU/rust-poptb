@@ -713,6 +713,36 @@ pub mod shot {
 /// How many things a shot that flies at its own speed has following it.
 pub const TRAIL: usize = 4;
 
+/// What a rock (scenery model 13) is doing: rolling (state 7), lying
+/// still (state 1) or sinking into the sea (state 2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RockState {
+    Rolling,
+    Lying,
+    Sinking,
+}
+
+/// A rock something has thrown, such as a volcano. It rolls the way it
+/// was sent until it slows to a stop, and slides off ground too steep to
+/// lie on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rock {
+    pub state: RockState,
+    /// How fast it rolls on its way (`0x5f`), slowing every turn.
+    pub speed: i16,
+    /// How far it moved in its last turn, along x, up and along z
+    /// (`0x49`).
+    pub velocity: [i32; 3],
+    /// It slides as the ground takes it (flag `0x80000` at `0x0c`).
+    pub sliding: bool,
+    /// It is off the ground (flag `0x400` at `0x10`).
+    pub airborne: bool,
+    /// The ground under it has just changed (flag 4 at `0x0c`).
+    pub shaken: bool,
+    /// Turns it lies before it is gone (`0x7c`), counted while it lies.
+    pub left: i16,
+}
+
 /// Something sent through the air from one place to another, which does
 /// what it was sent to do where it lands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1072,6 +1102,8 @@ pub struct Thing {
     pub soul: Option<Soul>,
     /// For a fire.
     pub flame: Option<Flame>,
+    /// For a rock something has thrown.
+    pub rock: Option<Rock>,
     /// For what knows where wood fetched from about it is wanted.
     pub wants: Option<WoodWanted>,
     pub fight: Option<Fight>,
@@ -1113,6 +1145,7 @@ impl Thing {
             stump: None,
             soul: None,
             flame: None,
+            rock: None,
             wants: None,
             fight: None,
             melee: None,

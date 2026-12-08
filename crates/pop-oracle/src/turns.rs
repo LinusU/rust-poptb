@@ -26,9 +26,9 @@ use pop_world::wood::{Place, Search};
 use pop_world::{
     Aim, Brings, Building, BuildingKind, BuildingShapes, Burning, Cast, DeadEnd, Drift, Effect,
     Entering, Fight, Flame, Flight, GROUP_SIZE, Group, MOST_WORKERS, Melee, Motion, Order, Person,
-    Pools, Quarter, Route, Routes, Rules, SceneryKind, Shape, Shot, Soul, State, Stone, Stump,
-    Thing, ThingClass, ThingId, Things, Timber, Tribe, TribeState, Want, WoodFinder, WoodWanted,
-    World, WorldPos,
+    Pools, Quarter, Rock, RockState, Route, Routes, Rules, SceneryKind, Shape, Shot, Soul, State,
+    Stone, Stump, Thing, ThingClass, ThingId, Things, Timber, Tribe, TribeState, Want, WoodFinder,
+    WoodWanted, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -567,6 +567,23 @@ impl Raw<'_> {
             marks: self.0[0x90] & 0x10 != 0,
             smokes: self.0[0x90] & 1 == 0,
         });
+        let rock = (class == ThingClass::Scenery(SceneryKind::Rock)).then(|| Rock {
+            state: match self.state() {
+                1 => RockState::Lying,
+                2 => RockState::Sinking,
+                _ => RockState::Rolling,
+            },
+            speed: self.i16_at(0x5f),
+            velocity: [
+                self.i16_at(0x49) as i32,
+                self.i16_at(0x4b) as i32,
+                self.i16_at(0x4d) as i32,
+            ],
+            sliding: has(0x8_0000),
+            airborne: self.u32_at(0x10) & 0x400 != 0,
+            shaken: has(flag::SHAKEN),
+            left: self.i16_at(0x7c),
+        });
         let stump = (class == ThingClass::Scenery(SceneryKind::Stump)).then(|| Stump {
             tree: self.0[0x6a],
             left: self.u32_at(0x6c) as i32,
@@ -666,6 +683,7 @@ impl Raw<'_> {
             stump,
             soul,
             flame,
+            rock,
             wants,
             fight,
             melee,

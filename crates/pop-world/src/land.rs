@@ -810,6 +810,32 @@ impl Land {
         height as i16
     }
 
+    /// How uneven the ground is under a position: how far the highest
+    /// corner of its triangle is above the lowest (`0x44f750`), counting
+    /// heights from 0 to `0x400`.
+    pub fn unevenness_at(&self, pos: WorldPos) -> i32 {
+        let (cx, cz) = ((pos.x >> 9) as i32, (pos.z >> 9) as i32);
+        let (fx, fz) = (((pos.x & 0x1fe) >> 1) as i32, ((pos.z & 0x1fe) >> 1) as i32);
+        let h00 = self.height(cx, cz) as i16 as i32;
+        let h10 = self.height(cx + 1, cz) as i16 as i32;
+        let h01 = self.height(cx, cz + 1) as i16 as i32;
+        let h11 = self.height(cx + 1, cz + 1) as i16 as i32;
+        let corners = if self.folds[index(cx, cz)] {
+            if fx + fz >= 0x100 {
+                [h01, h11, h10]
+            } else {
+                [h00, h01, h10]
+            }
+        } else if fx <= fz {
+            [h00, h01, h11]
+        } else {
+            [h00, h11, h10]
+        };
+        let lowest = corners.iter().fold(0x400, |low, &h| low.min(h));
+        let highest = corners.iter().fold(0, |high, &h| high.max(h));
+        highest - lowest
+    }
+
     /// Which way the ground falls under a position, along x and along z:
     /// how much higher the near side of its triangle is than the far
     /// side, three eighths of it (`0x4ebd10`).

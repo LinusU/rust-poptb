@@ -7,7 +7,7 @@ use pop_world::thing::effect;
 use pop_world::{Effect, ThingClass, ThingId, Tribe, World, WorldPos};
 
 use crate::effects::{scorch_within, shake_within};
-use crate::motion::cosine;
+use crate::motion::{cosine, sine};
 
 /// How many turns a volcano lasts; how many it rumbles first, and how
 /// many after that it works for.
@@ -32,6 +32,10 @@ const OPENING: u8 = 6;
 const MOUTH_HEATS_BY: u32 = 10;
 const RING_HEATS_BY: u32 = 0x10;
 const RING_RISE: i32 = 0x3b0;
+/// On which of the turns it works it throws a rock, and how near.
+const ROCKS_FROM: i16 = 25;
+const ROCKS_UNTIL: i16 = 50;
+const ROCKS_NEAREST: i32 = 0x600;
 /// How far round it the land is set up again every turn it works, and
 /// jolted.
 const REACH: i32 = 7;
@@ -50,6 +54,19 @@ pub fn make(world: &mut World, tribe: Tribe, at: WorldPos, height: i16) {
     thing.effect = Some(Effect::Volcano {
         turns: VOLCANO_TURNS,
     });
+}
+
+/// Where something thrown `far` from a place the way `way` comes down
+/// (`0x4e6a70`).
+fn thrown(at: WorldPos, way: i32, far: i32) -> WorldPos {
+    let far = far as i16 as i32;
+    if far == 0 {
+        return at;
+    }
+    at.offset(
+        (sine(way & 0x7ff) * far) >> 16,
+        (cosine(way & 0x7ff) * far) >> 16,
+    )
 }
 
 /// The half cell a place is in, rounded down to a grid point.
@@ -86,7 +103,10 @@ fn apart(a: (u8, u8), b: (u8, u8)) -> i32 {
 ///   is `0x400` times the cosine of the way in from `0x500` (a quarter
 ///   turn at `0x280`), and 1 nearer than that, and a point is raised or
 ///   lowered to it.
-/// * Rocks, fire and what else it throws up: not yet ported.
+/// * From the 25th turn to the 50th it throws a rock (see
+///   [`crate::rocks::make`]) `0x600` and twice a draw `& 0x1ff` away, the
+///   way of the next draw, at its own height.
+/// * What else it throws up: not yet ported.
 /// * On the 30th turn, each person in the cells within 3 of its own (but
 ///   the shaman of its tribe) is scorched, and each building there falls
 ///   (state 3, stage 1; not ported, there being none).
@@ -111,7 +131,7 @@ pub fn turn(world: &mut World, id: ThingId) {
         return;
     }
     thing.effect = Some(Effect::Volcano { turns });
-    let (at, pos, tribe) = (half_cells(thing.pos), thing.pos, thing.tribe);
+    let (at, pos, height, tribe) = (half_cells(thing.pos), thing.pos, thing.height, thing.tribe);
     let gone = VOLCANO_TURNS - turns;
     if gone <= RUMBLES || gone >= RUMBLES + WORKS {
         return;
@@ -149,6 +169,12 @@ pub fn turn(world: &mut World, id: ThingId) {
                 world.land.write_height(gx, gz, next as u16);
             }
         }
+    }
+
+    if (ROCKS_FROM..=ROCKS_UNTIL).contains(&working) {
+        let far = (world.random.next() & 0x1ff) as i32 * 2 + ROCKS_NEAREST;
+        let way = world.random.next() as i32;
+        crate::rocks::make(world, thrown(pos, way, far), height);
     }
 
     if working == OPENS {
