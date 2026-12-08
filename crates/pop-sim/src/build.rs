@@ -838,11 +838,22 @@ pub(crate) fn work(world: &mut World, thing: &mut Thing, shape: ThingId) -> bool
                 rest_by(thing, rest);
             }
         }
-        // (One for whom there is no room is sent to walk to the shape
-        // instead; not ported.)
+        // One for whom there is no room is to walk to the shape's yard
+        // instead, after this order, which is done (`0x495520`).
+        if !joined {
+            let yard = crate::fetch::point_of(world, shape);
+            if let (Some(person), Some(yard)) = (thing.person.as_mut(), yard)
+                && let Some(free) = person.free_place()
+            {
+                person.queue(free, Order::Walk(yard));
+            }
+        }
         if let Some(person) = thing.person.as_mut() {
             person.stage = stage::TO_SITE;
             person.entered = true;
+        }
+        if !joined {
+            return true;
         }
     }
     // The shape may be gone.
