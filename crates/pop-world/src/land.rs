@@ -997,6 +997,18 @@ impl Land {
         !self.footing_for(Quarter::of(pos), Slope::Any, pass)
     }
 
+    /// Whether something in the air bounces off a cell (`0x4e9be0`): what
+    /// stands there that nobody walks through, or a building it may not go
+    /// into, whether or not it is among a building's cells.
+    pub fn bounces_off(&self, cx: i32, cz: i32, pass: Pass) -> bool {
+        let pass = Pass {
+            among: false,
+            ..pass
+        };
+        self.blocked[index(cx, cz)]
+            || self.built[index(cx, cz)].is_some_and(|built| !pass.lets_in(built))
+    }
+
     /// Whether a quarter of a cell is fit to walk on: nothing stands in the
     /// cell that nobody walks through, and the ground is not too steep. A
     /// cell's steepness is judged in quarters: by the triangle the quarter

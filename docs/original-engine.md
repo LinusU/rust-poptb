@@ -2301,8 +2301,19 @@ not walk. Its velocity along x and z, whatever was last written there,
 loses 2 towards zero on each axis; its velocity upwards loses the row's
 gravity (32); all three are held to the longest step and the fastest
 fall; and the person is moved by them, bouncing off the cells of
-buildings and stone heads (not ported). If that brings it to the ground
-or under, it is put on the ground and re-aims. The velocity is only
+buildings and stone heads (`0x4e9be0`, below). If that brings it to the
+ground or under, it is put on the ground and re-aims.
+
+**Bouncing.** A person in the air or off its feet that comes into a cell
+with a stone head (flag `0x80000`) or a building (`0x200`) it may not go
+into (by the flags at `0x10`, as above, but whether or not it is among a
+building's cells) is taken back 8 at a time along both axes, against its
+velocity on each, until its cell has neither, even a building it may go
+into. If that last step took it into another cell along x its velocity
+along x turns back, else that along z. So when Earthquake sinks the
+ground under people standing stuck among a hut's cells, they fall, are
+bounced out past the edge of the hut, and turn round
+(`scenarios/cast-quake-huts.jsonl`, turn 158). The velocity is only
 written by a step actually taken, so someone who has stood still for a
 hundred turns still has that of its last step, and when a levelling
 takes the ground from under it, it is carried one step the way it last

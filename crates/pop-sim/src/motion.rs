@@ -243,9 +243,7 @@ fn step_aside(
 /// it last had, slowing along the ground and falling ever faster, and that
 /// velocity may be left from a walk long over: someone who stood still
 /// when the ground sank is carried off the way it last walked.
-///
-/// (The original also has it bounce off buildings and stone heads.)
-fn fall(thing: &mut Thing, motion: &mut Motion, gait: Gait, land: &Land) {
+fn fall(thing: &mut Thing, motion: &mut Motion, gait: Gait, land: &Land, pass: Pass) {
     motion.airborne = true;
     motion.velocity = clamped(
         [
@@ -256,6 +254,7 @@ fn fall(thing: &mut Thing, motion: &mut Motion, gait: Gait, land: &Land) {
         gait,
     );
     thing.pos = thing.pos.offset(motion.velocity[0], motion.velocity[2]);
+    bounce(thing, motion, land, pass);
     let height = thing.height as i32 + motion.velocity[1];
     let ground = land.height_at(thing.pos) as i32;
     if height <= ground {
@@ -263,6 +262,39 @@ fn fall(thing: &mut Thing, motion: &mut Motion, gait: Gait, land: &Land) {
         motion.airborne = false;
     }
     thing.height = height.max(ground) as i16;
+}
+
+/// Bounces something in the air off the building or stone head it has
+/// come into (`0x4e9be0`): it is taken back 8 at a time along both axes,
+/// against its velocity, until it is out of the cells of any building or
+/// stone head, even one it may go into, and its velocity along x turns
+/// back if that last step crossed into another cell along x, else along
+/// z.
+fn bounce(thing: &mut Thing, motion: &mut Motion, land: &Land, pass: Pass) {
+    let bars = |at: WorldPos, pass: Pass| {
+        let (cx, cz) = at.cell();
+        land.bounces_off(cx as i32, cz as i32, pass)
+    };
+    if !bars(thing.pos, pass) {
+        return;
+    }
+    let back = |along: i32| if along <= 0 { 8 } else { -8 };
+    let (back_x, back_z) = (back(motion.velocity[0]), back(motion.velocity[2]));
+    let mut at = thing.pos;
+    let mut last;
+    loop {
+        last = at;
+        at = at.offset(back_x, back_z);
+        if !bars(at, Pass::NONE) {
+            break;
+        }
+    }
+    if last.cell().0 != at.cell().0 {
+        motion.velocity[0] = -motion.velocity[0];
+    } else {
+        motion.velocity[2] = -motion.velocity[2];
+    }
+    thing.pos = at;
 }
 
 /// Slows a velocity along one axis by so much, down to nothing.
@@ -303,14 +335,13 @@ pub(crate) fn downhill(land: &Land, at: WorldPos) -> (i32, i32) {
 /// `pace`, its kind's walking pace (the first field of its row of
 /// movement, which the original fills from the balance file). Says
 /// whether it did.
-///
-/// (The original also has it bounce off buildings.)
 fn tumble(
     thing: &mut Thing,
     motion: &mut Motion,
     gait: Gait,
     pace: i32,
     land: &Land,
+    pass: Pass,
     moved: &mut Moved,
 ) -> bool {
     let ground = land.height_at(thing.pos);
@@ -363,6 +394,7 @@ fn tumble(
         motion.heading = (motion.heading + SPIN) & (FULL_TURN - 1);
         thing.angle = motion.heading;
     }
+    bounce(thing, motion, land, pass);
     thing.height = height.max(land.height_at(thing.pos) as i32) as i16;
 
     // Finding its feet (`0x4e9160`).
@@ -430,7 +462,7 @@ pub fn advance(
         thing.height = height.max(land.height_at(thing.pos) as i32) as i16;
     }
     if motion.lost_footing {
-        moved.found_feet = tumble(thing, &mut motion, gait, pace, land, &mut moved);
+        moved.found_feet = tumble(thing, &mut motion, gait, pace, land, pass, &mut moved);
         thing.motion = Some(motion);
         return moved;
     }
@@ -477,7 +509,7 @@ pub fn advance(
     }
 
     if thing.height > land.height_at(thing.pos) {
-        fall(thing, &mut motion, gait, land);
+        fall(thing, &mut motion, gait, land, pass);
         thing.motion = Some(motion);
         return moved;
     }
