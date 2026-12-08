@@ -26,6 +26,7 @@ pub mod mana;
 pub mod melee;
 pub mod motion;
 pub mod people;
+pub mod quake;
 pub mod queue;
 pub mod rings;
 pub mod routes;

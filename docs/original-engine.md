@@ -708,6 +708,72 @@ it was cast at at `0x57`; its count (`0x6c`) starts at 0 and goes up by
 
 All of this comes out the same in `cast-landbridge`.
 
+**Earthquake** (model 26, state 15; set up at `0x50d910`, turn at
+`0x50d9a0`) is made where the spell comes down, with 120 turns
+(`0x6c`), its half cell rounded down to a grid point (`0x72`) and a draw
+`& 3` for the way it splits the land (`0x74`). Each turn the turns go
+down; at 0 it is removed.
+
+* Every 32nd turn (`0x6c & 0x1f` = 0) each building (type 2, not model
+  18) in the 16 by 16 cells from 8 before its own draws; at `& 0x7f`
+  of 19 or less the people inside are put out (`0x407490`) and it is
+  shaken (effect 14). Not ported: no building stands in `cast-quake`.
+* With 60 turns left the land splits. Half of the square 20 grid points
+  either way round it sinks: the half towards -z for way 0, +x for 1,
+  +z for 2 and -x for 3 (rows along x, from the lowest z). Each point of
+  it nearer than `0x1000` (`0x450370`: in half cells, the short way
+  round, times 256, square-rooted) has debris thrown up from it (model
+  3, at the ground's height, 4 turns) and sinks by `(0x1000 - distance)
+  * 600 / 0x1000`, rounded towards 0, kept within 0 and `0x400` and
+  written straight into the height map.
+* Along the edge of that half, 2 grid points wide and 10 long (from 10
+  points before the quake's along it, and from 2 before it across), each
+  point whose cell is not sea gets a crack (model 40), then draws: if
+  even, the cell land all over (no bit of `0x3c` in its kind's row), and
+  the point at either end of the side away from the quake (ways 0 and
+  1) or nearer it (2 and 3), a vent (model 34) opens there too, its
+  heating cut to an eighth (`0x70`, 24 turns).
+* The crack's block is to cool (`0x4509d0`, kind 2; see "Cooling"), and
+  the land 10 round the quake is set up at the end of the turn and
+  jolted (flag 1).
+
+**A crack** (model 40, state 38; set up at `0x5134c0`, turn at
+`0x513570`) lies on the ground and holds its cell's steepness at `0xc4`
+(flag `0x4000000`); the land round it is set up again (reach 1). Each
+turn, while the cell is held, it cools by 2; at `0x7e` or below it is
+`0x7f` and the crack is removed. The land round is set up again; and
+while it is hotter than `0x9f` what is in its cell is jolted with flag
+2, scorching any person there.
+
+**A vent** (model 34, state 33; set up at `0x512a00`, turn at
+`0x512a60`) lies on the ground, reaches 3 cells round (`0x74`), heats
+for `0xc0` turns (`0x70`) and keeps what it has heated the land by
+(`0x76`). While it heats (stage 0 at `0x2d`) its turns go down, and
+when they are gone or it has heated by more than `0x20000` it cools
+(stage 1) for 16 turns, starting that turn.
+
+* Heating, its own cell is 8 hotter (held, at most 255) and 1 higher
+  (at most `0x400`), the land 3 round set up again and jolted with
+  flags 1 and 2. Then each cell within its reach as the turn began, row
+  by row along x, that is hotter than `0xc4` draws; at `& 0x7f` = 0
+  another draw picks what it throws up in the middle of the cell, at
+  the ground's height, for 8 turns: model 64 if odd, else a gust (model
+  43). If the cell is the lowest of the nine round it (as last set up)
+  it is 10 higher and the vent's heat 8 less; else it is 2 lower and 8
+  less, and the lowest round it is `0x20` hotter, 4 higher and `0x18`
+  more, and the vent reaches at least as far as that cell (the further
+  of along x and z, the short way round). Each cell changed is held and
+  the land 2 round set up again. A cell `0xa0` or hotter is jolted with
+  flags 1 and 2.
+* Cooling, each cell within its reach `0x80` or hotter is 8 cooler and
+  the land 2 round set up again. When its turns are gone its block is
+  to cool (kind 2) and it is removed.
+
+All of this comes out the same in `cast-quake`, where the land splits on
+turn 159 beside the shaman's braves: the cracks scorch three of them,
+who run about on fire, and a vent opens at one end, throwing up two gusts
+and a model 64.
+
 **Whirlwind** (model 20, state 21; set up at `0x50f270`, turn at
 `0x50f490`) is made where the spell comes down, with the place it was
 cast from at `0x57`. As it is set up it draws how many turns before it
@@ -1162,7 +1228,12 @@ gets flag 4 at `0x0c` (see "Jolts" under "People"), and so does the
 building or shape that has taken that cell or one of the three at -x,
 at -z and at both (see "Keeping its ground" under "Building"). Then the
 searches for wood near the point look again (`0x4951b0`, see "Finding
-wood").
+wood"). That is flag 1. With flag 2, from hot ground, the things get
+flag 8 instead (or as well): a person with it catches fire as it next
+looks to its life (see "On fire"), but for the shaman of the tribe
+named with the jolt, whose flag 8 is taken off again; a person's `0xb0`
+becomes that tribe (not ported), and the buildings are damaged
+(`0x408d00`, not ported). The searches look again only with flag 1.
 
 **Cooling** (`0x4509d0(kind, cell, across x, across z)`) keeps up to 100
 blocks of cells, each with how long it has waited. Every sixteenth turn,

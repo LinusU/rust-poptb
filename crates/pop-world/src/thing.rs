@@ -448,6 +448,13 @@ pub mod effect {
     pub const GUST: u8 = 43;
     /// Land bridge, raising a way of land.
     pub const BRIDGE: u8 = 24;
+    /// Earthquake; the cracks it leaves where it splits the land, the
+    /// vents that open at their ends, and what a vent throws up besides
+    /// gusts.
+    pub const QUAKE: u8 = 26;
+    pub const CRACK: u8 = 40;
+    pub const VENT: u8 = 34;
+    pub const SHIMMER: u8 = 64;
     /// Firestorm, raining fireballs down round it; where one comes down,
     /// and the glow that goes along with one.
     pub const FIRESTORM: u8 = 22;
@@ -547,6 +554,22 @@ pub enum Effect {
     /// Erosion wearing the land away round it, so many turns more
     /// (`0x6c`).
     Eroding { turns: i16 },
+    /// An earthquake, with so many turns left (`0x6c`) and the way it
+    /// splits the land (`0x74`, 0 to 3).
+    Quake { turns: i16, way: u8 },
+    /// A crack where an earthquake split the land, its cell held hot.
+    Crack,
+    /// A vent heating the land round it.
+    Vent {
+        /// It is cooling rather than heating (stage 1 at `0x2d`).
+        cooling: bool,
+        /// Turns left to heat, or to cool (`0x70`).
+        turns: i16,
+        /// How many cells round it it reaches (`0x74`).
+        reach: i16,
+        /// How much it has heated the land all told (`0x76`).
+        heat: i32,
+    },
     /// Land bridge, raising a way of land from where it was cast from to
     /// where it was cast at.
     Bridge {

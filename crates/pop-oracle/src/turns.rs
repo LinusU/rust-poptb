@@ -337,6 +337,17 @@ impl Raw<'_> {
             (7, effect::EROSION) => Some(Effect::Eroding {
                 turns: self.i16_at(0x6c),
             }),
+            (7, effect::QUAKE) => Some(Effect::Quake {
+                turns: self.i16_at(0x6c),
+                way: self.0[0x74],
+            }),
+            (7, effect::CRACK) => Some(Effect::Crack),
+            (7, effect::VENT) => Some(Effect::Vent {
+                cooling: self.0[0x2d] != 0,
+                turns: self.i16_at(0x70),
+                reach: self.i16_at(0x74),
+                heat: self.u32_at(0x76) as i32,
+            }),
             (7, effect::BRIDGE) => Some(Effect::Bridge {
                 turns: self.i16_at(0x6c),
                 to: place(0x57),
@@ -384,6 +395,7 @@ impl Raw<'_> {
                 | effect::GLARE
                 | effect::STREAK
                 | effect::GUST
+                | effect::SHIMMER
                 | effect::IMPACT,
             ) => Some(Effect::Passing {
                 life: self.i16_at(0x6c),

@@ -298,6 +298,10 @@ pub fn spell_effect(
             crate::bridge::make(world, tribe, at, height, aim);
             return;
         }
+        effect::QUAKE => {
+            crate::quake::make(world, tribe, at, height);
+            return;
+        }
         effect::EROSION => Effect::Eroding {
             turns: EROSION_TURNS,
         },
@@ -1183,6 +1187,9 @@ pub fn update(world: &mut World, id: ThingId) {
         Some(Effect::Glow { .. }) => glow(world, id),
         Some(Effect::Eroding { .. }) => erosion(world, id),
         Some(Effect::Bridge { .. }) => crate::bridge::turn(world, id),
+        Some(Effect::Quake { .. }) => crate::quake::turn(world, id),
+        Some(Effect::Crack) => crate::quake::crack_turn(world, id),
+        Some(Effect::Vent { .. }) => crate::quake::vent_turn(world, id),
         Some(Effect::Whirlwind { .. }) => crate::whirlwind::turn(world, id),
         Some(Effect::Swarm { .. }) => crate::swarm::turn(world, id),
         Some(Effect::Flattening { .. }) => flatten(world, id),
@@ -1536,6 +1543,36 @@ fn leave_trail(
 /// has changed.
 pub(crate) fn shake(world: &mut World, x: i32, z: i32) {
     shake_within(world, x, z, 1);
+}
+
+/// A jolt with flag 2 (`0x44f2f0`), from hot ground: each person in the
+/// cells within `reach` of a point's own is scorched (flag 8 at `0x0c`),
+/// all but the shaman of the tribe that heated it. (Every other thing
+/// gets the flag too, which nothing else heeds; the buildings that have
+/// taken those cells are damaged, `0x408d00`, not ported; and a person's
+/// `0xb0` becomes that tribe, not ported.)
+pub(crate) fn scorch_within(world: &mut World, x: i32, z: i32, reach: i32, tribe: Option<Tribe>) {
+    for dz in -reach..=reach {
+        for dx in -reach..=reach {
+            let (cx, cz) = (
+                (x + dx).rem_euclid(128) as usize,
+                (z + dz).rem_euclid(128) as usize,
+            );
+            let there: Vec<ThingId> = world.things.in_cell(cx, cz).collect();
+            for id in there {
+                let Some(thing) = world.things.get_mut(id) else {
+                    continue;
+                };
+                let own_shaman =
+                    thing.class == ThingClass::Person(PersonKind::Shaman) && thing.tribe == tribe;
+                if let (ThingClass::Person(_), Some(motion)) = (thing.class, thing.motion.as_mut())
+                    && !own_shaman
+                {
+                    motion.scorched = true;
+                }
+            }
+        }
+    }
 }
 
 /// The same for the things in the cells within `reach` of a point's own
