@@ -61,12 +61,15 @@ pub(crate) fn room(kind: BuildingKind) -> usize {
     match kind {
         BuildingKind::SmallHut => 3,
         BuildingKind::MediumHut | BuildingKind::BoatHut => 4,
-        BuildingKind::LargeHut
-        | BuildingKind::Temple
+        BuildingKind::LargeHut => 5,
+        // The rows say 5 for the temple and the trainers, but in the game
+        // they hold 1 (whatever sets that has not been found).
+        BuildingKind::Temple
         | BuildingKind::SpyTrainer
         | BuildingKind::WarriorTrainer
-        | BuildingKind::FirewarriorTrainer => 5,
-        BuildingKind::GuardTower | BuildingKind::Prison => 1,
+        | BuildingKind::FirewarriorTrainer
+        | BuildingKind::GuardTower
+        | BuildingKind::Prison => 1,
         BuildingKind::BalloonHut => 6,
         BuildingKind::VaultOfKnowledge => 0,
     }
