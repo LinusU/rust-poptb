@@ -822,14 +822,21 @@ pub(crate) fn give(world: &mut World, thing: &mut Thing, to: ThingId) {
 /// for it and did not come. One at height 0 is taken to have been
 /// shaken. (What is then not on land sinks, `0x44f980`; not ported.)
 pub(crate) fn tree_turn(world: &mut World, id: ThingId) {
-    if let Some(thing) = world.things.get_mut(id)
+    let pile = world
+        .things
+        .get(id)
+        .is_some_and(|thing| thing.class == ThingClass::Scenery(SceneryKind::WoodPile));
+    if pile {
+        lie(world, id);
+    } else if let Some(thing) = world.things.get_mut(id)
         && let Some(timber) = thing.timber.as_mut()
         && (timber.shaken || thing.height == 0)
     {
         timber.shaken = false;
         thing.height = world.land.height_at(thing.pos);
     }
-    if let Some(thing) = world.things.get_mut(id)
+    if !pile
+        && let Some(thing) = world.things.get_mut(id)
         && let Some(timber) = thing.timber.as_mut()
         && std::mem::take(&mut timber.scorched)
     {
@@ -893,6 +900,30 @@ pub(crate) fn tree_turn(world: &mut World, id: ThingId) {
         }
     }
 }
+
+/// A pile of wood lying where it was put down (state 4, `0x4a73d0`):
+/// shaken, it comes down a little at a time to the ground, which may have
+/// sunk under it. Hot ground does not set it alight. (What is then not on
+/// land sinks; not ported.)
+fn lie(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    let Some(timber) = thing.timber.as_mut() else {
+        return;
+    };
+    if timber.shaken {
+        let ground = world.land.height_at(thing.pos);
+        thing.height -= PILE_SETTLES;
+        if thing.height <= ground {
+            timber.shaken = false;
+            thing.height = ground;
+        }
+    }
+}
+
+/// How far a shaken pile of wood comes down in a turn.
+const PILE_SETTLES: i16 = 0x50;
 
 /// How many turns a pile of wood lies before it rots away.
 const ROTS_AFTER: i32 = 0x2a30;

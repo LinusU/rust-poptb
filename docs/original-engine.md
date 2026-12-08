@@ -4304,6 +4304,14 @@ made. At `0x2a30` (10800, a quarter of an hour) it rots away
 model 9 (see "A stone head") and for scenery whose row has bit 0 at
 `0x5a79c5`, neither of which a pile is.
 
+A pile lies in state 4 (`0x4a73d0`), not in a tree's state 1, and does
+not look at what a tree looks at. Jolted (flag 4), it comes down `0x50`
+a turn until it is at the ground or below it, where it is put and the
+flag is cleared; that is how a pile left where Earthquake sank the land
+goes down after it. Hot ground (flag 8) does nothing to it, and the flag
+stays. On a cell that is not land (`0x44f980`) it goes to state 2 and
+sinks (not ported).
+
 ### The finished hut
 
 A building's turn is `0x403280`; in state 2, finished, it goes by the
