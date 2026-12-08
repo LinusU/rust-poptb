@@ -268,8 +268,22 @@ pub fn step(world: &mut World, commands: &[Command]) {
     wood::turn(world);
     fights::turns(world);
     // What is made during a turn waits for the next to take its own.
-    for id in world.things.turn_order() {
+    let order = world.things.turn_order();
+    for (index, &id) in order.iter().enumerate() {
+        // The original takes the next in its list before the turn. If the
+        // turn removes that one, the walk goes on along the list of those
+        // that went, and the rest in use get no turn.
+        let next = order
+            .get(index + 1)
+            .copied()
+            .filter(|&next| world.things.get(next).is_some());
         take_turn(world, id);
+        if let Some(next) = next
+            && world.things.get(next).is_none()
+            && world.things.walk_leaving_from(next)
+        {
+            break;
+        }
     }
     // Then those only shown, among them any made in the turn.
     for id in world.things.shown_order() {

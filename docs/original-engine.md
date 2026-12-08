@@ -311,6 +311,15 @@ turn after the one its thing went on. `Things::remove` and
 `Things::end_turn` do this. The opening of map 84 makes and removes
 several thousand effects, and ours get the original's slots throughout.
 
+The walk that gives the things in use their turns (`0x4ec8aa`) takes
+the next in the list before each one's turn, and gives a turn to any
+whose state byte is not 0, counting its age byte up first. So if a
+thing's turn removes the very one after it, the walk goes on from that
+one along the list of those that went, the latest first: each gets a
+turn that does nothing (type 0) and an age byte one higher, so its slot
+is kept back a turn longer, and the walk ends with that list. No other
+thing in use has a turn that turn.
+
 What is only shown (`0x4edbd0`) takes the first of a list of free slots
 from 1840 to 1999 (`0x89032c`), the highest first. Its age is the count
 of things of its type made, which it does not count up. It is listed

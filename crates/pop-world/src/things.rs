@@ -301,6 +301,31 @@ impl Things {
         Some(thing)
     }
 
+    /// What the original's walk of the things does when the turn of one
+    /// removed the one it was to go to next (`0x4ec8aa`): that one is in
+    /// the list of things that went (`0x4edcf0`), so the walk goes on
+    /// from it to those that went before it, the latest first, counting
+    /// each one's age byte up (so its slot is kept back a turn longer)
+    /// and giving it a turn that does nothing, having type 0, and ends at
+    /// the end of that list. Whether the slot was one going.
+    ///
+    /// The original skips one whose state byte is 0; that a thing that
+    /// went keeps a state other than 0 is taken for granted here.
+    pub fn walk_leaving_from(&mut self, id: ThingId) -> bool {
+        let slot = id.0 as u16;
+        let Some(from) = self
+            .leaving
+            .iter()
+            .rposition(|&(leaving, _)| leaving == slot)
+        else {
+            return false;
+        };
+        for (_, turns) in &mut self.leaving[..=from] {
+            *turns += 1;
+        }
+        true
+    }
+
     /// Counts a turn for the slots that are kept back, and frees those
     /// whose time is up. A freed slot is the next of its pool to be given
     /// out. To be called at the end of every turn.
