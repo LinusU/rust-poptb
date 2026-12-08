@@ -143,6 +143,9 @@ pub struct Person {
     pub respot: bool,
     /// Turns it has stood at ease.
     pub idle: u16,
+    /// How long it stays invisible, in eighths of its turns (`0xa3`,
+    /// with flag `0x1000` of `0x10`); 0 if it is not.
+    pub invisible: u8,
     /// What it is told to do is something to walk in a group for.
     pub groups: bool,
     /// It walks in a group.

@@ -240,6 +240,11 @@ impl Raw<'_> {
             has_spot: self.0[0x76] & 1 != 0,
             respot: self.0[0x76] & 2 != 0,
             idle: self.u16_at(0x87),
+            invisible: if self.u32_at(0x10) & 0x1000 != 0 {
+                self.0[0xa3]
+            } else {
+                0
+            },
             groups: self.0[0x76] & 8 != 0,
             in_group: self.0[0x76] & 0x20 != 0,
             until_group: self.0[0xab],
@@ -335,6 +340,7 @@ impl Raw<'_> {
             (7, effect::GLOW) => Some(Effect::Glow {
                 life: self.i16_at(0x6c),
             }),
+            (7, effect::INVISIBILITY) => Some(Effect::Charm),
             (7, effect::SWAMP) => Some(Effect::Swamp {
                 turns: self.i16_at(0x6c),
                 taken: self.i16_at(0x70),

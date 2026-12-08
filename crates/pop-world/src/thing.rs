@@ -471,6 +471,8 @@ pub mod effect {
     pub const FIRESTORM: u8 = 22;
     pub const IMPACT: u8 = 28;
     pub const GLOW: u8 = 79;
+    /// Invisibility, making the people round it invisible.
+    pub const INVISIBILITY: u8 = 13;
     /// Swamp, sinking whoever comes into it.
     pub const SWAMP: u8 = 18;
     /// Convert, and the halo over one it has just converted.
@@ -619,6 +621,8 @@ pub enum Effect {
     /// Goes along with a flying shot; once that has landed, it lies on
     /// the ground for so many turns (`0x6c`), and with none it stays.
     Glow { life: i16 },
+    /// Works on its tribe's people round it, on its first turn, and goes.
+    Charm,
     /// Sinks whoever comes into the cells round it.
     Swamp {
         /// Turns left (`0x6c`).

@@ -899,6 +899,37 @@ where the people the shots hurt die otherwise.
 So it lasts as long as it keeps finding wild men, and converts one at
 most every eighth turn.
 
+**Invisibility** (model 13, state 14; turn at `0x50a89d`) is made where
+the spell comes down and works on its first turn, the turn after: it
+picks (`0x515e30`, below) up to 10 (`0x5aa4d8`) of its tribe's people
+but the shaman that are not invisible already (`0x50d890`), and makes
+each invisible (`0x50d8c0`): flag `0x1000` of `0x10`, and `0xa3` set
+to 180 (`0x5aa4f0`); the rest is how it is drawn, by whether the one
+playing here owns it. With any made so a sound is played. Then it is
+removed.
+
+At the end of an invisible person's turn (`0x4d3ba4`), every eighth
+turn of its own (`0x2e & 7` 0) `0xa3` goes down, and at 0 the flag is
+cleared, so it lasts 1440 turns. An invisible person does not watch for
+enemies (`0x4d44e0`) unless told to fight by an order of kind `0x1c`,
+and is no one's enemy when they look about them (`0x51eab0`) or choose
+whom to go for (`0x51c4c0`); further readers of the flag (the computer
+players, buildings, the shaman's and preacher's ways) are not ported.
+
+**Picking people** (`0x515e30`, given a tribe, a place, how many, how
+many cells across, and a test and a deed): it goes through the cells,
+that many across round the place's own (a row along x at a time from
+the lowest z, each cell's list from its head), and strings each that
+passes the test into a list through `0x74`, the last found first. Each
+in the list has its distance from the place (`0x4503f0`) kept at
+`0x87`. Then, as many times as it is to take (or as are in the list),
+the one in the list not yet taken (bit `0x10` of `0x14`) nearest
+(least, the first of equals) is taken. The deed is done to those taken,
+in the list's order; then everyone in the list has `0x87` set to 0
+(how long a person has stood idle), and is no longer taken, and one
+with bit `0x40` of `0x14` is removed (not seen). It gives how many it
+took.
+
 **Swamp** (model 18, state 19; set up at `0x511340`, turn at
 `0x511400`) is made where the spell comes down with 32000 turns
 (`0x6c`), a draw (`& 3`) at `0x72` for how it looks, and frame `0x34`.

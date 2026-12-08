@@ -168,6 +168,7 @@ pub fn update(world: &mut World, id: ThingId) {
     if thing.tribe.is_some() && thing.person.is_some_and(|person| person.burning != 0) {
         effects::smoulder(world, &mut thing);
     }
+    crate::charms::fade(&mut thing);
     if let Some(motion) = thing.motion.as_mut() {
         motion.shaken = false;
         motion.thrown = false;

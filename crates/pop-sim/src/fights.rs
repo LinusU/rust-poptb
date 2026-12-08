@@ -91,7 +91,9 @@ fn may_watch(thing: &Thing) -> bool {
     let Some(person) = thing.person else {
         return false;
     };
-    if !watches_in(person.state) {
+    // One invisible does not, unless it was told to (an order of kind
+    // `0x1c`, not ported).
+    if !watches_in(person.state) || person.invisible != 0 {
         return false;
     }
     let order = matches!(person.state.0, 10 | 33)
@@ -234,7 +236,7 @@ fn is_enemy(kind: PersonKind, tribe: Tribe, other: &Thing) -> bool {
     let (ThingClass::Person(their_kind), Some(person)) = (other.class, other.person) else {
         return false;
     };
-    if person.inside || !seen_in(person.state) || person.life < 1 {
+    if person.inside || !seen_in(person.state) || person.life < 1 || person.invisible != 0 {
         return false;
     }
     // Wild men are nobody's enemies, and there are no alliances.
