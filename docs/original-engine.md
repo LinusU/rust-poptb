@@ -3713,7 +3713,8 @@ first place after the one it was at, going round, that holds an order
 not cancelled (bit 1 of its flags; one that is is let go too). With one,
 it is at that place, begins it there and then as on going into the
 state (`0x432df0`: it forgets what it knew of going round things, the
-stage is 0 and just begun, and so on) and draws a speed (`0x4d4f40`),
+stage is 0 and just begun, and so on; but `0xaa` is kept, which going
+into the state, `0x432260`, clears) and draws a speed (`0x4d4f40`),
 and it stays in state 10. With none, every order is let go, it is at
 place 0, and it goes to 17. (Order kinds with bit `0x80` at 7 of their
 row go round their queue instead, and with none left two more searches

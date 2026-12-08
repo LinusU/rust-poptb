@@ -629,14 +629,21 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
     // and stays under orders.
     // It forgets what it knew of going round things, and its work, and
     // the order's first stage is just begun (`0x432df0`).
+    // (Begun so, and not by going into the state, `0x432260`, what it
+    // was settling to is kept.)
     if more {
         person.stage = 0;
         person.entered = true;
         person.work = None;
+        let settling = person.settling;
         if let Some(motion) = thing.motion.as_mut() {
             settle(motion);
         }
-        return begin(world, thing, State::UNDER_ORDERS);
+        let state = begin(world, thing, State::UNDER_ORDERS);
+        if let Some(person) = thing.person.as_mut() {
+            person.settling = settling;
+        }
+        return state;
     }
     Some(State::TO_REST)
 }
