@@ -208,9 +208,9 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
 
 /// Catches up the people in the cell under the foot of a whirlwind's
 /// funnel, whatever their tribe, but for the angel of death, the
-/// shielded and those caught up already; and tears at the buildings
-/// there (see [`build::torn`]). (What it does to trees and other
-/// scenery there, and to a swarm, is not ported.)
+/// shielded and those caught up already; tears at the buildings there
+/// (see [`build::torn`]); and sends out a wave, as Lightning's, from
+/// each vehicle there. (What it does to a swarm is not ported.)
 fn catch(world: &mut World, id: ThingId, at: WorldPos) {
     let (cx, cz) = at.cell();
     let there: Vec<ThingId> = world.things.in_cell(cx, cz).collect();
@@ -230,6 +230,10 @@ fn catch(world: &mut World, id: ThingId, at: WorldPos) {
             }
             ThingClass::Scenery(SceneryKind::Plant(_)) => {
                 world.things.remove(other);
+                continue;
+            }
+            ThingClass::Vehicle(_) => {
+                crate::effects::wave(world, tribe, thing.pos, false);
                 continue;
             }
             ThingClass::Scenery(SceneryKind::WoodPile) => {

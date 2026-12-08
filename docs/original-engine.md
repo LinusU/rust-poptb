@@ -1722,8 +1722,9 @@ sink, state 2, which is not ported). Thrown out past the stage at which
 it is thrown, a pile in the whirlwind's way is caught up again, but goes
 on flying as it was.
 
-What a whirlwind does to vehicles (a wave, as Lightning's) and to a
-swarm is not ported.
+A vehicle in the cell under the foot of the funnel gets a wave sent
+out from it each turn, as Lightning's (see "Thrown and adrift" under
+"Vehicles"). What a whirlwind does to a swarm is not ported.
 
 In `cast-whirlwind-tree` the whirlwind tears at a tree twice; the leaves
 go round in it and are thrown out, and a pile of wood made near the tree
@@ -5991,6 +5992,14 @@ route, comes in to land and creeps the last of the way, and from turn
 to turn 1897; on turn 1898 the hut makes a second boat (see above).
 `play` keeps every thing in its place until that boat's driver is off
 the mark, on turn 1904.
+
+`scenarios/cast-whirlwind-boat.jsonl` makes a red boat by the shore
+(the debug packet, set up as a hut's but without flag `0x20_0000`) and
+has the blue shaman cast Whirlwind at it. The boat stands, settling,
+until on turn 216 the whirlwind comes over it: its waves hurt it and
+throw it off the shore, spinning, and once down it drifts off empty.
+Every turn of every thing comes out the same in `turns` and `play`
+over the 400 turns.
 
 ## Loading a level
 

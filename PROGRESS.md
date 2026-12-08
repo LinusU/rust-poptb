@@ -536,9 +536,12 @@ Each step is checked against the oracle.
    and stands, all as the original up to turn 1897. A second boat from
    the same hut is sent elsewhere than in the original (see "Vehicles"
    in the doc, which lists what else is not ported: balloons, getting in
-   and out on the way, going to pieces). Then what spells do to them: a wave takes 50 of a
-   vehicle's life (`0x98`) on each of its turns if it is of another
-   tribe and throws it (`0x466f00`), and a whirlwind makes a wave at one.
+   and out on the way, going to pieces). What a wave does to a vehicle
+   is ported too (`cast-whirlwind-boat`, 400 turns): a whirlwind over a
+   boat sends waves out from it, which hurt it and throw it; it flies,
+   spinning, and comes down, and empty it drifts off and looks for a
+   place by the shore. `turns` and `play` match on every turn. Left of
+   vehicles: being beached, sinking, going to pieces, and balloons.
 9. The computer players' script interpreter (`cpscr`/`cpatr`). Nothing
    read yet, and the files are not parsed. Every campaign level leans on
    it: without it the other tribes stand still. Map 84 has no script,
