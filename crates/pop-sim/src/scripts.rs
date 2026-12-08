@@ -653,6 +653,12 @@ impl Run<'_> {
                 computer.flags |= flags::PLACE;
                 computer.place = (x as u8 as u16) | (z as u8 as u16) << 8;
             }
+            // A preacher sent to preach at a marker (`0x4f4520`).
+            0x2e => {
+                let marker = self.next_value();
+                self.at += 1;
+                crate::to_preach::preach_at(self.world, self.tribe, marker as i16);
+            }
             0x2d => {
                 let marker = self.next_value();
                 self.at += 1;

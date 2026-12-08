@@ -63,6 +63,7 @@ pub mod teleport;
 mod territory;
 mod to_build;
 mod to_hut;
+mod to_preach;
 mod to_train;
 mod to_wild;
 mod to_wood;

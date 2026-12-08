@@ -2529,6 +2529,19 @@ And of those that do more:
   preachers: the temple, 5; 5, spies: 6; 6, firewarriors: 8) and the
   count, at stage 0; with none, nothing. (`0x4f4224` asks it for
   preachers too, not looked into.)
+* `0x2e` (`0x4f4520`): a marker. Unless one of the tribe's people in
+  the marker's cell preaches (`0x4df0e0`), or a preacher of its was told
+  to preach at it (`0x4f5680`: asked of the order's x, as a whole
+  number, against the half cell, as two bytes, so hardly ever), a
+  preacher is picked (`0x4f7dc0(tribe, 4, 4, -1, 1, marker, 0x47)`: by
+  how busy, least first; at ease and not held, guarding, preaching and
+  not held within the tribe's reach of its middle (`0x4f55d0`, the
+  middle as `0x4f6020`, the reach `0x36c`, in whole cells squared),
+  building, or kept; not a ghost, in no vehicle, in no guard tower, not
+  the shaman; the first within `0x12` half cells each way, else the
+  nearest; no longer kept). With a task free and one of kind 11 wanted
+  (`0x4627f0`), a task of kind 11 is made with him and the marker's half
+  cell, at stage 4, `0x00` of its record 0.
 * `0x57` (`0x490150`): a spell and a tribe (`0x45e` to `0x461` as 0 to
   3, else a value). The tribe has a charge more of the spell, up to the
   most it holds (`0x4c2cd0`, as for a spell found).
@@ -2840,6 +2853,26 @@ building gone or bit 2 of its flags, it lets go and ends. By stage:
 * 7: `0x0c` goes up by the tasks under way (`0x462750`); with the
   building full (`0xa6`) or `0x0c` over 300, stage 8.
 * 8: `0x4f6840`, and the task ends.
+
+**Kind 11, to preach** (`0x4c8c50`), made with a preacher and a half
+cell. But at stages 2 and 3, with the preacher gone or the task given up
+(flag 2), `0x4f6840`, and it ends. By stage:
+
+* 0: `0x00` is 0 (fight there first: no); on to 4.
+* 4: with the flag (`0x4f63a0`), stage 5, `0x5b1` 20, and the preacher
+  goes to state 14 (unless past saving).
+* 5: stage 6 (`0x4f5d10`).
+* 6: the preacher is told to preach at the half cell (`0x435730`,
+  kind `0x11`; first to fight about it, kind `0x13` reach 2, if `0x00`
+  is set) and let go (`0x4f6440`, `0x4359b0`, `0x418ce0`); stage 7.
+* 7: `0x4f6840`, and the task ends.
+* 2 and 3 (a task of kind 9 makes it at stage 2): a place about the
+  middle is drawn, and a preacher picked as for `0x2e` (flags `0x44`
+  with `0x3a` set): not ported.
+
+In level 3 the computer's script sends its preacher to a marker
+at turn 1403, and he preaches there from 1550; the tribes match on all
+of the 2000 turns recorded.
 
 **Kind 9, watching the land** (`0x4c5cf0`), made by the watch idea with
 how far (`n`) and where. By stage:
