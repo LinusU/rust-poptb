@@ -565,12 +565,14 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         Order::Build(_) if cancelled => (None, true),
         _ if cancelled => (Some(huts::rest_after(world, thing)), true),
         // Whether it is there yet is only looked at every fourth turn.
+        // Done, it rests where it was sent, or by the yard of a building
+        // that stands there (flag `0x20` of the kind, `0x432520`).
         Order::Walk(to) => {
             let (dx, dz) = thing.pos.delta_to(to);
             let there = thing.age & 3 == 0 && dx.abs() < reach(kind) && dz.abs() < reach(kind);
-            (Some(to), there)
+            (Some(huts::rest_at(world, to)), there)
         }
-        Order::MakeSite(at) => (Some(at), site::make(world, thing, at)),
+        Order::MakeSite(at) => (Some(huts::rest_at(world, at)), site::make(world, thing, at)),
         // Where a builder rests afterwards is settled as it builds.
         Order::Build(shape) => (None, build::work(world, thing, shape)),
         // Done, it rests where it stands, or by the building it stands
@@ -588,16 +590,14 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         // kind).
         Order::Worship(head) => (None, crate::heads::worship(world, thing, head)),
         Order::Pray(_) => (None, crate::vaults::pray(world, thing)),
-        // Done, it rests in the cell it was sent to (flag `0x20` of the
-        // kind).
+        // Done, it rests in the cell it was sent to, or by the yard of a
+        // building that stands there (flag `0x20` of the kind).
         // A guard is never done.
         Order::Guard { .. } => (None, crate::guard::order_turn(world, thing, order)),
         Order::Fight { cell: (x, z), .. } | Order::Attack { cell: (x, z), .. } => {
             let done = fights::order_turn(world, thing, order);
-            (
-                done.then(|| WorldPos::new((x as u16) << 8, (z as u16) << 8)),
-                done,
-            )
+            let at = WorldPos::new((x as u16) << 8, (z as u16) << 8);
+            (done.then(|| huts::rest_at(world, at)), done)
         }
     };
     // One whose order was cancelled does not look for company first.

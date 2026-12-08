@@ -3704,7 +3704,10 @@ done. Then, done or not, a person whose order is walked in groups looks
 for company (see "Walking in a group"). With an order done, the resting place (`0x68`, a position) becomes
 the middle of a cell, the one the person is in or the one the order was
 for by the kind of order (unless the kind has flag `0x100`, as building
-does), and its spot (below) is forgotten. The order is let go
+does), and its spot (below) is forgotten. Where it is the order's
+(flag `0x20` of the kind: walks, making a site, fights and guarding),
+and a building stands on that cell, it is the yard's instead
+(`0x432520`). The order is let go
 (`0x4364d0`) and the next in the queue looked for (`0x4366b0`): the
 first place after the one it was at, going round, that holds an order
 not cancelled (bit 1 of its flags; one that is is let go too). With one,
