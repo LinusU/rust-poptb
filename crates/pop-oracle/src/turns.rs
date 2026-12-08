@@ -1449,6 +1449,8 @@ impl Row {
             let raw = Raw(raw);
             state.spells = raw.u32_at(0);
             state.not_charging = raw.u32_at(0x10);
+            state.buildings = raw.u32_at(0x04);
+            state.buildings_once = raw.u32_at(0x0c);
             state.charges.copy_from_slice(&raw.0[0x14..0x34]);
         }
         tribes

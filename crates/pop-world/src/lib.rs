@@ -183,6 +183,10 @@ pub struct TribeState {
     /// Those of them that do not charge, a bit each by model less one
     /// (`0x10` there).
     pub not_charging: u32,
+    /// The buildings it may build, a bit each by model (`0x04` there),
+    /// and those it may build once (`0x0c`).
+    pub buildings: u32,
+    pub buildings_once: u32,
     /// The charges of each spell, by model, in the low four bits (`0x14`
     /// there).
     pub charges: [u8; 32],
@@ -626,9 +630,13 @@ impl World {
             if index == 0 {
                 tribe.spells = level.header.spells_available;
                 tribe.not_charging = level.header.spells_not_charging;
+                tribe.buildings = level.header.buildings_available;
+                tribe.buildings_once = level.header.buildings_once;
             } else if let Some(computer) = level.computers.get(index - 1) {
                 tribe.spells = computer.spells_available;
                 tribe.not_charging = computer.spells_not_charging;
+                tribe.buildings = computer.buildings_available;
+                tribe.buildings_once = computer.buildings_once;
                 tribe.charges = computer.spells_once;
             }
             for (model, spell) in rules.spells.iter().enumerate() {

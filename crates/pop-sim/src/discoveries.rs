@@ -24,8 +24,8 @@ pub const GLOW_LASTS: u8 = 6;
 /// found, the glow goes when its turns are up, and when the discovery's
 /// are, it is given to the tribe that found it and is gone. A spell
 /// given so is the tribe's, with a charge more, or for how 3, a charge
-/// more and one more use of it once. (Buildings, `0x408e30` and
-/// `0x408e90`, and mana, `0x41a500`, are not ported; nor is how it is
+/// more and one more use of it once; a building the tribe may build, or
+/// for how 3 build once. (Mana, `0x41a500`, is not ported; nor is how it is
 /// found when not straight away, by one under an order of kind 29 in its
 /// cell, looked for every fourth turn.)
 pub fn turn(world: &mut World, id: ThingId) {
@@ -173,8 +173,20 @@ fn make_glow(world: &mut World, at: WorldPos) -> Option<ThingId> {
     Some(glow.id)
 }
 
-/// Gives a discovery to a tribe (`0x4c2c40`, `0x4c2cd0`, `0x4c2aa0`).
+/// Gives a discovery to a tribe: a building it may build, or for how 3
+/// build once (`0x408e30`, `0x408e90`); a spell (`0x4c2c40`, `0x4c2cd0`,
+/// `0x4c2aa0`).
 fn give(world: &mut World, tribe: Tribe, record: &pop_world::Discovery) {
+    if record.what == discovery::BUILDING {
+        let state = &mut world.tribes[tribe.index()];
+        let bit = 1 << (record.which & 0x1f);
+        if record.how == 3 {
+            state.buildings_once |= bit;
+        } else {
+            state.buildings |= bit;
+        }
+        return;
+    }
     if record.what != discovery::SPELL {
         return;
     }

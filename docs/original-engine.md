@@ -560,8 +560,10 @@ Its turn:
   (`0x4c2c40`) is the finder's (unless `0x80` is 3) and has a charge more
   in the low nibble of its charges, up to the most it holds; with 3 at
   `0x80` it also has one more use once, in the high nibble, up to 15.
-  Buildings (`0x408e30`, `0x408e90`) and mana (`0x41a500`) are not
-  ported. Gone, it takes its mark with it as above.
+  A building (`0x408e30`) is the finder's to build: its bit in `0x04`
+  of the tribe's `0x38` bytes at `0x96070a` (see "Mana"); with 3 at
+  `0x80`, to build once (`0x408e90` with 1: `0x0c`). Mana (`0x41a500`)
+  is not ported. Gone, it takes its mark with it as above.
 
 A level shows where a discovery waits with a mark: general model 10 in
 state 8 (`0x4fc570`), its glow at `0x78`. On its first turn (`0x2d` still
@@ -2174,7 +2176,8 @@ header:
 | Offset | Size | What |
 | --- | --- | --- |
 | `0x00` | 4 | The spells it has, a bit for each model |
-| `0x04` | 4 | The buildings it may build |
+| `0x04` | 4 | The buildings it may build, a bit for each model |
+| `0x0c` | 4 | The buildings it may build once |
 | `0x10` | 4 | Spells it has that do not charge, a bit for each model less one |
 | `0x14` | 32 | The charges of each spell, by model, in the low four bits |
 

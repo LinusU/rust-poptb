@@ -52,6 +52,8 @@ pub struct ComputerStart {
     pub spells_available: u32,
     /// Buildings it can build, one bit per model.
     pub buildings_available: u32,
+    /// Buildings it can build once.
+    pub buildings_once: u32,
     /// Spells it has that do not charge.
     pub spells_not_charging: u32,
     /// Charges per spell model.
@@ -382,13 +384,15 @@ fn parse_computers(file: &[u8]) -> Vec<ComputerStart> {
             let mut r = Reader::at(record, COMPUTER_START);
             let spells_available = r.u32();
             let buildings_available = r.u32();
-            r.skip(8);
+            r.skip(4);
+            let buildings_once = r.u32();
             let spells_not_charging = r.u32();
             let mut spells_once = [0u8; 32];
             spells_once.copy_from_slice(r.bytes(32));
             ComputerStart {
                 spells_available,
                 buildings_available,
+                buildings_once,
                 spells_not_charging,
                 spells_once,
             }
