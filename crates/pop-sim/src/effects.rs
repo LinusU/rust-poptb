@@ -1296,9 +1296,12 @@ pub(crate) fn passing(
 /// How long a splash lasts.
 const SPLASH_FOR: i16 = 16;
 
-/// A splash where something goes into the sea (type 7, model `0x41`).
+/// A splash where something goes into the sea (type 7, model `0x41`),
+/// on the ground there: a piece that bounces as it comes down on the
+/// sea makes its splash at sea level in the recordings, though how the
+/// original comes to that has not been found.
 pub(crate) fn splash(world: &mut World, tribe: Option<Tribe>, place: (WorldPos, i16)) {
-    passing(world, effect::SPLASH, tribe, place, SPLASH_FOR, false);
+    passing(world, effect::SPLASH, tribe, place, SPLASH_FOR, true);
 }
 
 /// Makes what sets alight what burns in a cell, on its next turn.

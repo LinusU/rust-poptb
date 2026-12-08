@@ -5112,7 +5112,9 @@ before that first turn get a speed of `0x20`, a rise of `(r & 0x1f) +
 `r & 0x15`. Each turn it moves as the effects do
 (`0x4e7a80`, movement row 0) and turns by its spins; once it comes down
 it bounces: on the sea it is removed, and a splash (model `0x41`, of
-its tribe, there for 16 turns) is made where it came down; on land it raises dust (model 3) and draws, and on an even draw
+its tribe, there for 16 turns) is made where it came down (on the
+ground there: a thrown piece that bounced as it came down on the sea
+has its splash at sea level, though how is not found); on land it raises dust (model 3) and draws, and on an even draw
 with a bounce of `0x20` or more it rises again at half that bounce; else
 it is removed.
 
