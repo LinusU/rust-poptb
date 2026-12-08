@@ -38,6 +38,8 @@ use crate::{AnyResult, layout};
 
 /// The flags of a person at `0x0c`.
 mod flag {
+    /// It may sink below the ground.
+    pub const SINKS: u32 = 2;
     pub const SHAKEN: u32 = 4;
     pub const SCORCHED: u32 = 8;
     /// A new order is waiting.
@@ -233,6 +235,7 @@ impl Raw<'_> {
             scorched: has(flag::SCORCHED),
             thrown: has(flag::THROWN),
             held: has(flag::HELD),
+            sinks: has(flag::SINKS),
         });
         let person = matches!(class, ThingClass::Person(_)).then(|| Person {
             state: State(self.state()),

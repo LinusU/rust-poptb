@@ -3504,14 +3504,37 @@ ground to stand on (`0x4eeff0`, `0x44f980`), it drowns: state 2, which
 stops it and makes a splash (type 7, model `0x41`, of its tribe, there
 for 16 turns; `0x4d295f`). The original spares one in a boat (`0x9f`)
 and one on the shore with flag `0x1000000` of `0x10`, which no
-recording has shown. What state 2 does on its turn (`0x4d5b60`) is not
-ported. Then, not off its feet, with no life left it dies (state 3, which sets its life
+recording has shown. Then, not off its feet, with no life left it dies (state 3, which sets its life
 to 0). Going into state 2, 3 or 27 sets flag `0x100000` of `0x0c`: past
 saving, the person is not put in its default state again by a new order
 (flag `0x10`, `0x4d42a0`) or by finding its feet (`0x4e9160`), nor set
 on fire when scorched. Every eighth world turn (`0x89d188`, counted before the things
 take their turns) a kind with flag 8 gets back 4, or 6 for warriors and
 firewarriors, 32 for the shaman, up to its most.
+
+**Drowning.** Going into state 2 stops the person (`0x4ef100`: flags
+`0x80` of `0x10` and `0x10002` of `0x0c`, speed 0). Flag 2 of `0x0c`
+lets it sink below the ground: the steps that move a person
+(`0x4e6d9f`, `0x4e7b07`, `0x4e9611`) leave its height where it is
+rather than lifting it to the ground, so one thrown while drowning
+falls on through the sea floor. Going into any state takes the flag
+off again (`0x4d27eb`). On its turn in state 2 (`0x4d5b60`) it turns
+to its tribe's player (`0x4eec80`) and drifts `0x28` along
+(`0x4e6a70`): on a shore cell the way of the cell's kind out to sea
+(`0x465580`, the column at `0x5aa329` of the kind's row), on any other
+the way it faces turned by half a turn. The cell is the one its kind
+was given when it was last set up (`0x8a03f0`), not what the heights
+say now: a quake that has just sunk the land round it leaves it
+drifting along the old shore. Then (`0x4ef140`) if the place it has
+come to is ground by that kind (`0x44f980`), it goes into its kind's
+default state (the shaman into 39 in Armageddon); otherwise it sinks
+by 16 (`0x06` of its kind's row in the people table at `0x5a7064`, the
+same for every kind), and at -256 (`0x08`) or deeper it dies (state
+3). In `scenarios/cast-quake-huts.jsonl` two braves bounced into the
+sea by the split go under on turn 163, drift for two turns, and come
+up on land that has risen under them; one is thrown on the way and
+ends 384 under the ground, from where the walking step lifts it the
+turn after.
 
 The soul of one of a tribe's people who fell on land (`0x4eeff0`: not in
 the sea) does not rise at once. Stage 0 (4 turns), it falls; 1 (`0x80`

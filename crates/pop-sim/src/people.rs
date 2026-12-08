@@ -185,6 +185,7 @@ pub fn update(world: &mut World, id: ThingId) {
             anyones(world, &mut thing)
         }
         Some(State::WHIRLED) => crate::whirlwind::whirled(world, &mut thing),
+        Some(State::DROWNING) => drown(world, &mut thing),
         // Sunk into a swamp, it turns to its player and dies
         // (`0x4d3884`, `0x4eec80`).
         Some(State::SWAMPED) => {
@@ -339,6 +340,51 @@ fn looks_to_life(state: State) -> bool {
 /// How long the splash where one goes under lasts.
 const SPLASH_FOR: i16 = 16;
 
+/// How far one drowning drifts in a turn.
+const DRIFTS: i32 = 0x28;
+/// How fast one drowning sinks, and how deep it sinks before it dies
+/// (`0x06` and `0x08` of its kind's row in the people table at
+/// `0x5a7064`; the same for every kind).
+const SINKS_BY: i16 = 16;
+const DROWNED_AT: i16 = -256;
+
+/// A turn of one drowning (state 2, `0x4d5b60`). It turns to its tribe's
+/// player (`0x4eec80`; one of no tribe to the way it faces), and drifts
+/// out to sea: from a shore cell the way from the land out over the
+/// water, from any other away from where it turns to (`0x465580`). Come
+/// to ground, by the cell as it was last set up, it stands up in its
+/// kind's default state; else it sinks, and once deep enough it dies
+/// (`0x4ef140`).
+fn drown(world: &mut World, thing: &mut Thing) -> Option<State> {
+    let ThingClass::Person(kind) = thing.class else {
+        return None;
+    };
+    if thing.tribe.is_some() {
+        build::face_the_player(world, thing);
+    } else {
+        routes::give_up(&mut world.routes, thing);
+        let angle = thing.angle;
+        if let Some(motion) = thing.motion.as_mut() {
+            face(motion, angle);
+        }
+    }
+    let aim = match thing.motion.map(|motion| motion.aim) {
+        Some(Aim::Facing(angle)) => angle,
+        _ => thing.angle,
+    };
+    let (cx, cz) = thing.pos.cell();
+    let way = match world.land.set_up_shore(cx as i32, cz as i32) {
+        Some(shore) => shore.towards_water,
+        None => (aim + 0x400) & 0x7ff,
+    };
+    thing.pos = crate::angel::along(thing.pos, way, DRIFTS);
+    if world.land.is_set_up_ground(thing.pos) {
+        return Some(default_state(world, kind));
+    }
+    thing.height -= SINKS_BY;
+    (thing.height <= DROWNED_AT).then_some(State::DYING)
+}
+
 /// Whether a person drowns (`0x4eeff0`): on its feet, no higher than the
 /// ground, where there is no ground to stand on. (The original spares
 /// one in a boat, `0x9f`, and one with flag `0x1000000` of `0x10` on the
@@ -366,6 +412,7 @@ fn live(world: &mut World, thing: &mut Thing) -> Option<State> {
         enter(world, thing, State::DROWNING);
         if let Some(motion) = thing.motion.as_mut() {
             motion.speed = 0;
+            motion.sinks = true;
         }
         let place = (thing.pos, thing.height);
         effects::passing(
@@ -521,6 +568,7 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     motion.turns_at_once = false;
     motion.faces_backwards = false;
     motion.finds_way = false;
+    motion.sinks = false;
     // It may go into no building until something says otherwise.
     motion.entering = Entering::No;
     if !state.keeps_speed() {

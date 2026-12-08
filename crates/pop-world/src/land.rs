@@ -17,9 +17,9 @@ pub struct Land {
     /// Which cells were shallows when they were last set up (flag
     /// `0x1000000`). See [`Land::is_shallows`].
     shallows: Vec<bool>,
-    /// Which cells were land all over when they were last set up (their
-    /// kind, at `0x8a03f0`). See [`Land::is_all_land`].
-    all_land: Vec<bool>,
+    /// Per cell, which of its corners were near land when it was last set
+    /// up (its kind, at `0x8a03f0`). See [`Land::is_all_land`].
+    kinds: Vec<[bool; 4]>,
     /// Per cell, whether something stands there that nobody walks
     /// through: a stone head or a portal (flag `0x80000`).
     blocked: Vec<bool>,
@@ -222,7 +222,7 @@ impl Land {
             heights,
             folds: vec![false; MAP_SIZE * MAP_SIZE],
             shallows: vec![false; MAP_SIZE * MAP_SIZE],
-            all_land: vec![false; MAP_SIZE * MAP_SIZE],
+            kinds: vec![[false; 4]; MAP_SIZE * MAP_SIZE],
             blocked: vec![false; MAP_SIZE * MAP_SIZE],
             built: vec![None; MAP_SIZE * MAP_SIZE],
             taken: vec![0; MAP_SIZE * MAP_SIZE],
@@ -247,14 +247,14 @@ impl Land {
         }
         land.lift_inland_points();
         land.judge_all_shallows();
-        land.judge_all_land();
+        land.judge_all_kinds();
         land
     }
 
-    fn judge_all_land(&mut self) {
+    fn judge_all_kinds(&mut self) {
         for z in 0..MAP_SIZE as i32 {
             for x in 0..MAP_SIZE as i32 {
-                self.all_land[index(x, z)] = self.corners_near_land(x, z) == [true; 4];
+                self.kinds[index(x, z)] = self.corners_near_land(x, z);
             }
         }
     }
@@ -276,7 +276,7 @@ impl Land {
             heights,
             folds,
             shallows: vec![false; MAP_SIZE * MAP_SIZE],
-            all_land: vec![false; MAP_SIZE * MAP_SIZE],
+            kinds: vec![[false; 4]; MAP_SIZE * MAP_SIZE],
             blocked: vec![false; MAP_SIZE * MAP_SIZE],
             built: vec![None; MAP_SIZE * MAP_SIZE],
             taken: vec![0; MAP_SIZE * MAP_SIZE],
@@ -299,7 +299,7 @@ impl Land {
             }
         }
         land.judge_all_shallows();
-        land.judge_all_land();
+        land.judge_all_kinds();
         land
     }
 
@@ -759,7 +759,7 @@ impl Land {
             self.lift(queued);
         }
         for (x, z) in judged {
-            self.all_land[index(x, z)] = self.corners_near_land(x, z) == [true; 4];
+            self.kinds[index(x, z)] = self.corners_near_land(x, z);
         }
     }
 
@@ -947,7 +947,7 @@ impl Land {
     /// was last set up: a height written straight in counts only from the
     /// end of the turn.
     pub fn is_all_land(&self, cx: i32, cz: i32) -> bool {
-        self.all_land[index(cx, cz)]
+        self.kinds[index(cx, cz)] == [true; 4]
     }
 
     /// How far the highest corner of a cell is above the lowest.
@@ -977,8 +977,17 @@ impl Land {
     /// and where in the cell one goes to stand in it. `None` for cells
     /// that are all land or all sea.
     pub fn shore(&self, cx: i32, cz: i32) -> Option<Shore> {
+        Self::shore_of(self.corners_near_land(cx, cz), cx, cz)
+    }
+
+    /// [`Land::shore`] of a cell as it was when last set up (`0x465580`).
+    pub fn set_up_shore(&self, cx: i32, cz: i32) -> Option<Shore> {
+        Self::shore_of(self.kinds[index(cx, cz)], cx, cz)
+    }
+
+    fn shore_of(near: [bool; 4], cx: i32, cz: i32) -> Option<Shore> {
         // Angles in eighths of a turn, places in eighths of a cell.
-        let (towards_water, spots) = match self.corners_near_land(cx, cz) {
+        let (towards_water, spots) = match near {
             [false, false, false, false] | [true, true, true, true] => return None,
             // Land along one side.
             [false, true, true, false] => (4, Some([(2, 1), (6, 1)])),
@@ -1017,7 +1026,22 @@ impl Land {
     /// each side that has land at both ends, or just the corner if only one
     /// corner has land; the rest of the cell is sea, whatever its height.
     pub fn is_ground(&self, pos: WorldPos) -> bool {
-        let near = self.corners_near_land((pos.x >> 9) as i32, (pos.z >> 9) as i32);
+        Self::ground_of(
+            self.corners_near_land((pos.x >> 9) as i32, (pos.z >> 9) as i32),
+            pos,
+        )
+    }
+
+    /// [`Land::is_ground`] by the cell as it was when last set up
+    /// (`0x44f980`).
+    pub fn is_set_up_ground(&self, pos: WorldPos) -> bool {
+        Self::ground_of(
+            self.kinds[index((pos.x >> 9) as i32, (pos.z >> 9) as i32)],
+            pos,
+        )
+    }
+
+    fn ground_of(near: [bool; 4], pos: WorldPos) -> bool {
         // Where in the cell, in eighths.
         let (x, z) = ((pos.x >> 6) & 7, (pos.z >> 6) & 7);
         let (low_x, high_x, low_z, high_z) = (x < 2, x >= 6, z < 2, z >= 6);

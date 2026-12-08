@@ -307,7 +307,7 @@ Each step is checked against the oracle.
    level's buildings, to somewhere there is no way to.
 
    Left besides: the queue of eight orders (a person keeps one); being
-   thrown, drowning; an idle follower finding work (only its giving up
+   thrown; an idle follower finding work (only its giving up
    is ported); reading the lengths of the fidgets from the animation
    file (`Rules::fidget` has them as the original counts them for the
    stock files, which for the warrior is not what the file's frames
@@ -507,8 +507,7 @@ Each step is checked against the oracle.
    under the mouse in `cast-erosion`, which is the interface's. Not
    yet:
    what Whirlwind does to buildings, trees and other scenery, Swarm
-   going after buildings, people drowning (state 2's turn), rocks
-   bouncing off buildings,
+   going after buildings, rocks bouncing off buildings,
    buildings and vehicles in a wave, what else a ghost or a hypnotised
    person does differently, the Angel of death attacking another angel
    or being struck down,

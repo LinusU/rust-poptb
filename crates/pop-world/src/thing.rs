@@ -358,6 +358,9 @@ pub struct Motion {
     pub thrown: bool,
     /// It is kept where it stands: the walking step passes it by.
     pub held: bool,
+    /// It may sink below the ground: the walking step leaves it there
+    /// rather than lifting it back up (flag 2 of `0x0c`).
+    pub sinks: bool,
     /// Which buildings it may walk into.
     pub entering: Entering,
     /// It was found in a building's cells when something was in its way,
@@ -404,6 +407,7 @@ impl Motion {
             scorched: false,
             thrown: false,
             held: false,
+            sinks: false,
             entering: Entering::No,
             among: false,
         }

@@ -261,7 +261,18 @@ fn fall(thing: &mut Thing, motion: &mut Motion, gait: Gait, land: &Land, pass: P
         motion.re_aim = true;
         motion.airborne = false;
     }
-    thing.height = height.max(ground) as i16;
+    thing.height = kept_up(motion, height, ground);
+}
+
+/// Where a step leaves a height: on the ground at least, unless it may
+/// sink below it (`0x4e6d9f`, `0x4e7b07`, `0x4e9611`).
+fn kept_up(motion: &Motion, height: i32, ground: i32) -> i16 {
+    let height = if motion.sinks {
+        height
+    } else {
+        height.max(ground)
+    };
+    height as i16
 }
 
 /// Bounces something in the air off the building or stone head it has
@@ -406,7 +417,7 @@ fn tumble(
         thing.angle = motion.heading;
     }
     bounce(thing, motion, land, pass);
-    thing.height = height.max(land.height_at(thing.pos) as i32) as i16;
+    thing.height = kept_up(motion, height, land.height_at(thing.pos) as i32);
 
     // Finding its feet (`0x4e9160`).
     let [along_x, _, along_z] = motion.velocity;
@@ -470,7 +481,7 @@ pub fn advance(
         thing.pos = thing.pos.offset(motion.velocity[0], motion.velocity[2]);
         let height = thing.height as i32 + motion.velocity[1];
         motion.velocity[1] -= GRAVITY;
-        thing.height = height.max(land.height_at(thing.pos) as i32) as i16;
+        thing.height = kept_up(&motion, height, land.height_at(thing.pos) as i32);
     }
     if motion.lost_footing {
         moved.found_feet = tumble(thing, &mut motion, gait, pace, land, pass, &mut moved);
@@ -611,7 +622,9 @@ pub fn advance(
             motion.lost_footing = true;
         }
     }
-    thing.height = land.height_at(thing.pos);
+    if !motion.sinks {
+        thing.height = land.height_at(thing.pos);
+    }
 
     thing.motion = Some(motion);
     moved

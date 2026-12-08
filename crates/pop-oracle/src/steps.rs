@@ -168,6 +168,7 @@ impl Recorded {
                 scorched: false,
                 thrown: false,
                 held: false,
+                sinks: false,
                 entering: pop_world::Entering::No,
                 among: false,
             }),
