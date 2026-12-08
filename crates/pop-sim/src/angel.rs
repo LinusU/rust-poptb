@@ -542,7 +542,7 @@ fn rise(world: &mut World, thing: &mut Thing, _figure: ThingId) {
 }
 
 /// A place `far` from another the way `way` (`0x4e6a70`).
-fn along(from: WorldPos, way: i32, far: i32) -> WorldPos {
+pub(crate) fn along(from: WorldPos, way: i32, far: i32) -> WorldPos {
     let far = far as i16 as i32;
     from.offset(
         (sine(way & 0x7ff) * far) >> 16,

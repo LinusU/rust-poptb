@@ -298,6 +298,8 @@ impl Raw<'_> {
             until_tree: self.0[0x7b],
             until_water: self.0[0x7c],
             perch: self.i16_at(0x1c),
+            arena_place: self.i16_at(0x74),
+            wander: self.0[0xaa] as i8,
             in_line: self.u32_at(0x14) & 0x20 != 0,
             behind: self.id_at(0x85),
             moving_up: self.0[0xa9],
@@ -409,6 +411,12 @@ impl Raw<'_> {
                     showing: self.0[0x88],
                     shares: std::array::from_fn(|index| self.0[0x7c + index]),
                     order: std::array::from_fn(|index| self.0[0x80 + index]),
+                    waiting: self.i16_at(0x6c),
+                    sending: self.0[0x87] != 0,
+                    lingering: self.i16_at(0x74),
+                    starting: self.i16_at(0x7a),
+                    cheering: self.i16_at(0x78),
+                    stirring: self.i16_at(0x76),
                 }))
             }
             (7, effect::SINKING) => {
@@ -1198,6 +1206,8 @@ impl Row {
             state.cast_wait = raw.0[0xc5e];
             state.cast_from = (raw.0[0xa09], raw.0[0xa0a]);
             state.ghosts = raw.u32_at(0x9ed) as i32;
+            state.in_arena = raw.i16_at(0xa99);
+            state.all_in_arena = raw.u16_at(0x93d) & 0x100 != 0;
         }
         for (state, raw) in tribes.iter_mut().zip(&self.spells) {
             let raw = Raw(raw);
@@ -1254,6 +1264,19 @@ fn but_for_peace(mut thing: Thing) -> Thing {
             person.anim = 0;
             person.fidgeting = 0;
         }
+    }
+    thing
+}
+
+/// The same for a person's place in Armageddon's arena and its wandering
+/// there, kept where other states keep something else: they are only
+/// compared in the arena.
+fn but_for_arena(mut thing: Thing) -> Thing {
+    if let Some(person) = thing.person.as_mut()
+        && person.state != State::ARMAGEDDON
+    {
+        person.arena_place = 0;
+        person.wander = 0;
     }
     thing
 }
@@ -1462,14 +1485,19 @@ pub fn turns(
             });
         let compared: Vec<_> = took_turn.iter().copied().chain(made).collect();
         for (id, key) in compared {
-            let theirs = now.thing(id.0).map(but_for_leftovers).map(but_for_peace);
+            let theirs = now
+                .thing(id.0)
+                .map(but_for_leftovers)
+                .map(but_for_peace)
+                .map(but_for_arena);
             let ours = world
                 .things
                 .get(id)
                 .cloned()
                 .map(but_for_show)
                 .map(but_for_leftovers)
-                .map(but_for_peace);
+                .map(but_for_peace)
+                .map(but_for_arena);
             let entry = tally.entry(key).or_default();
             if ours == theirs {
                 entry.same += 1;

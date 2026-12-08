@@ -1113,6 +1113,18 @@ pub struct Armageddon {
     /// the order of the tribes in play (`0x80`).
     pub shares: [u8; 4],
     pub order: [u8; 4],
+    /// Stage 1: turns until the people are sent into the arena (`0x6c`;
+    /// -1 before), they are being sent (`0x87`), and turns to linger once
+    /// all are there (`0x74`).
+    pub waiting: i16,
+    pub sending: bool,
+    pub lingering: i16,
+    /// Stage 2: turns until the fight starts (`0x7a`), and how long the
+    /// crowd goes on cheering (`0x78`).
+    pub starting: i16,
+    pub cheering: i16,
+    /// Stage 2: turns until the shamans are stirred up again (`0x76`).
+    pub stirring: i16,
 }
 
 /// How many can work on one building.

@@ -16,6 +16,7 @@ pub fn count(world: &mut World) {
         tribe.people = [0; 8];
         tribe.finished = [0; 20];
         tribe.ghosts = 0;
+        tribe.in_arena = 0;
     }
     world.wild_men = 0;
     world.last_wild_man = None;
@@ -26,6 +27,15 @@ pub fn count(world: &mut World) {
         };
         if thing.dormant {
             continue;
+        }
+        // The tribes' people are counted by state too (`0x4ecb9b`): here
+        // only those in the arena.
+        if let (ThingClass::Person(kind), Some(tribe), Some(person)) =
+            (thing.class, thing.tribe, thing.person)
+            && !matches!(kind, PersonKind::Wild | PersonKind::AngelOfDeath)
+            && person.state == pop_world::person::State::ARMAGEDDON
+        {
+            world.tribes[tribe.index()].in_arena += 1;
         }
         match (thing.class, thing.tribe) {
             (ThingClass::Person(PersonKind::Wild), _) => {

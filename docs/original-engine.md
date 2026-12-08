@@ -1225,8 +1225,8 @@ gets its place in order at `0x80` and on, and has bit `0x100` of
   vehicle and to the site, with a light where she comes.
 * Each tribe's people are given a place in the order they will stand
   in the arena (`0x4782d0`, at `0x74`: its warriors, then braves,
-  preachers, spies and firewarriors, each from the head of its list;
-  not ported).
+  preachers, spies and firewarriors, each from the head of its list,
+  counting from 1).
 * It goes into state 71 at stage 0, new.
 
 **Stage 0** raises the arena. New, it has `0x72` at `0x80`. Each turn:
@@ -1258,11 +1258,78 @@ for 32 turns, and is gone. A fire's mark (model 76, `0x50be00`) jolted is
 put back on the ground, and a tree that burns down leaves its stump at
 the tree's height, which the land may have moved from.
 
-Not ported: stage 1, in which every shaman is put `0xd40` from it at her
-tribe's angle (`0x4783a0`: 0, `0x400`, `0x200`, `0x600` by the tribe's
-order, less `0x8e`), and the tribes' people go into state 39 a share at
-a time every fourth turn; stage 2; state 39 itself (`0x4dfac0`,
-`0x4dfcc0`); and what Armageddon changes elsewhere (the default state
+**Stage 1** brings the people into the arena. The stage code is an
+`if`/`else if` on the stage, so a new stage begins on the next turn.
+New, it has `0x6c` (until the people are sent in) at 24 and `0x74`
+(how long it lingers after) at 100, and brings the shamans
+(`0x478860`): each tribe's shaman goes to her place 0 in the arena, on
+the ground, at a speed of 0 every way (`0x43`, `0x45`, `0x47`), with a
+light where she comes (`0x4d4d10` without the sound). Each turn:
+
+* `0x6c` counts down, and at 0 `0x87` is set: the people are being sent
+  in.
+* While `0x87` is set, `0x4780e0` sends them, but only on a world turn
+  (`0x89d188`) that is a multiple of 4. Each tribe in play that has not
+  sent all its people (bit `0x100` of `0x93d`) walks its list from the
+  head (the oldest first) and puts up to its share at `0x7c` of those
+  not yet in state 39 into it (the old state kept at `0x7d`). A tribe
+  that found none has its bit set; `0x87` is cleared once every tribe in
+  play has.
+* After that `0x74` counts down, and at 0 it goes to stage 2, new.
+
+Each turn of stage 1, each tribe in play with someone in the arena (the
+count by state at `0xa4b` and on, two bytes for each state: `0xa99` for
+state 39; it counts the tribe's people, ghosts too, but not wild men or
+angels) draws once: a draw that is 1 modulo a quarter of those not yet
+there (at least 2) cheers (a sound).
+
+**The arena's places** (`0x4783a0`, for a tribe and a place) are by the
+tribe's order, at a bearing of 0, `0x400`, `0x200` or `0x600` from the
+effect. Place 0, the shaman's, is `0xd40` out, `0x8e` back from that
+bearing. From 1 on the tribe stands in rows of an eighth of its people
+(`0x91d`; at least 6) `0xa00` out across `0xaa` of bearing, centred on
+the tribe's, each row `0xa0` further out. Below 0 a place is drawn
+`0xec0` out, back from the tribe's bearing by `0x8e` and a draw modulo
+`0x11c`.
+
+**State 39** is a person in the arena. Going into it (`0x4dfac0`), one
+is brought out of any vehicle (not ported). One not the shaman goes to
+its place (`0x74`), on the ground, with a light where it comes (as
+above), and begins at stage 1; the shaman at stage 3. Either is new (flag
+`0x40000000` of `0x0c`), let go (flag `0x4000`), gives up its route and
+faces the effect, at a speed of 0, and is shown standing (`0x4d4040`
+with the row of `0x5a6d50` for its model, or row 4 with wood; fallen if
+it has lost its footing). Each turn (`0x4dfcc0`), by stage, the shown
+rows given as rows of `0x4d3ff0` (standing 0, walking 1, 4 and 5 with
+wood):
+
+* 0, new: it fidgets (`0x4d4da0` with 1) and waits 8 to 23 turns. Then
+  stage 1 if the fight is coming (`0x7a` of the effect not 0), and
+  otherwise stage 0 again, new.
+* 1, new: stops (speed `0x5f` 0), stands for 32 to 63 turns, then stage
+  0.
+* 2, new: stops and stands.
+* 3 (the shaman), new: stops, stands for 24 to 55 turns facing the
+  effect, then stage 5.
+* 4, new: a speed is drawn (`0x4d6660`), it is shown walking, `0xaa` is
+  0, and it walks about for 32 to 63 turns, then stage 3. Each time
+  `0xaa` comes down to 0 it is drawn again (24 to 39) and it makes
+  straight for a place drawn below 0 (`0x4e9dd0`), facing it.
+* 5 (the shaman), new: the same, making for one place drawn below 0,
+  and at stage 3 once within `0x238` of it on both axes.
+
+**Stage 2**, new, draws once: `0x7a` (until the fight) is `0x26`, `0x78`
+(how long the crowd cheers) `0x80` and `0x76` 32 to 63 by the draw.
+Each turn `0x7a` counts down, and at 0 the fight begins (`0x478500`,
+not ported). Once it is 0, `0x478610` runs each turn: `0x76` counts down
+and, at 0 or below, is drawn afresh (32 to 63), the shamans shielded and
+one made to cast at another (not ported); and `0x78` counts down. While
+`0x7a` is 0 and `0x78` is not, each tribe in play draws once and cheers
+on an even draw (a sound).
+
+Not ported: the fight (`0x478500`, which gives everyone but the shamans
+an order of type `0xb` in four new groups), the shamans' casts in
+`0x478610`, and what Armageddon changes elsewhere (the default state
 39 for people, and the readers of flag 2 of `0x89d17c`).
 
 **Swamp** (model 18, state 19; set up at `0x511340`, turn at

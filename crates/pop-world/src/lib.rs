@@ -186,6 +186,11 @@ pub struct TribeState {
     pub cast_from: (u8, u8),
     /// How many ghosts it has (`0x9ed`), counted with the rest.
     pub ghosts: i32,
+    /// How many of its people are in Armageddon's arena (in state 39;
+    /// `0xa99`, of the counts by state from `0xa4b`), and whether it has
+    /// sent them all there (bit `0x100` of `0x93d`).
+    pub in_arena: i16,
+    pub all_in_arena: bool,
 }
 
 /// The room every tribe has for people before it builds any huts.
@@ -227,8 +232,9 @@ pub struct World {
     /// grows (`0x890334`): the wild men are listed newest first, each to
     /// the head of the list.
     pub last_wild_man: Option<ThingId>,
-    /// Armageddon has begun (flag 2 of `0x89d17c`).
-    pub armageddon: bool,
+    /// Armageddon, once it has begun (`0x96aa70`, with flag 2 of
+    /// `0x89d17c`).
+    pub armageddon: Option<ThingId>,
 }
 
 /// The `General` models of a discovery (a spell or building to be found,
@@ -531,7 +537,7 @@ impl World {
             wild_men: wild_men_at_start,
             wild_men_at_start,
             last_wild_man: None,
-            armageddon: false,
+            armageddon: None,
         }
     }
 

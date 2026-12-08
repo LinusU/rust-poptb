@@ -65,6 +65,8 @@ impl State {
     pub const LOOKING_UP: State = State(35);
     /// A shaman told to cast a spell, going until she is near enough.
     pub const TO_CAST: State = State(38);
+    /// In Armageddon's arena (see `armageddon` in `pop-sim`).
+    pub const ARMAGEDDON: State = State(39);
 
     /// Whether going into the state leaves the speed as it was. Every
     /// other state begins with a fresh draw of it.
@@ -224,6 +226,12 @@ pub struct Person {
     /// only so far each turn as to face its way when it ends, and then it
     /// is shown as before.
     pub fidgeting: u8,
+    /// Its place among its tribe's people in Armageddon's arena
+    /// (`0x74`): 1 on, or 0 for the shaman.
+    pub arena_place: i16,
+    /// Turns until one wandering about the arena makes for another place
+    /// (`0xaa`).
+    pub wander: i8,
     /// Turns it has left to burn (`0xa4`): every turn it smokes.
     pub burning: u8,
     /// How the angel of death flies, for it alone.

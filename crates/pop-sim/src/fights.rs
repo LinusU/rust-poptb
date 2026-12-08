@@ -599,7 +599,7 @@ fn run(world: &mut World, thing: &mut Thing) {
 
 /// Has one standing about fidget now and then (`0x4d4da0`): one in
 /// `every` turns, drawn, it does something idle for a while.
-fn fidget(world: &mut World, thing: &mut Thing, every: u32) {
+pub(crate) fn fidget(world: &mut World, thing: &mut Thing, every: u32) {
     let Some(person) = thing.person.as_mut() else {
         return;
     };
