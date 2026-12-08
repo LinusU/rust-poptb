@@ -590,12 +590,13 @@ Each step is checked against the oracle.
 In parallel in the Bevy front end, with no reverse engineering needed.
 Done: picking people and sending them places with the mouse. A building
 made during the game is drawn (seen with `--commands
-crates/pop-oracle/scenarios/build-hut.jsonl --turns 420`). Left:
+crates/pop-oracle/scenarios/build-hut.jsonl --turns 420`). The player
+looks where the camera does: the place it turns about and the way it
+faces go to `TribeState::view` and `view_angle` every turn
+(`poptb/src/game.rs`), and a saved game keeps them, a line for each
+change. Left:
 
 * laying out a building with the mouse (`Command::Build` is there);
-* telling the simulation where each player looks (`TribeState::view` and
-  `view_angle`; `poptb/src/game.rs` does not set them, and idle workers
-  turn to face it), which the original takes from the camera;
 * effects and shots are not drawn, a stone is drawn at its full height
   while it is still rising, a shape (a building laid out and not yet
   begun) is not drawn at all, and a building is drawn finished from the

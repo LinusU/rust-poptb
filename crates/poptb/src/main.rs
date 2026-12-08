@@ -84,7 +84,7 @@ fn main() {
         }
     };
     for _ in 0..args.turns {
-        script.play_turn(&mut world, &mut Vec::new());
+        script.play_turn(&mut world, &mut Vec::new(), None, &mut game::Log::default());
     }
 
     let mut app = App::new();

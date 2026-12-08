@@ -67,7 +67,7 @@ fn ground_under(ray: Ray3d, focus: &ViewFocus, land: &RenderLand) -> Option<Vec2
     Some(focus.locate(ray.get_point(far)).0)
 }
 
-fn world_pos(cells: Vec2) -> WorldPos {
+pub(crate) fn world_pos(cells: Vec2) -> WorldPos {
     let units =
         |cells: f32| ((cells * CELL_UNITS as f32) as i64).rem_euclid(WORLD_UNITS as i64) as u16;
     WorldPos::new(units(cells.x), units(cells.y))

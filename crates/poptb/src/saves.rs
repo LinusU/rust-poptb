@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use bevy::prelude::*;
 use pop_render::GameWorld;
 
-use crate::game::{Orders, Played, Script};
+use crate::game::{Log, Orders, Played, Script};
 use crate::levels::{LevelList, Opener};
 
 pub struct SavesPlugin;
@@ -80,11 +80,9 @@ fn load(
 }
 
 /// Opens the level and plays it to the turn saved on, giving the orders
-/// again. Says the level, the world and the orders given.
-fn read(
-    path: &Path,
-    opener: &Opener,
-) -> Result<(u16, pop_world::World, Vec<(u64, pop_sim::Command)>), String> {
+/// again, the player looking where the save says. Says the level, the
+/// world and what was given.
+fn read(path: &Path, opener: &Opener) -> Result<(u16, pop_world::World, Log), String> {
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let header: serde_json::Value = text
         .lines()
@@ -97,15 +95,9 @@ fn read(
     let level = u16::try_from(level).map_err(|_| "no such level")?;
     let script = Script::load(path)?;
     let mut world = opener.open(level)?;
-    let mut given = Vec::new();
+    let mut given = Log::default();
     while world.tick < turn {
-        let at = world.tick;
-        given.extend(
-            script
-                .play_turn(&mut world, &mut Vec::new())
-                .into_iter()
-                .map(|command| (at, command)),
-        );
+        script.play_turn(&mut world, &mut Vec::new(), None, &mut given);
     }
     Ok((level, world, given))
 }

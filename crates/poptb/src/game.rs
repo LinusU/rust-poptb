@@ -5,7 +5,7 @@ use std::path::Path;
 use bevy::prelude::*;
 use pop_render::GameWorld;
 use pop_sim::Command;
-use pop_world::Tribe;
+use pop_world::{Tribe, WorldPos};
 
 pub struct GamePlugin;
 
@@ -14,6 +14,8 @@ impl Plugin for GamePlugin {
         app.insert_resource(Time::<Fixed>::from_hz(pop_sim::TICKS_PER_SECOND as f64))
             .init_resource::<Orders>()
             .init_resource::<Played>()
+            .init_resource::<Looking>()
+            .add_systems(Update, look)
             .add_systems(FixedUpdate, run_turn);
     }
 }
@@ -22,24 +24,54 @@ impl Plugin for GamePlugin {
 #[derive(Resource, Default)]
 pub struct Orders(pub Vec<Command>);
 
-/// Every order given so far in the level, with the turn it was given
-/// for. With the level's number that is all a saved game needs: the
-/// simulation always plays the same way from the same orders.
-#[derive(Resource, Default)]
-pub struct Played(pub Vec<(u64, Command)>);
+/// Where the player looks: the place, and the way (as the simulation
+/// measures angles). Idle builders turn to face it, so it is part of
+/// what a game plays by, although no order carries it.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct View {
+    pub at: WorldPos,
+    pub angle: i32,
+}
 
-/// Orders to give on set turns, as from `--commands`.
+/// Where the camera has the player look now, once it is placed.
 #[derive(Resource, Default)]
-pub struct Script(Vec<(u64, Command)>);
+pub struct Looking(pub Option<View>);
+
+/// Orders, and where the player looked, each from a turn on.
+#[derive(Clone, Default)]
+pub struct Log {
+    pub orders: Vec<(u64, Command)>,
+    pub views: Vec<(u64, View)>,
+}
+
+impl Log {
+    pub fn clear(&mut self) {
+        self.orders.clear();
+        self.views.clear();
+    }
+}
+
+/// Every order given so far in the level, and every change of where the
+/// player looked, with the turn of each. With the level's number that is
+/// all a saved game needs: the simulation always plays the same way from
+/// the same orders.
+#[derive(Resource, Default)]
+pub struct Played(pub Log);
+
+/// Orders to give on set turns, as from `--commands`, and where the
+/// player is to look from set turns.
+#[derive(Resource, Default)]
+pub struct Script(Log);
 
 impl Script {
     /// Reads a file of the original's command packets, one to a line. The
     /// ones the simulation does not understand yet are left out, with a
     /// warning. A line that names a level (as a saved game begins with)
-    /// is passed over.
+    /// is passed over; one with a turn and a view, `[x, z, angle]`, says
+    /// where the player looks from that turn on.
     pub fn load(path: &Path) -> Result<Self, String> {
         let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-        let mut script = Vec::new();
+        let mut script = Log::default();
         for line in text.lines().filter(|line| !line.trim().is_empty()) {
             let packet: serde_json::Value =
                 serde_json::from_str(line).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -47,6 +79,22 @@ impl Script {
                 continue;
             }
             let field = |name: &str| packet[name].as_u64();
+            if let Some(view) = packet.get("view") {
+                let number = |at: usize| view[at].as_i64();
+                let (Some(turn), Some(x), Some(z), Some(angle)) =
+                    (field("turn"), number(0), number(1), number(2))
+                else {
+                    return Err(format!("{}: not a view: {line}", path.display()));
+                };
+                script.views.push((
+                    turn,
+                    View {
+                        at: WorldPos::new(x as u16, z as u16),
+                        angle: angle as i32,
+                    },
+                ));
+                continue;
+            }
             let (Some(turn), Some(kind), Some(a), Some(b)) =
                 (field("turn"), field("type"), field("a"), field("b"))
             else {
@@ -57,7 +105,7 @@ impl Script {
                 .copied()
                 .ok_or_else(|| format!("{}: no such player: {line}", path.display()))?;
             match Command::from_packet(player, kind as u8, a as u32, b as u32) {
-                Some(command) => script.push((turn, command)),
+                Some(command) => script.orders.push((turn, command)),
                 None => warn!("command packet {kind:#x} is not understood yet: {line}"),
             }
         }
@@ -69,56 +117,106 @@ impl Script {
         Self(played.0.clone())
     }
 
-    /// The orders, one of the original's command packets to a line, as
-    /// [`Script::load`] reads them.
+    /// The orders, one of the original's command packets to a line, and
+    /// the views, as [`Script::load`] reads them; by turn.
     pub fn to_lines(&self) -> Vec<String> {
-        self.0
-            .iter()
-            .filter_map(|(turn, command)| {
-                let (tribe, kind, a, b) = command.to_packet()?;
-                Some(
-                    serde_json::json!({
-                        "turn": turn,
-                        "player": tribe.index(),
-                        "type": kind,
-                        "a": a,
-                        "b": b,
-                    })
-                    .to_string(),
-                )
-            })
+        let orders = self.0.orders.iter().filter_map(|(turn, command)| {
+            let (tribe, kind, a, b) = command.to_packet()?;
+            Some((
+                *turn,
+                serde_json::json!({
+                    "turn": turn,
+                    "player": tribe.index(),
+                    "type": kind,
+                    "a": a,
+                    "b": b,
+                }),
+            ))
+        });
+        let views = self.0.views.iter().map(|(turn, view)| {
+            (
+                *turn,
+                serde_json::json!({
+                    "turn": turn,
+                    "view": [view.at.x, view.at.z, view.angle],
+                }),
+            )
+        });
+        let mut lines: Vec<(u64, serde_json::Value)> = views.chain(orders).collect();
+        lines.sort_by_key(|(turn, _)| *turn);
+        lines
+            .into_iter()
+            .map(|(_, line)| line.to_string())
             .collect()
     }
 }
 
 impl Script {
     /// Plays one turn of a world, giving the orders that are for it and
-    /// then any others. Says which were given.
+    /// then any others, the player looking where this says from this
+    /// turn, or else where `looking` says. Logs what was given, and where
+    /// the player looked if that changed.
     pub fn play_turn(
         &self,
         world: &mut pop_world::World,
         others: &mut Vec<Command>,
-    ) -> Vec<Command> {
+        looking: Option<View>,
+        log: &mut Log,
+    ) {
         let turn = world.tick;
+        let view = self
+            .0
+            .views
+            .iter()
+            .find(|(at, _)| *at == turn)
+            .map(|(_, view)| *view)
+            .or(looking);
+        let player = &mut world.tribes[Tribe::Blue.index()];
+        if let Some(view) = view
+            && (player.view, player.view_angle) != (view.at, view.angle)
+        {
+            player.view = view.at;
+            player.view_angle = view.angle;
+            log.views.push((turn, view));
+        }
         let mut commands: Vec<Command> = self
             .0
+            .orders
             .iter()
             .filter(|(at, _)| *at == turn)
             .map(|(_, command)| command.clone())
             .collect();
         commands.append(others);
         pop_sim::step(world, &commands);
-        commands
+        log.orders
+            .extend(commands.into_iter().map(|command| (turn, command)));
     }
+}
+
+/// Has the player look where the camera does: at the place it turns
+/// about, the way it faces.
+fn look(
+    orbit: Res<crate::camera::OrbitCamera>,
+    focus: Res<pop_render::ViewFocus>,
+    mut looking: ResMut<Looking>,
+) {
+    // The camera looks along -z turned by its yaw; the simulation's
+    // angles go from +z, a quarter turn to +x.
+    let (sin, cos) = orbit.yaw.sin_cos();
+    let angle = pop_sim::motion::bearing((-sin * 4096.0) as i32, (-cos * 4096.0) as i32);
+    looking.0 = Some(View {
+        at: crate::orders::world_pos(focus.cells),
+        angle,
+    });
 }
 
 fn run_turn(
     mut world: ResMut<GameWorld>,
     script: Res<Script>,
+    looking: Res<Looking>,
     mut orders: ResMut<Orders>,
     mut played: ResMut<Played>,
 ) {
-    let turn = world.0.tick;
     // The orders go as the original's packets would carry them, so that
     // what is played is what a saved game gives again: a walk, for one,
     // ends in the middle of a half cell.
@@ -132,8 +230,5 @@ fn run_turn(
                 .unwrap_or(command)
         })
         .collect();
-    let given = script.play_turn(&mut world.0, &mut sent);
-    played
-        .0
-        .extend(given.into_iter().map(|command| (turn, command)));
+    script.play_turn(&mut world.0, &mut sent, looking.0, &mut played.0);
 }
