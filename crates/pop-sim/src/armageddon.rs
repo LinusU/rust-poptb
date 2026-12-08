@@ -135,12 +135,12 @@ fn clear(world: &mut World, itself: ThingId) {
         };
         let goes = match thing.class {
             ThingClass::Person(kind) => {
+                // They go as people go.
                 if matches!(kind, PersonKind::Wild | PersonKind::AngelOfDeath) {
                     take_out(world, id);
-                    true
-                } else {
-                    false
+                    people::remove(world, id);
                 }
+                false
             }
             // Buildings are emptied (not ported).
             ThingClass::Building(_) => false,
@@ -216,7 +216,7 @@ fn gather(world: &mut World, armageddon: &mut Armageddon) {
             && thing.tribe.is_some()
             && kind != PersonKind::Shaman
         {
-            world.things.remove(id);
+            people::remove(world, id);
         }
     }
     world.things.relist();

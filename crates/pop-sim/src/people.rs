@@ -458,6 +458,23 @@ fn die(world: &mut World, thing: &mut Thing) -> bool {
     true
 }
 
+/// A person is removed (`0x4d4b50`): its route is given up (`0x4ea460`)
+/// and it lets go of its orders (see [`crate::guard::let_go`]). (What
+/// else it lets go of, the building it was going into and its line among
+/// them, is not ported.)
+pub(crate) fn remove(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id).cloned() else {
+        return;
+    };
+    if let Some(motion) = thing.motion
+        && motion.route != 0
+    {
+        world.routes.leave(motion.route);
+    }
+    crate::guard::let_go(world, &thing);
+    world.things.remove(id);
+}
+
 /// Gives a person an order from its player. It drops what it was doing
 /// for it there and then, not on its next turn.
 pub fn give_order(world: &mut World, id: ThingId, order: Order) {

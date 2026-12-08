@@ -1602,7 +1602,8 @@ gets its place in order at `0x80` and on, and has bit `0x100` of
 * **The world is cleared** (`0x477b90`), going through the things newest
   first. A wild man or an angel is taken out with a light where it stood
   (`0x4d4d10`: effect model 32 put in state 36, lasting 15 turns, tinted
-  by its tribe). Other people stay. A building is emptied (not ported).
+  by its tribe), and removed as a person is (see "A person removed"
+  below). Other people stay. A building is emptied (not ported).
   Scenery goes with a light too, but for trees (flag `0x10` of its row
   at `0x5a79c4`), fires and stones; a stone head that is the only one in
   its cell sinks instead (state 12, `0x4a6e20`; see "A stone head").
@@ -1621,7 +1622,8 @@ gets its place in order at `0x80` and on, and has bit `0x100` of
   in play (`0x91d`) is taken, at least 1; over 120, each tribe's count of
   each kind (`0xa27` on) is cut to that by `0x78000 / most` in 4096ths,
   at least 1 of a kind it had; wild men, shamans and angels count 0.
-  All the tribes' people but shamans go, the lists are made anew, and
+  All the tribes' people but shamans go (removed as a person is), the
+  lists are made anew, and
   they are counted (`0x4ecac0`). Each tribe's people are made anew at
   its reincarnation site (`0x911`), kind by kind, facing 0, held (flag
   `0x4000` of `0x0c`; flag `0x80` of `0x10` is not ported). Counted again, each tribe
@@ -3248,6 +3250,18 @@ nearby (see "Laying one out"): going in, it stands (speed 0), counts
 `0x4000` behind what the player at this machine (`0x89c6f0`, not the
 person's own) looks at; after 24 turns it goes to its default state.
 Jolts do not end it.
+
+### A person removed
+
+A person is removed (`0x4ef180`, which for a person is `0x4d4b50`) once
+it has given up its route (`0x4ea460`: one walker fewer on it), come
+out of a building it is in (bit `0x80` of `0x0e`, `0x407490`), and,
+for a kind with bit 2 of its row at `0x5a7090`, let go of its orders
+(`0x436ca0`, see "Guarding"). For any but a wild man its tribe counts
+one fewer of its kind; dying of bit 8 of `0x11` it leaves a light; it
+leaves the line of a building it was coming to (`0x85`, `0x409bb0`); an
+angel's figure goes with it, and a shaman is forgotten by her tribe
+(`0x89da65`). Ported: the route and the orders.
 
 ### Wild men
 
