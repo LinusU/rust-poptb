@@ -579,13 +579,19 @@ Each step is checked against the oracle.
    kinds it is to be doing, and the land its tribe may build on, which
    its buildings reach, is marked (`pop-sim::territory`). Tasks of
    kinds 3 (someone idle into a hut, `pop-sim::to_hut`) and 9 (watching
-   its land for enemies, `pop-sim::watch`) take their steps, and its
-   shaman goes to defend where the script says (`pop-sim::defend`). A
-   level's own buildings are set up as it loads. On level 1 `turns` and
-   `play` match the original on all 1000 turns. Not ported: the steps
-   of the other 20 kinds of task (kind 8, sending people after an enemy
-   found, is the next), the other commands that act (training,
-   attacking, messages), and the rest of the player's turn (`0x4c6a20`,
+   its land for enemies, `pop-sim::watch`) take their steps, as do 0
+   (laying a building out and building it, `pop-sim::to_build`), 1
+   (bringing wood to it, `pop-sim::to_wood`), 2 (its shaman after
+   wild men, `pop-sim::to_wild`) and 6 (training people,
+   `pop-sim::to_train`, also made by the script's command `0x43`), and
+   its shaman goes to defend where the script says (`pop-sim::defend`).
+   A level's own buildings are set up as it loads. On level 1 `turns`
+   and `play` match the original on all 1000 turns, and on level 3, with
+   two computer players, `turns` has the tribes the same on their first
+   1330 (a recording of 2000; the next difference is a new preacher
+   given an order to preach, not ported). Not ported: the steps of the
+   other 16 kinds of task (kind 8, sending people after an enemy found,
+   is the next), the other commands that act (attacking, messages), and the rest of the player's turn (`0x4c6a20`,
    `0x4c6760`, `0x4c6680`, `0x4d0860` and the people sent to tasks every
    16 turns).
 10. Win conditions, level progression, saves. A tribe left with nobody
