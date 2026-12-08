@@ -257,6 +257,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     census::count(world);
     mana::end_turn(world);
     world.land.set_up_changed();
+    world.land.cool_held(world.tick as u32);
     world.things.end_turn();
     followers::cancel_orders(world);
     routes::end_turn(&mut world.routes);

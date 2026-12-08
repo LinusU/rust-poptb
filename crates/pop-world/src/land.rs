@@ -33,6 +33,20 @@ pub struct Land {
     /// The quarters of cells that the search for the gentler way takes
     /// for too steep although they are not. See [`Land::footing`].
     mistaken: Vec<bool>,
+    /// Per cell, how steep it is (`0x0a`): the highest of its corner and
+    /// the eight round it less the lowest, over 8, at least 1 and at most
+    /// 127; 0 if all nine are at sea level. Worked out as it is set up,
+    /// unless it is held.
+    steepness: Vec<u8>,
+    /// Per cell, whether its steepness is held where a spell put it, and
+    /// is not worked out as it is set up (flag `0x4000000`).
+    held: Vec<bool>,
+    /// Per cell, which of its corner and the eight round it is lowest, as
+    /// it was set up (the high four bits of `0x0e`). See [`Land::lowest`].
+    lowest: Vec<u8>,
+    /// The places where held cells are to cool, once they have waited
+    /// (`0x969e9f`).
+    cooling: Vec<Cooling>,
     /// The points whose height changed in this turn, to be set up again
     /// at its end (see [`Land::set_up_changed`]).
     changed: Vec<(i32, i32)>,
@@ -40,6 +54,27 @@ pub struct Land {
     lifts_held: bool,
     revision: u64,
 }
+
+/// A place where held cells are to cool (`0x4509d0`, kind 2): a block of
+/// cells, its first given in half cells.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Cooling {
+    /// How long it has waited (`0x00`), by sixteen turns at a time.
+    age: u16,
+    /// Waiting (1), cooling (2) or done (3) (`0x03`).
+    stage: u8,
+    /// The first cell, in half cells (`0x06`), and how many cells across x
+    /// and z (`0x04`, `0x05`).
+    from: (u8, u8),
+    across: (u8, u8),
+}
+
+/// How long a place waits before its held cells cool (`0x5aa59c`), and
+/// how many places there may be.
+const COOLING_WAIT: u16 = 6000;
+const MOST_COOLING: usize = 100;
+/// The steepness below which a held cell no longer cools, but is let go.
+const COOLED: u8 = 0x5c;
 
 /// A quarter of a cell: the map is 256 of them across. Ground is judged
 /// fit to walk on a quarter at a time, and ways across the land go from
@@ -181,6 +216,10 @@ impl Land {
             sites: vec![None; MAP_SIZE * MAP_SIZE],
             yards: vec![false; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
+            steepness: vec![0; MAP_SIZE * MAP_SIZE],
+            held: vec![false; MAP_SIZE * MAP_SIZE],
+            lowest: vec![0; MAP_SIZE * MAP_SIZE],
+            cooling: Vec::new(),
             changed: Vec::new(),
             lifts_held: false,
             revision: 1,
@@ -188,6 +227,7 @@ impl Land {
         for z in 0..MAP_SIZE as i32 {
             for x in 0..MAP_SIZE as i32 {
                 land.folds[index(x, z)] = land.fold_of(x, z);
+                land.judge_slope(x, z);
             }
         }
         land.lift_inland_points();
@@ -218,18 +258,32 @@ impl Land {
             sites: vec![None; MAP_SIZE * MAP_SIZE],
             yards: vec![false; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
+            steepness: vec![0; MAP_SIZE * MAP_SIZE],
+            held: vec![false; MAP_SIZE * MAP_SIZE],
+            lowest: vec![0; MAP_SIZE * MAP_SIZE],
+            cooling: Vec::new(),
             changed: Vec::new(),
             lifts_held: false,
             revision: 1,
         };
+        for z in 0..MAP_SIZE as i32 {
+            for x in 0..MAP_SIZE as i32 {
+                land.judge_slope(x, z);
+            }
+        }
         land.judge_all_shallows();
         land
     }
 
     /// This land with other heights and folds, taken as they are. What
-    /// was judged shallows stays as it was.
+    /// was judged shallows, how steep each cell is and which way is
+    /// lowest, stays as it was.
     pub fn reshaped(&self, heights: Vec<u16>, folds: Vec<bool>) -> Self {
         Self {
+            steepness: self.steepness.clone(),
+            held: self.held.clone(),
+            lowest: self.lowest.clone(),
+            cooling: self.cooling.clone(),
             shallows: self.shallows.clone(),
             blocked: self.blocked.clone(),
             built: self.built.clone(),
@@ -249,6 +303,171 @@ impl Land {
     /// Takes what another copy of the land has judged of the shallows.
     pub fn shallows_as(&mut self, other: &Land) {
         self.shallows.clone_from(&other.shallows);
+    }
+
+    /// Takes what another copy of the land has judged of how steep each
+    /// cell is, which way is lowest from each, and what is held and is
+    /// to cool.
+    pub fn slopes_as(&mut self, other: &Land) {
+        self.steepness.clone_from(&other.steepness);
+        self.held.clone_from(&other.held);
+        self.lowest.clone_from(&other.lowest);
+        self.cooling.clone_from(&other.cooling);
+    }
+
+    /// Works out how steep a cell is, unless that is held, and which of
+    /// its corner and the eight round it is lowest (in `0x44df40`): the
+    /// corner, then those at z + 1, x + 1, z - 1, x - 1, x + 1 and z + 1,
+    /// x + 1 and z - 1, x - 1 and z - 1, and x - 1 and z + 1; the first
+    /// lowest.
+    fn judge_slope(&mut self, x: i32, z: i32) {
+        let around = [
+            (0, 0),
+            (0, 1),
+            (1, 0),
+            (0, -1),
+            (-1, 0),
+            (1, 1),
+            (1, -1),
+            (-1, -1),
+            (-1, 1),
+        ];
+        let (mut highest, mut lowest, mut which) = (0, 0x401, 0);
+        for (at, (dx, dz)) in around.into_iter().enumerate() {
+            let height = self.height(x + dx, z + dz) as i16 as i32;
+            highest = highest.max(height);
+            if height < lowest {
+                lowest = height;
+                which = at as u8;
+            }
+        }
+        let cell = index(x, z);
+        self.lowest[cell] = which;
+        if !self.held[cell] {
+            self.steepness[cell] = if highest != 0 {
+                ((highest - lowest) >> 3).clamp(1, 0x7f) as u8
+            } else {
+                0
+            };
+        }
+    }
+
+    /// How steep a cell is (`0x0a`), as worked out or as held.
+    pub fn steepness(&self, cx: i32, cz: i32) -> u8 {
+        self.steepness[index(cx, cz)]
+    }
+
+    /// Holds a cell's steepness where a spell puts it.
+    pub fn hold_steepness(&mut self, cx: i32, cz: i32, steepness: u8) {
+        self.steepness[index(cx, cz)] = steepness;
+        self.held[index(cx, cz)] = true;
+    }
+
+    /// Whether a cell's steepness is held.
+    pub fn is_held(&self, cx: i32, cz: i32) -> bool {
+        self.held[index(cx, cz)]
+    }
+
+    /// Which of a cell's corner and the eight round it was lowest as it
+    /// was last set up: 0 for its own, else 1 to 8 in the order of
+    /// [`Land::judge_slope`]. See [`Land::lowest_way`].
+    pub fn lowest(&self, cx: i32, cz: i32) -> u8 {
+        self.lowest[index(cx, cz)]
+    }
+
+    /// The way to the lowest of a cell's corner and the eight round it,
+    /// in cells, as [`Land::lowest`] gives it.
+    pub fn lowest_way(which: u8) -> (i32, i32) {
+        match which {
+            1 => (0, 1),
+            2 => (1, 0),
+            3 => (0, -1),
+            4 => (-1, 0),
+            5 => (1, 1),
+            6 => (1, -1),
+            7 => (-1, -1),
+            8 => (-1, 1),
+            _ => (0, 0),
+        }
+    }
+
+    /// Has the held cells of a block cool, once it has waited
+    /// (`0x4509d0`, kind 2; the block's first cell in half cells). With
+    /// the most there may be waiting, the one that has waited longest
+    /// (the last of those) lets its cells go at once.
+    pub fn cool_later(&mut self, from: (u8, u8), across: (u8, u8)) {
+        if self.cooling.len() >= MOST_COOLING {
+            let oldest = self
+                .cooling
+                .iter()
+                .enumerate()
+                .max_by_key(|(_, cooling)| cooling.age)
+                .map(|(at, _)| at)
+                .unwrap_or(0);
+            let cooling = self.cooling.remove(oldest);
+            self.cool(cooling, false);
+        }
+        self.cooling.push(Cooling {
+            age: 0,
+            stage: 1,
+            from,
+            across,
+        });
+    }
+
+    /// Every sixteenth turn, at its end (`0x450a70`): each place has
+    /// waited sixteen turns more, and once it has waited long enough its
+    /// held cells cool; once none of them did, it is done with.
+    pub fn cool_held(&mut self, turn: u32) {
+        if turn & 0xf != 0 || self.cooling.is_empty() {
+            return;
+        }
+        let mut done = false;
+        for at in 0..self.cooling.len() {
+            let cooling = &mut self.cooling[at];
+            cooling.age = cooling.age.wrapping_add(16);
+            match cooling.stage {
+                1 if cooling.age >= COOLING_WAIT => cooling.stage = 2,
+                2 => {
+                    let cooling = *cooling;
+                    if self.cool(cooling, true) {
+                        self.cooling[at].stage = 3;
+                        done = true;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if done {
+            self.cooling.retain(|cooling| cooling.stage != 3);
+        }
+    }
+
+    /// The held cells of a block cool by 2 (`0x450b30`), and are let go
+    /// once they are below `0x5c`; or, not cooling, are all let go. The
+    /// land round is set up again. Whether none cooled.
+    fn cool(&mut self, cooling: Cooling, cooled: bool) -> bool {
+        let mut none = true;
+        let (x0, z0) = cooling.from;
+        for row in 0..cooling.across.1 {
+            for column in 0..cooling.across.0 {
+                let x = (x0.wrapping_add(column * 2) >> 1) as i32;
+                let z = (z0.wrapping_add(row * 2) >> 1) as i32;
+                let cell = index(x, z);
+                if !cooled {
+                    self.held[cell] = false;
+                } else if self.steepness[cell] >= COOLED && self.held[cell] {
+                    none = false;
+                    self.steepness[cell] -= 2;
+                    if self.steepness[cell] <= COOLED {
+                        self.held[cell] = false;
+                    }
+                }
+            }
+        }
+        let reach = cooling.across.0.max(cooling.across.1) as i32 + 1;
+        self.set_up_later((x0 >> 1) as i32 + reach, (z0 >> 1) as i32 + reach, reach);
+        none
     }
 
     /// Says whether something stands in a cell that nobody walks through.
@@ -461,6 +680,7 @@ impl Land {
         // cells round a point that is lifted keep their folds.
         for &(x, z) in &queued {
             self.folds[index(x, z)] = self.fold_of(x, z);
+            self.judge_slope(x, z);
         }
         // Whether a cell is shallows rests on the points from one before
         // its corner to two after.

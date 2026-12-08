@@ -1073,9 +1073,10 @@ and the map wraps.
 | `0x00` | Flags (`u32`): 1 the fold, `0x20` every height around is between 1 and 511, `0x200` a building stands on it, `0x1000000` shallows; 2 scenery that fills it stands on it (a tree, say); `0x80000` a stone head or a portal stands on it, and nobody walks there; 4 also stops walkers, meaning unknown; `0x10000` it is about a reincarnation site |
 | `0x04` | Height of the corner (`i16`) |
 | `0x08` | Low ten bits: the slot of the building, or of the shape of one being built, that has taken it |
-| `0x0a` | Steepness: highest minus lowest of the corner and the eight around it, over 8, at least 1 and at most 127; 0 if all nine are at sea level |
+| `0x0a` | Steepness: highest minus lowest of the corner and the eight around it, over 8, at least 1 and at most 127; 0 if all nine are at sea level. With flag `0x4000000` it is held where a spell put it, up to 255, and not worked out |
 | `0x0b` | Low four bits: the tribe of that building plus one, or of the reincarnation site the cell is about |
 | `0x0c` | Low four bits: the kind of shore |
+| `0x0e` | High four bits: which of its corner and the eight round it is lowest |
 
 The land is set up by `0x44df40` for the cells queued with `0x44ddf0`, all
 of them when a level is loaded and those around a change after that. What
@@ -1109,6 +1110,15 @@ it works out, each checked against the original's memory on map 84:
   the game does. (By the table a cell with land at two opposite corners
   has ground at both; our rule calls it all sea. No such cell is on
   map 84.)
+* **Steepness and the lowest way.** As each queued point's cell is
+  folded, the steepness at `0x0a` is worked out (unless flag `0x4000000`
+  holds it), and which of the nine points round its corner is lowest, in
+  the high four bits of `0x0e`: the first lowest of its own (0), those at
+  z + 1, x + 1, z - 1 and x - 1 (1 to 4), then at x + 1 and z + 1, x + 1
+  and z - 1, x - 1 and z - 1, and x - 1 and z + 1 (5 to 8), all as they
+  are before any point is lifted. Nothing but Earthquake's cracks and
+  vents is known to read either; a cell 171 or steeper gets flag
+  `0x40000`, which nothing is known to read.
 * **Shallows.** A shore cell whose four corners are all at sea level, with
   none of the twelve points around those above 336 and no building on a
   neighbouring cell, gets flag `0x1000000`. The flag is judged as the land is set
@@ -1141,6 +1151,17 @@ building or shape that has taken that cell or one of the three at -x,
 at -z and at both (see "Keeping its ground" under "Building"). Then the
 searches for wood near the point look again (`0x4951b0`, see "Finding
 wood").
+
+**Cooling** (`0x4509d0(kind, cell, across x, across z)`) keeps up to 100
+blocks of cells, each with how long it has waited. Every sixteenth turn,
+at its end after the land is set up (`0x450a70`), each has waited 16
+more. Once a block of kind 2 has waited `0x5aa59c` (6000), its held
+cells cool every sixteenth turn (`0x450b30`): each `0x5c` or steeper
+loses 2 and is let go at `0x5c` or below; the land round the block is
+set up again; and once none cooled the block is done with. With all 100
+in use, the one that has waited longest (the last of those) lets its
+cells go at once. Kind 1 (made elsewhere, for buildings) is not
+ported, nor checked: no recording runs that long.
 
 The height under a position (`0x44e940`) is taken on the triangle the
 position is over, with the place inside the cell counted in 256ths (so in
