@@ -14,6 +14,9 @@ pub struct Land {
     /// Per cell, whether it is folded along the line between its x+1 and its
     /// z+1 corner rather than between the other two.
     folds: Vec<bool>,
+    /// Which cells were shallows when they were last set up (flag
+    /// `0x1000000`). See [`Land::is_shallows`].
+    shallows: Vec<bool>,
     /// Per cell, whether something stands there that nobody walks
     /// through: a stone head or a portal (flag `0x80000`).
     blocked: Vec<bool>,
@@ -171,6 +174,7 @@ impl Land {
         let mut land = Self {
             heights,
             folds: vec![false; MAP_SIZE * MAP_SIZE],
+            shallows: vec![false; MAP_SIZE * MAP_SIZE],
             blocked: vec![false; MAP_SIZE * MAP_SIZE],
             built: vec![None; MAP_SIZE * MAP_SIZE],
             taken: vec![0; MAP_SIZE * MAP_SIZE],
@@ -187,7 +191,16 @@ impl Land {
             }
         }
         land.lift_inland_points();
+        land.judge_all_shallows();
         land
+    }
+
+    fn judge_all_shallows(&mut self) {
+        for z in 0..MAP_SIZE as i32 {
+            for x in 0..MAP_SIZE as i32 {
+                self.shallows[index(x, z)] = self.judge_shallows(x, z);
+            }
+        }
     }
 
     /// Land that is taken as it is, with the way each cell is folded given
@@ -195,9 +208,10 @@ impl Land {
     pub fn from_parts(heights: Vec<u16>, folds: Vec<bool>) -> Self {
         assert_eq!(heights.len(), MAP_SIZE * MAP_SIZE);
         assert_eq!(folds.len(), MAP_SIZE * MAP_SIZE);
-        Self {
+        let mut land = Self {
             heights,
             folds,
+            shallows: vec![false; MAP_SIZE * MAP_SIZE],
             blocked: vec![false; MAP_SIZE * MAP_SIZE],
             built: vec![None; MAP_SIZE * MAP_SIZE],
             taken: vec![0; MAP_SIZE * MAP_SIZE],
@@ -207,12 +221,16 @@ impl Land {
             changed: Vec::new(),
             lifts_held: false,
             revision: 1,
-        }
+        };
+        land.judge_all_shallows();
+        land
     }
 
-    /// This land with other heights and folds, taken as they are.
+    /// This land with other heights and folds, taken as they are. What
+    /// was judged shallows stays as it was.
     pub fn reshaped(&self, heights: Vec<u16>, folds: Vec<bool>) -> Self {
         Self {
+            shallows: self.shallows.clone(),
             blocked: self.blocked.clone(),
             built: self.built.clone(),
             taken: self.taken.clone(),
@@ -226,6 +244,11 @@ impl Land {
     /// mistaken about the gentle ground.
     pub fn mistaken_as(&mut self, other: &Land) {
         self.mistaken.clone_from(&other.mistaken);
+    }
+
+    /// Takes what another copy of the land has judged of the shallows.
+    pub fn shallows_as(&mut self, other: &Land) {
+        self.shallows.clone_from(&other.shallows);
     }
 
     /// Says whether something stands in a cell that nobody walks through.
@@ -428,6 +451,20 @@ impl Land {
         // cells round a point that is lifted keep their folds.
         for &(x, z) in &queued {
             self.folds[index(x, z)] = self.fold_of(x, z);
+        }
+        // Whether a cell is shallows rests on the points from one before
+        // its corner to two after.
+        let mut judged: Vec<(i32, i32)> = queued
+            .iter()
+            .flat_map(|&(x, z)| {
+                (-1..=2).flat_map(move |dz| (-1..=2).map(move |dx| (x - dx, z - dz)))
+            })
+            .map(|(x, z)| (x.rem_euclid(MAP_SIZE as i32), z.rem_euclid(MAP_SIZE as i32)))
+            .collect();
+        judged.sort_unstable();
+        judged.dedup();
+        for (x, z) in judged {
+            self.shallows[index(x, z)] = self.judge_shallows(x, z);
         }
         if !lift {
             return;
@@ -650,17 +687,27 @@ impl Land {
         }
     }
 
-    /// Whether a shore cell lies flat in the water with nothing high next
-    /// to it. (The original also wants no building next to it.)
+    /// Whether a cell was a shore cell lying flat in the water, with
+    /// nothing high and no building next to it, when it was last set up.
     pub fn is_shallows(&self, cx: i32, cz: i32) -> bool {
+        self.shallows[index(cx, cz)]
+    }
+
+    /// Whether a shore cell lies flat in the water with nothing high and
+    /// no building next to it (`0x44e2cf`).
+    fn judge_shallows(&self, cx: i32, cz: i32) -> bool {
         const HIGH: u16 = 336;
         let around = (-1..=2).flat_map(|dz| (-1..=2).map(move |dx| (dx, dz)));
+        let next_to = (-1..=1).flat_map(|dz| (-1..=1).map(move |dx| (dx, dz)));
         self.is_shore(cx, cz)
             && around.clone().all(|(dx, dz)| {
                 let height = self.height(cx + dx, cz + dz);
                 let corner = (0..=1).contains(&dx) && (0..=1).contains(&dz);
                 if corner { height == 0 } else { height <= HIGH }
             })
+            && next_to
+                .filter(|&step| step != (0, 0))
+                .all(|(dx, dz)| self.built(cx + dx, cz + dz).is_none())
     }
 
     /// Whether the ground at a position is too steep to walk on, or taken

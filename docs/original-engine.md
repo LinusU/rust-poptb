@@ -681,7 +681,11 @@ it works out, each checked against the original's memory on map 84:
   map 84.)
 * **Shallows.** A shore cell whose four corners are all at sea level, with
   none of the twelve points around those above 336 and no building on a
-  neighbouring cell, gets flag `0x1000000`.
+  neighbouring cell, gets flag `0x1000000`. The flag is judged as the land is set
+  up, for every cell with one of those sixteen points among the points
+  set up, and kept until then: a building put up next to shallows leaves
+  them shallows until the land about them is set up again, and a wild
+  man keeps out of shore that is not (see "Walking").
 
 **When it is set up.** `0x44ddf0(point, reach, kind)` queues the
 points of a square `reach` either side of a point; with kind `0x40`

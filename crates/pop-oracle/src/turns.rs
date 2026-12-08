@@ -1142,9 +1142,10 @@ pub fn turns(
                 }
             }
         }
-        // What the turn put right of the gentle ground is kept: the
-        // recording does not have it.
+        // What the turn put right of the gentle ground, and what it
+        // judged of the shallows, is kept: the recording does not have it.
         land.mistaken_as(&world.land);
+        land.shallows_as(&world.land);
         // With everything that changes the land ported, ours is the
         // original's at the end of the turn.
         if all_ported || now.land.is_some() {
