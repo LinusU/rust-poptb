@@ -490,21 +490,22 @@ impl Run<'_> {
                     computer.flags &= !flags::DEFEND;
                 }
             }
+            // Where to watch for enemies, and how far.
             0x25 => {
                 self.at += 1;
-                self.world.tribes[tribe].computer.flags &= !flags::SHAMAN_SPELL;
+                self.world.tribes[tribe].computer.flags &= !flags::WATCH;
             }
             0x26 => {
-                let spell = self.next_value();
+                let marker = self.next_value();
                 self.at += 1;
                 let computer = &mut self.world.tribes[tribe].computer;
-                computer.flags |= flags::SHAMAN_SPELL;
-                computer.shaman_spell = spell as u8;
+                computer.flags |= flags::WATCH;
+                computer.watch_marker = marker as u8;
             }
             0x27 => {
-                let spell = self.next_value();
+                let reach = self.next_value();
                 self.at += 1;
-                self.world.tribes[tribe].computer.other_spell = spell as u8;
+                self.world.tribes[tribe].computer.watch_reach = reach as u8;
             }
             // The number a value has in the script, not what it is.
             0x35 => {

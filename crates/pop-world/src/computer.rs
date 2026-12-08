@@ -97,9 +97,11 @@ pub struct Computer {
     pub buckets: [Bucket; BUCKETS],
     /// Turns to wait (`0x5bd`), counted down every turn.
     pub wait: u8,
-    /// A spell for the shaman (`0x5b7`), and another (`0x5b8`).
-    pub shaman_spell: u8,
-    pub other_spell: u8,
+    /// With [`flags::WATCH`], the level's marker about which it watches
+    /// for enemies (`0x5b7`) rather than about where its shaman began;
+    /// and then how far it watches, in half cells (`0x5b8`).
+    pub watch_marker: u8,
+    pub watch_reach: u8,
     /// A marker of the level's (`0x5a6`): the place it marks, as a cell
     /// in the low and high bytes.
     pub marker: u16,
@@ -131,8 +133,8 @@ pub struct Computer {
 pub mod flags {
     /// A task is gathering people: [`super::Computer::gathering`].
     pub const GATHERING: u32 = 2;
-    /// [`super::Computer::shaman_spell`] is set.
-    pub const SHAMAN_SPELL: u32 = 0x10;
+    /// [`super::Computer::watch_marker`] is set.
+    pub const WATCH: u32 = 0x10;
     /// [`super::Computer::defend_at`] is set.
     pub const DEFEND: u32 = 0x100;
     /// Set by commands `0x51`, `0x59`, `0x5f` and `0x61` (and the first
@@ -194,8 +196,8 @@ impl Default for Computer {
             flags: 0,
             buckets: [Bucket::default(); BUCKETS],
             wait: 0,
-            shaman_spell: 0,
-            other_spell: 0,
+            watch_marker: 0,
+            watch_reach: 0,
             marker: 0,
             number: 0,
             choice: 0,

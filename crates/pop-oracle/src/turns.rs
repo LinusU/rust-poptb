@@ -1490,8 +1490,8 @@ impl Row {
                 bucket.left = raw.u16_at(0x540 + 4 * index);
             }
             computer.wait = raw.0[0x5bd];
-            computer.shaman_spell = raw.0[0x5b7];
-            computer.other_spell = raw.0[0x5b8];
+            computer.watch_marker = raw.0[0x5b7];
+            computer.watch_reach = raw.0[0x5b8];
             computer.marker = raw.u16_at(0x5a6);
             computer.number = raw.u16_at(0x5a8);
             computer.choice = raw.0[0x5ba];

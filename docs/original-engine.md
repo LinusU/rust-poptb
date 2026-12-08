@@ -2462,8 +2462,9 @@ token. Those ported, which only set what the player keeps:
   player is to be doing) on or off. `0x0a` also takes a place (x, z)
   first: while its bit is on, flag `0x100` is set and the place kept at
   `0x46e`, else the flag is cleared.
-* `0x25` clears flag `0x10`; `0x26` sets it and a spell at `0x5b7`;
-  `0x27` sets `0x5b8`.
+* `0x25` clears flag `0x10`; `0x26` sets it and a marker's number at
+  `0x5b7`; `0x27` sets `0x5b8`: the place a task of kind 9 watches
+  about (the marker, `0x89b7a5 + 2 × n`) and how far.
 * `0x35`: `0x5a8` is the number of a value, not what it is.
 * `0x51` and `0x52` set and clear flag `0x400`; `0x59`, `0x5f`, `0x61`
   set `0x800`, `0x2000`, `0x4000`; `0x6c` sets `0x10000`.
