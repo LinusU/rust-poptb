@@ -265,36 +265,47 @@ fn fall(thing: &mut Thing, motion: &mut Motion, gait: Gait, land: &Land, pass: P
 }
 
 /// Bounces something in the air off the building or stone head it has
-/// come into (`0x4e9be0`): it is taken back 8 at a time along both axes,
-/// against its velocity, until it is out of the cells of any building or
-/// stone head, even one it may go into, and its velocity along x turns
-/// back if that last step crossed into another cell along x, else along
-/// z.
+/// come into (`0x4e9be0`), if its cell bars the way: see
+/// [`back_out_of`].
 fn bounce(thing: &mut Thing, motion: &mut Motion, land: &Land, pass: Pass) {
-    let bars = |at: WorldPos, pass: Pass| {
+    let (cx, cz) = thing.pos.cell();
+    if land.bounces_off(cx as i32, cz as i32, pass) {
+        back_out_of(land, &mut thing.pos, &mut motion.velocity, true);
+    }
+}
+
+/// Takes something that has come into the cells of a building or stone
+/// head back out of them (`0x4e9be0`): 8 at a time along both axes,
+/// against its velocity, until it is out of the cells of any, even one
+/// it may go into. If it `turns`, its velocity along x turns back if
+/// that last step crossed into another cell along x, else along z.
+pub(crate) fn back_out_of(land: &Land, at: &mut WorldPos, velocity: &mut [i32; 3], turns: bool) {
+    let bars = |at: WorldPos| {
         let (cx, cz) = at.cell();
-        land.bounces_off(cx as i32, cz as i32, pass)
+        land.bounces_off(cx as i32, cz as i32, Pass::NONE)
     };
-    if !bars(thing.pos, pass) {
+    if !bars(*at) {
         return;
     }
     let back = |along: i32| if along <= 0 { 8 } else { -8 };
-    let (back_x, back_z) = (back(motion.velocity[0]), back(motion.velocity[2]));
-    let mut at = thing.pos;
+    let (back_x, back_z) = (back(velocity[0]), back(velocity[2]));
+    let mut to = *at;
     let mut last;
     loop {
-        last = at;
-        at = at.offset(back_x, back_z);
-        if !bars(at, Pass::NONE) {
+        last = to;
+        to = to.offset(back_x, back_z);
+        if !bars(to) {
             break;
         }
     }
-    if last.cell().0 != at.cell().0 {
-        motion.velocity[0] = -motion.velocity[0];
-    } else {
-        motion.velocity[2] = -motion.velocity[2];
+    if turns {
+        if last.cell().0 != to.cell().0 {
+            velocity[0] = -velocity[0];
+        } else {
+            velocity[2] = -velocity[2];
+        }
     }
-    thing.pos = at;
+    *at = to;
 }
 
 /// Slows a velocity along one axis by so much, down to nothing.

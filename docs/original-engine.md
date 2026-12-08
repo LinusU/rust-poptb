@@ -517,7 +517,11 @@ Its velocity is kept within 192 and 512 again and it moves by it. It
 finds its feet (`0x4e9160`) on land, not in the air and no faster than
 100 (column 0 of row 10) and a quarter. Found, it steps by its angles
 again as any particle does, but the thrown move still comes first.
-(It bounces off buildings as well, `0x4e9be0`; not ported.)
+Thrown, it is taken back out of the cells of a building or stone head
+it has come into after its thrown move (`0x4e9be0` with no turning
+back, unless bit 4 at `0x18` of its row, clear for row 10), and bounces
+off them after its move off its feet (the same, turning back; see "In
+the air" under "People").
 
 **What a Blast does where it comes down**, made by the spell once its
 shot has landed (see "Casting"), in this order:

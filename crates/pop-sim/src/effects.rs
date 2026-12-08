@@ -1429,8 +1429,8 @@ pub(crate) fn smoulder(world: &mut World, thing: &mut Thing) {
 /// turn nearer to fading or to being gone. The step is kept as its
 /// velocity. One that something has thrown flies by its velocity first,
 /// and falls; until it has landed and come to rest, that is all it
-/// does, sliding downhill once it is down. (The original also has it
-/// bounce off buildings, and slide less on some kinds of ground.)
+/// does, sliding downhill once it is down, and bouncing off buildings.
+/// (The original also has it slide less on some kinds of ground.)
 fn drift(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -1457,6 +1457,8 @@ fn drift(world: &mut World, id: ThingId) {
         // It is put no lower than the ground there (`0x463750`).
         height = (height + y).max(land.height_at(at) as i32);
         drift.velocity[1] -= THROWN_GRAVITY;
+        // Come into a building, it is taken back out.
+        motion::back_out_of(land, &mut at, &mut drift.velocity, false);
     }
     let velocity = &mut drift.velocity;
     if !moves {
@@ -1479,6 +1481,9 @@ fn drift(world: &mut World, id: ThingId) {
         let [x, y, z] = *velocity;
         at = at.offset(x, z);
         height += y;
+        // Come into a building, it bounces off.
+        motion::back_out_of(land, &mut at, velocity, true);
+        let [x, _, z] = *velocity;
         // At rest on land, it has found its feet.
         let slow = x * x + z * z <= REST_PACE * REST_PACE + REST_PACE / 4;
         if !drift.airborne && land.is_ground(at) && slow {
