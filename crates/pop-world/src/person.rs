@@ -32,6 +32,9 @@ impl State {
     pub const ROAMING: State = State(8);
     /// What a follower does by default: whatever its orders say.
     pub const UNDER_ORDERS: State = State(10);
+    /// Picked by its tribe's player for a task, waiting until the task
+    /// has gathered all it wants (see `tasks` in `pop-sim`).
+    pub const TO_TASK: State = State(14);
     /// A wild man at the tree he went to.
     pub const AT_TREE: State = State(15);
     /// A wild man standing in the shallows.

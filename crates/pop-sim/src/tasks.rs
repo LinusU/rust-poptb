@@ -1,0 +1,487 @@
+//! What a computer player has under way: up to ten tasks, each carried
+//! out a step at a time, one task a turn in turn (`0x4623e0`). A task
+//! that gathers people does so alone: it holds the player's flag
+//! [`flags::GATHERING`] while it does.
+//!
+//! Of the kinds of task only the one that sends people to markers is
+//! ported ([`TO_MARKERS`], `0x4cedd0`).
+
+use pop_world::computer::{Computer, TASKS, TO_MARKERS, Task, flags};
+use pop_world::{Order, PersonKind, State, ThingClass, ThingId, Tribe, World, WorldPos};
+
+use crate::{build, busy, people};
+
+/// The steps of a task that sends people to markers.
+mod stage {
+    pub const BEGIN: u16 = 0;
+    pub const WAITING: u16 = 2;
+    pub const GATHERING: u16 = 3;
+    pub const GATHERED: u16 = 4;
+    pub const SENDING: u16 = 5;
+    pub const NEXT: u16 = 6;
+}
+
+/// How long the player waits once a task has gathered its people.
+const AFTER_GATHERING: u8 = 20;
+
+/// What the task does with those it sends, held to it.
+const HELD: u8 = 99;
+
+/// The people of each kind a task asks for, in its order: braves,
+/// warriors, firewarriors and preachers.
+const KINDS: [PersonKind; 4] = [
+    PersonKind::Brave,
+    PersonKind::Warrior,
+    PersonKind::Firewarrior,
+    PersonKind::Preacher,
+];
+
+/// Makes a task that sends people to the places of up to four of the
+/// player's entries (`0x4e6550`), if it has room for one.
+pub(crate) fn to_markers(world: &mut World, tribe: Tribe, entries: [i32; 4], hold: bool) {
+    let computer = &mut world.tribes[tribe.index()].computer;
+    let Some(index) = computer.tasks.iter().position(|task| !task.in_use()) else {
+        return;
+    };
+    let given = computer.entries;
+    let task = &mut computer.tasks[index];
+    begin(task, TO_MARKERS);
+    for (at, &entry) in entries.iter().enumerate() {
+        task.first[at] = -1;
+        if entry == -1 {
+            continue;
+        }
+        // (The original reads past the entries for a number beyond them.)
+        let entry = given.get(entry as usize).copied().unwrap_or_default();
+        task.first[at] = entry.markers[0] as i16;
+        task.second[at] = entry.markers[1] as i16;
+        for (kind, people) in task.people.iter_mut().enumerate() {
+            people[at] = entry.people[kind];
+        }
+    }
+    task.entry = 0;
+    task.hold = hold;
+    task.target = -1;
+}
+
+/// Puts a task to use as a kind (`0x462790`). What it had is left, but
+/// for its stage and what it was made with.
+fn begin(task: &mut Task, kind: u8) {
+    task.flags = (task.flags | 1) & !2;
+    task.kind = kind;
+    task.made_with = [0; 3];
+    task.stage = stage::BEGIN;
+}
+
+/// Ends a task (`0x462770`).
+fn end(task: &mut Task) {
+    task.flags &= !3;
+}
+
+/// The player's turn at its tasks: the next in use, from where it left
+/// off, takes a step.
+pub(crate) fn turn(world: &mut World, tribe: Tribe) {
+    let computer = &mut world.tribes[tribe.index()].computer;
+    let mut looked = 0;
+    while looked < TASKS {
+        if computer.tasks[computer.next_task as usize % TASKS].in_use() {
+            break;
+        }
+        looked += 1;
+        computer.next_task = (computer.next_task + 1) % TASKS as u8;
+    }
+    if looked != TASKS {
+        let index = computer.next_task as usize % TASKS;
+        if computer.tasks[index].kind == TO_MARKERS {
+            to_markers_step(world, tribe, index);
+        }
+    }
+    let computer = &mut world.tribes[tribe.index()].computer;
+    computer.next_task = (computer.next_task + 1) % TASKS as u8;
+}
+
+/// Takes the flag for a task to gather people with, if no other task
+/// has it, and if so puts it at a stage (`0x4f5c80`). Says whether it
+/// has the flag. (Another task of a kind not ported, `0x14`, may stand
+/// in the way, `0x4f2290`.)
+fn gather(computer: &mut Computer, index: usize) -> bool {
+    if computer.flags & flags::GATHERING != 0 {
+        return computer.gathering as usize == index;
+    }
+    computer.flags |= flags::GATHERING;
+    computer.gathering = index as u8;
+    true
+}
+
+/// Gives up the flag, if the task has it (`0x4f6440`).
+fn done_gathering(computer: &mut Computer, index: usize) {
+    if computer.gathering as usize == index {
+        computer.flags &= !flags::GATHERING;
+        computer.gathering = TASKS as u8;
+    }
+}
+
+/// Where one of the level's markers is, by its number.
+fn marker(world: &World, number: i16) -> u16 {
+    world
+        .info
+        .markers
+        .get(number as usize)
+        .copied()
+        .unwrap_or_default()
+}
+
+/// A step of a task that sends people to markers (`0x4cedd0`).
+fn to_markers_step(world: &mut World, tribe: Tribe, index: usize) {
+    let task = world.tribes[tribe.index()].computer.tasks[index];
+    let entry = task.entry as usize & 3;
+    match task.stage {
+        stage::BEGIN => {
+            let task = &mut world.tribes[tribe.index()].computer.tasks[index];
+            task.gathered = 0;
+            task.tried = 0;
+            task.stage = stage::WAITING;
+            // Those already on their way there count against how many
+            // are wanted.
+            let mut there = going_to(world, tribe);
+            let task = &mut world.tribes[tribe.index()].computer.tasks[index];
+            let wanted: i32 = task.people.iter().map(|people| people[entry] as i32).sum();
+            if wanted <= there {
+                task.stage = stage::NEXT;
+                return;
+            }
+            for people in &mut task.people {
+                while there > 0 && people[entry] > 0 {
+                    people[entry] -= 1;
+                    there -= 1;
+                }
+            }
+            wait_to_gather(world, tribe, index);
+        }
+        stage::WAITING => wait_to_gather(world, tribe, index),
+        stage::GATHERING => {
+            let at = marker(world, task.first[entry]);
+            let mut wanted = 0;
+            let mut kind = None;
+            let mut tried = task.tried;
+            while wanted == 0 && tried < 5 {
+                tried += 1;
+                if let Some(&of) = KINDS.get(tried as usize - 1) {
+                    kind = Some(of);
+                    wanted = task.people[tried as usize - 1][entry];
+                }
+            }
+            world.tribes[tribe.index()].computer.tasks[index].tried = tried;
+            if wanted != 0
+                && let Some(kind) = kind
+            {
+                let picked = pick(world, tribe, kind, at, wanted);
+                world.tribes[tribe.index()].computer.tasks[index].gathered += picked.len() as i32;
+                for id in picked {
+                    let Some(mut thing) = world.things.get(id).cloned() else {
+                        continue;
+                    };
+                    if !thing
+                        .person
+                        .is_some_and(|person| people::past_saving(person.state))
+                    {
+                        people::enter(world, &mut thing, State::TO_TASK);
+                    }
+                    if task.hold
+                        && let Some(person) = thing.person.as_mut()
+                    {
+                        person.held = HELD;
+                    }
+                    world.things.put_back(thing);
+                }
+            }
+            let computer = &mut world.tribes[tribe.index()].computer;
+            let task = &mut computer.tasks[index];
+            if task.tried != 5 {
+                return;
+            }
+            if task.gathered == 0 {
+                task.stage = stage::NEXT;
+                return;
+            }
+            task.stage = stage::GATHERED;
+            computer.gathered_wait = AFTER_GATHERING;
+        }
+        stage::GATHERED => {
+            world.tribes[tribe.index()].computer.tasks[index].stage = stage::SENDING;
+        }
+        stage::SENDING => {
+            let at = marker(world, task.first[entry]);
+            if task.hold {
+                // Into the building there, or else to the place.
+                let (x, z) = ((at & 0xff) as i32 >> 1, (at >> 8) as i32 >> 1);
+                let order = match world.land.taken_by(x, z) {
+                    Some(building) => Order::Enter(building),
+                    None => Order::Walk(place(at)),
+                };
+                send(world, tribe, &[order], None);
+            } else if task.second[entry] == -1 {
+                // The preachers walk there, and the rest guard about it.
+                let to = if task.target == -1 {
+                    at
+                } else {
+                    task.target as u16
+                };
+                send(
+                    world,
+                    tribe,
+                    &[Order::Walk(place(to))],
+                    Some(PersonKind::Preacher),
+                );
+                send(world, tribe, &[guard(to)], None);
+            } else {
+                // They guard about the one marker and then the other.
+                let then = marker(world, task.second[entry]);
+                send(world, tribe, &[guard(at), guard(then)], None);
+            }
+            let computer = &mut world.tribes[tribe.index()].computer;
+            done_gathering(computer, index);
+            computer.tasks[index].stage = stage::NEXT;
+        }
+        stage::NEXT => {
+            let_go_task(world, tribe, index);
+            let task = &mut world.tribes[tribe.index()].computer.tasks[index];
+            task.entry += 1;
+            if task.entry >= 4 || task.first[task.entry as usize] == -1 {
+                end(task);
+                return;
+            }
+            task.stage = stage::BEGIN;
+        }
+        _ => {}
+    }
+}
+
+/// Waits for the flag to gather people with.
+fn wait_to_gather(world: &mut World, tribe: Tribe, index: usize) {
+    let computer = &mut world.tribes[tribe.index()].computer;
+    if gather(computer, index) {
+        computer.tasks[index].stage = stage::GATHERING;
+    }
+}
+
+/// An order to guard six half cells each way about a half cell.
+fn guard(at: u16) -> Order {
+    Order::Guard {
+        cell: (at as u8, (at >> 8) as u8),
+        reach: (6, 6),
+        post: None,
+    }
+}
+
+/// A place given as a half cell, as an order to walk there has it.
+fn place(at: u16) -> WorldPos {
+    WorldPos::new((at & 0xff) << 8 | 0x80, (at & 0xff00) | 0x80)
+}
+
+/// How many of the tribe's people are already on their way to the
+/// marker (`0x4f3880`): those whose order is of kind 11 or 25 there,
+/// neither of which is ported, so none.
+fn going_to(_world: &World, _tribe: Tribe) -> i32 {
+    0
+}
+
+/// The tribe's people, oldest first, as its list has them.
+fn people_of(world: &World, tribe: Tribe) -> Vec<ThingId> {
+    let mut list = world.things.turn_order();
+    list.reverse();
+    list.retain(|&id| {
+        world.things.get(id).is_some_and(|thing| {
+            thing.tribe == Some(tribe)
+                && matches!(thing.class, ThingClass::Person(kind) if kind != PersonKind::AngelOfDeath)
+        })
+    });
+    list
+}
+
+/// Picks up to `count` of the tribe's people of a kind to send to a half
+/// cell (`0x4f8490`, as this task asks): the least busy first, of those
+/// standing about and not held, or kept for a task; and of them the
+/// nearest, by the half cells between them each way the short way
+/// round. Those picked are no longer kept.
+fn pick(world: &mut World, tribe: Tribe, kind: PersonKind, at: u16, count: u8) -> Vec<ThingId> {
+    let list = people_of(world, tribe);
+    // The nearest so far, nearest first: how near, and who.
+    let mut nearest: Vec<(i32, ThingId)> = Vec::new();
+    let count = count.min(100) as usize;
+    for busy in busy::FREE..=busy::OTHERWISE {
+        for &id in &list {
+            let Some(thing) = world.things.get(id) else {
+                continue;
+            };
+            let Some(person) = thing.person else {
+                continue;
+            };
+            if person.busy != busy
+                || thing.class != ThingClass::Person(kind)
+                || in_guard_tower(world, thing)
+                || thing.vehicle.is_some()
+                || building(person)
+            {
+                continue;
+            }
+            let free = (person.state.looks_up() && person.held == 0) || person.kept;
+            if !free {
+                continue;
+            }
+            let (x, z) = (
+                (thing.pos.x >> 8) as u8 & 0xfe,
+                (thing.pos.z >> 8) as u8 & 0xfe,
+            );
+            let apart = |a: u8, b: u8| {
+                let d = (a as i32 - b as i32).abs();
+                if d > 0x80 { 0x100 - d } else { d }
+            };
+            let far = apart(x, at as u8) + apart(z, (at >> 8) as u8);
+            if let Some(place) =
+                (0..count).find(|&place| nearest.get(place).is_none_or(|&(near, _)| far < near))
+            {
+                nearest.insert(place, (far, id));
+            }
+        }
+    }
+    nearest.truncate(count);
+    let picked: Vec<ThingId> = nearest.into_iter().map(|(_, id)| id).collect();
+    for &id in &picked {
+        if let Some(person) = world
+            .things
+            .get_mut(id)
+            .and_then(|thing| thing.person.as_mut())
+        {
+            person.kept = false;
+        }
+    }
+    picked
+}
+
+/// Inside a guard tower (`0x4f3200`).
+fn in_guard_tower(world: &World, thing: &pop_world::Thing) -> bool {
+    if !thing.person.is_some_and(|person| person.inside) {
+        return false;
+    }
+    let (x, z) = thing.pos.cell();
+    world
+        .land
+        .taken_by(x as i32, z as i32)
+        .and_then(|building| world.things.get(building))
+        .is_some_and(|building| {
+            building.class == ThingClass::Building(pop_world::BuildingKind::GuardTower)
+        })
+}
+
+/// Building, its order not cancelled (`0x4f62c0` with kind 6).
+fn building(person: pop_world::Person) -> bool {
+    let cancelled = person.cancelled & (1 << (person.at as usize % pop_world::person::ORDERS)) != 0;
+    matches!(person.state, State::UNDER_ORDERS | State(33))
+        && matches!(person.order(), Some(Order::Build(_)))
+        && !cancelled
+}
+
+/// Gives those the task has gathered (in state 14) orders, one after
+/// another, all of them or those of a kind (`0x435730`, `0x4359b0`), and
+/// lets them go to carry them out (`0x418ce0`, `0x41b180`).
+fn send(world: &mut World, tribe: Tribe, orders: &[Order], only: Option<PersonKind>) {
+    for id in gathered(world, tribe) {
+        let Some(thing) = world.things.get(id) else {
+            continue;
+        };
+        if only.is_some_and(|kind| thing.class != ThingClass::Person(kind)) {
+            continue;
+        }
+        let Some((&first, rest)) = orders.split_first() else {
+            return;
+        };
+        people::send(world, id, first);
+        if let Some(person) = world
+            .things
+            .get_mut(id)
+            .and_then(|thing| thing.person.as_mut())
+        {
+            for (place, &order) in rest.iter().enumerate() {
+                person.queue(person.at as usize + 1 + place, order);
+            }
+        }
+    }
+}
+
+/// Those of the tribe's people in state 14.
+fn gathered(world: &World, tribe: Tribe) -> Vec<ThingId> {
+    people_of(world, tribe)
+        .into_iter()
+        .filter(|&id| {
+            world
+                .things
+                .get(id)
+                .and_then(|thing| thing.person)
+                .is_some_and(|person| person.state == State::TO_TASK)
+        })
+        .collect()
+}
+
+/// Lets those in state 14 go to their default state with no new order
+/// (`0x418ce0`), those of a kind or all.
+fn let_go(world: &mut World, tribe: Tribe, only: Option<PersonKind>) {
+    for id in gathered(world, tribe) {
+        let Some(mut thing) = world.things.get(id).cloned() else {
+            continue;
+        };
+        let ThingClass::Person(kind) = thing.class else {
+            continue;
+        };
+        if only.is_some_and(|only| only != kind) {
+            continue;
+        }
+        if let Some(motion) = thing.motion.as_mut() {
+            people::settle(motion);
+        }
+        if !thing
+            .person
+            .is_some_and(|person| people::past_saving(person.state))
+        {
+            let state = people::default_state(world, kind);
+            people::enter(world, &mut thing, state);
+        }
+        world.things.put_back(thing);
+    }
+}
+
+/// Lets go of those a task still has gathered, once it has the flag
+/// (`0x4f6840`), and gives the flag up. (Each is also to rest where it
+/// stands, `0x405090`, not ported.)
+fn let_go_task(world: &mut World, tribe: Tribe, index: usize) {
+    if !gather(&mut world.tribes[tribe.index()].computer, index) {
+        return;
+    }
+    let_go(world, tribe, None);
+    done_gathering(&mut world.tribes[tribe.index()].computer, index);
+}
+
+/// Going into state 14, to wait for the task (`0x4d2b37`): picked by its
+/// player, no longer kept nor to go back, it stops and turns to face the
+/// player.
+pub(crate) fn begin_waiting(world: &mut World, thing: &mut pop_world::Thing) {
+    thing.selected = true;
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.speed = 0;
+    }
+    if let Some(person) = thing.person.as_mut() {
+        person.kept = false;
+        person.go_back = false;
+        person.activity = 1;
+        person.fresh = true;
+    }
+    build::face_the_player(world, thing);
+}
+
+/// A turn waiting for the task (`0x4d360e`): every sixteenth it turns to
+/// face the player again.
+pub(crate) fn wait(world: &mut World, thing: &mut pop_world::Thing) {
+    if thing.age & 0xf == 0 {
+        build::face_the_player(world, thing);
+    }
+}

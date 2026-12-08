@@ -62,6 +62,13 @@ pub fn turn(world: &mut World) {
         }
         before(world, tribe);
         run(world, tribe);
+        // Then a task takes a step, but on two turns in 64, which are
+        // for other things (`0x4625e0` and a reach of its people's, not
+        // ported).
+        let turn = world.tick + tribe.index() as u64;
+        if (turn + 0xd) & 0x3f != 0 && (turn + 1) & 0x3f != 0 {
+            crate::tasks::turn(world, tribe);
+        }
     }
 }
 
@@ -555,10 +562,39 @@ impl Run<'_> {
                 self.at += 1;
                 self.world.tribes[tribe].computer.limit = limit as u8;
             }
-            // Not ported but for the flag it uses up.
+            // A place to send people to, and how many of each kind
+            // (`0x48ff60`).
+            0x3f => {
+                let entry = self.next_value();
+                let markers = [self.next_value(), self.next_value()];
+                let people = [
+                    self.next_value(),
+                    self.next_value(),
+                    self.next_value(),
+                    self.next_value(),
+                ];
+                self.at += 1;
+                let computer = &mut self.world.tribes[tribe].computer;
+                if let Some(entry) = computer.entries.get_mut(entry as usize) {
+                    entry.markers = markers.map(|marker| marker as i8);
+                    entry.people = people.map(|count| count.clamp(0, 100) as u8);
+                }
+            }
+            // Send people to the places of up to four entries, one after
+            // another (`0x490440`), held to the task if the flag is set,
+            // which it uses up.
             0x40 => {
-                self.at = first + operands(command);
-                self.world.tribes[tribe].computer.flags &= !flags::BY_59;
+                let entries = [
+                    self.next_value(),
+                    self.next_value(),
+                    self.next_value(),
+                    self.next_value(),
+                ];
+                self.at += 1;
+                let computer = &mut self.world.tribes[tribe].computer;
+                let hold = computer.flags & flags::BY_59 != 0;
+                computer.flags &= !flags::BY_59;
+                crate::tasks::to_markers(self.world, self.tribe, entries, hold);
             }
             _ => {
                 // Not ported: its operands are passed over.

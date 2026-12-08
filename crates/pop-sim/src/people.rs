@@ -549,6 +549,10 @@ fn anyones(world: &mut World, thing: &mut Thing) -> Option<State> {
             person.countdown -= 1;
             (person.countdown <= 0).then_some(home)
         }
+        State::TO_TASK => {
+            crate::tasks::wait(world, thing);
+            None
+        }
         _ => None,
     }
 }
@@ -567,6 +571,10 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     };
     person.came_from = person.state;
     person.state = state;
+    // Out of waiting for a task, it is no longer picked (`0x445750`).
+    if person.came_from == State::TO_TASK {
+        thing.selected = false;
+    }
     // Whatever group it walked in will find that it has gone.
     person.in_group = false;
     motion.facing_held = false;
@@ -690,6 +698,9 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     }
     if state == State::CELEBRATING {
         crate::celebrate::begin(world, thing);
+    }
+    if state == State::TO_TASK {
+        crate::tasks::begin_waiting(world, thing);
     }
     if state == State::BURNING {
         crate::fire::catch_fire(world, thing);

@@ -2371,10 +2371,11 @@ whole computer player. In order:
    `0x74`; bit 1 of the first `u32` in use) and marks those whose thing
    is gone (not ported).
 4. Its script runs (`0x48c6b0`; below).
-5. The rest: a choice every 64 turns among `0x4623e0`, `0x4625e0` and a
-   reach worked out from its people; `0x45ff30`, `0x4c6a20`, `0x4c6760`,
-   `0x4f6c20`, `0x4c6680`, `0x4d0860`; and every 16 turns, people sent
-   to tasks (not ported, nor anything of the player but its script).
+5. The rest: a step of one of its tasks (`0x4623e0`, see "Tasks"), but
+   on two turns in 64 `0x4625e0` or a reach worked out from its people;
+   `0x45ff30`, `0x4c6a20`, `0x4c6760`, `0x4f6c20`, `0x4c6680`,
+   `0x4d0860`; and every 16 turns, people sent to tasks (not ported,
+   but the steps of tasks of kind `0x18`).
 
 As the level begins, each tribe the computer plays is set up by
 `0x461d70` (from `0x42b660`, which marks the tribe 1, or 2 for the
@@ -2463,8 +2464,7 @@ token. Those ported, which only set what the player keeps:
   `0x27` sets `0x5b8`.
 * `0x35`: `0x5a8` is the number of a value, not what it is.
 * `0x51` and `0x52` set and clear flag `0x400`; `0x59`, `0x5f`, `0x61`
-  set `0x800`, `0x2000`, `0x4000`; `0x6c` sets `0x10000`. Command `0x40`
-  clears `0x800` (the rest of it not ported).
+  set `0x800`, `0x2000`, `0x4000`; `0x6c` sets `0x10000`.
 * `0x86`: `0x5ba`, a token `0x45e` to `0x461` as 0 to 3, else a value.
 * `0x88`: off sets bit `0x10000` of the tribe's flags (`0x93d`), so that
   its shaman makes no site of her own (see "The reincarnation site"),
@@ -2472,6 +2472,16 @@ token. Those ported, which only set what the player keeps:
   on clears it.
 * `0x90`: flag `0x40000` (the buckets) on or off; `0x91`: a spell's
   bucket length (`0x53f + 4 × spell`); `0xa8`: `0x5be`.
+
+And of those that do more:
+
+* `0x3f` (`0x48ff60`): an entry, two markers and four counts. The entry
+  (8 bytes at `0x476 + 8 × entry`, ten of them, set to markers -1 as the
+  level begins) gets the markers and the counts of braves, warriors,
+  firewarriors and preachers, each held to 0 to 100.
+* `0x40` (`0x490440`): four entries or -1. A task is made that sends
+  people to their markers, one entry after another (`0x4e6550`; see
+  "Tasks"), held to it if flag `0x800` is set, which it clears.
 
 The rest give the player tasks, set its people to things, send
 messages and the like, and are not ported: their operands are passed
@@ -2481,9 +2491,85 @@ of them is the random number.
 On level 1 (`script-level-1` in `crates/pop-oracle/scenarios/README.md`) red's
 script sets its attributes and variables on turn 0, and its buckets on
 turn 133; with what is ported they come out the same as the original's
-on every turn of 1000. What differs is the rest of the player: its flag
-`0x2`, set and cleared every few turns (`0x4f5cda` and on), and its
-people put to work.
+on every turn of 1000. Its task of sending people to markers, and how
+busy it reckons its people, come out the same to turn 61; on turn 62 it
+makes a task of kind 9, which is not ported.
+
+### Tasks
+
+A player has ten tasks, `0x52` bytes each from `0x36` of its record:
+bit 1 of the `u32` at `0x3e` (absolute `0x74`) in use, the kind at
+`0x4f`, the stage, a `u16`, at `0x42`. A task is put to use by
+`0x462790`: in use and bit 2 cleared, the kind, three numbers at `0x32`
+on, the stage, and `0x462ca0` clears a field or two for some kinds (none
+for kind `0x18`); what else the record held from before stays. It is
+ended by `0x462770`, which clears bits 1 and 2. The first free one is
+found by `0x462730`.
+
+On the player's turn, after its script, unless the turn plus the tribe's
+number plus `0xd`, or plus 1, is a multiple of 64 (turns for `0x4625e0`
+and for a reach of its people's, not ported), one task takes a step
+(`0x4623e0`): from `0x5b5`, which goes round 0 to 9, the first in use,
+by its kind (`0x18` is `0x4cedd0`; 22 others, not ported); then `0x5b5`
+goes on one.
+
+One task at a time may gather people: flag `0x2` of `0x596`, with the
+task at `0x5b3` (10 for none). A task takes it if nobody has it
+(`0x4f5c80`, or `0x4f6840` which then lets go of everyone in state 14;
+unless a task of kind `0x14`, not ported, stands in the way,
+`0x4f2290`), and gives it up with `0x4f6440`.
+
+**Kind `0x18`, to the markers** (`0x4cedd0`). Made by `0x4e6550`: for
+each of up to four entries the task gets its first marker at `0x08 + 2
+× n` (else -1), its second at `0x10 + 2 × n` (left as it was for none),
+and its four counts at `0x18 + n`, `0x1c + n`, `0x20 + n`, `0x24 + n`;
+`0x29` (the entry it is at) 0, `0x2a` (hold) as the flag said, `0x00`
+(a place instead of the marker) -1. By stage:
+
+* 0: `0x04` (how many gathered) and `0x28` (kinds tried) 0, stage 2.
+  Those already going there (`0x4f3880`: people whose order is of kind
+  11 or 25, `0x4df1c0`, with its place in the marker's cell) count
+  against the four counts in turn; if they are as many as all four,
+  stage 6. Else as stage 2.
+* 2: with the flag, stage 3.
+* 3: the kinds are tried in turn (`0x28` up to 5) for the first with a
+  count; those picked (`0x4f8490`) are counted at `0x04` and go into
+  state 14 unless past saving, and with hold set are held to the task
+  (`0x4f2440`: `0xaf` 99). Once all are tried: none gathered, stage 6;
+  else stage 4, and `0x5b1` is 20. (With 1 at `0x32` it instead takes
+  everyone at ease up to the four counts together; only `0x4e6470`
+  makes such a task, not ported.)
+* 4: stage 5.
+* 5: those in state 14 are given orders as the player's picked people
+  (`0x435730`, `0x4359b0`) and let go to their default state
+  (`0x418ce0`). Held: into what stands in the marker's cell (kind 8),
+  else walk there (kind 3). Otherwise with no second marker, the
+  preachers walk to the place at `0x00`, or else the marker, and are
+  let go (`0x41b180`), and the rest guard six half cells each way
+  about it (kind 11, `0x606`); with a second, all guard about the one
+  and then the other. The flag is given up; stage 6.
+* 6: `0x4f6840`; on to the next entry, stage 0, or with none the task
+  ends.
+
+**Picking people** (`0x4f8490`, as this task uses it: of a model, the
+nearest to a half cell, up to a count). The tribe's list of people
+(`0x881`) is gone through once for each of the busy classes 0 to 6
+(see "How busy"), in that order, for those of the model that are not in a guard tower, nor
+in a vehicle (`0x4f7720`), nor building (order kind 6), nor in a full
+boat or balloon hut, and are free: at ease or the like (flag 8 of the
+state's row at `0x5a6f79`) and not held (`0xaf` 0), or kept (bit 1 of
+`0x14`). Each is put among the nearest by the half cells between it
+and the place, x and z each the short way round, added (`0x4f8390`):
+before the first that is further, if that is within the count. Those
+picked are no longer kept.
+
+**State 14, picked for a task.** Going in (`0x4d2b37`) the tribe's count
+at `0x92d` goes up (not kept here), it is picked (bit `0x80` of `0x7a`),
+no longer kept nor to go back (`0x40000` of `0x10`), stopped, turns to
+face its player (`0x4eec80`), and its activity is 1 and new. Each turn
+(`0x4d360e`) it does what one at ease does to be seen (`0x4d6b10`), and
+every sixteenth turn of its age it faces its player again. Leaving it,
+the count goes down and it is no longer picked (`0x445750`).
 
 ### How busy
 

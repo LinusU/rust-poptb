@@ -114,6 +114,9 @@ pub struct LevelInfo {
     pub sunlight: Sunlight,
     /// Where each tribe starts.
     pub tribe_starts: [WorldPos; 4],
+    /// The places the computer players' scripts name by number: a half
+    /// cell, x in the low byte and z in the high.
+    pub markers: Vec<u16>,
 }
 
 /// What a tribe has that is not a thing.
@@ -683,6 +686,7 @@ impl World {
                     inclination: level.sunlight.inclination,
                 },
                 tribe_starts,
+                markers: level.header.markers.clone(),
             },
             land,
             things,

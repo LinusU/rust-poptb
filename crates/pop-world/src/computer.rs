@@ -18,6 +18,65 @@ pub const ATTRIBUTES: usize = 0x30;
 /// How many spells a computer player keeps a bucket for.
 pub const BUCKETS: usize = 22;
 
+/// How many marker entries a player keeps (`0x476`, 8 bytes each).
+pub const MARKER_ENTRIES: usize = 10;
+
+/// How many tasks a player can have under way (`0x36`, `0x52` bytes
+/// each).
+pub const TASKS: usize = 10;
+
+/// The kind of task that sends people to markers, one entry after
+/// another.
+pub const TO_MARKERS: u8 = 0x18;
+
+/// A place to send people to, and how many of each kind to send, as the
+/// script sets it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct MarkerEntry {
+    /// The level's markers to go to, or -1.
+    pub markers: [i8; 2],
+    /// How many braves, warriors, firewarriors and preachers, 0 to 100.
+    pub people: [u8; 4],
+}
+
+/// Something a computer player has under way, carried out a step at a
+/// time. Most of the record means something of its own for each kind of
+/// task; the names are what it means for [`TO_MARKERS`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Task {
+    /// In use (bit 1 of `0x3e`), and the rest of its flags.
+    pub flags: u32,
+    /// What kind of task it is (`0x4f`).
+    pub kind: u8,
+    /// Which step it is at (`0x42`).
+    pub stage: u16,
+    /// Where to go, if not a marker (`0x00`): -1 for none.
+    pub target: i32,
+    /// How many people it has gathered (`0x04`).
+    pub gathered: i32,
+    /// For each of up to four entries, the marker to go to and the one
+    /// after it, or -1 (`0x08`, `0x10`).
+    pub first: [i16; 4],
+    pub second: [i16; 4],
+    /// For each kind of person, braves, warriors, firewarriors and
+    /// preachers, how many to send for each entry (`0x18`).
+    pub people: [[u8; 4]; 4],
+    /// How many kinds of person it has looked for so far (`0x28`).
+    pub tried: u8,
+    /// Which entry it is at (`0x29`).
+    pub entry: u8,
+    /// Those it sends are held to it (`0x2a`).
+    pub hold: bool,
+    /// Numbers it was made with (`0x32`).
+    pub made_with: [u32; 3],
+}
+
+impl Task {
+    pub fn in_use(&self) -> bool {
+        self.flags & 1 != 0
+    }
+}
+
 /// What a computer player's script has set and keeps (from `0x536` of its
 /// tribe's record, but for the variables and the attributes).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -52,10 +111,24 @@ pub struct Computer {
     pub limit: u8,
     /// Where to defend (`0x46e`), as a cell in the low and high bytes.
     pub defend_at: u16,
+    /// Where to send people, as the script sets it.
+    pub entries: [MarkerEntry; MARKER_ENTRIES],
+    /// What it has under way.
+    pub tasks: [Task; TASKS],
+    /// The task to look at next (`0x5b5`): one a turn, in turn.
+    pub next_task: u8,
+    /// The one task that may gather people at a time (`0x5b3`), with
+    /// flag [`flags::GATHERING`]; 10 once none has.
+    pub gathering: u8,
+    /// Set to 20 when a task has gathered its people (`0x5b1`). (What
+    /// reads it is not ported.)
+    pub gathered_wait: u8,
 }
 
 /// The flags of [`Computer::flags`].
 pub mod flags {
+    /// A task is gathering people: [`super::Computer::gathering`].
+    pub const GATHERING: u32 = 2;
     /// [`super::Computer::shaman_spell`] is set.
     pub const SHAMAN_SPELL: u32 = 0x10;
     /// [`super::Computer::defend_at`] is set.
@@ -89,6 +162,9 @@ impl Computer {
     pub fn new() -> Self {
         let mut computer = Self::default();
         computer.limit = 11;
+        for entry in &mut computer.entries {
+            entry.markers = [-1, -1];
+        }
         for bucket in &mut computer.buckets {
             bucket.size = 1;
         }
@@ -123,6 +199,11 @@ impl Default for Computer {
             choice: 0,
             limit: 0,
             defend_at: 0,
+            entries: [MarkerEntry::default(); MARKER_ENTRIES],
+            tasks: [Task::default(); TASKS],
+            next_task: 0,
+            gathering: 0,
+            gathered_wait: 0,
         }
     }
 }

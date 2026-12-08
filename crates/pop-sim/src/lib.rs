@@ -54,6 +54,7 @@ pub mod souls;
 pub mod spells;
 pub mod swamp;
 pub mod swarm;
+mod tasks;
 pub mod teleport;
 pub mod train;
 pub mod triggers;

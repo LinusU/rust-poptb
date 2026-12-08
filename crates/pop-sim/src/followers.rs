@@ -646,9 +646,8 @@ fn at_ease(world: &mut World, thing: &mut Thing) -> Option<State> {
     };
     let age = thing.age;
     let person = thing.person.as_mut()?;
-    // A ghost does not grow idle (`0x4d73fe`). (Nor does one with `0xaf`
-    // set, which nothing ported sets.)
-    if !person.ghost {
+    // A ghost does not grow idle (`0x4d73fe`), nor one held to a task.
+    if !person.ghost && person.held == 0 {
         person.idle = person.idle.wrapping_add(1);
     }
     let motion = thing.motion?;
