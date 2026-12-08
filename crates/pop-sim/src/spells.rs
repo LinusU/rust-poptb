@@ -115,6 +115,73 @@ fn near_enough(world: &World, tribe: Tribe, spell: u8, at: WorldPos, me: &Thing)
     spell != LAND_BRIDGE || !world.land.is_sea(cx as i32, cz as i32)
 }
 
+/// Whether a tribe's shaman may cast now (`0x4c2d80`): not while she
+/// casts or dies, nor before the tribe's wait is over, nor in the air,
+/// nor for a computer player before its own wait is. (Always with bit 8
+/// of the tribe's `0x93f`, and never with bit 1 or 2 of her `0x0c`: not
+/// ported.)
+pub(crate) fn may_cast(world: &World, tribe: Tribe, me: &Thing) -> bool {
+    let state = &world.tribes[tribe.index()];
+    let Some(person) = me.person else {
+        return false;
+    };
+    !matches!(person.state, State::CASTING | State::DYING)
+        && state.cast_wait == 0
+        && !me.motion.is_some_and(|motion| motion.airborne)
+        && (state.player != COMPUTER || state.computer.wait == 0)
+}
+
+/// How many cells from her a shaman can cast a spell (`0x4c2e00`).
+pub(crate) fn reach_in_cells(world: &World, spell: u8, me: &Thing) -> i32 {
+    reach(world, spell, me) / 0x200
+}
+
+/// Whether a computer player's tribe may cast a spell more for its
+/// buckets (`0x4f2100`): using them, not once it has cast it as many
+/// times as it can hold charges of it.
+pub(crate) fn may_cast_more(world: &World, tribe: Tribe, spell: u8) -> bool {
+    let computer = &world.tribes[tribe.index()].computer;
+    let most = world.rules.spells[spell as usize].most;
+    computer.flags & pop_world::computer::flags::BUCKETS == 0
+        || computer
+            .buckets
+            .get(spell as usize)
+            .is_none_or(|bucket| bucket.times < most)
+}
+
+/// A computer player's shaman casts a spell at a half cell from where
+/// she stands (`0x4f4de0`): the tribe keeps where she cast it from, a
+/// spell is made in the middle of that cell, a charge of it is spent if
+/// it has one and otherwise its cost is taken from the tribe's mana
+/// (as the spell is set up, `0x4c14c0`), and the player waits as its
+/// attribute `0x2b` says. (With bit 8 of the tribe's `0x93d`, or bit
+/// `0x20` of `0x89d17c`, it would be otherwise: not ported.)
+pub(crate) fn computer_cast(world: &mut World, tribe: Tribe, spell: u8, cell: u16) {
+    let Some(mut me) = shaman(world, tribe).and_then(|id| world.things.get(id).cloned()) else {
+        return;
+    };
+    let (x, z) = me.pos.cell();
+    world.tribes[tribe.index()].cast_from = ((x as u8) << 1, (z as u8) << 1);
+    let at = WorldPos::new(((cell & 0xfe) + 1) << 8, ((cell >> 8 & 0xfe) + 1) << 8);
+    let charges = world.tribes[tribe.index()].charges[spell as usize];
+    let cost = if charges & 0xf != 0 {
+        0
+    } else {
+        world.rules.spells[spell as usize].cost
+    };
+    make(world, &mut me, tribe, spell, at);
+    world.things.put_back(me);
+    let state = &mut world.tribes[tribe.index()];
+    if charges & 0xf != 0 {
+        state.charges[spell as usize] = charges & 0xf0 | ((charges & 0xf) - 1);
+    }
+    state.mana_in -= cost;
+    state.computer.wait = state.computer.attributes[WAIT_ATTRIBUTE];
+}
+
+/// The attribute a computer player waits by after it has cast.
+const WAIT_ATTRIBUTE: usize = 0x2b;
+
 /// How far a shaman can cast a spell (`0x4c2e30`): its reach, more the
 /// higher she stands. (A third more from a guard tower: not ported.)
 fn reach(world: &World, spell: u8, me: &Thing) -> i32 {

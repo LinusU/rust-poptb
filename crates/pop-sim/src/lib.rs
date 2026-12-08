@@ -62,6 +62,7 @@ pub mod teleport;
 mod territory;
 mod to_build;
 mod to_hut;
+mod to_wild;
 pub mod train;
 pub mod triggers;
 pub mod vaults;

@@ -2664,6 +2664,68 @@ stage:
 it is 0 again and, with a task free that the player wants, one of kind
 1 is made with the half cell, `0x30` and `0x3fff`, at stage 0.
 
+**Kind 2, after wild men** (`0x4c7370`), made by the idea of `0x4e5900`
+with wild men about. Without a shaman (`0x89d`), or with her held
+(`0xaf`), it goes to stage 3 first. By stage (`0x42`):
+
+* 0: `0x00` is the middle of the tribe's land (`0x36a`, or `0x5a2`
+  without `0x5b4`). With flag `0x40`, the marker at `0x5a6` instead,
+  and the flag is cleared; otherwise the square with the most wild men
+  within attribute 0 of it (`0x4f87f0`, below), and none is stage 3.
+  Then `0x02` 0, `0x04` 360, `0x0a` 20 and stage 2.
+* 2: the first cell free to rest in (`0x518200` giving 0) of the half
+  cell and the 24 round it (`0x49c890`, unturned; `0x4f5d30`) is
+  `0x00`, or with none stage 3. With boats or balloons (`0x4f6af0`,
+  `0xba7` to `0xbad`, counted by their `0xa1`), stage 4; otherwise
+  stage 4 if she has a way to the middle of its cell from her own
+  half cell (`0x4f3a70`, which clears bit `0x10000000` of her `0x10`
+  without one), else 3.
+* 3: `0x4f6840`, and the task ends.
+* 4: `0x4f5c80` to stage 5.
+* 5: at ease and not held (`0x4f25b0`), she goes into state 14 (unless
+  past saving), `0x5b1` is 20 and stage 6; otherwise stage 3.
+* 6: stage 7.
+* 7: those in state 14 walk to `0x00` (kind 3), the flag is given up,
+  they are let go, `0x08` is 0 and stage 8.
+* 8: the tasks under way are added to `0x08`. The wild men in the 7
+  by 7 cells about `0x00` are counted (`0x4f79d0`: type 1, model 1 in
+  the cells' lists). Past 600 she gives up (below), stage 3. Otherwise
+  the half cells 6 along x either way and then along z either way are
+  counted in turn, `0x00` going to any with more than the most yet.
+  Then, not at ease (flag 8 of the state's row) with 3 or fewer there:
+  with more than 4 about her own half cell, she may cast (`0x4c2d80`),
+  the tribe's mana (`0x94d`) is no less than Convert's cost and the
+  buckets allow it (`0x4f2100`: without flag `0x40000`, or its count
+  at `0x53e` below the most charges), she casts Convert (17) at `0x00`
+  (`0x4f4de0`, below), is told to walk to where she stands
+  (`0x43b2a0`) and stage 3; otherwise nothing. Else with some there,
+  the same when her reach (`0x4c2e00`, `0x4c2e30` over 512) squared is
+  no less than `0x49c720` from `0x00` to her half cell. With none,
+  she gives up, stage 3.
+
+The square (`0x4f87f0`, given a half cell and the least and most half
+cells away): of the 64 squares of 16 cells by 16 (8 along x to a row),
+those with wild men at `0x8e03e4` whose middle (32 a square, plus 16) is
+within those, by the integer square root of the squares of x and z the
+short way round; the most of them, the nearer of equals. The half cell
+is then the middle, rounded down, of the half cells of the wild men on
+the list at `0x890334` now in that square, or none without any. The
+counts at `0x8e03e4` are made anew as the tribes' are counted
+(`0x4ed3fd`) when the world's turn (`0x89d188`) is a multiple of 8.
+
+Giving up, unless she is in a vehicle (`0x9f`, its `0x7a` her `0x24`),
+she lets go of her orders (`0x436ca0`), forgets going round things
+(`0x4e9b40`), goes into the default state of her kind (unless past
+saving), and rests in the middle of her cell, or of the yard of a
+building in it (`0x4044b0`), on no spot of it.
+
+A computer's cast (`0x4f4de0`): the tribe's `0xa09` is her cell; a
+spell is made in the middle of the two-cell square of the half cell. If
+the tribe has a charge of it (`0x4c29a0` giving 3) one is spent
+(`0x4c2b60`) and nothing is paid; otherwise the cost is handed to the
+spell (`0x892443`), whose set-up takes it from the tribe's mana
+(`0x41a4f0`). `0x5bd` is then attribute `0x2b`.
+
 **Kind 3, into a hut** (`0x4c81a0`), as the idea of a person at ease
 makes it with that person's half cell. Any stage with bit 2 of the flags:
 let go of those gathered, end. By stage:
