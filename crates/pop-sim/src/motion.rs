@@ -368,7 +368,7 @@ fn tumble(
     // Finding its feet (`0x4e9160`).
     let [along_x, _, along_z] = motion.velocity;
     let slow = along_x * along_x + along_z * along_z <= pace * pace + pace / 4;
-    if motion.airborne || !land.is_ground(thing.pos) || !slow {
+    if motion.airborne || land.is_too_steep(thing.pos, Pass::NONE) || !slow {
         return false;
     }
     motion.lost_footing = false;
