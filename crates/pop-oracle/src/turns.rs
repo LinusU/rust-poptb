@@ -1566,10 +1566,14 @@ impl Row {
 /// A thing without what only shows: out of orders, how far a person is
 /// into what it does goes by how it is drawn, and by random numbers of
 /// their own. A shaman casting keeps the spell there instead, the angel
-/// of death keeps its flight there, and one celebrating what it does.
+/// of death keeps its flight there, one celebrating what it does, and
+/// one in a fight between two how it fights at a building.
 fn but_for_show(mut thing: Thing) -> Thing {
     if let Some(person) = thing.person.as_mut()
-        && !matches!(person.state, State::UNDER_ORDERS | State::CELEBRATING)
+        && !matches!(
+            person.state,
+            State::UNDER_ORDERS | State::CELEBRATING | State::FIGHTING
+        )
         && person.wings.is_none()
     {
         if !matches!(person.state, State::TO_CAST | State::CASTING) {
