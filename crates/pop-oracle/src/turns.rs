@@ -284,7 +284,17 @@ impl Raw<'_> {
                 },
             }),
             (7, effect::KINDLING) => Some(Effect::Kindling),
-            (7, effect::BLAST) => Some(Effect::Blast {
+            (7, effect::BOLT) => Some(Effect::Bolt {
+                aim: WorldPos::new(self.u16_at(0x57), self.u16_at(0x59)),
+                aim_height: self.i16_at(0x5b),
+            }),
+            (7, effect::STRIKE) => Some(Effect::Strike {
+                turns: self.i16_at(0x6c),
+                seed: self.u32_at(0x72),
+                aim: WorldPos::new(self.u16_at(0x57), self.u16_at(0x59)),
+                aim_height: self.i16_at(0x5b),
+            }),
+            (7, effect::BLAST | effect::LIGHTNING_WAVE) => Some(Effect::Blast {
                 turns: self.u32_at(0x68) as i32,
                 rings: self.i16_at(0x70),
                 begun: self.0[0x7c] != 0,
@@ -302,7 +312,13 @@ impl Raw<'_> {
             }),
             (
                 7,
-                effect::BURST | effect::DUST | effect::MARK | effect::FOLLOWING | effect::FLASH,
+                effect::BURST
+                | effect::DUST
+                | effect::MARK
+                | effect::FOLLOWING
+                | effect::FLASH
+                | effect::GLARE
+                | effect::STREAK,
             ) => Some(Effect::Passing {
                 life: self.i16_at(0x6c),
             }),
@@ -525,6 +541,8 @@ impl Raw<'_> {
                 to_height: self.i16_at(0x70),
                 from: place(0x72),
                 from_height: self.i16_at(0x76),
+                aim: place(0x57),
+                aim_height: self.i16_at(0x5b),
             }
         });
         Some(but_for_show(Thing {

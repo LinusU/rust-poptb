@@ -128,6 +128,21 @@ fn light(world: &mut World, at: pop_world::WorldPos) {
     }
 }
 
+/// Starts a fire at a place that burns for so many turns (made as any
+/// thing is, `0x4ed8a0`, and its time set by `0x4a8c60`), as Lightning
+/// does: one of no tribe that leaves no mark.
+pub(crate) fn start(world: &mut World, at: pop_world::WorldPos, burns_for: i16) {
+    let height = world.land.height_at(at);
+    let class = ThingClass::Scenery(SceneryKind::Fire);
+    if let Some(fire) = world.things.make(class, None, at) {
+        fire.height = height;
+        fire.flame = Some(Flame {
+            left: burns_for,
+            marks: false,
+        });
+    }
+}
+
 /// A fire's turn (`0x4a7170`): it turns to the player, counts down to
 /// going out, sends up smoke and, near its end, leaves its mark. Three
 /// draws a turn, for the smoke, and one for the mark.

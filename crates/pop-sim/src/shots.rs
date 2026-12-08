@@ -58,21 +58,46 @@ const TRAIL_HEIGHT: i16 = 700;
 /// such a shot may arrive.
 const NEAR: i32 = 0x407;
 
-/// Sends a spell's shot from where its caster stands to where it is cast
-/// (`0x4c21e0`, with the shot set up by `0x4bab10`): it sets off on its
-/// first turn, and until then waits high above the cell the caster last
-/// cast from. Only Blast's is ported. The shot, if one was made.
+/// How long the puffs a spell's shot of model 1 trails last.
+const SPELL_TRAIL_LIFE: i16 = 4;
+
+/// Sends a spell's shot from where its caster stands (`caster`, with
+/// her height) to where it is cast (`0x4c21e0`, with the shot set up by
+/// `0x4bab10`): it sets off on its first turn. Until then one of model 1
+/// lies where she stands, and Blast's waits high above the cell the
+/// caster last cast from. Only those two are ported. The shot, if one
+/// was made.
 pub fn send(
     world: &mut World,
     model: u8,
     tribe: Tribe,
-    from: WorldPos,
+    caster: (WorldPos, i16),
     from_height: i16,
     to: WorldPos,
     to_height: i16,
     target: Option<ThingId>,
     follows: bool,
 ) -> Option<ThingId> {
+    let from = caster.0;
+    if model == shot::CALL {
+        let thing = world
+            .things
+            .make(ThingClass::Marker(8, model), Some(tribe), from)?;
+        thing.height = caster.1;
+        // (It would follow what it was cast at, with bit 4 of `0x6e`:
+        // not ported.)
+        thing.shot = Some(Shot {
+            from,
+            from_height,
+            to,
+            to_height,
+            flying: false,
+            trail_life: SPELL_TRAIL_LIFE,
+            brings: None,
+            flight: None,
+        });
+        return Some(thing.id);
+    }
     if model != shot::BLAST {
         return None;
     }

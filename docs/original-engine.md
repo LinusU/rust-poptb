@@ -510,6 +510,44 @@ down and, while some are left, it reaches further; else it is removed.
 
 All of this comes out the same in `spawn-blast`.
 
+**What Lightning does where it comes down** (see "Casting" for its
+shot, which is sent `0x600` short of where it is cast, `0x400` up):
+
+* **The bolt** (model 17, state 18; set up at `0x511ef0`) is put `0x400`
+  above the ground. The spell gives it where it was cast at (`0x57`, with
+  the height `0x400` up at `0x5b`). On its first turn (`0x511f70`) it
+  makes a glare where it is (model 32, state 36, flag `0x4000` of `0x0c`,
+  removed on its eighth turn, `0x6c`) and the strike (model 30, state 30)
+  there, given the bolt's `0x57`. Then it kills the people in the cell of
+  `0x57`, up to `LIGHTNING_NUM_KILLS` and one more (6 as the game comes),
+  but not its tribe's shaman, an angel of death, or one with bit
+  `0x20000` or `0x8000` of `0x14`: life 0 and state 44 (not ported). And
+  it is removed.
+* **The strike** (set up in `0x509c10`: count `0x6c` 0, 9 points at
+  `0x76`, and the game's seed as it is then at `0x72`; turn `0x511ae0`)
+  counts its turns. On the first, a building in the cell of `0x57` is
+  damaged (`0x408cb0`, not ported); the scenery there that burns (as for
+  Blast's kindling) is set alight, and with none a fire (scenery model
+  10, of no tribe) is made at `0x57` and set to burn 24 turns
+  (`0x4a8c60`); and a wave, effect model 1, is made there. Its set-up is
+  a Blast's wave's (`0x50b630`, the same turn too), and the strike then
+  sets the same numbers again, `0x7d` included.
+
+  Every turn it works out 9 points from where it is towards `0x57`:
+  point `i` is `i` eighths of the way along (the distance, `0x4503f0`,
+  divided by 8 and added up, in 16 bits), then `200 - 25 i` aside at an
+  angle drawn (x by the cosine, z by the sine), at the ground's height
+  under the strike plus `0x400 - 128 i`. The angle of point 0 is drawn
+  from the strike's own seed at `0x72`, which is not moved on, so it is
+  the same every turn; the others are drawn from the game's. Point 0 is
+  then put back where the strike is. A streak (model 42, state 39,
+  `0x511a60`: row 10, no speed, floating, no lower than the ground) is
+  made at each of points 0 to 7, its velocity the way to the next point;
+  it is removed on its first turn. After its third turn the strike is
+  removed.
+
+All of this comes out the same in `cast-lightning`.
+
 **A burst** (model 9, state 8; set up at `0x50ccd0`) is put 90 above
 where it was made and at once makes 32 pieces of debris there. For each
 one that there was a slot for, three draws: the count is 1 or 2, then
@@ -2113,6 +2151,16 @@ stage 2. The shot lifts the shaman 48 (`0x30` onto her height), unless
 she has something at `0x9f` or stands in a building's cell
 (`0x40a3f0`); she then falls as anyone in the air does. If no shot is
 made the spell is removed. In stage 2 it waits while its shot is there.
+
+Sending the shot, the spell's `0x57` (and `0x5b`) gets where it is cast
+at, and the shot is made where the caster stands. For Lightning (3) the
+place the shot goes to and the spell's own are first moved `0x600`
+towards the caster (`0x4e6a70` at the angle from there to her,
+`0x586074`), and both heights, the spell's `0x5b` too, are `0x400`
+higher. A shot of model 1, as all but Blast's are, is set up
+(`0x4bab10`) as the shaman's for a stone of her site: speed 1400 over 20
+steps, its puffs lasting 4 turns (`0x7f`), and nothing to make where it
+lands.
 Once the shot is gone, unless the spell's row has `0x2f` set and an
 enemy shielded person (bit `0x8000` of `0x14`) is in the cell of its
 place, when the shot is sent back at the caster's (not ported), the

@@ -208,17 +208,19 @@ const FRIENDS_THROWN: u32 = 5;
 
 /// Makes one of what a spell does where it comes down (made by the
 /// spell's turn, `0x4c1d10`, once its shot has landed): `aim` is where
-/// it was cast at. Only the effects of Blast are ported.
+/// it was cast at, and how high. Only the effects of Blast and Lightning
+/// are ported.
 pub fn spell_effect(
     world: &mut World,
     model: u8,
     tribe: Tribe,
     at: WorldPos,
     height: i16,
-    aim: WorldPos,
+    (aim, aim_height): (WorldPos, i16),
 ) {
     let (things, land) = (&mut world.things, &world.land);
     let effect = match model {
+        effect::BOLT => Effect::Bolt { aim, aim_height },
         effect::KINDLING => Effect::Kindling,
         // It rises the way the place it was cast at says, read as a
         // direction.
@@ -244,7 +246,150 @@ pub fn spell_effect(
     if matches!(model, effect::FLASH | effect::BLAST) {
         thing.height = land.height_at(at);
     }
+    if model == effect::BOLT {
+        thing.height = land.height_at(at) + BOLT_ABOVE;
+    }
     thing.effect = Some(effect);
+}
+
+/// How high above the ground Lightning's bolt is (set up at `0x511ef0`),
+/// and how long the glare there lasts.
+const BOLT_ABOVE: i16 = 0x400;
+const GLARE_LIFE: i16 = 8;
+/// How many turns a strike comes down for, and how many points it is
+/// drawn through: the first where it starts, the last where it hits.
+const STRIKE_TURNS: i16 = 3;
+const STRIKE_POINTS: usize = 9;
+/// How far the bends of a strike are from the straight way, at the
+/// first, and how much less at each next.
+const STRIKE_BEND: i32 = 200;
+const STRIKE_BEND_LESS: i32 = 25;
+/// How long a fire Lightning starts burns.
+const STRIKE_FIRE: i16 = 0x18;
+const STREAK_LIFE: i16 = 1;
+
+/// A turn of Lightning's bolt (`0x511f70`): it makes a glare where it is
+/// and the strike that comes down from there, and goes.
+///
+/// (The original also kills up to 7 people in the cell it is aimed at,
+/// but not the caster's tribe's shaman or an angel of death: not
+/// ported.)
+fn bolt(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let Some(Effect::Bolt { aim, aim_height }) = thing.effect else {
+        return;
+    };
+    let (tribe, at, height) = (thing.tribe, thing.pos, thing.height);
+    let land = &world.land;
+    if let Some(glare) = make(&mut world.things, land, effect::GLARE, tribe, at, height) {
+        glare.effect = Some(Effect::Passing { life: GLARE_LIFE });
+    }
+    let seed = world.random.seed;
+    if let Some(strike) = make(&mut world.things, land, effect::STRIKE, tribe, at, height) {
+        strike.effect = Some(Effect::Strike {
+            turns: 0,
+            seed,
+            aim,
+            aim_height,
+        });
+    }
+    world.things.remove(id);
+}
+
+/// A turn of a strike of Lightning (`0x511ae0`). On its first, what
+/// burns in the cell it is aimed at is set alight, or with nothing there
+/// a fire is started; and a wave as a Blast's is sent out from there.
+/// Every turn it is drawn from where it is to there in streaks that bend
+/// either way, less the nearer the ground. The first bend is drawn from
+/// its own seed, which it never moves on, the others from the game's.
+///
+/// (A building in that cell is also damaged: not ported.)
+fn strike(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let Some(Effect::Strike {
+        turns,
+        seed,
+        aim,
+        aim_height,
+    }) = thing.effect
+    else {
+        return;
+    };
+    let (tribe, at, height) = (thing.tribe, thing.pos, thing.height);
+    let turns = turns + 1;
+    if let Some(thing) = world.things.get_mut(id) {
+        thing.effect = Some(Effect::Strike {
+            turns,
+            seed,
+            aim,
+            aim_height,
+        });
+    }
+    if turns == 1 {
+        let (cx, cz) = aim.cell();
+        let burns: Vec<ThingId> = world
+            .things
+            .in_cell(cx, cz)
+            .filter(|&there| {
+                world.things.get(there).is_some_and(|there| {
+                    matches!(there.class, ThingClass::Scenery(kind)
+                        if kind.flags() & pop_world::thing::scenery::BURNS != 0)
+                })
+            })
+            .collect();
+        if burns.is_empty() {
+            crate::fire::start(world, aim, STRIKE_FIRE);
+        }
+        for there in burns {
+            crate::fire::set_alight(world, there);
+        }
+        let (things, land) = (&mut world.things, &world.land);
+        if let Some(wave) = make(things, land, effect::LIGHTNING_WAVE, tribe, aim, aim_height) {
+            wave.height = land.height_at(aim);
+            wave.effect = Some(Effect::Blast {
+                turns: BLAST_TURNS,
+                rings: BLAST_RINGS,
+                begun: false,
+            });
+        }
+    }
+
+    let ground = world.land.height_at(at) as i32;
+    let (dx, dz) = at.delta_to(aim);
+    let way = bearing(dx, dz);
+    let far = fights::distance(at, aim) as i32;
+    let legs = STRIKE_POINTS as i32 - 1;
+    let mut points = [(at, height); STRIKE_POINTS];
+    for (index, point) in points.iter_mut().enumerate() {
+        let index = index as i32;
+        let draw = if index == 0 {
+            pop_world::Random::new(seed).next()
+        } else {
+            world.random.next()
+        } as i32;
+        let along = (far / legs * index) as i16 as i32;
+        let bend = STRIKE_BEND - STRIKE_BEND_LESS * index;
+        let x = ((sine(way) * along) >> 16) + ((cosine(draw) * bend) >> 16);
+        let z = ((cosine(way) * along) >> 16) + ((sine(draw) * bend) >> 16);
+        *point = (
+            at.offset(x, z),
+            (ground - index * (BOLT_ABOVE as i32 / legs) + BOLT_ABOVE as i32) as i16,
+        );
+    }
+    points[0] = (at, height);
+    for &(at, height) in &points[..STRIKE_POINTS - 1] {
+        let (things, land) = (&mut world.things, &world.land);
+        if let Some(streak) = make(things, land, effect::STREAK, tribe, at, height) {
+            streak.effect = Some(Effect::Passing { life: STREAK_LIFE });
+        }
+    }
+    if turns >= STRIKE_TURNS {
+        world.things.remove(id);
+    }
 }
 
 /// Sets alight what burns in its cell, and goes (`0x50c510`).
@@ -467,6 +612,8 @@ pub fn update(world: &mut World, id: ThingId) {
         }
         Some(Effect::Particle { .. }) => drift(world, id),
         Some(Effect::Kindling) => kindle(world, id),
+        Some(Effect::Bolt { .. }) => bolt(world, id),
+        Some(Effect::Strike { .. }) => strike(world, id),
         Some(Effect::Blast { .. }) => blast(world, id),
         Some(Effect::Channel { .. }) => crate::build::dig_channel(world, id),
         // One with no life set is there for good.

@@ -420,6 +420,14 @@ pub mod effect {
     pub const FLASH: u8 = 38;
     /// The wave a Blast sends out, which throws what is round it.
     pub const BLAST: u8 = 78;
+    /// Lightning: the bolt, the light where it starts, the strike that
+    /// comes down from there, the streaks it is drawn with, and the wave
+    /// where it hits, which is a Blast's.
+    pub const BOLT: u8 = 17;
+    pub const GLARE: u8 = 32;
+    pub const STRIKE: u8 = 30;
+    pub const STREAK: u8 = 42;
+    pub const LIGHTNING_WAVE: u8 = 1;
     /// The mark a fire leaves on the ground.
     pub const MARK: u8 = 76;
     pub const SPARK: u8 = 60;
@@ -488,6 +496,21 @@ pub enum Effect {
     },
     /// Sets alight what burns in its cell, and goes, on its first turn.
     Kindling,
+    /// Lightning's bolt, high above where it is to strike: on its first
+    /// turn it makes the strike, and goes. It is aimed where the spell
+    /// was (`0x57`, `0x5b`).
+    Bolt { aim: WorldPos, aim_height: i16 },
+    /// Lightning coming down from where it is to where it was cast at
+    /// (`0x57`), a different way every turn, for three turns.
+    Strike {
+        /// Turns it has had (`0x6c`).
+        turns: i16,
+        /// The game's seed when it was made (`0x72`), which it draws the
+        /// first bend of each turn from, never changing it.
+        seed: u32,
+        aim: WorldPos,
+        aim_height: i16,
+    },
     /// Throws what is round it away from it, and hurts its enemies,
     /// reaching further every turn.
     Blast {
@@ -591,6 +614,11 @@ pub struct Cast {
     /// Where its shot sets off from, and how high (`0x72`, `0x76`).
     pub from: WorldPos,
     pub from_height: i16,
+    /// Where it was aimed when its shot was sent, and how high (`0x57`,
+    /// `0x5b`): where it is cast at but for Lightning, whose shot is
+    /// sent to a little short of there.
+    pub aim: WorldPos,
+    pub aim_height: i16,
 }
 
 /// The models of the things nobody sees that the simulation knows how to

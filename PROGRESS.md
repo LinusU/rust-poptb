@@ -446,9 +446,12 @@ Each step is checked against the oracle.
    she is near enough, the spell made, her standing with her arms up,
    the tribe's wait to cast again, Blast's shot, and what Blast does
    where it comes down (`effects.rs`: the wave that throws and hurts,
-   thrown debris, the kindling and the flash); `turns` and `play` match
-   on every turn. Not yet: buildings and vehicles in a wave, shields
-   sending a shot back, and the other spells. The site's
+   thrown debris, the kindling and the flash), and Lightning
+   (`scenarios/cast-lightning.jsonl`: its shot, the bolt, the strike
+   that comes down three turns with its streaks, the fire and the wave
+   it starts); `turns` and `play` match on every turn. Not yet:
+   buildings and vehicles in a wave, Lightning killing those it hits,
+   shields sending a shot back, and the other spells. The site's
    levelling in `effects.rs` and its shots in `shots.rs` are effects and
    shots of the same machinery, and the pattern to follow.
 8. Vehicles, towers, stone heads, vaults, triggers. Triggers come first:

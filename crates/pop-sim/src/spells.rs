@@ -8,7 +8,7 @@ use pop_world::{Aim, Cast, PersonKind, State, Thing, ThingClass, ThingId, Tribe,
 use crate::build::go_straight;
 use crate::effects;
 use crate::fights::distance;
-use crate::motion::bearing;
+use crate::motion::{bearing, cosine, sine};
 use crate::people::{self, cell_middle, default_state, settle};
 
 /// A tribe's player is a computer (`0xc1f`).
@@ -299,6 +299,8 @@ fn make(world: &mut World, me: &mut Thing, tribe: Tribe, spell: u8, at: WorldPos
         to_height: height,
         from: WorldPos::default(),
         from_height: 0,
+        aim: WorldPos::default(),
+        aim_height: 0,
     });
     // A person who plays the tribe waits before the shaman casts again.
     // (A computer player's tribe counts how often it has cast each
@@ -327,6 +329,11 @@ fn make(world: &mut World, me: &mut Thing, tribe: Tribe, spell: u8, at: WorldPos
 /// sending it lifts her.
 const ABOVE_CASTER: i16 = 0x60;
 const LIFTED: i16 = 0x30;
+/// Lightning's model, how far above where it is cast its shot is sent,
+/// and how far short of it towards the caster.
+const LIGHTNING: u8 = 3;
+const LIGHTNING_ABOVE: i16 = 0x400;
+const LIGHTNING_SHORT: i32 = 0x600;
 
 /// A spell sends its shot from its caster to where it is cast
 /// (`0x4c21e0`), and the shot lifts her off her feet, unless she stands
@@ -335,22 +342,36 @@ fn send(world: &mut World, cast: &mut Cast, tribe: Tribe, spell: u8, caster: Thi
     let Some(me) = world.things.get(caster) else {
         return false;
     };
-    let (from, perch) = (me.pos, me.person.map_or(0, |person| person.perch));
-    let from_height = me.height + ABOVE_CASTER + perch;
+    let (from, height) = (me.pos, me.height);
+    let from_height = height + ABOVE_CASTER + me.person.map_or(0, |person| person.perch);
     let rules = world.rules.spells[spell as usize];
+    let (mut to, mut to_height) = (cast.to, cast.to_height);
+    // Lightning comes down from high above a place a little short of
+    // where it is cast, on the caster's side.
+    if spell == LIGHTNING {
+        to_height += LIGHTNING_ABOVE;
+        let (dx, dz) = to.delta_to(from);
+        let angle = bearing(dx, dz);
+        to = to.offset(
+            (sine(angle) * LIGHTNING_SHORT) >> 16,
+            (cosine(angle) * LIGHTNING_SHORT) >> 16,
+        );
+    }
     let Some(shot) = crate::shots::send(
         world,
         rules.shot,
         tribe,
-        from,
+        (from, height),
         from_height,
-        cast.to,
-        cast.to_height,
+        to,
+        to_height,
         cast.target,
         rules.follows,
     ) else {
         return false;
     };
+    (cast.aim, cast.aim_height) = (cast.to, to_height);
+    (cast.to, cast.to_height) = (to, to_height);
     cast.from = from;
     cast.from_height = from_height;
     cast.stage = stage::SENT;
@@ -386,9 +407,9 @@ fn come_down(world: &mut World, cast: &Cast, tribe: Tribe, spell: u8) {
     for model in world.rules.spells[spell as usize].effects {
         let (at, height, aim) = match model {
             0 => continue,
-            MADE_AT_CASTER => (cast.from, cast.from_height, cast.to),
-            AIMED_BACK => (cast.to, cast.to_height, cast.from),
-            _ => (cast.to, cast.to_height, cast.to),
+            MADE_AT_CASTER => (cast.from, cast.from_height, (cast.aim, cast.aim_height)),
+            AIMED_BACK => (cast.to, cast.to_height, (cast.from, cast.from_height)),
+            _ => (cast.to, cast.to_height, (cast.aim, cast.aim_height)),
         };
         effects::spell_effect(world, model, tribe, at, height, aim);
     }
