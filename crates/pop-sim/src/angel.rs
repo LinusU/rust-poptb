@@ -1276,9 +1276,10 @@ fn fly(world: &mut World, thing: &mut Thing, figure: ThingId) {
     let mut turning = false;
     let mut turning_way = 0;
     let mut still = false;
-    // The speed it makes for this turn is the one it had before how it
-    // flies sets another.
+    // The speed and the height it makes for this turn are the ones it
+    // had before how it flies sets others.
     let speed_to = wings.speed_to as i32;
+    let height_to = wings.height_to as i32;
     motion.facing_held = false;
     match wings.mode {
         mode::ON => motion.facing_held = true,
@@ -1307,7 +1308,7 @@ fn fly(world: &mut World, thing: &mut Thing, figure: ThingId) {
                 let turns = (crate::fights::distance(thing.pos, motion.waypoint) as i32
                     / motion.speed)
                     .max(1);
-                rate = ((wings.height_to as i32 - thing.height as i32) / turns).abs();
+                rate = ((height_to - thing.height as i32) / turns).abs();
             }
         }
         mode::TURNING => {
@@ -1373,7 +1374,7 @@ fn fly(world: &mut World, thing: &mut Thing, figure: ThingId) {
             height += *vy;
             z += *vz;
         }
-        let off = wings.height_to as i32 - height;
+        let off = height_to - height;
         if off.abs() <= rate * 2 {
             rate /= 2;
         }
