@@ -1135,7 +1135,8 @@ enum Chosen {
 /// that not enough are coming for already; failing any, the first of
 /// them. Failing those, a melee it cannot join that not enough are coming
 /// for, or with `any_melee` any. It counts as one more coming for what
-/// it chose. (Buildings, and what is in them, are not ported.)
+/// it chose. People off the ground are passed over. (Buildings, and what
+/// is in them, are not ported.)
 fn choose(
     world: &mut World,
     thing: &Thing,
@@ -1160,7 +1161,11 @@ fn choose(
                     .person
                     .and_then(|person| person.fight)
                     .is_some_and(|fight| !is_fight(world, fight));
-                if other.melee.is_some() || (is_enemy(world, kind, tribe, other) && !in_melee) {
+                // One off the ground is passed over.
+                let airborne = other.motion.is_some_and(|motion| motion.airborne);
+                if other.melee.is_some()
+                    || (is_enemy(world, kind, tribe, other) && !in_melee && !airborne)
+                {
                     found.push((id, distance(thing.pos, other.pos)));
                     if found.len() >= 64 {
                         break 'cells;

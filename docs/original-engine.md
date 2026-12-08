@@ -4187,7 +4187,8 @@ the person rests in the cell the order named (flag `0x20` of kind 21).
 **Choosing** (`0x51c4c0`, through `0x51c3c0`; preachers and firewarriors
 have their own) goes over a square of cells as watching does: up to 64
 things, every melee (type 10, model 8) and every enemy person (as
-watching sees them) who is not fighting hand to hand. They are sorted by
+watching sees them) who is not fighting hand to hand nor off the ground
+(flag `0x400` of `0x10`). They are sorted by
 how far they are (`0x4503f0`, a stable bubble sort) and put in bands of
 `0x200` from the nearest. A melee it could join (`0x51dcc0`, below) goes
 in one list, one it could not in another, the people in a third. When
