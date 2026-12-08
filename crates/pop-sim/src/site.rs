@@ -50,6 +50,11 @@ const STONE_DEPTH: i16 = 0x100;
 const STONE_RISE: i16 = 0x10;
 /// How much less of it counts as buried each turn.
 const UNBURIED: i16 = 0x20;
+/// Sinking (stage 2), a stone goes down 8 a turn for 32 turns, showing 16
+/// less of itself each turn until all of it is hidden, and is then gone.
+const SINKING: i16 = 0x20;
+const SINKS: i16 = 8;
+const SINKS_FROM_SIGHT: i16 = 0x10;
 
 /// The stages of the order.
 mod stage {
@@ -308,6 +313,7 @@ fn stand_stone(world: &mut World, tribe: Tribe, at: WorldPos) -> Option<ThingId>
         countdown: 0,
         buried: 0,
         shaken: false,
+        sinking: false,
     });
     // (The original also closes the cell to walkers here.)
     let id = stone.id;
@@ -315,9 +321,11 @@ fn stand_stone(world: &mut World, tribe: Tribe, at: WorldPos) -> Option<ThingId>
     Some(id)
 }
 
-/// Takes a stone through one turn. Rising, it comes a bit further out of
-/// the ground. Standing, it does nothing but keep to the ground when
-/// that changes.
+/// Takes a stone through one turn (`0x4a7eb0`). Rising, it comes a bit
+/// further out of the ground. Standing, it does nothing but keep to the
+/// ground when that changes. Sinking, as Armageddon has it, it goes a bit
+/// further down, throwing up dust that lasts twice as long as it begins,
+/// and is gone at the end.
 pub fn stone_turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -327,7 +335,23 @@ pub fn stone_turn(world: &mut World, id: ThingId) {
     };
     let (at, tribe, mut height) = (thing.pos, thing.tribe, thing.height);
     let ground = world.land.height_at(at);
-    if !stone.rising {
+    if stone.sinking {
+        if stone.entered {
+            stone.entered = false;
+            stone.countdown = SINKING;
+            height = ground;
+            effects::dust_lasting(world, tribe, at, 2);
+        }
+        if stone.buried <= 0xff {
+            stone.buried += SINKS_FROM_SIGHT;
+        }
+        height -= SINKS;
+        stone.countdown -= 1;
+        if stone.countdown == 0 {
+            world.things.remove(id);
+            return;
+        }
+    } else if !stone.rising {
         if stone.shaken {
             height = ground;
             stone.shaken = false;

@@ -13,6 +13,7 @@
 //!   through commands.
 
 pub mod angel;
+pub mod armageddon;
 pub mod bridge;
 pub mod build;
 pub mod census;
@@ -270,21 +271,37 @@ pub fn step(world: &mut World, commands: &[Command]) {
     wood::turn(world);
     fights::turns(world);
     // What is made during a turn waits for the next to take its own.
-    let order = world.things.turn_order();
-    for (index, &id) in order.iter().enumerate() {
+    let mut order = world.things.turn_order();
+    let mut index = 0;
+    while let Some(&id) = order.get(index) {
+        index += 1;
         // The original takes the next in its list before the turn. If the
         // turn removes that one, the walk goes on along the list of those
         // that went, and the rest in use get no turn.
         let next = order
-            .get(index + 1)
+            .get(index)
             .copied()
             .filter(|&next| world.things.get(next).is_some());
+        let relisted = world.things.relisted();
         take_turn(world, id);
         if let Some(next) = next
             && world.things.get(next).is_none()
             && world.things.walk_leaving_from(next)
         {
             break;
+        }
+        // Lists made anew in the turn: the walk goes on from the next
+        // along the new list; one that is gone is free, and so are those
+        // after it in its list.
+        if world.things.relisted() != relisted {
+            let Some(next) = next.filter(|&next| world.things.get(next).is_some()) else {
+                break;
+            };
+            order = world.things.turn_order();
+            let Some(at) = order.iter().position(|&id| id == next) else {
+                break;
+            };
+            index = at;
         }
     }
     // Then those only shown, among them any made in the turn.

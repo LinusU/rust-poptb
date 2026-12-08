@@ -27,9 +27,9 @@ pub use random::Random;
 pub use route::{DeadEnd, Route, Routes};
 pub use rules::Rules;
 pub use thing::{
-    Aim, Brings, Building, BuildingKind, Cast, Drift, Effect, Fight, Figure, Flight, GROUP_SIZE,
-    Group, MOST_WORKERS, Melee, Motion, PersonKind, Rock, RockState, SceneryKind, Shape, Shot,
-    Soul, Stone, Thing, ThingClass, ThingId, Tribe, VehicleKind,
+    Aim, Armageddon, Brings, Building, BuildingKind, Cast, Drift, Effect, Fight, Figure, Flight,
+    GROUP_SIZE, Group, MOST_WORKERS, Melee, Motion, PersonKind, Rock, RockState, SceneryKind,
+    Shape, Shot, Soul, Stone, Thing, ThingClass, ThingId, Tribe, VehicleKind,
 };
 pub use things::{Pools, Things};
 pub use wood::{Burning, Flame, Stump, Timber, Want, WoodFinder, WoodWanted};
@@ -227,6 +227,8 @@ pub struct World {
     /// grows (`0x890334`): the wild men are listed newest first, each to
     /// the head of the list.
     pub last_wild_man: Option<ThingId>,
+    /// Armageddon has begun (flag 2 of `0x89d17c`).
+    pub armageddon: bool,
 }
 
 /// The `General` models of a discovery (a spell or building to be found,
@@ -529,6 +531,7 @@ impl World {
             wild_men: wild_men_at_start,
             wild_men_at_start,
             last_wild_man: None,
+            armageddon: false,
         }
     }
 

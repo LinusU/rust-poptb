@@ -76,6 +76,11 @@ fn main() {
         Ok(bank) => rules.take_models(&bank),
         Err(e) => eprintln!("Could not load the 3D models: {e}"),
     }
+    // Without the executable Armageddon raises no arena.
+    match pop_assets::executable::Executable::load(&game) {
+        Ok(exe) => rules.take_executable(&exe),
+        Err(e) => eprintln!("Could not read the game's executable: {e}"),
+    }
     let mut world = World::from_level(&level, &shapes, rules);
     pop_sim::begin(&mut world);
     for _ in 0..args.turns {

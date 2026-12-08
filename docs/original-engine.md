@@ -1186,6 +1186,85 @@ when the angel picks whom to hunt. Not ported: stages 2 to 8 and 10 to
 buildings and scenery under it (`0x44e860` gives only the ground here),
 and the cells it shows to the player of its tribe.
 
+**Armageddon** (model 86, state 71; set up at `0x477060`, turn at
+`0x4772e0`) is of the second sort, made with the debug packet. Set up,
+it does nothing unless two tribes or more are in play (`0x41b5e0`:
+`0xc20` set and `0x949` 0). Otherwise it is put in the middle of its
+cell (`0x96aa70` points to it) and Armageddon begins (flag 2 of
+`0x89d17c`; the interface is told too). Each tribe in play (`0x419480`)
+gets its place in order at `0x80` and on, and has bit `0x100` of
+`0x93d` cleared. Then:
+
+* **The world is cleared** (`0x477b90`), going through the things newest
+  first. A wild man or an angel is taken out with a light where it stood
+  (`0x4d4d10`: effect model 32 put in state 36, lasting 15 turns, tinted
+  by its tribe). Other people stay. A building is emptied (not ported).
+  Scenery goes with a light too, but for trees (flag `0x10` of its row
+  at `0x5a79c4`), fires and stones; a stone head that is the only one in
+  its cell sinks instead (state 12, `0x4a6e20`; not ported). Effects go
+  but for Armageddon and kindling, a shape no one has begun to build is
+  given up (not ported), and anything else goes. Then the slots of what
+  went are freed (flag 1 cleared at once), and **the lists of the things
+  are made anew** (`0x4ee300`): each slot from the lowest is put at the
+  head of its list, so that the things take their turns from the
+  highest slot down and each pool gives out its highest free slot
+  first. The walk of the things through the turn goes on from the one
+  it was to go to next, along the new list.
+* A building's people are made at it, and the building goes (not
+  ported).
+* **The tribes are gathered** (`0x477890`). The most people of any tribe
+  in play (`0x91d`) is taken, at least 1; over 120, each tribe's count of
+  each kind (`0xa27` on) is cut to that by `0x78000 / most` in 4096ths,
+  at least 1 of a kind it had; wild men, shamans and angels count 0.
+  All the tribes' people but shamans go, the lists are made anew, and
+  they are counted (`0x4ecac0`). Each tribe's people are made anew at
+  its reincarnation site (`0x911`), kind by kind, facing 0, held (flag
+  `0x4000` of `0x0c`; flag `0x80` of `0x10` is not ported). Counted again, each tribe
+  in play has its people by 180 kept at `0x7c` and on (at least 1). Its
+  shaman (or one made, `0x4da0f0`; not ported) is brought out of any
+  vehicle and to the site, with a light where she comes.
+* Each tribe's people are given a place in the order they will stand
+  in the arena (`0x4782d0`, at `0x74`: its warriors, then braves,
+  preachers, spies and firewarriors, each from the head of its list;
+  not ported).
+* It goes into state 71 at stage 0, new.
+
+**Stage 0** raises the arena. New, it has `0x72` at `0x80`. Each turn:
+
+* (`0x477d50`) It goes through a square of 24 by 24 cells round its own
+  (from 11 cells back along both axes, rows along x), those whose corner
+  is within `0x1600` of it (`0x4503f0`). On the first turn each tree
+  there (but one with flag 4 at `0x90`) is set alight with kindling of
+  its owner's at the corner, and a building there is destroyed (state
+  3, stage 1; not ported). From `0x40` on, each cell's height comes
+  `(wanted - height) / 0x72` nearer the arena's, taken from the
+  executable at `0x59da28` (576 heights, a row along x at a time; the
+  last first): a ring of hills about 600 high round a floor at 50. The
+  land within 16 is set up again (`0x44ddf0`) and jolted (`0x44f2f0`). At
+  `0x40` it begins showing (`0x88` to 1). `0x72` counts down, and at 0 the
+  arena is up.
+* The first turn (`0x4781d0`), each tribe in play (but a computer
+  player's, `0x93f` bit 1) has an effect of model 77 (state 63, at 0,0;
+  its tribe from the interface's packet) made, which every eighth turn of
+  its own sets the next of the tribe's stones sinking, the last first
+  (`0x515110`: stage 2, new; from 7 at `0x70` down, and gone below 0). A
+  tribe's ghosts go.
+* Once the arena is up it goes to stage 1, new.
+
+Its showing goes up every 32nd turn of its own, to 4. A stone sinking
+(`0x4a7eb0`, stage 2) is put on the ground new, with dust that lasts
+twice as long, and then goes down 8 a turn, showing 16 less of itself,
+for 32 turns, and is gone. A fire's mark (model 76, `0x50be00`) jolted is
+put back on the ground, and a tree that burns down leaves its stump at
+the tree's height, which the land may have moved from.
+
+Not ported: stage 1, in which every shaman is put `0xd40` from it at her
+tribe's angle (`0x4783a0`: 0, `0x400`, `0x200`, `0x600` by the tribe's
+order, less `0x8e`), and the tribes' people go into state 39 a share at
+a time every fourth turn; stage 2; state 39 itself (`0x4dfac0`,
+`0x4dfcc0`); and what Armageddon changes elsewhere (the default state
+39 for people, and the readers of flag 2 of `0x89d17c`).
+
 **Swamp** (model 18, state 19; set up at `0x511340`, turn at
 `0x511400`) is made where the spell comes down with 32000 turns
 (`0x6c`), a draw (`& 3`) at `0x72` for how it looks, and frame `0x34`.
@@ -3108,8 +3187,7 @@ set up:
 * **0, standing.** Nothing, unless it is jolted (flag 4, see "Jolts"):
   then it is put at the ground's height.
 * **2, sinking**, 8 a turn for 32 turns with dust of twice the life, and
-  then it is removed. Not ported: what puts a stone in this stage has
-  not been seen.
+  then it is removed. Armageddon puts the stones in this stage.
 
 `pop-sim` does all of this but mark and close cells, which it has no
 way to yet. On the opening of map 84, where two tribes do it, every turn

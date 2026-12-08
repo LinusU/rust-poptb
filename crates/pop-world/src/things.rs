@@ -54,6 +54,9 @@ pub struct Things {
     /// Slots whose things are gone, with the turns left until each can be
     /// given out again, in the order the things went.
     leaving: Vec<(u16, u8)>,
+    /// How many times the lists have been made anew (see
+    /// [`Things::relist`]).
+    relisted: u32,
 }
 
 /// The table's book-keeping, for putting a table together as it was at
@@ -90,6 +93,7 @@ impl Things {
             shown: Vec::new(),
             cells: vec![Vec::new(); MAP_SIZE * MAP_SIZE],
             leaving: Vec::new(),
+            relisted: 0,
         }
     }
 
@@ -325,6 +329,38 @@ impl Things {
             *turns += 1;
         }
         true
+    }
+
+    /// Makes the lists of the table anew from its slots (`0x4ee300`), as
+    /// Armageddon does once it has cleared the world: each slot in turn,
+    /// from the lowest, is put at the head of its list. So the things in
+    /// use take their turns from the highest slot down, each pool gives
+    /// out its highest free slot first, and the slots that were kept back
+    /// are free at once (their flag cleared before, as at `0x477c95`).
+    pub fn relist(&mut self) {
+        self.leaving.clear();
+        self.in_use.clear();
+        self.shown.clear();
+        self.free_low.clear();
+        self.free_high.clear();
+        self.free_shown.clear();
+        for slot in 1..SLOTS as u16 {
+            let used = self.slots[slot as usize].is_some();
+            match (used, slot >= HIGH_POOL_END) {
+                (true, false) => self.in_use.push(slot),
+                (true, true) => self.shown.push(slot),
+                (false, true) => self.free_shown.push(slot),
+                (false, false) if slot < LOW_POOL => self.free_low.push(slot),
+                (false, false) => self.free_high.push(slot),
+            }
+        }
+        self.relisted = self.relisted.wrapping_add(1);
+    }
+
+    /// How many times the lists have been made anew: the walk of the
+    /// things through a turn goes on along the new lists.
+    pub fn relisted(&self) -> u32 {
+        self.relisted
     }
 
     /// Counts a turn for the slots that are kept back, and frees those

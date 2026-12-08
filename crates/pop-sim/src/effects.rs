@@ -318,6 +318,10 @@ pub fn spell_effect(
             crate::angel::make(world, tribe, at, height);
             return;
         }
+        effect::ARMAGEDDON => {
+            crate::armageddon::make(world, tribe, at, height);
+            return;
+        }
         effect::GHOST_ARMY => {
             crate::ghosts::make(world, tribe, at, height);
             return;
@@ -1174,10 +1178,17 @@ pub(crate) fn kindling(world: &mut World, tribe: Option<Tribe>, at: WorldPos, he
 
 /// Raises dust round the foot of a stone coming out of the ground.
 pub fn dust(world: &mut World, tribe: Option<Tribe>, at: WorldPos) {
+    dust_lasting(world, tribe, at, 1);
+}
+
+/// The same, lasting so many times as long.
+pub fn dust_lasting(world: &mut World, tribe: Option<Tribe>, at: WorldPos, times: i16) {
     let (things, land) = (&mut world.things, &world.land);
     if let Some(dust) = make(things, land, effect::DUST, tribe, at, 0) {
         dust.height = land.height_at(at) - DUST_DEPTH;
-        dust.effect = Some(Effect::Passing { life: DUST_LIFE });
+        dust.effect = Some(Effect::Passing {
+            life: DUST_LIFE * times,
+        });
     }
 }
 
@@ -1263,6 +1274,8 @@ pub fn update(world: &mut World, id: ThingId) {
         Some(Effect::GhostArmy { .. }) => crate::ghosts::turn(world, id),
         Some(Effect::Hypnotise { .. }) => crate::hypnotise::turn(world, id),
         Some(Effect::Angel { .. }) => crate::angel::effect_turn(world, id),
+        Some(Effect::Armageddon(_)) => crate::armageddon::turn(world, id),
+        Some(Effect::Sinking { .. }) => crate::armageddon::sinking_turn(world, id),
         Some(Effect::Beacon { .. }) => crate::teleport::beacon_turn(world, id),
         Some(Effect::Mote { .. }) => crate::teleport::mote_turn(world, id),
         Some(Effect::Ripple { .. }) => crate::teleport::ripple_turn(world, id),

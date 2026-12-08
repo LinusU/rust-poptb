@@ -485,6 +485,13 @@ pub mod effect {
     pub const GHOST_ARMY: u8 = 12;
     /// Angel of death, making the angel.
     pub const ANGEL: u8 = 19;
+    /// Armageddon, raising an arena and gathering everyone to fight in
+    /// it; and what has a tribe's stones sink, one after another.
+    pub const ARMAGEDDON: u8 = 86;
+    pub const SINKING: u8 = 77;
+    /// The light where one goes that is taken out of the world all at
+    /// once.
+    pub const PASSING_LIGHT: u8 = 32;
     /// Hypnotise, turning the people round it to its tribe for a while.
     pub const HYPNOTISE: u8 = 16;
     pub const BEACON: u8 = 72;
@@ -664,6 +671,12 @@ pub enum Effect {
     /// The mark a fire leaves on the ground (`0x50be00`), for so many
     /// turns; jolted (flag 4 of `0x0c`), it is put back on the ground.
     Mark { life: i16, shaken: bool },
+    /// Armageddon (`0x4772e0`), in stages: see `armageddon` in `pop-sim`.
+    Armageddon(Armageddon),
+    /// Has one tribe's stones sink, the next every eighth turn of its own
+    /// (`0x515110`): the tribe (`0x2d`) and the index of the next stone,
+    /// counting down (`0x70`).
+    Sinking { tribe: Tribe, next: i16 },
     /// Brings its tribe's shaman to it, after a while.
     Teleport {
         /// Turns it has had (`0x6c`).
@@ -1077,6 +1090,29 @@ pub struct Stone {
     pub buried: i16,
     /// The ground under it has just changed.
     pub shaken: bool,
+    /// It is sinking back into the ground, to be gone (stage 2).
+    pub sinking: bool,
+}
+
+/// What Armageddon keeps (from `0x6c` of it on), and its stage (`0x2d`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Armageddon {
+    pub stage: u8,
+    /// Its stage has just begun (flag `0x40000000` of `0x0c`).
+    pub fresh: bool,
+    /// Turns until the arena is raised all the way (`0x72`).
+    pub raising: i16,
+    /// The arena is being raised (`0x84`), and the stones are yet to be
+    /// set sinking (`0x86`).
+    pub raises: bool,
+    pub sinks_stones: bool,
+    /// What it has to show (`0x85`, `0x88`).
+    pub shows: bool,
+    pub showing: u8,
+    /// For each tribe, its people in all by 180 (at least 1; `0x7c`), and
+    /// the order of the tribes in play (`0x80`).
+    pub shares: [u8; 4],
+    pub order: [u8; 4],
 }
 
 /// How many can work on one building.

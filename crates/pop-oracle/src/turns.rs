@@ -398,6 +398,25 @@ impl Raw<'_> {
             (7, effect::HYPNOTISE) => Some(Effect::Hypnotise {
                 turns: self.i16_at(0x6c),
             }),
+            (7, effect::ARMAGEDDON) if self.state() == 71 => {
+                Some(Effect::Armageddon(pop_world::Armageddon {
+                    stage: self.0[0x2d],
+                    fresh: self.u32_at(0x0c) & 0x4000_0000 != 0,
+                    raising: self.i16_at(0x72),
+                    raises: self.0[0x84] != 0,
+                    shows: self.0[0x85] != 0,
+                    sinks_stones: self.0[0x86] != 0,
+                    showing: self.0[0x88],
+                    shares: std::array::from_fn(|index| self.0[0x7c + index]),
+                    order: std::array::from_fn(|index| self.0[0x80 + index]),
+                }))
+            }
+            (7, effect::SINKING) => {
+                Tribe::from_owner(self.0[0x2d] as i8).map(|tribe| Effect::Sinking {
+                    tribe,
+                    next: self.i16_at(0x70),
+                })
+            }
             (7, effect::ANGEL) => Some(Effect::Angel {
                 turns: self.i16_at(0x6c),
                 beacon: self.id_at(0x6e),
@@ -569,15 +588,15 @@ impl Raw<'_> {
             },
             flight,
         });
-        // One that is sinking is not known to the simulation.
         let stone = (class == ThingClass::Scenery(SceneryKind::ReincarnationPillar)
-            && self.0[0x2d] < 2)
+            && self.0[0x2d] <= 2)
             .then(|| Stone {
                 rising: self.0[0x2d] == 1,
                 entered: has(flag::ENTERED),
                 countdown: self.i16_at(0x86),
                 buried: self.i16_at(0x6c),
                 shaken: has(flag::SHAKEN),
+                sinking: self.0[0x2d] == 2,
             });
         let group = match (class, ThingClass::from_numbers(1, self.0[0x2d])) {
             (ThingClass::Marker(10, unseen::GROUP), Some(ThingClass::Person(of))) => {
@@ -1291,6 +1310,7 @@ pub fn turns(
     let level = Level::load(game, number)?;
     let mut rules = Rules::from_constants(&Constants::load(game)?);
     rules.take_models(&ModelBank::load_for_level(game, level.header.object_bank)?);
+    rules.take_executable(&pop_assets::executable::Executable::load(game)?);
     let mut world = World::from_level(&level, &BuildingShapes::load(game)?, rules);
     let mut land = world.land.clone();
 

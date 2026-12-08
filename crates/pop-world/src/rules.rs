@@ -7,6 +7,11 @@ use pop_assets::Constants;
 
 use crate::{BuildingKind, PersonKind, Random, SceneryKind, ThingClass, Timber};
 
+/// Where Armageddon's arena heights are in the executable, and the side
+/// of the square of cells they are for.
+const ARENA_HEIGHTS_AT: u32 = 0x59da28;
+pub const ARENA_CELLS: usize = 24;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rules {
     /// How fast each kind of person walks over flat ground, in units a
@@ -59,6 +64,10 @@ pub struct Rules {
     /// shows it (game models 70 and 63), scaled by that model's scale
     /// (`0x470780`).
     pub angel_mouths: [[i32; 3]; 2],
+    /// The heights Armageddon raises its arena to, read from the
+    /// executable (see [`Rules::take_executable`]): 24 by 24 cells, from
+    /// the highest z and x down. With none read, it raises nothing.
+    pub arena_heights: Vec<u16>,
     /// How many turns Land bridge lasts (`0x5aa5a8`), and the most it
     /// moves a grid point's height from where it is towards the height
     /// it raises it to (`0x5aa518`).
@@ -212,6 +221,7 @@ impl Default for Rules {
             angel_lasts: 2500,
             angel_kills: 40,
             angel_mouths: [[-3, 59, 205], [-3, -36, 200]],
+            arena_heights: Vec::new(),
             bridge_turns: 64,
             bridge_most_change: 256,
             heals: [0, 4, 6, 4, 4, 6, 32, 0],
@@ -304,6 +314,14 @@ impl Rules {
                 continue;
             };
             *mouth = point.map(|axis| (axis as i32 * model.scale as i32) >> 8);
+        }
+    }
+
+    /// Takes what the game has in its executable and in no file: where
+    /// Armageddon raises its arena to (`0x59da28`).
+    pub fn take_executable(&mut self, exe: &pop_assets::executable::Executable) {
+        if let Some(heights) = exe.u16s::<{ ARENA_CELLS * ARENA_CELLS }>(ARENA_HEIGHTS_AT) {
+            self.arena_heights = heights.to_vec();
         }
     }
 
