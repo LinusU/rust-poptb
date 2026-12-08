@@ -471,14 +471,15 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
     }
 }
 
-/// Whether a place is free to rest at: on land, not too steep there or
-/// just beyond, with no building.
+/// Whether the cell a place is in is free to rest in (`0x518200`): on
+/// land, none of its four quarters too steep, with no building.
 fn free_to_rest(world: &World, at: WorldPos) -> bool {
     let (cx, cz) = at.cell();
+    let corner = WorldPos::new(at.x & 0xfe00, at.z & 0xfe00);
     world.land.is_all_land(cx as i32, cz as i32)
         && [(0, 0), (256, 0), (0, 256), (256, 256)]
             .iter()
-            .all(|&(dx, dz)| !world.land.is_too_steep(at.offset(dx, dz), Pass::ANY))
+            .all(|&(dx, dz)| !world.land.is_too_steep(corner.offset(dx, dz), Pass::ANY))
         // Not where a building stands, or one is being built. (The
         // buildings a level begins with do not mark their cells yet,
         // so for them it is the building itself that is looked for.)

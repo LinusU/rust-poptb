@@ -2087,8 +2087,8 @@ until the first hut's smoke).
 draw for the speed, the cells round the resting place's are gone
 through ring by ring (rings 0 to 31, always from the same cell of a
 ring) for the first that can be rested in (`0x518200`): all four
-corners near land, not too steep at its middle or half a cell on along
-x, z or both, and no building (flag `0x200` of the cell itself; the
+corners near land, none of its four quarters too steep (the place is
+rounded down to the cell's first quarter, `& 0xfefe`), and no building (flag `0x200` of the cell itself; the
 steepness is the ground's, whatever stands on it). Its middle is the new resting place and the person is
 sent there. If it is already in that cell it goes to state 19 in the
 same breath, which draws a second speed. In the state it goes to 19 on
