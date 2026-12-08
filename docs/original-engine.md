@@ -2818,9 +2818,11 @@ prison, with bit `0x80` of byte `0x49` of the row).
 ### Training
 
 The temple and the spy's, warrior's and firewarrior's trainers (bit 1
-at `0x48` of the row) hold five each (`0x20` of the row, as for every
-building) and train those sent into them to be the kind at `0x31` of
-the row: preacher, spy, warrior and firewarrior.
+at `0x48` of the row) hold one each (`0x20` of the row, as for every
+building: the executable has 5 there, but in the game it is 1, and what
+sets it has not been found) and train those sent into them to be the
+kind at `0x31` of the row: preacher, spy, warrior and firewarrior.
+Others sent in meanwhile wait in a line at the door.
 
 **Going in.** One is sent with order kind 8, as to a hut, and goes in
 at the door in the same way (`0x407150`). It takes its place among
@@ -2862,6 +2864,75 @@ of `0x0c`. Those who went in, but any of the kind it trains already,
 come out (`0x407490`), lose their orders and are removed. Its price and
 what it was given go back to 0, bit 4 of `0x9d` is set and the game's
 turn written at `0x7e`.
+
+**The line at the door.** A building whose row has `0x800` at `0x48`
+(the temple and the trainers) keeps a line at its door: its first at
+`0xa2`, each in it naming the one behind (`0x85`), marked as in a line
+(bit `0x20` of `0x14`) and keeping its place in the line at `0xaa`.
+Going in (order kind 8, `0x434610`) goes on from what is described for
+the hut:
+
+* Told (stage 0), one already in the line keeps its place: stage 3, its
+  place looked up, stopped if within `0xc` of where it was going, and
+  sent (a route, no draw) to the spot of its place; one not found in
+  the line has `0xa9` set to 1. Otherwise it goes straight to stage 4
+  only if it stands in a cell of the building, the line is empty and
+  fewer are in and coming than the building holds.
+* Stage 1: if the line has changed (bit `0x2000` of `0x9c`, below), or
+  this is the turn it was told, it is sent to the spot of the last in
+  the line's place. On an even turn, within `0x537` on both axes of
+  where it is going, with anyone in the line or as many in or coming as
+  the building holds, it goes to stage 2.
+* Stage 2: it joins the end of the line (`0x409b10`), its place one more
+  than the last's, is sent to that place's spot and draws a speed, and
+  goes on into stage 3.
+* Stage 3, every turn: bit `0x200000` of `0x0c` is set. If it is first
+  in the line, stands still, the building has room and its countdown at
+  `0xab` is 0, it goes to stage 6 and the countdown is set to 16.
+  Otherwise: `0xa9`, if set, is counted down, and at 0 the one behind
+  gets 2 there and this one takes the place after the one ahead of it
+  (`0x409bd0`), or 0, is sent to its spot and draws a speed. Within `0xc`
+  of where it is going, on both axes, one still moving stops and faces
+  the spot of the place ahead, or the front for place 0 (aim facing,
+  bits `0x80` and `0x1000`); and on a turn its age is a multiple of 16,
+  with `0xa9` at 0, one already of the kind the building trains changes
+  places in the line with the one behind if that one is not (each sent
+  to the other's spot with a draw, both with `0xa9` at 1). Further off,
+  one moving counts `0x70` down and at 0 begins again (stage 0); one
+  standing draws a speed and sets `0x70` to `0x100`.
+  Leaving stage 3, the line is tidied (`0x409580`).
+* Stages 4 and 5 are those of the hut, but one turned away, the building
+  being full or as many coming as it holds, goes to stage 8 rather than
+  give up.
+* Stage 6 draws a speed and sends it to the yard, stage 7; there, on an
+  even turn within `0x70`, it goes to stage 4 to go in.
+* Stage 8 clears the bits of how it enters (`0x10`), draws a speed and
+  sends it to the yard, stage 9; there it begins again at stage 0.
+
+Tidying the line (`0x409580`) takes out of it everyone who does not
+belong there any more: anyone not under orders (state 10 or 14) with an
+order of kind 8 for the building, not cancelled, and in stage 3
+(`0x409500`). Each taken out loses its mark and the one it named. The
+first place one was taken from, or 0, is written at `0xac`, and bit
+`0x2000` of `0x9c` set. The first of those going in to take its turn
+after that clears the bit and gives the one now at that place `0xa9` of
+2, so that it and those behind it move up two turns apart. The
+building's own turn (`0x403280`) tidies the line when anyone in it does
+not belong (for the rows with bit 8 at `0x49`), counts its `0xab` down
+first of all, and one coming out (`0x407490`) sets `0xab` to 12.
+
+The spot of each place (`0x409710`) is worked out from the yard. Place
+0 is the yard itself. The way from the yard to the front, rounded to a
+quarter turn, says where the line starts: beside the yard, on the
+nearest odd multiple of 64 below the yard across that way and at `0x40`
+or `0x1c0` into the yard's cell along it, heading a quarter turn back
+from it. Each next place is a step of `0x80` on: first it turns a
+quarter towards the building if the cell a step that way is not
+covered by it (bit 1 of the footprint's cell), then back a quarter if
+the cell a step ahead is not ground kept clear for it (bit 4). The
+cells are looked up by how far off the footprint's first cell a step
+is, either way and across the map's edge, a whole cell to `0x200`, with
+no care for where the footprint ends.
 
 ### The guard tower
 
@@ -2947,13 +3018,14 @@ None of this has been read closely; the addresses are where to start.
   point too far off or too much of it under water. Of the way out to
   sea: with another building beside it, that building is jolted in the
   end instead of the land round the hut.
-* Of training: the queue at a trainer's door when it is full (stages 1
-  to 3 of going in, for the rows with `0x800` at `0x48`, the list from
-  `0xa2`); people already of the kind it trains being sent out of a
+* Of training: going in when the row has `0x40` at `0x48` (stages 10
+  and 11, `0x4da5b0`); bit 8 of `0x77` set as one is sent to a trainer;
+  bits `0x2004` of `0x0c` sending one in the line back to stage 2;
+  people already of the kind it trains being sent out of a
   trainer that is not training, every sixteenth turn; one trained
   taking over the orders still queued for the first who went in
-  (`0x43b120`); mana given back to a computer player (`0x41a4f0`); the
-  countdown at `0xab`; and the player's panel for a building that is
+  (`0x43b120`); mana given back to a computer player (`0x41a4f0`); and
+  the player's panel for a building that is
   training (`0x509290`, `0x504060`), a thing of type 10 and model 3 that
   takes a slot, so that `play` has one thing fewer than the original
   while its trainer trains.
