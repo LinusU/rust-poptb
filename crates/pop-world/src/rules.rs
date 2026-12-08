@@ -43,6 +43,13 @@ pub struct Rules {
     /// [`PersonKind`] (`0x1b` of the people table's row). The balance
     /// file makes it 1 for all but the shaman's (`CONV_BRAVE` and so on).
     pub head_count: [i16; 8],
+    /// The mana it costs to train one of each kind of person, by
+    /// [`PersonKind`], for a human player and for the computer (`0x20`
+    /// and `0x24` of the people table's row).
+    pub train_cost: [[i32; 2]; 8],
+    /// What that is taken at, in 256ths, by how many of the kind the
+    /// tribe has: fewer than 4, 8, 12, 16 and 21, and more (`0x5aa578`).
+    pub train_bands: [i32; 6],
     /// The mana a brave brings its tribe when the mana is counted, with
     /// nothing to do and with something (`0x5aa5bc`, `0x5aa5c4`).
     pub brave_mana: [i32; 2],
@@ -110,6 +117,8 @@ impl Default for Rules {
             sprog_bands: [0x100; 20],
             hut_room: [0, 3, 5, 7],
             head_count: [0, 1, 3, 3, 3, 6, 0, 0],
+            train_cost: [[0; 2]; 8],
+            train_bands: [0; 6],
             brave_mana: [4, 15],
             special_mana: [4, 5],
             shaman_mana: 32,
@@ -229,6 +238,26 @@ impl Rules {
         ] {
             if let Some(count) = constants.get(name) {
                 rules.head_count[kind as usize] = count as i16;
+            }
+        }
+        for (kind, name) in [
+            (PersonKind::Warrior, "WARR"),
+            (PersonKind::Preacher, "PREACH"),
+            (PersonKind::Spy, "SPY"),
+            (PersonKind::Firewarrior, "SWARR"),
+        ] {
+            for (player, prefix) in ["HUMAN", "CP"].iter().enumerate() {
+                if let Some(cost) = constants.get(&format!("{prefix}_TRAIN_MANA_{name}")) {
+                    rules.train_cost[kind as usize][player] = cost as i32;
+                }
+            }
+        }
+        for (band, name) in ["00_03", "04_07", "08_11", "12_15", "16_20", "21+"]
+            .iter()
+            .enumerate()
+        {
+            if let Some(percent) = constants.get(&format!("TRAIN_MANA_BAND_{name}")) {
+                rules.train_bands[band] = (percent * 0x100 / 100) as i32;
             }
         }
         if let Some(mana) = constants.get("MANA_F_SHAMEN") {
