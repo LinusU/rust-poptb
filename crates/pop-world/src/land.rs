@@ -386,7 +386,7 @@ impl Land {
 
     /// Queues the points within `reach` of a grid point for
     /// [`Land::set_up_changed`] (`0x44ddf0`).
-    fn set_up_later(&mut self, x: i32, z: i32, reach: i32) {
+    pub fn set_up_later(&mut self, x: i32, z: i32, reach: i32) {
         for dz in -reach..=reach {
             for dx in -reach..=reach {
                 let point = ((x + dx).rem_euclid(MAP_SIZE as i32), (z + dz).rem_euclid(MAP_SIZE as i32));

@@ -1625,6 +1625,7 @@ fn finish(world: &mut World, id: ThingId) {
     for (cx, cz, _) in cells(world, &shape, cell::COVERED) {
         world.land.set_built(cx, cz, Some(built));
     }
+    to_be_set_up(world, id);
     // No more wood is wanted at its yard.
     let ended =
         building_yard(world, id).is_some_and(|yard| wood::end_search_for(world, Quarter::of(yard)));
@@ -2624,6 +2625,52 @@ fn close(thing: &Thing, reach: i32) -> bool {
 }
 
 /// A building made in the game sets its ground as it is set up
+/// (`0x403f00` and `0x40afd0`, from `0x403610`).
+fn settle(world: &mut World, id: ThingId) {
+    level_footing(world, id);
+    to_be_set_up(world, id);
+}
+
+/// What a building does to the land as it is set up and as it is
+/// finished (`0x40afd0`): the land round the cell it was placed by is set
+/// up again at the end of the turn, as far as half the longer side of its
+/// footprint, rounded up; and the marks of fire in its cells are given
+/// 16 turns more at most.
+fn to_be_set_up(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let (ThingClass::Building(kind), Some(record)) = (thing.class, thing.building) else {
+        return;
+    };
+    let Some(site) = shape_of(world, kind, thing.tribe, thing.look, record.corner, thing.angle)
+    else {
+        return;
+    };
+    let Some(print) = world.shapes.footprints.get(site.footprint as usize) else {
+        return;
+    };
+    let reach = ((print.width as i32 + 1) >> 1).max((print.depth as i32 + 1) >> 1);
+    for (cx, cz, _) in cells(world, &site, 0xff) {
+        let there: Vec<ThingId> = world.things.in_cell(cx as usize & 0x7f, cz as usize & 0x7f).collect();
+        for mark in there {
+            if let Some(thing) = world.things.get_mut(mark)
+                && thing.class == ThingClass::Marker(7, pop_world::thing::effect::MARK)
+                && let Some(pop_world::Effect::Passing { life }) = thing.effect.as_mut()
+                && *life >= 1
+            {
+                *life = MARK_LEFT;
+            }
+        }
+    }
+    let (x, z) = ((record.corner.x >> 9) as i32, (record.corner.z >> 9) as i32);
+    world.land.set_up_later(x, z, reach);
+}
+
+/// How long the marks of fire under a building are left at most.
+const MARK_LEFT: i16 = 0x10;
+
+/// The ground under a building made in the game, as it is set up
 /// (`0x403f00`, from `0x403610`). Every corner of the cells it covers
 /// comes to one height: the lowest of them, or for the vault and the
 /// prison (bit `0x20000` of the flags at `0x48` of the row) their
@@ -2631,7 +2678,7 @@ fn close(thing: &Thing, reach: i32) -> bool {
 /// (bit `0x40000`). Then the ground of the cells about the cell it was
 /// placed by is judged afresh, as far as half the longer side of its
 /// footprint.
-fn settle(world: &mut World, id: ThingId) {
+fn level_footing(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
     };
