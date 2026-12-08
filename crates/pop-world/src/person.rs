@@ -226,9 +226,10 @@ pub struct Person {
     pub attacked_for: u8,
     pub beset: bool,
     pub beset_by_fire: bool,
-    /// The fight it is in (`0x9d`), which is also where the vehicle it
-    /// is in would be.
+    /// The fight it is in (`0x9d`).
     pub fight: Option<ThingId>,
+    /// The vehicle it is in (`0x9f`).
+    pub vehicle: Option<ThingId>,
     /// The first frame of what it is shown doing (`0x33`). Only what it
     /// does in a fight goes by it; elsewhere it is left as it was.
     pub anim: u16,

@@ -29,8 +29,8 @@ use pop_world::{
     Effect, Entering, Fight, Figure, Flame, Flight, GROUP_SIZE, Group, GuardPost, Head,
     MOST_WORKERS, Melee, Motion, Order, Person, Piece, Pools, Quarter, Rock, RockState, Route,
     Routes, Ruin, Rules, SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass,
-    ThingId, Things, Timber, Tribe, TribeState, Want, Wings, WoodFinder, WoodWanted, World,
-    WorldPos,
+    ThingId, Things, Timber, Tribe, TribeState, Vehicle, Want, Wings, WoodFinder, WoodWanted,
+    World, WorldPos,
 };
 use serde_json::Value;
 
@@ -261,6 +261,7 @@ impl Raw<'_> {
             beset: self.u32_at(0x10) & 0x10_0000 != 0,
             beset_by_fire: self.u32_at(0x10) & 0x20_0000 != 0,
             fight: self.id_at(0x9d),
+            vehicle: self.id_at(0x9f),
             anim: self.u16_at(0x33),
             fidgeting: self.0[0x7e],
             burning: self.0[0xa4],
@@ -992,6 +993,15 @@ impl Raw<'_> {
                 } else {
                     0
                 },
+            }),
+            vehicle: matches!(class, ThingClass::Vehicle(_)).then(|| Vehicle {
+                state: self.state(),
+                aboard: std::array::from_fn(|seat| self.id_at(0x7a + 2 * seat)),
+                got_in: self.0[0x9e],
+                flags: self.u32_at(0x92),
+                life: self.i16_at(0x98),
+                until_off: self.i16_at(0x9a),
+                last_in: Tribe::from_owner(self.0[0xa1] as i8),
             }),
         }))
     }

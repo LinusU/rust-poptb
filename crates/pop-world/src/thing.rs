@@ -1509,6 +1509,8 @@ pub struct Thing {
     pub figure: Option<Figure>,
     /// For a stone head.
     pub head: Option<Head>,
+    /// For a boat or balloon.
+    pub vehicle: Option<crate::Vehicle>,
 }
 
 /// A stone head (scenery model 9).
@@ -1594,6 +1596,7 @@ impl Thing {
             cast: None,
             figure: None,
             head: None,
+            vehicle: None,
         })
     }
 }

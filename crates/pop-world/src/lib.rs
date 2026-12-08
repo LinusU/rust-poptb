@@ -16,6 +16,7 @@ pub mod route;
 pub mod rules;
 pub mod thing;
 pub mod things;
+pub mod vehicle;
 pub mod wood;
 
 use pop_assets::level::{Level, ThingKind};
@@ -33,6 +34,7 @@ pub use thing::{
     VehicleKind,
 };
 pub use things::{Pools, Things};
+pub use vehicle::Vehicle;
 pub use wood::{Aloft, Burning, Flame, Stump, Timber, Want, WoodFinder, WoodWanted};
 
 /// Cells along one side of the world.
