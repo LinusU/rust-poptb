@@ -2292,8 +2292,10 @@ ground, which lowers the corners along its edge, and the map is not
 filled again as far as the next row of cells, so a cell of it stays fit
 to walk on that the heights say is too steep (416 against 860). Torn at
 by a whirlwind, the hut's pile of wood falls in that cell in the
-original and in the next one in the port. Which change to the land fills
-the maps for which square is not worked out.
+original and in the next one in the port. A jolt with flag 1 fills both
+maps for the quarters `2 * reach` either side of its point (`0x422a60`
+from `0x44f2f0`), before it looks at the things there; which other
+change to the land fills them for which square is not worked out.
 
 Flag `0x80000` is worked out from the things in a cell (`0x44fad0`): it
 is set if one of them is scenery whose model has `0x100000` among its
@@ -2310,7 +2312,8 @@ the gentle map. It looks like a loop over three of something where there
 are two. So 2048 quarters, from quarter 192 of row 8 to quarter 191 of
 row 16, count as too steep for the gentle search whatever the ground is
 like, until the map is filled again there because the land changed. On
-map 84 they still do after 60 turns. `pop-world` keeps the mistake.
+map 84 they still do after 60 turns. `pop-world` keeps the mistake, and
+a jolt there (a boat hut's way out to sea being dug, say) mends it.
 
 The land changes as a level starts: on turns 17 to 30 the ground around
 each reincarnation site is levelled to the site's height, a ring further

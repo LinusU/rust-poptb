@@ -1894,8 +1894,9 @@ pub(crate) fn scorch_within(world: &mut World, x: i32, z: i32, reach: i32, tribe
 /// The same for the things in the cells within `reach` of a point's own
 /// (`0x44f2f0`); and for each of those points, the buildings that have
 /// taken the four cells round it, whose ground there has moved under
-/// them.
+/// them. The ground there is judged afresh first.
 pub(crate) fn shake_within(world: &mut World, x: i32, z: i32, reach: i32) {
+    world.land.look_again_round(x, z, reach);
     for dz in -reach..=reach {
         for dx in -reach..=reach {
             let (px, pz) = (x + dx, z + dz);

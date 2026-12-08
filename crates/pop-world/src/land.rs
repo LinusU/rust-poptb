@@ -611,6 +611,23 @@ impl Land {
         }
     }
 
+    /// Has the ground judged afresh in the square of quarters `2 * reach`
+    /// either side of a grid point's (`0x422a60`, as a jolt has it),
+    /// which puts right what was mistaken about it.
+    pub fn look_again_round(&mut self, x: i32, z: i32, reach: i32) {
+        for qz in 2 * z - 2 * reach..=2 * z + 2 * reach {
+            for qx in 2 * x - 2 * reach..=2 * x + 2 * reach {
+                let at = (qz.rem_euclid(256) * 256 + qx.rem_euclid(256)) as usize;
+                if let Some(mistaken) = at
+                    .checked_sub(MISTAKEN_FROM)
+                    .and_then(|at| self.mistaken.get_mut(at))
+                {
+                    *mistaken = false;
+                }
+            }
+        }
+    }
+
     /// Has the ground of a cell judged afresh, which puts right what was
     /// mistaken about it.
     fn look_again(&mut self, cx: i32, cz: i32) {
