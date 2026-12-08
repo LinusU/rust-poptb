@@ -7,6 +7,7 @@
 
 pub mod anim;
 pub mod constants;
+pub mod executable;
 pub mod footprint;
 pub mod game_dir;
 pub mod install;

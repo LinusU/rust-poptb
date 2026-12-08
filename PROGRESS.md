@@ -143,11 +143,12 @@ Decisions:
   inside the game; Drydock already covers observation and injection.
 
 * **The original's tables are read from the user's executable, not copied.**
-  Proposed, not built yet: the tables of building, person, spell and order
-  models sit in the executable's data (addresses in
-  `docs/original-engine.md`). `pop-assets` can read them from
-  `D3DPopTB.exe` at start-up, checked by its SHA-256, like any other game
-  file.
+  The tables of building, person, spell and order models sit in the
+  executable's data (addresses in `docs/original-engine.md`).
+  `pop-assets::executable` reads the bytes at an address from the user's
+  `D3DPopTB.exe` (by the sections of its PE image); a table read that way
+  is taken into `Rules` at start-up. Not yet: checking the executable by
+  its SHA-256, and moving the tables copied so far over to it.
 
 Tools on this machine: `llvm-objdump` (Homebrew LLVM) disassembles the
 executable. Kuna (`~/.local/bin/kuna`, from github.com/Noelo-Lab/kuna)
