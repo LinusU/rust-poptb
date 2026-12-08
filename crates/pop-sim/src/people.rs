@@ -664,9 +664,11 @@ pub(crate) fn go_to(world: &mut World, thing: &mut Thing, to: WorldPos) {
     }
 }
 
-/// Forgets what a person knew of going round things.
+/// Forgets what a person knew of going round things (`0x4e9b40`), and
+/// that it was getting out from among a building's cells.
 pub(crate) fn settle(motion: &mut Motion) {
     motion.going_round = false;
+    motion.among = false;
     motion.re_aim = true;
     motion.detour = 0;
     motion.blocked = 0;
