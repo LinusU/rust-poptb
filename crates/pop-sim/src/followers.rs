@@ -412,8 +412,10 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             // Under orders it finds its way, but one sent to fight
             // (flag `0x1000` of the order's kind) only once it takes it
             // up.
-            thing.motion.as_mut()?.finds_way =
-                !matches!(order, Order::Fight { .. } | Order::Guard { .. });
+            thing.motion.as_mut()?.finds_way = !matches!(
+                order,
+                Order::Fight { .. } | Order::Guard { .. } | Order::Attack { .. }
+            );
             match order {
                 Order::Walk(to) | Order::Fetch(to, _) => go_to(world, thing, to),
                 Order::Build(shape)
@@ -421,7 +423,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 | Order::Worship(shape)
                 | Order::Pray(shape) => thing.person.as_mut()?.target = Some(shape),
                 Order::Guard { .. } => crate::guard::begin(world, thing, order),
-                Order::MakeSite(_) | Order::Fight { .. } => {}
+                Order::MakeSite(_) | Order::Fight { .. } | Order::Attack { .. } => {}
             }
             huts::leave_for_order(world, thing);
             None
@@ -590,7 +592,7 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         // kind).
         // A guard is never done.
         Order::Guard { .. } => (None, crate::guard::order_turn(world, thing, order)),
-        Order::Fight { cell: (x, z), .. } => {
+        Order::Fight { cell: (x, z), .. } | Order::Attack { cell: (x, z), .. } => {
             let done = fights::order_turn(world, thing, order);
             (
                 done.then(|| WorldPos::new((x as u16) << 8, (z as u16) << 8)),

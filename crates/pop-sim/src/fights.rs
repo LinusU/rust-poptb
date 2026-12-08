@@ -100,8 +100,17 @@ fn may_watch(thing: &Thing) -> bool {
         .then(|| person.order())
         .flatten()
         .filter(|_| !person.order_cancelled());
-    // One told to fight or to guard already does not look for more.
-    !matches!(order, Some(Order::Fight { .. } | Order::Guard { .. }))
+    // One told to fight or to guard already does not look for more; one
+    // sent to fight about a cell not while it joins a melee, nor while
+    // at a building it beats at it or goes to a prison.
+    match order {
+        Some(Order::Fight { .. } | Order::Guard { .. }) => false,
+        Some(Order::Attack { .. }) => {
+            !(person.stage == order_stage::MELEE
+                || person.stage == order_stage::BUILDING && matches!(person.activity, 0x2e | 0x35))
+        }
+        _ => true,
+    }
 }
 
 /// Takes a person's watch for enemies, at the end of its turn
@@ -682,10 +691,11 @@ pub(crate) fn face_now(thing: &mut Thing, angle: i32) {
 /// Takes a person's turn under an order to fight (`0x51a2a0`). Whether
 /// it is done with the order.
 ///
-/// One guarding (kind 11, while it fights) takes the same turn but for
-/// two things: finding none about where it was told it is done at once,
-/// without looking about itself, and it does not now and then look in
-/// its own cell for one to go for instead.
+/// One guarding (kind 11, while it fights), and one sent to fight about
+/// a cell (kind 19), take the same turn but for two things: finding none
+/// about where it was told it is done at once, without looking about
+/// itself, and it does not now and then look in its own cell for one to
+/// go for instead.
 pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> bool {
     let (cell, reach, buildings, building, guarding) = match order {
         Order::Fight {
@@ -694,11 +704,13 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
             buildings,
             building,
         } => (cell, reach, buildings, building, false),
-        Order::Guard { cell, reach, .. } => (cell, reach.0, false, false, true),
+        Order::Guard { cell, reach, .. } | Order::Attack { cell, reach } => {
+            (cell, reach.0, false, false, true)
+        }
         _ => return true,
     };
     let reaches = match order {
-        Order::Guard { reach, .. } => reach,
+        Order::Guard { reach, .. } | Order::Attack { reach, .. } => reach,
         _ => (reach, reach),
     };
     let ThingClass::Person(kind) = thing.class else {

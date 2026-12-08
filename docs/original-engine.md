@@ -4084,8 +4084,13 @@ from 712 until it is gone on 851, and she is done on 665.
 ### The order to fight
 
 A person under an order of kind 21 (`0x51a2a0`) finds its way round
-things only once it has taken the order up. Its stages (`0x2d`, newly
-begun by flag `0x40000000` of `0x0c`):
+things only once it has taken the order up. An order of kind 19, as a
+computer player sends its people after an enemy (`0x4c5f70`), is
+taken by the same turn with the order's cell (bytes 6 and 7) and
+reaches (8 and 9), but as for a guard: finding no one about the cell it
+is done at once, without looking about itself, and it does not look in
+its own cell every fourth turn. Its stages (`0x2d`, newly begun by flag
+`0x40000000` of `0x0c`):
 
 * Newly at any stage, it may go into no building (flags 7 and `0x10000`
   of `0x10` cleared).

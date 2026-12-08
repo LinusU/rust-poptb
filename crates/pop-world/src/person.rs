@@ -442,6 +442,13 @@ pub enum Order {
         reach: (u8, u8),
         post: Option<ThingId>,
     },
+    /// Go and fight about a cell (kind 19), as a computer player sends
+    /// its people after an enemy: given by the cell in half cells and how
+    /// far about it along each axis, the same. It is carried out as an
+    /// order to fight is, but finding nobody there to go for it is done,
+    /// without looking about itself, and it does not look in its own
+    /// cell for one now and then.
+    Attack { cell: (u8, u8), reach: (u8, u8) },
 }
 
 impl Order {
@@ -456,7 +463,8 @@ impl Order {
             | Self::MakeSite(_)
             | Self::Fetch(..)
             | Self::Fight { .. }
-            | Self::Guard { .. } => None,
+            | Self::Guard { .. }
+            | Self::Attack { .. } => None,
         }
     }
 
@@ -468,7 +476,7 @@ impl Order {
     /// the player's.
     pub fn watch_sort(self) -> u8 {
         match self {
-            Self::Walk(_) | Self::Build(_) | Self::Enter(_) => 2,
+            Self::Walk(_) | Self::Build(_) | Self::Enter(_) | Self::Attack { .. } => 2,
             Self::MakeSite(_) | Self::Fetch(..) | Self::Fight { .. } | Self::Guard { .. } => 1,
             Self::Worship(_) | Self::Pray(_) => 3,
         }

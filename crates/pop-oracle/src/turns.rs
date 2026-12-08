@@ -142,6 +142,10 @@ impl Raw<'_> {
                     post: Some(ThingId(u16::from_le_bytes([record[4], record[5]]) as u32))
                         .filter(|post| post.0 != 0),
                 }),
+                19 => Some(Order::Attack {
+                    cell: (record[6], record[7]),
+                    reach: (record[8], record[9]),
+                }),
                 7 => Some(Order::Fetch(
                     place,
                     Some(ThingId(u16::from_le_bytes([record[4], record[5]]) as u32))
@@ -1611,7 +1615,7 @@ fn but_for_peace(mut thing: Thing) -> Thing {
             person.state == State::UNDER_ORDERS && person.order().as_ref().is_some_and(order)
         };
         let fighting = matches!(person.state, State::MELEE | State::FIGHTING)
-            || under(|order| matches!(order, Order::Fight { .. }));
+            || under(|order| matches!(order, Order::Fight { .. } | Order::Attack { .. }));
         let praying = under(|order| matches!(order, Order::Worship(_)))
             && matches!(person.stage, 2 | 3)
             && !person.entered;
