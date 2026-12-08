@@ -207,6 +207,14 @@ fn footprint_cells(
     cells
 }
 
+/// The cells a shape covers, for showing where it is.
+pub fn covered(world: &World, shape: &Shape) -> Vec<(i32, i32)> {
+    cells(world, shape, cell::COVERED)
+        .into_iter()
+        .map(|(x, z, _)| (x, z))
+        .collect()
+}
+
 /// The cells a building laid out on a cell (in half cells) would cover,
 /// for showing the player where it would go.
 pub fn would_cover(world: &World, kind: BuildingKind, facing: u8, at: (u8, u8)) -> Vec<(i32, i32)> {

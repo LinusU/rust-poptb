@@ -4,13 +4,14 @@
 //! last, none), T turns it a quarter, Escape puts it away. While one is
 //! picked the cells it would cover follow the pointer, green where it may
 //! stand and red where it may not, and a click lays it out there for the
-//! people picked to build.
+//! people picked to build. Shapes laid out and not yet begun are outlined
+//! in their tribe's colour.
 
 use bevy::prelude::*;
 use pop_render::land_field::RenderLand;
 use pop_render::{GameWorld, ViewFocus};
 use pop_sim::Command;
-use pop_world::{BuildingKind, World};
+use pop_world::{BuildingKind, ThingClass, Tribe, World};
 
 use crate::game::Orders;
 use crate::orders::{PLAYER, ground_under, point_and_click, world_pos};
@@ -25,7 +26,8 @@ impl Plugin for LayingPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Laying>().add_systems(
             Update,
-            (pick, lay_out.after(point_and_click)).run_if(resource_exists::<RenderLand>),
+            (pick, lay_out.after(point_and_click), draw_shapes)
+                .run_if(resource_exists::<RenderLand>),
         );
     }
 }
@@ -92,22 +94,8 @@ fn lay_out(
     } else {
         Color::srgb(1.0, 0.3, 0.3)
     };
-    for (x, z) in pop_sim::build::would_cover(&world.0, kind, facing, at) {
-        let corner = |dx: f32, dz: f32| {
-            let cells = Vec2::new(x as f32 + dx, z as f32 + dz);
-            focus.place(cells, land.height_at(cells).max(0.0) + 0.02).0
-        };
-        let (inset, far) = (0.06, 0.94);
-        gizmos.linestrip(
-            [
-                corner(inset, inset),
-                corner(far, inset),
-                corner(far, far),
-                corner(inset, far),
-                corner(inset, inset),
-            ],
-            colour,
-        );
+    for cell in pop_sim::build::would_cover(&world.0, kind, facing, at) {
+        outline(&mut gizmos, &focus, &land, cell, colour);
     }
     if buttons.just_pressed(MouseButton::Left) && fits {
         orders.0.push(Command::Build {
@@ -117,5 +105,62 @@ fn lay_out(
             at,
         });
         laying.0 = None;
+    }
+}
+
+/// Draws a square just inside a cell, on the land.
+fn outline(
+    gizmos: &mut Gizmos,
+    focus: &ViewFocus,
+    land: &RenderLand,
+    (x, z): (i32, i32),
+    colour: Color,
+) {
+    let corner = |dx: f32, dz: f32| {
+        let cells = Vec2::new(x as f32 + dx, z as f32 + dz);
+        focus.place(cells, land.height_at(cells).max(0.0) + 0.02).0
+    };
+    let (inset, far) = (0.06, 0.94);
+    gizmos.linestrip(
+        [
+            corner(inset, inset),
+            corner(far, inset),
+            corner(far, far),
+            corner(inset, far),
+            corner(inset, inset),
+        ],
+        colour,
+    );
+}
+
+/// A tribe's colour, for marks on the land.
+fn colour_of(tribe: Option<Tribe>) -> Color {
+    match tribe {
+        Some(Tribe::Blue) => Color::srgb(0.3, 0.5, 1.0),
+        Some(Tribe::Red) => Color::srgb(1.0, 0.25, 0.2),
+        Some(Tribe::Yellow) => Color::srgb(1.0, 0.9, 0.2),
+        Some(Tribe::Green) => Color::srgb(0.3, 0.9, 0.3),
+        None => Color::WHITE,
+    }
+}
+
+/// Outlines the cells of every shape whose building is not yet begun.
+fn draw_shapes(
+    world: Res<GameWorld>,
+    focus: Res<ViewFocus>,
+    land: Res<RenderLand>,
+    mut gizmos: Gizmos,
+) {
+    for thing in world.0.things() {
+        let (ThingClass::Shape, Some(shape)) = (thing.class, &thing.shape) else {
+            continue;
+        };
+        if shape.building.is_some() {
+            continue;
+        }
+        let colour = colour_of(thing.tribe);
+        for cell in pop_sim::build::covered(&world.0, shape) {
+            outline(&mut gizmos, &focus, &land, cell, colour);
+        }
     }
 }
