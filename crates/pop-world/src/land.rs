@@ -17,6 +17,9 @@ pub struct Land {
     /// Which cells were shallows when they were last set up (flag
     /// `0x1000000`). See [`Land::is_shallows`].
     shallows: Vec<bool>,
+    /// Which cells were land all over when they were last set up (their
+    /// kind, at `0x8a03f0`). See [`Land::is_all_land`].
+    all_land: Vec<bool>,
     /// Per cell, whether something stands there that nobody walks
     /// through: a stone head or a portal (flag `0x80000`).
     blocked: Vec<bool>,
@@ -210,6 +213,7 @@ impl Land {
             heights,
             folds: vec![false; MAP_SIZE * MAP_SIZE],
             shallows: vec![false; MAP_SIZE * MAP_SIZE],
+            all_land: vec![false; MAP_SIZE * MAP_SIZE],
             blocked: vec![false; MAP_SIZE * MAP_SIZE],
             built: vec![None; MAP_SIZE * MAP_SIZE],
             taken: vec![0; MAP_SIZE * MAP_SIZE],
@@ -232,7 +236,16 @@ impl Land {
         }
         land.lift_inland_points();
         land.judge_all_shallows();
+        land.judge_all_land();
         land
+    }
+
+    fn judge_all_land(&mut self) {
+        for z in 0..MAP_SIZE as i32 {
+            for x in 0..MAP_SIZE as i32 {
+                self.all_land[index(x, z)] = self.corners_near_land(x, z) == [true; 4];
+            }
+        }
     }
 
     fn judge_all_shallows(&mut self) {
@@ -252,6 +265,7 @@ impl Land {
             heights,
             folds,
             shallows: vec![false; MAP_SIZE * MAP_SIZE],
+            all_land: vec![false; MAP_SIZE * MAP_SIZE],
             blocked: vec![false; MAP_SIZE * MAP_SIZE],
             built: vec![None; MAP_SIZE * MAP_SIZE],
             taken: vec![0; MAP_SIZE * MAP_SIZE],
@@ -272,6 +286,7 @@ impl Land {
             }
         }
         land.judge_all_shallows();
+        land.judge_all_land();
         land
     }
 
@@ -693,12 +708,19 @@ impl Land {
             .collect();
         judged.sort_unstable();
         judged.dedup();
-        for (x, z) in judged {
+        for &(x, z) in &judged {
             self.shallows[index(x, z)] = self.judge_shallows(x, z);
         }
-        if !lift {
-            return;
+        if lift {
+            self.lift(queued);
         }
+        for (x, z) in judged {
+            self.all_land[index(x, z)] = self.corners_near_land(x, z) == [true; 4];
+        }
+    }
+
+    /// Lifts the queued points left at sea level with land all round.
+    fn lift(&mut self, queued: Vec<(i32, i32)>) {
         let lifted: Vec<(i32, i32)> = queued
             .into_iter()
             .filter(|&(x, z)| self.height(x, z) == 0 && self.inland(x, z))
@@ -763,7 +785,7 @@ impl Land {
     fn inland(&self, x: i32, z: i32) -> bool {
         [(x - 1, z - 1), (x, z - 1), (x - 1, z), (x, z)]
             .iter()
-            .all(|&(cx, cz)| self.is_all_land(cx, cz))
+            .all(|&(cx, cz)| self.corners_near_land(cx, cz) == [true; 4])
     }
 
     /// Brings a grid point's height nearer to `target`, by `step` at most.
@@ -877,9 +899,11 @@ impl Land {
         ]
     }
 
-    /// Whether a cell is land all over: every corner is near land.
+    /// Whether a cell was land all over, every corner near land, when it
+    /// was last set up: a height written straight in counts only from the
+    /// end of the turn.
     pub fn is_all_land(&self, cx: i32, cz: i32) -> bool {
-        self.corners_near_land(cx, cz) == [true; 4]
+        self.all_land[index(cx, cz)]
     }
 
     /// How far the highest corner of a cell is above the lowest.

@@ -2079,7 +2079,10 @@ it works out, each checked against the original's memory on map 84:
   small step back that is read as a large step forward, and it is what
   the game does. (By the table a cell with land at two opposite corners
   has ground at both; our rule calls it all sea. No such cell is on
-  map 84.)
+  map 84.) The kind is worked out only as the cell is set up, so where a
+  height is written straight in (as Earthquake sinks the land) it is
+  the land's of before until the end of the turn: a person looking for a
+  cell to rest in that turn may take a cell that is about to be sea.
 * **Steepness and the lowest way.** As each queued point's cell is
   folded, the steepness at `0x0a` is worked out (unless flag `0x4000000`
   holds it), and which of the nine points round its corner is lowest, in
