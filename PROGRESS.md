@@ -451,7 +451,11 @@ Each step is checked against the oracle.
    who is shoved off them first. `turns` and `play` match on every
    turn. Left: pulling someone out of a building to
    fight, a prison, fights in vehicles, the firewarrior's, preacher's and shaman's own ways of fighting and
-   watching, and a preacher's converting. (Coming back from a soul, the
+   watching, and what those who listen to a preacher do, and his
+   converting them. A preacher preaches where he comes to rest
+   (`pop-sim::preach`), kneeling, preaching and drawing enemies about
+   him to listen; level 3's matches the original, though nobody comes
+   to listen to him there. (Coming back from a soul, the
    shaman at her site and anyone else as a wild man, is under spells:
    Angel of death.)
    `scenarios/spawn-blast.jsonl` shows how to make a person of any kind
@@ -582,15 +586,17 @@ Each step is checked against the oracle.
    its land for enemies, `pop-sim::watch`) take their steps, as do 0
    (laying a building out and building it, `pop-sim::to_build`), 1
    (bringing wood to it, `pop-sim::to_wood`), 2 (its shaman after
-   wild men, `pop-sim::to_wild`) and 6 (training people,
-   `pop-sim::to_train`, also made by the script's command `0x43`), and
-   its shaman goes to defend where the script says (`pop-sim::defend`).
+   wild men, `pop-sim::to_wild`), 6 (training people,
+   `pop-sim::to_train`, also made by the script's command `0x43`) and 11
+   (a preacher sent to preach at a marker, `pop-sim::to_preach`, made by
+   the command `0x2e`), and its shaman goes to defend where the script
+   says (`pop-sim::defend`). Its people standing idle go into its huts.
    A level's own buildings are set up as it loads. On level 1 `turns`
    and `play` match the original on all 1000 turns, and on level 3, with
-   two computer players, `turns` has the tribes the same on their first
-   1330 (a recording of 2000; the next difference is a new preacher
-   given an order to preach, not ported). Not ported: the steps of the
-   other 16 kinds of task (kind 8, sending people after an enemy found,
+   two computer players, `turns` has the tribes, the seed and the routes
+   the same on all 2000 turns recorded (four people differ for a turn
+   now and then, without it spreading). Not ported: the steps of the
+   other 15 kinds of task (kind 8, sending people after an enemy found,
    is the next), the other commands that act (attacking, messages), and the rest of the player's turn (`0x4c6a20`,
    `0x4c6760`, `0x4c6680`, `0x4d0860` and the people sent to tasks every
    16 turns).
