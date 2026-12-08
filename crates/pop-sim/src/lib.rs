@@ -211,6 +211,10 @@ pub fn step(world: &mut World, commands: &[Command]) {
     for id in world.things.turn_order() {
         take_turn(world, id);
     }
+    // Then those only shown, among them any made in the turn.
+    for id in world.things.shown_order() {
+        take_turn(world, id);
+    }
     groups::muster(world);
     census::count(world);
     mana::end_turn(world);

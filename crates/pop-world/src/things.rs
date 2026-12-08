@@ -36,12 +36,17 @@ pub struct Things {
     /// starts from its highest slot and works down.
     free_low: Vec<u16>,
     free_high: Vec<u16>,
+    /// The free slots of the last 160, for what is only shown.
+    free_shown: Vec<u16>,
     /// How many things of each type have been made, wrapping.
     made: [u8; TYPES],
     /// Counts trees, which go to the low and the high pool by turns.
     trees: u8,
     /// The slots in use, in the order their things were made.
     in_use: Vec<u16>,
+    /// The same for the things only shown, which take their turns after
+    /// the others (the list at `0x890330`).
+    shown: Vec<u16>,
     /// The things standing in each cell of the map, the one that came
     /// last at the end. What looks through a cell meets them latest
     /// first, so the order decides who is found.
@@ -78,9 +83,11 @@ impl Things {
             slots: vec![None; SLOTS],
             free_low: (1..LOW_POOL).collect(),
             free_high: (LOW_POOL..HIGH_POOL_END).collect(),
+            free_shown: (HIGH_POOL_END..SLOTS as u16).collect(),
             made: [0; TYPES],
             trees: 0,
             in_use: Vec::new(),
+            shown: Vec::new(),
             cells: vec![Vec::new(); MAP_SIZE * MAP_SIZE],
             leaving: Vec::new(),
         }
@@ -102,6 +109,9 @@ impl Things {
             table.slots[slot] = Some(thing);
         }
         table.in_use = turn_order.iter().rev().map(|id| id.0 as u16).collect();
+        table.shown = (HIGH_POOL_END..SLOTS as u16)
+            .filter(|&slot| table.slots[slot as usize].is_some())
+            .collect();
         for cell in cells {
             // A shot is listed where it is to land for as long as it
             // flies, so the cell is told by another of its things if it
@@ -130,6 +140,7 @@ impl Things {
         };
         table.free_low = pool(&table, 1..LOW_POOL, &pools.free_low);
         table.free_high = pool(&table, LOW_POOL..HIGH_POOL_END, &pools.free_high);
+        table.free_shown = pool(&table, HIGH_POOL_END..SLOTS as u16, &[]);
         table.leaving = pools.leaving.iter().rev().copied().collect();
         table.made = pools.made;
         table.trees = pools.trees;
@@ -176,7 +187,35 @@ impl Things {
         if kind != 10 {
             self.made[kind as usize] = age.wrapping_add(1);
         }
-        self.in_use.push(slot);
+        self.put(slot, class, tribe, pos, age)
+    }
+
+    /// Makes a thing that is only shown (`0x4edbd0`), in the highest free
+    /// slot of the last 160. Its age is how many of its type have been
+    /// made, and it is not counted among them. `None` if there is no room.
+    pub fn make_shown(
+        &mut self,
+        class: ThingClass,
+        tribe: Option<Tribe>,
+        pos: WorldPos,
+    ) -> Option<&mut Thing> {
+        let slot = self.free_shown.pop()?;
+        let age = self.made[class.type_number() as usize];
+        self.shown.push(slot);
+        self.put(slot, class, tribe, pos, age)
+    }
+
+    fn put(
+        &mut self,
+        slot: u16,
+        class: ThingClass,
+        tribe: Option<Tribe>,
+        pos: WorldPos,
+        age: u8,
+    ) -> Option<&mut Thing> {
+        if slot < HIGH_POOL_END {
+            self.in_use.push(slot);
+        }
         if class.lies_in_a_cell() {
             self.cells[cell_of(pos)].push(slot);
         }
@@ -229,15 +268,32 @@ impl Things {
             .collect()
     }
 
+    /// The things only shown, in the order they take their turns, after
+    /// the others have had theirs: the newest first.
+    pub fn shown_order(&self) -> Vec<ThingId> {
+        self.shown
+            .iter()
+            .rev()
+            .map(|&slot| ThingId(slot as u32))
+            .collect()
+    }
+
     /// Takes a thing out of the world. Its slot is kept back for
     /// [`SLOT_REST`] turns, so that what still names the thing by its slot
-    /// does not find another there.
+    /// does not find another there; but for one only shown, which is the
+    /// next of its pool to be given out.
     pub fn remove(&mut self, id: ThingId) -> Option<Thing> {
         let thing = self.slots.get_mut(id.0 as usize)?.take()?;
         let slot = id.0 as u16;
         self.in_use.retain(|&used| used != slot);
         self.cells[cell_of(thing.pos)].retain(|&there| there != slot);
-        self.leaving.push((slot, SLOT_REST));
+        if slot >= HIGH_POOL_END {
+            // What is only shown gives its slot back at once.
+            self.shown.retain(|&used| used != slot);
+            self.free_shown.push(slot);
+        } else {
+            self.leaving.push((slot, SLOT_REST));
+        }
         Some(thing)
     }
 
@@ -253,8 +309,10 @@ impl Things {
                 kept.push((slot, turns - 1));
             } else if slot < LOW_POOL {
                 self.free_low.push(slot);
-            } else {
+            } else if slot < HIGH_POOL_END {
                 self.free_high.push(slot);
+            } else {
+                self.free_shown.push(slot);
             }
         }
         kept.reverse();

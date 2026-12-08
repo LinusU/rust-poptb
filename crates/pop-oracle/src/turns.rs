@@ -999,6 +999,13 @@ pub fn turns(
                 took_turn.push((id, key));
             }
         }
+        // Then what is only shown takes its turn, what was made in this
+        // one too; the recording lists none of those that were there.
+        for id in world.things.shown_order() {
+            if !made_before.contains(&id) {
+                pop_sim::take_turn(&mut world, id);
+            }
+        }
         // The end of the turn: the tribes are counted and their mana
         // shared out, the trainers' first, and the land is set up.
         pop_sim::census::count(&mut world);
