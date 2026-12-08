@@ -451,16 +451,18 @@ impl Session {
         Ok(json!({"counts": counts, "searches": recorded}))
     }
 
-    /// The height of every grid point (`u16` each) and how every cell is
-    /// folded (a byte each).
-    fn land(&mut self) -> AnyResult<(Vec<u8>, Vec<u8>)> {
+    /// The height of every grid point (`u16` each), how every cell is
+    /// folded (a byte each), and which tribes may build on every cell (a
+    /// byte each, the high four bits of its `0x0f`).
+    fn land(&mut self) -> AnyResult<(Vec<u8>, Vec<u8>, Vec<u8>)> {
         let cells = self
             .drydock
             .read(layout::CELLS, layout::CELL_SIZE * layout::CELL_COUNT)?;
         let cells = cells.chunks_exact(layout::CELL_SIZE);
         let heights = cells.clone().flat_map(|cell| [cell[4], cell[5]]).collect();
-        let folds = cells.map(|cell| cell[0] & 1).collect();
-        Ok((heights, folds))
+        let folds = cells.clone().map(|cell| cell[0] & 1).collect();
+        let builders = cells.map(|cell| cell[0xf] >> 4).collect();
+        Ok((heights, folds, builders))
     }
 
     /// The slots that will be given out next, and those waiting to be
@@ -584,7 +586,10 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
         // The land is big and seldom changes, so it is only written when it has.
         let land = session.land()?;
         if land_before.as_ref() != Some(&land) {
-            row["land"] = json!({"heights": encode_hex(&land.0), "folds": encode_hex(&land.1)});
+            row["land"] = json!({
+                "heights": encode_hex(&land.0), "folds": encode_hex(&land.1),
+                "builders": encode_hex(&land.2),
+            });
             land_before = Some(land);
         }
         let now: Vec<&Command> = commands.iter().filter(|c| c.turn == session.turn).collect();
