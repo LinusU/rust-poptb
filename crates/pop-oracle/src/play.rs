@@ -124,6 +124,10 @@ pub fn play(
                         at % 128,
                         at / 128
                     );
+                } else if let Some(cell) = folds.iter().enumerate().position(|(cell, &fold)| {
+                    world.land.fold((cell % 128) as i32, (cell / 128) as i32) != (fold != 0)
+                }) {
+                    report += &format!(" (cell {},{})", cell % 128, cell / 128);
                 }
             }
         }
