@@ -27,8 +27,9 @@ mounting its `.dat/.hdr/.ver/.inf` over those of level 1. Runs are
 deterministic: the same level gives the same seed and the same turns.
 
 `record` writes JSON lines: a header, then for each turn the turn number,
-the random seed, the tribes' records, the orders in use and every thing in
-use (decoded common fields plus the whole record as hex). `turns_taken`
+the random seed, the tribes' records, the orders in use, each computer
+player's attributes and its script's own variables (`computers`), and
+every thing in use (decoded common fields plus the whole record as hex). `turns_taken`
 lists what the turn that starts from the row then did: each thing that
 took its turn, in order, with the seed as it was when that began. With it
 one thing's turn can be played on its own and compared. `pools` has what
@@ -62,8 +63,9 @@ Things to know when writing a scenario:
 
 * Every level opens with the reincarnation sites being conjured. The
   shamans stand in state 10 until turn 53 and ignore orders before that.
-* Level 1 opens message boxes that hold the shaman back until dismissed;
-  the multiplayer maps (84 is small) have no script.
+* Level 1 opens message boxes that hold the shaman back until dismissed.
+  The multiplayer maps have a script for each computer player, but on
+  map 84 it does nothing but set its variables to 0.
 * A spell is only cast once it has charged.
 
 Four of the multiplayer maps (100, 110, 131, 134) do not start this way;

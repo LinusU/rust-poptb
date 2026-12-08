@@ -349,6 +349,26 @@ impl Session {
             .read(layout::SPELLS, layout::SPELLS_SIZE * layout::TRIBE_COUNT)
     }
 
+    /// Each tribe's computer player: its attributes and its script's own
+    /// variables.
+    fn computers(&mut self) -> AnyResult<Value> {
+        let attributes = self.drydock.read(
+            layout::ATTRIBUTES,
+            layout::ATTRIBUTES_SIZE * layout::TRIBE_COUNT,
+        )?;
+        let mut computers = Vec::new();
+        for (tribe, attributes) in attributes.chunks_exact(layout::ATTRIBUTES_SIZE).enumerate() {
+            let at = layout::SCRIPTS + layout::SCRIPT_SIZE * tribe as u32;
+            let variables = self
+                .drydock
+                .read(at + layout::SCRIPT_VARIABLES, layout::SCRIPT_VARIABLES_SIZE)?;
+            computers.push(json!({
+                "attributes": encode_hex(attributes), "variables": encode_hex(&variables),
+            }));
+        }
+        Ok(Value::Array(computers))
+    }
+
     fn orders(&mut self) -> AnyResult<Vec<u8>> {
         self.drydock
             .read(layout::ORDERS, layout::ORDER_SIZE * layout::ORDER_SLOTS)
@@ -557,7 +577,7 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
             .collect();
         let mut row = json!({
             "turn": session.turn, "seed": session.seed()?, "tribes": tribes, "spells": spells,
-            "orders": orders,
+            "orders": orders, "computers": session.computers()?,
             "things": things, "pools": session.pools(&table)?, "routes": session.routes()?,
             "wood": session.wood()?,
         });

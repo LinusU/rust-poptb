@@ -71,6 +71,19 @@ pub const TRIBE_COUNT: usize = 4;
 pub const SPELLS: u32 = 0x96070a;
 pub const SPELLS_SIZE: usize = 0x38;
 
+/// The computer players' attributes, [`ATTRIBUTES_SIZE`] bytes a tribe in
+/// the same order, straight after [`SPELLS`] (`0x9607ea`).
+pub const ATTRIBUTES: u32 = 0x9607ea;
+pub const ATTRIBUTES_SIZE: usize = 0x30;
+
+/// The computer players' scripts, [`SCRIPT_SIZE`] bytes a tribe in the same
+/// order (`0x95d7b2`; blue's is never used); a script's own variables are
+/// [`SCRIPT_VARIABLES_SIZE`] bytes at [`SCRIPT_VARIABLES`] in it.
+pub const SCRIPTS: u32 = 0x95d7b2;
+pub const SCRIPT_SIZE: u32 = 0x3108;
+pub const SCRIPT_VARIABLES: u32 = 0x3000;
+pub const SCRIPT_VARIABLES_SIZE: usize = 0x100;
+
 /// The orders people are carrying out: [`ORDER_SLOTS`] records of
 /// [`ORDER_SIZE`] bytes, shared by everyone who was given the same order.
 /// Each person keeps the slots of up to eight of them at `0x8b`.
