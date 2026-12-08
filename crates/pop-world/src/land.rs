@@ -213,6 +213,12 @@ impl Land {
         }
     }
 
+    /// Takes what another copy of the land has put right of what was
+    /// mistaken about the gentle ground.
+    pub fn mistaken_as(&mut self, other: &Land) {
+        self.mistaken.clone_from(&other.mistaken);
+    }
+
     /// Says whether something stands in a cell that nobody walks through.
     pub fn set_blocked(&mut self, cx: i32, cz: i32, blocked: bool) {
         if self.blocked[index(cx, cz)] != blocked {
