@@ -384,7 +384,7 @@ fn tumble(
         motion.velocity[0] += down_x;
         motion.velocity[2] += down_z;
         // Where it may stand; harder on the shore.
-        if !land.is_too_steep(thing.pos, Pass::NONE) {
+        if !land.is_too_steep(thing.pos, Pass::ANY) {
             let (cx, cz) = thing.pos.cell();
             let (cx, cz) = (cx as i32, cz as i32);
             let friction = if land.is_all_land(cx, cz) || land.is_sea(cx, cz) {
@@ -422,7 +422,7 @@ fn tumble(
     // Finding its feet (`0x4e9160`).
     let [along_x, _, along_z] = motion.velocity;
     let slow = along_x * along_x + along_z * along_z <= pace * pace + pace / 4;
-    if motion.airborne || land.is_too_steep(thing.pos, Pass::NONE) || !slow {
+    if motion.airborne || land.is_too_steep(thing.pos, Pass::ANY) || !slow {
         return false;
     }
     motion.lost_footing = false;

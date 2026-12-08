@@ -4474,11 +4474,12 @@ rises where it was (debris, type 7 model 3, set up at `0x50c380` with 4
 on the count and speed 20, so it rises 10 a turn and draws nothing from
 the game's seed). Then it is pushed down the slope (`0x4ebc20`, the slope of
 `0x4ebd10`, nothing within `0x4c` of level), slowed, where it may stand
-(the bitmap at `0x96aa74`), by 28 in a cell of land or sea and by 72 in
+(the bitmap at `0x96aa74`, which knows of no buildings), by 28 in a cell of land or sea and by 72 in
 one of the shore (columns 10 and 11 of its row, by the cell's kind), and moved, heading the way it moves (or the other
 way, shown back to front). In the air it falls, slows by 2, moves and
 spins by `0x93`. It finds its feet (`0x4e9160`) on the ground where it
-may stand (the bitmap at `0x96aa74`, which takes in the sea) at speeds
+may stand (the bitmap at `0x96aa74`, which takes in the sea, and a
+building there makes no difference) at speeds
 no more than its pace and a quarter (column 0 of its row of movement,
 `0x30`; the built-in table has 48 for a warrior's, row 14, but the
 warriors of map 84 get up at the 59 of their speed in the balance file,
