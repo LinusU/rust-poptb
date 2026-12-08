@@ -566,9 +566,14 @@ Each step is checked against the oracle.
    it reads, and the commands that only set what the player keeps
    (what it is to be doing, its buckets and the like). On level 1
    (`script-level-1`, 1000 turns) red's attributes and variables match on
-   every turn. Not ported: the commands that act (tasks, building,
-   training, attacking, messages), and everything else of the computer
-   player's turn (`0x4615f0`), so its people stand still.
+   every turn. Of the commands that act, sending people to markers
+   (`0x3f`, `0x40`) is ported, as a task (`pop-sim::tasks`) that picks
+   the nearest free people by how busy the player reckons them
+   (`pop-sim::busy`), gathers them and sends them to guard or walk
+   there; on level 1 it matches to turn 61. Not ported: the other 22
+   kinds of task (the first met is kind 9, on turn 62 of level 1),
+   the other commands that act (building, training, attacking,
+   messages), and the rest of the player's turn (`0x4615f0`).
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
    nobody's, its ghosts and its shaman's soul go), and a shaman's death
