@@ -1320,17 +1320,21 @@ wood):
 
 **Stage 2**, new, draws once: `0x7a` (until the fight) is `0x26`, `0x78`
 (how long the crowd cheers) `0x80` and `0x76` 32 to 63 by the draw.
-Each turn `0x7a` counts down, and at 0 the fight begins (`0x478500`,
-not ported). Once it is 0, `0x478610` runs each turn: `0x76` counts down
-and, at 0 or below, is drawn afresh (32 to 63), the shamans shielded and
-one made to cast at another (not ported); and `0x78` counts down. While
-`0x7a` is 0 and `0x78` is not, each tribe in play draws once and cheers
-on an even draw (a sound).
+Each turn `0x7a` counts down, and at 0 the fight begins (`0x478500`):
+every person of each tribe in play but the shaman, the oldest first, is
+given an order to guard (kind 11, see "Guarding") the effect's cell
+(`& 0xfefe`) 14 half cells about it on both axes, at the head of its
+queue and as a new order. Once it is 0, `0x478610` runs each turn: `0x76`
+counts down and, at 0 or below, is drawn afresh (32 to 63), the shamans
+shielded and one made to cast at another (not ported); and `0x78` counts
+down. While `0x7a` is 0 and `0x78` is not, each tribe in play draws once
+and cheers on an even draw (a sound).
 
-Not ported: the fight (`0x478500`, which gives everyone but the shamans
-an order of type `0xb` in four new groups), the shamans' casts in
-`0x478610`, and what Armageddon changes elsewhere (the default state
-39 for people, and the readers of flag 2 of `0x89d17c`).
+While Armageddon is on nobody looks for a way (see "Being sent
+somewhere"), a preacher sees everyone as an enemy and a firewarrior no
+shaman (`0x51eab0`), and a shaman's default state is 39 (`0x4d3e30`).
+Not ported: the shamans' casts in `0x478610`, and the other readers of
+flag 2 of `0x89d17c` and of bits `0x2100000` of `0x895da4`.
 
 **Swamp** (model 18, state 19; set up at `0x511340`, turn at
 `0x511400`) is made where the spell comes down with 32000 turns
@@ -3025,6 +3029,84 @@ that, and so on for 32 tries; the first a person could step into
 (`0x5178d0`; ours asks only for footing on ground), and the first time
 round not where another thing stands exactly. Failing that, ways from
 one drawn (`(r & 0x1f) << 6`); failing all, the melee's place.
+
+### Guarding
+
+An order to guard (kind 11; flags `0x44418a0` of its row: it rests in its
+cell, finds its way only once taken up, no groups) names a cell in half
+cells (`0x06`), how far about it to look along each axis (`0x08`,
+`0x09`), and its post (`0x04`). Those who hold it watch as one with
+nothing to do would (1), but do not look for more to fight. Its handler
+(`0x519f10`, case 8 of the switch at `0x432590`) is never done.
+
+**Begun** (in `0x432df0`): unless Armageddon is on, the order looks only
+6 half cells about along each axis. With no post yet it makes one: a
+thing of type 10, model 10 (set up at `0x5027e0`) in the middle of the
+order's cell at the height of the cell's corner, remembering the cell
+(`0x72`), looking 6 half cells about it (`0x76`, `0x77`), its ring at
+`0x260` (`0x74`), in state 10 at stage 0, newly begun; the order keeps
+its slot. Then (flag `0x800` of the order's row) the person is sent to
+the corner of the cell, not finding its way (flag `0x1000` clears
+`0x2000000`). Going into state 10 also clears `0xa8` and `0xa9` and sets
+bits `0x10` and `0x100` of `0x76`.
+
+**The guard's turn** goes by what it does (`0xa9`), newly at bit `0x100`
+of `0x76`:
+
+* With no post (or its post gone) one is made, and it goes on at 1.
+* If its post saw anything (`0x78`, below), at 0 again, newly. (A
+  firewarrior with something at `0xb2` does not; not ported.)
+* **0**, fights: newly, stage 0 and just begun, as an order to fight
+  would be; then it takes that order's turn (`0x51a2a0`) with its cell
+  and reach, but finding no one about where it was told it is done at
+  once rather than looking about itself, and it does not look in its own
+  cell every fourth turn (both only for kind `0x15`). Done, it is at 1.
+  It walks in a group meanwhile.
+* **1**, to its place: newly, a speed is drawn and it walks (`0x4d4f40`).
+  Within `0xc` of where it is going on both axes, 2, at speed 0.
+* **2**, standing: newly, it stops and faces the way from it to the post
+  less `0x200`, at once. Every 16 turns, if it is further from the post
+  than (the post's reach along x, plus 2) cells, it is sent to the post
+  and is at 1. Not within 12 of where it was going on both axes
+  (`0x432da0` with 6 and 6), it is at 1.
+* **3**, saluting: shown for the frames of the salute, then 2 (the
+  count is not ported; there is no salute in the recording).
+
+**The post** does nothing in its own turn. After the walk, on even turns
+of its own, it looks about it (`0x5028b0`, the list at `0x890360`): the
+search for enemies (`0x51eab0`) from its cell, its reach about,
+counting melees; 1 for a melee, 2 for a person, 0 for none (`0x78`).
+
+**The rings** (`0x4ef7f0`, after that, for every order to guard in use
+with a post, by the orders' slots, once a turn for each post): if the
+post saw nothing, the guards about it are counted, those of its tribe
+in state 10 under its order, not cancelled, not at 0, in the cells from
+its cell less (reach + 2) half cells, (reach + 3) along each axis by
+twos, and strung together through `0x74`, the last found first. With
+none, nothing more. Then by the post's stage (`0x2d`):
+
+* **0**: newly, 6 turns; at their end a draw `& 0x1f`: over 3 stage 1;
+  else under 2 with more than five guards stage 4; else with four or more
+  stage 2; else stage 1.
+* **1**: newly, 6 turns, the post turning `0x2d` a turn; then stage 0.
+* **2** and **3**: the ring closes in by `0x39` a turn to `0x98` (then
+  3), or opens out again to `0x260` (then 1), the post turning `0x2d`.
+* **4**: one place after another salutes, every other turn, until all
+  have (not in the recording).
+
+When the count changed, or in any stage but 0, the places are laid out:
+as many as there are guards (100 at most) evenly round from the post's
+angle at the ring's radius; but in a quarter by one of the eight cells
+about the post that cannot be stood in (`0x43d960`: built on, laid out,
+not land, or a quarter of it not to be stood on), no further out than
+`0xe0`, with the radius going from one quarter's to the next across it.
+When the count changed, each guard, the last strung first, takes the
+nearest free place (or a drawn one). Each is set slowing to a stop and
+sent straight to its place when not within `0xc` of it; not there, it is
+at 1.
+
+**The post goes** when its order is let go by the last who held it
+(`0x4364d0`, which removes the thing at an order's `0x04`).
 
 ### Off its feet
 

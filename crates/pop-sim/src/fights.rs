@@ -100,8 +100,8 @@ fn may_watch(thing: &Thing) -> bool {
         .then(|| person.order())
         .flatten()
         .filter(|_| !person.order_cancelled());
-    // One told to fight already does not look for more.
-    !matches!(order, Some(Order::Fight { .. }))
+    // One told to fight or to guard already does not look for more.
+    !matches!(order, Some(Order::Fight { .. } | Order::Guard { .. }))
 }
 
 /// Takes a person's watch for enemies, at the end of its turn
@@ -215,7 +215,7 @@ fn search(
                     .things
                     .in_cell(cx as usize, cz as usize)
                     .filter_map(|id| world.things.get(id))
-                    .any(|other| is_enemy(kind, tribe, other));
+                    .any(|other| is_enemy(world, kind, tribe, other));
                 if enemy {
                     return Some(Seen::Person);
                 }
@@ -231,8 +231,49 @@ fn search(
     None
 }
 
+/// What a guard post sees about it (`0x51eab0` for a post): 1 for a
+/// melee, 2 for an enemy, 0 for nothing; the first found, from `reach`
+/// half cells before its cell along each axis, a cell every two half
+/// cells. It sees as one of no kind would: anyone but the angel of
+/// death.
+pub(crate) fn search_for_post(
+    world: &World,
+    tribe: Tribe,
+    (x, z): (u8, u8),
+    (rx, rz): (u8, u8),
+) -> u8 {
+    for row in 0..rz as u32 + 1 {
+        let hz = z.wrapping_sub(rz).wrapping_add(2 * row as u8);
+        for column in 0..rx as u32 + 1 {
+            let hx = x.wrapping_sub(rx).wrapping_add(2 * column as u8);
+            let (cx, cz) = ((hx >> 1) as i32, (hz >> 1) as i32);
+            let sea = world.land.is_sea(cx, cz);
+            for id in world.things.in_cell(cx as usize, cz as usize) {
+                let Some(other) = world.things.get(id) else {
+                    continue;
+                };
+                if other.melee.is_some() {
+                    return 1;
+                }
+                // Those in a melee are not seen for themselves.
+                let in_melee = other
+                    .person
+                    .and_then(|person| person.fight)
+                    .and_then(|fight| world.things.get(fight))
+                    .is_some_and(|fight| fight.melee.is_some());
+                if !sea && !in_melee && is_enemy(world, PersonKind::Wild, tribe, other) {
+                    return 2;
+                }
+            }
+        }
+    }
+    0
+}
+
 /// Whether one of a tribe's people of a kind sees another as an enemy.
-fn is_enemy(kind: PersonKind, tribe: Tribe, other: &Thing) -> bool {
+/// While Armageddon is on (flag 2 of `0x89d17c`) a preacher sees anyone,
+/// and a firewarrior not shamans.
+fn is_enemy(world: &World, kind: PersonKind, tribe: Tribe, other: &Thing) -> bool {
     let (ThingClass::Person(their_kind), Some(person)) = (other.class, other.person) else {
         return false;
     };
@@ -243,9 +284,13 @@ fn is_enemy(kind: PersonKind, tribe: Tribe, other: &Thing) -> bool {
     if other.tribe.is_none_or(|theirs| theirs == tribe) {
         return false;
     }
+    let armageddon = world.armageddon.is_some();
     match kind {
-        PersonKind::Preacher => matches!(their_kind, PersonKind::Preacher | PersonKind::Shaman),
-        PersonKind::Firewarrior | PersonKind::AngelOfDeath => true,
+        PersonKind::Preacher => {
+            armageddon || matches!(their_kind, PersonKind::Preacher | PersonKind::Shaman)
+        }
+        PersonKind::Firewarrior => !(armageddon && their_kind == PersonKind::Shaman),
+        PersonKind::AngelOfDeath => true,
         _ => their_kind != PersonKind::AngelOfDeath,
     }
 }
@@ -518,7 +563,7 @@ pub(crate) fn distance(a: WorldPos, b: WorldPos) -> u32 {
 }
 
 /// The middle of the cell an order names in half cells.
-fn middle((x, z): (u8, u8)) -> WorldPos {
+pub(crate) fn middle((x, z): (u8, u8)) -> WorldPos {
     WorldPos::new(((x & 0xfe) as u16 + 1) << 8, ((z & 0xfe) as u16 + 1) << 8)
 }
 
@@ -625,15 +670,21 @@ pub(crate) fn face_now(thing: &mut Thing, angle: i32) {
 
 /// Takes a person's turn under an order to fight (`0x51a2a0`). Whether
 /// it is done with the order.
+///
+/// One guarding (kind 11, while it fights) takes the same turn but for
+/// two things: finding none about where it was told it is done at once,
+/// without looking about itself, and it does not now and then look in
+/// its own cell for one to go for instead.
 pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> bool {
-    let Order::Fight {
-        cell,
-        reach,
-        buildings,
-        ..
-    } = order
-    else {
-        return true;
+    let (cell, reach, buildings, guarding) = match order {
+        Order::Fight {
+            cell,
+            reach,
+            buildings,
+            ..
+        } => (cell, reach, buildings, false),
+        Order::Guard { cell, reach, .. } => (cell, reach.0, false, true),
+        _ => return true,
     };
     let ThingClass::Person(kind) = thing.class else {
         return true;
@@ -662,7 +713,7 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
             let own = own_cell(thing);
             let around = (self::reach(thing, kind) & 0xfe) as u8;
             let found = choose(world, thing, kind, cell, reach, buildings)
-                .or_else(|| choose(world, thing, kind, own, around, false));
+                .or_else(|| (!guarding).then(|| choose(world, thing, kind, own, around, false))?);
             match found {
                 Some(target) => go_for(world, thing, target),
                 None => done = true,
@@ -674,6 +725,7 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
     }
     // Now and then it looks for one in its own cell to go for instead.
     if thing.age & 3 == 0
+        && !guarding
         && let Some(target) = choose(world, thing, kind, own_cell(thing), 0, false)
     {
         go_for(world, thing, target);
@@ -917,7 +969,7 @@ fn choose(
                     .person
                     .and_then(|person| person.fight)
                     .is_some_and(|fight| !is_fight(world, fight));
-                if other.melee.is_some() || (is_enemy(kind, tribe, other) && !in_melee) {
+                if other.melee.is_some() || (is_enemy(world, kind, tribe, other) && !in_melee) {
                     found.push((id, distance(thing.pos, other.pos)));
                     if found.len() >= 64 {
                         break 'cells;

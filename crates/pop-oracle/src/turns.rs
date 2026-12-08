@@ -26,10 +26,10 @@ use pop_world::thing::{effect, unseen};
 use pop_world::wood::{Place, Search};
 use pop_world::{
     Aim, Brings, Building, BuildingKind, BuildingShapes, Burning, Cast, DeadEnd, Drift, Effect,
-    Entering, Fight, Figure, Flame, Flight, GROUP_SIZE, Group, MOST_WORKERS, Melee, Motion, Order,
-    Person, Pools, Quarter, Rock, RockState, Route, Routes, Rules, SceneryKind, Shape, Shot, Soul,
-    State, Stone, Stump, Thing, ThingClass, ThingId, Things, Timber, Tribe, TribeState, Want,
-    Wings, WoodFinder, WoodWanted, World, WorldPos,
+    Entering, Fight, Figure, Flame, Flight, GROUP_SIZE, Group, GuardPost, MOST_WORKERS, Melee,
+    Motion, Order, Person, Pools, Quarter, Rock, RockState, Route, Routes, Rules, SceneryKind,
+    Shape, Shot, Soul, State, Stone, Stump, Thing, ThingClass, ThingId, Things, Timber, Tribe,
+    TribeState, Want, Wings, WoodFinder, WoodWanted, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -131,6 +131,12 @@ impl Raw<'_> {
                     buildings: record[1] & 0x10 != 0,
                     building: record[1] & 2 != 0,
                 }),
+                11 => Some(Order::Guard {
+                    cell: (record[6], record[7]),
+                    reach: (record[8], record[9]),
+                    post: Some(ThingId(u16::from_le_bytes([record[4], record[5]]) as u32))
+                        .filter(|post| post.0 != 0),
+                }),
                 7 => Some(Order::Fetch(
                     place,
                     Some(ThingId(u16::from_le_bytes([record[4], record[5]]) as u32))
@@ -159,6 +165,19 @@ impl Raw<'_> {
             person.cancelled &= !(1 << at);
             if cancelled(overriding) {
                 person.cancelled |= 1 << at;
+            }
+        }
+        // A guard keeps how it guards where others keep other things,
+        // and it keeps it through what it does meanwhile (a melee, say).
+        if let Some(Order::Guard { .. }) = person.order() {
+            person.guard = pop_world::Guarding {
+                doing: self.0[0xa9],
+                anew: self.0[0x77] & 1 != 0,
+                saluted: self.0[0x76] & 0x80 != 0,
+                place: self.0[0xae],
+            };
+            if person.state == State::UNDER_ORDERS {
+                person.moving_up = 0;
             }
         }
         Some(thing)
@@ -300,6 +319,7 @@ impl Raw<'_> {
             perch: self.i16_at(0x1c),
             arena_place: self.i16_at(0x74),
             wander: self.0[0xaa] as i8,
+            guard: pop_world::Guarding::default(),
             in_line: self.u32_at(0x14) & 0x20 != 0,
             behind: self.id_at(0x85),
             moving_up: self.0[0xa9],
@@ -785,6 +805,20 @@ impl Raw<'_> {
             attacked_for: self.0[0x32],
             beset: self.u32_at(0x10) & 0x10_0000 != 0,
         });
+        let post = (class == ThingClass::Marker(10, unseen::GUARD_POST)).then(|| GuardPost {
+            cell: (self.0[0x72], self.0[0x73]),
+            reach: (self.0[0x76], self.0[0x77]),
+            radius: self.i16_at(0x74),
+            seen: self.0[0x78],
+            stage: self.0[0x2d],
+            fresh: has(flag::ENTERED),
+            step: self.0[0x79] as i8,
+            wait: self.0[0x7a] as i8,
+            counted: self.u32_at(0x68),
+            count: self.i16_at(0x6c),
+            had: self.i16_at(0x6e),
+            all: self.i16_at(0x70),
+        });
         // While it waits the count is where its shot is kept after.
         let cast = (kind == 11).then(|| {
             let stage = self.0[0x2d];
@@ -837,6 +871,7 @@ impl Raw<'_> {
             wants,
             fight,
             melee,
+            post,
             cast,
             figure: (class == ThingClass::Marker(6, pop_world::thing::ANGEL_FIGURE)).then(|| {
                 Figure {
@@ -1270,13 +1305,19 @@ fn but_for_peace(mut thing: Thing) -> Thing {
 
 /// The same for a person's place in Armageddon's arena and its wandering
 /// there, kept where other states keep something else: they are only
-/// compared in the arena.
+/// compared in the arena; and how one guards, only while it guards.
 fn but_for_arena(mut thing: Thing) -> Thing {
-    if let Some(person) = thing.person.as_mut()
-        && person.state != State::ARMAGEDDON
-    {
-        person.arena_place = 0;
-        person.wander = 0;
+    if let Some(person) = thing.person.as_mut() {
+        if person.state != State::ARMAGEDDON {
+            person.arena_place = 0;
+            person.wander = 0;
+        }
+        // How one guards is only kept while it guards, under orders.
+        if !matches!(person.order(), Some(Order::Guard { .. }))
+            || person.state != State::UNDER_ORDERS
+        {
+            person.guard = pop_world::Guarding::default();
+        }
     }
     thing
 }
@@ -1442,6 +1483,7 @@ pub fn turns(
                 || thing.wants.is_some()
                 || thing.fight.is_some()
                 || thing.melee.is_some()
+                || thing.post.is_some()
                 || thing.cast.is_some()
                 || thing.figure.is_some();
             all_ported &= ported;
@@ -1457,6 +1499,7 @@ pub fn turns(
                 took_turn.push((id, key));
             }
         }
+        pop_sim::guard::after_things(&mut world);
         // Then what is only shown takes its turn, what was made in this
         // one too; the recording lists none of those that were there.
         for id in world.things.shown_order() {

@@ -981,6 +981,38 @@ pub mod unseen {
     pub const FIGHT: u8 = 9;
     /// People of two tribes fighting hand to hand.
     pub const MELEE: u8 = 8;
+    /// Where people guard.
+    pub const GUARD_POST: u8 = 10;
+}
+
+/// Where a tribe's people guard (type 10, model 10, state 10): the middle
+/// of a cell, round which they stand in a ring.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct GuardPost {
+    /// Its cell, in half cells (`0x72`), and how far about it it looks
+    /// for enemies, along each axis (`0x76`, `0x77`).
+    pub cell: (u8, u8),
+    pub reach: (u8, u8),
+    /// How far out the ring is (`0x74`).
+    pub radius: i16,
+    /// What it last saw about it (`0x78`): 1 a melee, 2 an enemy, 3 an
+    /// enemy's building, 0 nothing.
+    pub seen: u8,
+    /// What the ring does (`0x2d`): 0 stands, 1 turns, 2 closes in, 3
+    /// opens out, 4 has each salute in turn; newly begun by flag
+    /// `0x40000000` of `0x0c`.
+    pub stage: u8,
+    pub fresh: bool,
+    /// Counts for its stages (`0x79`, `0x7a`).
+    pub step: i8,
+    pub wait: i8,
+    /// The world turn its guards were last counted on (`0x68`), and how
+    /// many it had in its area then (`0x6c`), and before (`0x6e`); and
+    /// how many the posts in its cell had in all (`0x70`).
+    pub counted: u32,
+    pub count: i16,
+    pub had: i16,
+    pub all: i16,
 }
 
 /// The most who fight hand to hand in one place.
@@ -1282,6 +1314,7 @@ pub struct Thing {
     pub wants: Option<WoodWanted>,
     pub fight: Option<Fight>,
     pub melee: Option<Melee>,
+    pub post: Option<GuardPost>,
     /// For a spell being cast.
     pub cast: Option<Cast>,
     /// For what shows the angel of death.
@@ -1346,6 +1379,7 @@ impl Thing {
             wants: None,
             fight: None,
             melee: None,
+            post: None,
             cast: None,
             figure: None,
         })

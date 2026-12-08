@@ -404,16 +404,22 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             person.until_group = groups::SETTLING;
             person.activity = 0;
             person.fresh = true;
+            // (The same bit, `0x100` of `0x76`, is what a guard's turn
+            // begins anew with, and `0xa9`, cleared, what it does.)
+            person.guard.anew = true;
+            person.guard.doing = 0;
             person.settling = 0;
             // Under orders it finds its way, but one sent to fight
             // (flag `0x1000` of the order's kind) only once it takes it
             // up.
-            thing.motion.as_mut()?.finds_way = !matches!(order, Order::Fight { .. });
+            thing.motion.as_mut()?.finds_way =
+                !matches!(order, Order::Fight { .. } | Order::Guard { .. });
             match order {
                 Order::Walk(to) | Order::Fetch(to, _) => go_to(world, thing, to),
                 Order::Build(shape) | Order::Enter(shape) => {
                     thing.person.as_mut()?.target = Some(shape)
                 }
+                Order::Guard { .. } => crate::guard::begin(world, thing, order),
                 Order::MakeSite(_) | Order::Fight { .. } => {}
             }
             huts::leave_for_order(world, thing);
@@ -567,6 +573,8 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         }
         // Done, it rests in the cell it was sent to (flag `0x20` of the
         // kind).
+        // A guard is never done.
+        Order::Guard { .. } => (None, crate::guard::order_turn(world, thing, order)),
         Order::Fight { cell: (x, z), .. } => {
             let done = fights::order_turn(world, thing, order);
             (

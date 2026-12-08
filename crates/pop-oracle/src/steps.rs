@@ -129,6 +129,7 @@ impl Recorded {
             wants: None,
             fight: None,
             melee: None,
+            post: None,
             cast: None,
             figure: None,
             person: None,

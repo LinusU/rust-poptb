@@ -22,14 +22,14 @@ use pop_assets::level::{Level, ThingKind};
 
 pub use building::{BuildingShapes, Plan};
 pub use land::{Built, Entering, Land, Pass, Quarter, Shore, Slope};
-pub use person::{Gait, Order, Person, State, Wings};
+pub use person::{Gait, Guarding, Order, Person, State, Wings};
 pub use random::Random;
 pub use route::{DeadEnd, Route, Routes};
 pub use rules::Rules;
 pub use thing::{
     Aim, Armageddon, Brings, Building, BuildingKind, Cast, Drift, Effect, Fight, Figure, Flight,
-    GROUP_SIZE, Group, MOST_WORKERS, Melee, Motion, PersonKind, Rock, RockState, SceneryKind,
-    Shape, Shot, Soul, Stone, Thing, ThingClass, ThingId, Tribe, VehicleKind,
+    GROUP_SIZE, Group, GuardPost, MOST_WORKERS, Melee, Motion, PersonKind, Rock, RockState,
+    SceneryKind, Shape, Shot, Soul, Stone, Thing, ThingClass, ThingId, Tribe, VehicleKind,
 };
 pub use things::{Pools, Things};
 pub use wood::{Burning, Flame, Stump, Timber, Want, WoodFinder, WoodWanted};

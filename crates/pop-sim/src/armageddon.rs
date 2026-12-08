@@ -4,15 +4,16 @@
 //! arena is raised where it came down; then they are brought there to
 //! fight it out.
 //!
-//! Ported up to the fight itself: its setting up, raising the arena,
-//! bringing everyone into it (state 39), and waiting for the fight; see
+//! Ported: its setting up, raising the arena, bringing everyone into it
+//! (state 39), and the fight, where everyone but the shamans guards the
+//! arena (see [`crate::guard`]); not the shamans' casts at each other. See
 //! "Armageddon" in `docs/original-engine.md`.
 
 use pop_world::person::State;
 use pop_world::thing::{effect, scenery};
 use pop_world::{
-    Aim, Armageddon, Effect, PersonKind, SceneryKind, Thing, ThingClass, ThingId, Tribe, World,
-    WorldPos,
+    Aim, Armageddon, Effect, Order, PersonKind, SceneryKind, Thing, ThingClass, ThingId, Tribe,
+    World, WorldPos,
 };
 
 use crate::{census, effects, people};
@@ -374,7 +375,9 @@ pub fn turn(world: &mut World, id: ThingId) {
         }
         if armageddon.starting != 0 {
             armageddon.starting -= 1;
-            // Then the fight begins (`0x478500`): not ported.
+            if armageddon.starting == 0 {
+                release(world, at);
+            }
         }
         if armageddon.starting == 0 {
             stir(world, &mut armageddon);
@@ -412,6 +415,44 @@ pub fn turn(world: &mut World, id: ThingId) {
 /// crowd goes on cheering after.
 const STARTING: i16 = 0x26;
 const CHEERING: i16 = 0x80;
+
+/// The fight begins (`0x478500`): everyone in play but the shamans is
+/// told to guard the arena's cell, 14 half cells about it along each
+/// axis, each tribe with an order of its own, first in its queue, and to
+/// drop what it was doing. (Four orders are taken first, and with none
+/// free nothing happens; not kept here.) Each tribe cheers (a sound).
+fn release(world: &mut World, at: WorldPos) {
+    let cell = ((at.x >> 8) as u8 & 0xfe, (at.z >> 8) as u8 & 0xfe);
+    let order = Order::Guard {
+        cell,
+        reach: (GUARD_REACH, GUARD_REACH),
+        post: None,
+    };
+    let order_of_turns = world.things.turn_order();
+    for tribe in Tribe::ALL {
+        if !in_play(world, tribe) {
+            continue;
+        }
+        for &id in order_of_turns.iter().rev() {
+            let Some(thing) = world.things.get_mut(id) else {
+                continue;
+            };
+            if thing.tribe != Some(tribe)
+                || !matches!(thing.class, ThingClass::Person(_))
+                || thing.class == ThingClass::Person(PersonKind::Shaman)
+            {
+                continue;
+            }
+            if let Some(person) = thing.person.as_mut() {
+                person.new_order = true;
+                person.queue(0, order);
+            }
+        }
+    }
+}
+
+/// How far about the arena's cell its people guard, in half cells.
+const GUARD_REACH: u8 = 0xe;
 
 /// Stirs the shamans up now and then (`0x478610`): every 32 to 63 turns
 /// (drawn afresh each time), the shamans are shielded and one casts at

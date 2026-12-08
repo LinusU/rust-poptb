@@ -236,6 +236,24 @@ pub struct Person {
     pub burning: u8,
     /// How the angel of death flies, for it alone.
     pub wings: Option<Wings>,
+    /// How it guards, while it carries out an order to guard.
+    pub guard: Guarding,
+}
+
+/// One carrying out an order to guard (kind 11), in bytes other states
+/// keep other things in.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Guarding {
+    /// What it does (`0xa9`): 0 fights as an order to fight would; 1
+    /// goes to its place round the post; 2 stands there; 3 is shown
+    /// saluting.
+    pub doing: u8,
+    /// What it does begins anew (bit `0x100` of `0x76`).
+    pub anew: bool,
+    /// It has been shown saluting (bit `0x80` of `0x76`).
+    pub saluted: bool,
+    /// Its place round the post (`0xae`).
+    pub place: u8,
 }
 
 /// How the angel of death flies (state 28). Some of these are bytes
@@ -371,6 +389,15 @@ pub enum Order {
         buildings: bool,
         building: bool,
     },
+    /// Guard about a cell (kind 11), given by the cell in half cells and
+    /// how far about it along each axis, the same. Its post is made by
+    /// the first to come to guard, and known to all who hold the order
+    /// (the thing at `0x04` of the order's record).
+    Guard {
+        cell: (u8, u8),
+        reach: (u8, u8),
+        post: Option<ThingId>,
+    },
 }
 
 impl Order {
@@ -379,7 +406,11 @@ impl Order {
     pub fn about(self) -> Option<ThingId> {
         match self {
             Self::Build(thing) | Self::Enter(thing) => Some(thing),
-            Self::Walk(_) | Self::MakeSite(_) | Self::Fetch(..) | Self::Fight { .. } => None,
+            Self::Walk(_)
+            | Self::MakeSite(_)
+            | Self::Fetch(..)
+            | Self::Fight { .. }
+            | Self::Guard { .. } => None,
         }
     }
 
@@ -392,7 +423,7 @@ impl Order {
     pub fn watch_sort(self) -> u8 {
         match self {
             Self::Walk(_) | Self::Build(_) | Self::Enter(_) => 2,
-            Self::MakeSite(_) | Self::Fetch(..) | Self::Fight { .. } => 1,
+            Self::MakeSite(_) | Self::Fetch(..) | Self::Fight { .. } | Self::Guard { .. } => 1,
         }
     }
 

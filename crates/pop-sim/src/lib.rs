@@ -26,6 +26,7 @@ pub mod fire;
 pub mod followers;
 pub mod ghosts;
 pub mod groups;
+pub mod guard;
 pub mod huts;
 pub mod hypnotise;
 pub mod mana;
@@ -304,6 +305,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
             index = at;
         }
     }
+    guard::after_things(world);
     // Then those only shown, among them any made in the turn.
     for id in world.things.shown_order() {
         take_turn(world, id);
