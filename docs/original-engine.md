@@ -3932,8 +3932,11 @@ cell of the same model, tribe and state, without an order at `0x9b` and
 carrying out the same kind of order (`0xa7`, 0 for none) is given the
 same order the same way (`0x520480`).
 
-In `pop-sim` the order takes the place of the queue the person is at,
-and walks, buildings and goings in are taken for the player's. Preachers,
+In `pop-sim` too the order is kept before the queue, which is left as
+it was: once it is done the queue is looked through from the place
+after the one the person is at, that one last, so one sent into a hut
+when it saw the enemy takes that up again (`l1-intruder`). Walks,
+buildings and goings in are taken for the player's. Preachers,
 firewarriors and the shaman watch in their own ways (`0x51e7b0`,
 `0x51e9a0`); not ported.
 

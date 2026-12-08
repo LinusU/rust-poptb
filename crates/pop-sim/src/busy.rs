@@ -89,7 +89,7 @@ fn busy(world: &World, id: ThingId) -> u8 {
         busy = FREE;
     }
     let order = person.order();
-    let cancelled = person.cancelled & (1 << (person.at as usize % pop_world::person::ORDERS)) != 0;
+    let cancelled = person.order_cancelled();
     if matches!(
         person.state,
         pop_world::State::UNDER_ORDERS | pop_world::State(33)

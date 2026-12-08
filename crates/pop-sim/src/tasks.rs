@@ -453,10 +453,9 @@ fn in_guard_tower(world: &World, thing: &pop_world::Thing) -> bool {
 
 /// Building, its order not cancelled (`0x4f62c0` with kind 6).
 pub(crate) fn building(person: pop_world::Person) -> bool {
-    let cancelled = person.cancelled & (1 << (person.at as usize % pop_world::person::ORDERS)) != 0;
     matches!(person.state, State::UNDER_ORDERS | State(33))
         && matches!(person.order(), Some(Order::Build(_)))
-        && !cancelled
+        && !person.order_cancelled()
 }
 
 /// Gives those the task has gathered (in state 14) orders, one after

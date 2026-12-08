@@ -164,9 +164,7 @@ fn look_about(world: &mut World, thing: &mut Thing, kind: PersonKind, tribe: Tri
         building: seen == Seen::Building,
     };
     let doing = doing(thing);
-    if let Some(person) = thing.person.as_mut() {
-        tell(person, order);
-    }
+    tell(thing, order);
     // Everyone like it in its cell is told the same (`0x520480`).
     let (cx, cz) = thing.pos.cell();
     let others: Vec<ThingId> = world.things.in_cell(cx as usize, cz as usize).collect();
@@ -188,18 +186,16 @@ fn look_about(world: &mut World, thing: &mut Thing, kind: PersonKind, tribe: Tri
         {
             continue;
         }
-        if let Some(person) = other.person.as_mut() {
-            tell(person, order);
-        }
+        tell(other, order);
     }
 }
 
 /// Gives a person an order to fight, before its queue (`0x436d00` with
-/// place -1, into `0x9b`). Here it takes the place it is at.
-fn tell(person: &mut pop_world::Person, order: Order) {
-    person.new_order = true;
-    let at = person.at as usize;
-    person.queue(at, order);
+/// place -1, into `0x9b`).
+fn tell(thing: &mut Thing, order: Order) {
+    if let Some(person) = thing.person.as_mut() {
+        person.give_over(order);
+    }
 }
 
 /// Looks through the cells about one for an enemy of a tribe's

@@ -1231,6 +1231,8 @@ fn take_in(world: &mut World, thing: &mut Thing, building: ThingId) {
         person.orders = [None; pop_world::person::ORDERS];
         person.orders[0] = order;
         person.at = 0;
+        person.over = None;
+        person.over_cancelled = false;
     }
     if let Some(motion) = thing.motion.as_mut() {
         motion.held = true;

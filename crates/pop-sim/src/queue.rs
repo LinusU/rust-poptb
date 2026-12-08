@@ -3,7 +3,7 @@
 //! while it is busy, or while others wait, line up from its yard along
 //! its wall and go in one at a time, the first of the line first.
 
-use pop_world::person::{ORDERS, Person};
+use pop_world::person::Person;
 use pop_world::{Order, Thing, ThingClass, ThingId, Tribe, World, WorldPos};
 
 use crate::motion::{bearing, cosine, sine};
@@ -207,7 +207,7 @@ pub(crate) fn join(world: &mut World, me: &mut Thing, building: ThingId) {
 fn belongs(person: &Person, building: ThingId) -> bool {
     matches!(person.state.0, 10 | 14)
         && person.order() == Some(Order::Enter(building))
-        && person.cancelled & (1 << (person.at as usize % ORDERS)) == 0
+        && !person.order_cancelled()
         && person.stage == IN_LINE
 }
 

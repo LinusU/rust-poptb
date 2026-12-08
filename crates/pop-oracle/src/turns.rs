@@ -112,8 +112,7 @@ impl Raw<'_> {
         else {
             return Some(thing);
         };
-        // Its queue of orders; one that overrides the queue (`0x9b`) is
-        // taken for the one it is at.
+        // Its queue of orders, and one before it (`0x9b`).
         let decode = |slot: u16| {
             let record = Some(slot as usize)
                 .filter(|&slot| slot != 0)
@@ -169,12 +168,8 @@ impl Raw<'_> {
         }
         let overriding = self.u16_at(0x9b);
         if overriding != 0 {
-            let at = person.at as usize % pop_world::person::ORDERS;
-            person.orders[at] = decode(overriding);
-            person.cancelled &= !(1 << at);
-            if cancelled(overriding) {
-                person.cancelled |= 1 << at;
-            }
+            person.over = decode(overriding);
+            person.over_cancelled = cancelled(overriding);
         }
         // A guard keeps how it guards where others keep other things,
         // and it keeps it through what it does meanwhile (a melee, say).
@@ -258,6 +253,8 @@ impl Raw<'_> {
             cancelled: 0,
             new_order: has(flag::NEW_ORDER),
             go_back: self.u32_at(0x10) & 0x4_0000 != 0,
+            over: None,
+            over_cancelled: false,
             ghost: self.u32_at(0x10) & 0x800 != 0,
             rest: WorldPos::new(self.u16_at(0x68), self.u16_at(0x6a)),
             life: self.i16_at(0x6e),

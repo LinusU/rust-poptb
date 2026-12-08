@@ -138,6 +138,11 @@ pub struct Person {
     /// out one after another from the place it is at (`0xa6`).
     pub orders: [Option<Order>; ORDERS],
     pub at: u8,
+    /// An order before its queue (`0x9b`), as the game gives one to
+    /// fight: it is carried out first, and the queue left as it was.
+    pub over: Option<Order>,
+    /// The order before its queue is cancelled.
+    pub over_cancelled: bool,
     /// Which places of the queue hold an order that is cancelled (bit 1
     /// of the order's flags), one bit a place: what it was about is gone.
     pub cancelled: u8,
@@ -334,7 +339,7 @@ pub const ORDERS: usize = 8;
 impl Person {
     /// The order it is carrying out.
     pub fn order(&self) -> Option<Order> {
-        self.orders[self.at as usize % ORDERS]
+        self.over.or(self.orders[self.at as usize % ORDERS])
     }
 
     /// Takes its orders away and gives it a new one, first in its queue.
@@ -343,6 +348,16 @@ impl Person {
         self.orders[0] = Some(order);
         self.at = 0;
         self.cancelled = 0;
+        self.over = None;
+        self.over_cancelled = false;
+    }
+
+    /// Gives it an order before its queue (`0x436d00` with place -1,
+    /// into `0x9b`), to drop what it is doing for.
+    pub fn give_over(&mut self, order: Order) {
+        self.over = Some(order);
+        self.over_cancelled = false;
+        self.new_order = true;
     }
 
     /// Puts an order at a place of its queue.
@@ -361,6 +376,9 @@ impl Person {
 
     /// Whether the order it is carrying out is cancelled.
     pub fn order_cancelled(&self) -> bool {
+        if self.over.is_some() {
+            return self.over_cancelled;
+        }
         self.cancelled & 1 << (self.at as usize % ORDERS) != 0
     }
 
@@ -371,6 +389,9 @@ impl Person {
                 self.cancelled |= 1 << at;
             }
         }
+        if self.over.is_some_and(|order| order.about() == Some(thing)) {
+            self.over_cancelled = true;
+        }
     }
 
     /// Lets the order it has carried out go, and goes on to the next in
@@ -380,8 +401,14 @@ impl Person {
     /// has flag `0x8000`, `0x4366b0`).
     pub fn next_order(&mut self) -> bool {
         let at = self.at as usize % ORDERS;
-        self.orders[at] = None;
-        self.cancelled &= !(1 << at);
+        // One before the queue is let go, and the queue looked through
+        // from the place after the one it is at, that one last.
+        if self.over.take().is_some() {
+            self.over_cancelled = false;
+        } else {
+            self.orders[at] = None;
+            self.cancelled &= !(1 << at);
+        }
         // A cancelled one on the way is let go too.
         let next = (1..=ORDERS).map(|step| (at + step) % ORDERS).find(|&at| {
             if self.cancelled & 1 << at != 0 {
