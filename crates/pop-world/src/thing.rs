@@ -459,6 +459,11 @@ pub mod effect {
     /// it is made.
     pub const VOLCANO: u8 = 15;
     pub const OPENING: u8 = 35;
+    /// Where what a volcano throws comes down: cinders, and a bomb; what
+    /// trails a bomb, and lies where it comes down.
+    pub const SCORCH: u8 = 62;
+    pub const BLAZE: u8 = 63;
+    pub const EMBER: u8 = 66;
     /// Firestorm, raining fireballs down round it; where one comes down,
     /// and the glow that goes along with one.
     pub const FIRESTORM: u8 = 22;
@@ -692,6 +697,17 @@ pub enum Effect {
     /// Something only to be seen, for so many turns: the burst where a
     /// stone comes out of the ground, the dust round its foot.
     Passing { life: i16 },
+    /// Thrown up by a volcano, it flies until it comes down (a shot of
+    /// model 7 or 8, state 7).
+    Lobbed {
+        /// How fast it was thrown (`0x5f`).
+        speed: i16,
+        /// How far it goes in a turn, along x, up and along z (`0x49`).
+        velocity: [i32; 3],
+        /// It has had its first turn (stage 1 at `0x2d`), and come
+        /// down (stage 2).
+        stage: u8,
+    },
     /// Digs the way out to sea from a finished boat hut, a little further
     /// out every turn, until the way is clear.
     Channel {
@@ -708,6 +724,9 @@ pub mod shot {
     pub const CALL: u8 = 1;
     /// Blast's, and the fireballs Firestorm rains down.
     pub const BLAST: u8 = 4;
+    /// What a volcano throws up: a few cinders, or a bomb.
+    pub const CINDER: u8 = 7;
+    pub const BOMB: u8 = 8;
 }
 
 /// How many things a shot that flies at its own speed has following it.

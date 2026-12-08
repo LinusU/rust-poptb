@@ -3,10 +3,12 @@
 //! round where it was cast over the next 59, throwing up rocks and fire,
 //! and lies quiet for its last 20.
 
-use pop_world::thing::effect;
+use pop_world::thing::{effect, shot};
 use pop_world::{Effect, ThingClass, ThingId, Tribe, World, WorldPos};
 
-use crate::effects::{scorch_within, shake_within};
+use crate::effects::{
+    kindling, landing_dust, left_behind, passing, scorch_within, shake_within, wave,
+};
 use crate::motion::{cosine, sine};
 
 /// How many turns a volcano lasts; how many it rumbles first, and how
@@ -36,6 +38,28 @@ const RING_RISE: i32 = 0x3b0;
 const ROCKS_FROM: i16 = 25;
 const ROCKS_UNTIL: i16 = 50;
 const ROCKS_NEAREST: i32 = 0x600;
+/// On which of the turns it works it throws up cinders or a bomb, and
+/// how much higher a bomb starts.
+const SHOTS_FROM: i16 = 35;
+const SHOTS_UNTIL: i16 = 70;
+const BOMB_HIGHER: i16 = 100;
+/// From which of the turns it works it pours out fire (model 64), and
+/// how long each lasts.
+const FLOWS_FROM: i16 = 40;
+const FLOWS_FOR: i16 = 8;
+/// How long what lies where cinders and a bomb come down lasts, and what
+/// trails a bomb.
+const SCORCH_FOR: i16 = 14;
+const BLAZE_FOR: i16 = 16;
+const EMBER_FOR: i16 = 16;
+/// A shot it throws: how fast at least, how fast it rises at least, and
+/// how much less it rises every turn; how many things trail it, and how
+/// much less each further back rises.
+const LOB_SPEED: i16 = 0x60;
+const LOB_RISE: i32 = 0x100;
+const LOB_FALL: i32 = 0x20;
+const TRAILING: usize = 4;
+const TRAIL_FALLS: i32 = 0x10;
 /// How far round it the land is set up again every turn it works, and
 /// jolted.
 const REACH: i32 = 7;
@@ -106,7 +130,12 @@ fn apart(a: (u8, u8), b: (u8, u8)) -> i32 {
 /// * From the 25th turn to the 50th it throws a rock (see
 ///   [`crate::rocks::make`]) `0x600` and twice a draw `& 0x1ff` away, the
 ///   way of the next draw, at its own height.
-/// * What else it throws up: not yet ported.
+/// * From the 35th turn to the 70th it throws up, `2 * (r & 0x7f)` away
+///   the way of the next draw, by a third draw `& 7`: for 2 or 3 a bomb
+///   (shot model 8) 100 higher than itself; for 0 or 1, as many cinders
+///   (shot model 7) as a fourth draw `& 7`. See [`lob`].
+/// * From the 40th turn on it pours out fire (model 64), two draws away
+///   as for the shots, on the ground, for 8 turns.
 /// * On the 30th turn, each person in the cells within 3 of its own (but
 ///   the shaman of its tribe) is scorched, and each building there falls
 ///   (state 3, stage 1; not ported, there being none).
@@ -177,6 +206,29 @@ pub fn turn(world: &mut World, id: ThingId) {
         crate::rocks::make(world, thrown(pos, way, far), height);
     }
 
+    if (SHOTS_FROM..=SHOTS_UNTIL).contains(&working) {
+        let far = (world.random.next() & 0x7f) as i32 * 2;
+        let way = world.random.next() as i32;
+        let to = thrown(pos, way, far);
+        let what = world.random.next() & 7;
+        if (2..=3).contains(&what) {
+            if let Some(bomb) = lob(world, shot::BOMB, tribe, to, height) {
+                bomb.height += BOMB_HIGHER;
+            }
+        } else if what < 2 {
+            for _ in 0..world.random.next() & 7 {
+                lob(world, shot::CINDER, tribe, to, height);
+            }
+        }
+    }
+
+    if working >= FLOWS_FROM {
+        let far = (world.random.next() & 0x7f) as i32 * 2;
+        let way = world.random.next() as i32;
+        let to = thrown(pos, way, far);
+        passing(world, effect::SHIMMER, tribe, (to, height), FLOWS_FOR, true);
+    }
+
     if working == OPENS {
         let (cx, cz) = cell(at);
         let reach = (OPENING / 2) as i32;
@@ -228,4 +280,118 @@ pub fn turn(world: &mut World, id: ThingId) {
     let (cx, cz) = cell(at);
     world.land.set_up_later(cx, cz, REACH);
     shake_within(world, cx, cz, REACH);
+}
+
+/// Throws up a shot (model 7 or 8, set up at `0x4bc500`) from a place, at
+/// a height: three draws give how fast it goes, `0x60` and `& 0x7f`, the
+/// way, `& 0x7ff`, and how fast it rises, `0x100` and `& 0x7f`.
+fn lob(
+    world: &mut World,
+    model: u8,
+    tribe: Option<Tribe>,
+    at: WorldPos,
+    height: i16,
+) -> Option<&mut pop_world::Thing> {
+    let speed = (world.random.next() & 0x7f) as i16 + LOB_SPEED;
+    let way = (world.random.next() & 0x7ff) as i32;
+    let rise = (world.random.next() & 0x7f) as i32 + LOB_RISE;
+    let thing = world.things.make(ThingClass::Marker(8, model), tribe, at)?;
+    thing.height = height;
+    thing.effect = Some(Effect::Lobbed {
+        speed,
+        velocity: [
+            (sine(way) * speed as i32) >> 16,
+            rise,
+            (cosine(way) * speed as i32) >> 16,
+        ],
+        stage: 0,
+    });
+    Some(thing)
+}
+
+/// A turn of a shot a volcano threw (`0x4bc660`): it moves by its
+/// velocity, rising by less every turn, until it is under the ground,
+/// where it is put on the ground and comes down. On the turn after it
+/// is gone.
+///
+/// Where it comes down it makes, of Blue: kindling; debris (cinders) or
+/// an ember (a bomb), for 16 turns; a wave as a Blast's, of its own
+/// tribe; and a scorch (cinders, 14 turns) or a blaze (a bomb, 16), on
+/// the ground. Until then it leaves four things behind it: each half its
+/// velocity further back along x and z, and higher by half its fall,
+/// and by `0x10` less each further back. Cinders leave debris that fades
+/// at once, a bomb embers that are gone on their first turn.
+pub fn lob_turn(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let Some(Effect::Lobbed {
+        speed,
+        mut velocity,
+        stage,
+    }) = thing.effect
+    else {
+        return;
+    };
+    if stage >= 2 {
+        world.things.remove(id);
+        return;
+    }
+    let (tribe, model) = (
+        thing.tribe,
+        match thing.class {
+            ThingClass::Marker(_, model) => model,
+            _ => return,
+        },
+    );
+    let mut stage = stage.max(1);
+    velocity[1] -= LOB_FALL;
+    let at = thing.pos.offset(velocity[0], velocity[2]);
+    let mut height = thing.height as i32 + velocity[1];
+    let ground = world.land.height_at(at) as i32;
+    let landed = height < ground;
+    if landed {
+        height = ground;
+        stage += 1;
+    }
+    let height = height as i16;
+    world.things.move_to(id, at);
+    if let Some(thing) = world.things.get_mut(id) {
+        thing.height = height;
+        thing.effect = Some(Effect::Lobbed {
+            speed,
+            velocity,
+            stage,
+        });
+    }
+    let cinders = model == shot::CINDER;
+    if landed {
+        let blue = Some(Tribe::Blue);
+        kindling(world, blue, at, height);
+        if cinders {
+            landing_dust(world, blue, at, height);
+        } else {
+            passing(world, effect::EMBER, blue, (at, height), EMBER_FOR, false);
+        }
+        wave(world, tribe, at, false);
+        let (lies, life) = if cinders {
+            (effect::SCORCH, SCORCH_FOR)
+        } else {
+            (effect::BLAZE, BLAZE_FOR)
+        };
+        passing(world, lies, blue, (at, height), life, true);
+        return;
+    }
+    let mut rise = -(velocity[1] / 2);
+    let (mut back, mut up) = (at, height as i32);
+    for _ in 0..TRAILING {
+        up += rise;
+        back = back.offset(-(velocity[0] / 2), -(velocity[2] / 2));
+        if cinders {
+            left_behind(world, tribe, back, up as i16);
+        } else {
+            passing(world, effect::EMBER, tribe, (back, up as i16), 0, false);
+        }
+        rise -= TRAIL_FALLS;
+    }
 }

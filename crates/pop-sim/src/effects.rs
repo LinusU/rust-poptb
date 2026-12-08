@@ -812,7 +812,7 @@ fn strike(world: &mut World, id: ThingId) {
 /// Sends out a wave as a Blast's from a place on the ground (model 1),
 /// as Lightning and Firestorm do where they come down; Firestorm's
 /// `knocks` people off their feet.
-fn wave(world: &mut World, tribe: Option<Tribe>, at: WorldPos, knocks: bool) {
+pub(crate) fn wave(world: &mut World, tribe: Option<Tribe>, at: WorldPos, knocks: bool) {
     let (things, land) = (&mut world.things, &world.land);
     if let Some(wave) = make(things, land, effect::LIGHTNING_WAVE, tribe, at, 0) {
         wave.height = land.height_at(at);
@@ -1105,6 +1105,33 @@ pub(crate) fn channel(world: &mut World, tribe: Option<Tribe>, at: WorldPos) {
             reach: 0,
             widening: CHANNEL_WIDENING,
         });
+    }
+}
+
+/// Makes something only to be seen, there for `life` turns, at a height
+/// or on the ground.
+pub(crate) fn passing(
+    world: &mut World,
+    model: u8,
+    tribe: Option<Tribe>,
+    (at, height): (WorldPos, i16),
+    life: i16,
+    on_the_ground: bool,
+) {
+    let (things, land) = (&mut world.things, &world.land);
+    if let Some(thing) = make(things, land, model, tribe, at, height) {
+        if on_the_ground {
+            thing.height = land.height_at(at);
+        }
+        thing.effect = Some(Effect::Passing { life });
+    }
+}
+
+/// Makes what sets alight what burns in a cell, on its next turn.
+pub(crate) fn kindling(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16) {
+    let (things, land) = (&mut world.things, &world.land);
+    if let Some(thing) = make(things, land, effect::KINDLING, tribe, at, height) {
+        thing.effect = Some(Effect::Kindling);
     }
 }
 

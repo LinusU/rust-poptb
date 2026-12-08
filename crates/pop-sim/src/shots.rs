@@ -382,6 +382,10 @@ pub fn update(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
     };
+    if let Some(Effect::Lobbed { .. }) = thing.effect {
+        crate::volcano::lob_turn(world, id);
+        return;
+    }
     let Some(mut shot) = thing.shot else {
         return;
     };

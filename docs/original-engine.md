@@ -795,8 +795,10 @@ interface's), and in its last 20 it does nothing. In between, on the
   `0x9fe` away; from 35 to 70 a shot (model 8, `+100` high, or a few of
   model 7) up to `0xfe` away; and from 40 on a model 64 that flows (bit
   `0x400000` at `0x10`). Two draws give how far (`& 0x1ff` or `& 0x7f`,
-  doubled) and which way (`& 0x7ff`, `0x4e6a70`). The rock is ported
-  (see below); the rest not yet.
+  doubled) and which way (`& 0x7ff`, `0x4e6a70`). For the shot a third
+  draw `& 7` says what: 2 or 3 a bomb (model 8), 0 or 1 as many cinders
+  (model 7) as a fourth `& 7`, else none. The model 64 lies on the
+  ground for 8 turns. See below for the rock and the shots.
 * On turn 30 each person in the 6 by 6 cells from 3 before its own (but
   its tribe's shaman) is scorched (flag 8, `0x4da0d0`), and each building
   there falls (state 3, stage 1).
@@ -838,8 +840,24 @@ gone 192 under the ground. (It bounces off buildings, `0x4e9be0`; not
 ported.) Earthquake and Volcano jolting the land make the ground new
 under it as they do under timber.
 
-The volcano itself, the cone, the mouth, the vent and the rocks come out
-the same in `cast-volcano`; the shots and flowing fire do not yet.
+**A volcano's shots** (type 8, models 7 and 8, state 7; set up at
+`0x4bc500`, turn at `0x4bc660`) draw how fast they go (`0x5f`, `0x60`
+and `& 0x7f`), which way (`& 0x7ff`) and how fast they rise (`0x100`
+and `& 0x7f`); a bomb then starts 100 higher. Each turn (stage 1 at
+`0x2d` after the first) a shot rises by 32 less and moves by its
+velocity (`0x49`). Under the ground it is put on it and comes down
+(stage 2; the turn after, it is removed): it makes kindling (Blue),
+debris for cinders or for a bomb an ember (model 66, 16 turns; Blue), a
+wave as a Blast's (of its own tribe), and on the ground a scorch (model
+62, 14 turns, for cinders) or a blaze (model 63, 16 turns), both Blue.
+In the air it leaves four things behind it, each half its velocity
+further back along x and z, the first higher by half its fall and each
+after by `0x10` less than that: debris for cinders, for a bomb embers
+with no turns. Models 62, 63, 64 and 66 only count down their turns.
+
+The volcano itself, the cone, the mouth, the vent, the rocks, the shots
+and the flowing fire come out the same in `cast-volcano` until turn 216,
+where the people the shots hurt die otherwise.
 
 **Whirlwind** (model 20, state 21; set up at `0x50f270`, turn at
 `0x50f490`) is made where the spell comes down, with the place it was

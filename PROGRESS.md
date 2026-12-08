@@ -462,14 +462,16 @@ Each step is checked against the oracle.
    it raises across a bay, with its dust) and Earthquake
    (`scenarios/cast-quake.jsonl`: the land sinking, the cracks and the
    vent, the people the cracks set on fire, and its end), and Volcano's
-   cone, mouth and vent (`scenarios/cast-volcano.jsonl`);
+   cone, mouth, vent, rocks, shots and flowing fire
+   (`scenarios/cast-volcano.jsonl`);
    `turns`
    and `play` match on every turn, but for the original's query marker
    under the mouse in `cast-erosion`, which is the interface's, and
-   what Volcano throws up from turn 204 of `cast-volcano`. Not yet:
+   the people Volcano's shots hurt dying from turn 216 of
+   `cast-volcano`. Not yet:
    what Whirlwind does to buildings, trees and other scenery, Swarm
-   going after buildings, Earthquake shaking buildings, what Volcano
-   throws up (rocks, shots and flowing fire),
+   going after buildings, Earthquake shaking buildings, rocks
+   bouncing off buildings,
    buildings and vehicles in a wave, Lightning killing those it hits,
    shields sending a shot back, and the other spells. The site's
    levelling in `effects.rs` and its shots in `shots.rs` are effects and

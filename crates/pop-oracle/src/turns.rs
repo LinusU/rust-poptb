@@ -342,6 +342,17 @@ impl Raw<'_> {
                 way: self.0[0x74],
             }),
             (7, effect::CRACK) => Some(Effect::Crack),
+            (8, pop_world::thing::shot::CINDER | pop_world::thing::shot::BOMB) => {
+                Some(Effect::Lobbed {
+                    speed: self.i16_at(0x5f),
+                    velocity: [
+                        self.i16_at(0x49) as i32,
+                        self.i16_at(0x4b) as i32,
+                        self.i16_at(0x4d) as i32,
+                    ],
+                    stage: self.0[0x2d],
+                })
+            }
             (7, effect::VOLCANO) => Some(Effect::Volcano {
                 turns: self.i16_at(0x6c),
             }),
@@ -399,6 +410,9 @@ impl Raw<'_> {
                 | effect::STREAK
                 | effect::GUST
                 | effect::SHIMMER
+                | effect::SCORCH
+                | effect::BLAZE
+                | effect::EMBER
                 | effect::IMPACT,
             ) => Some(Effect::Passing {
                 life: self.i16_at(0x6c),
