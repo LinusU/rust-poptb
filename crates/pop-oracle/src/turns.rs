@@ -1507,19 +1507,8 @@ impl Row {
                 task.flags = raw.u32_at(at + 0x3e);
                 task.kind = raw.0[at + 0x4f];
                 task.stage = raw.u16_at(at + 0x42);
-                task.target = raw.u32_at(at) as i32;
-                task.gathered = raw.u32_at(at + 4) as i32;
-                for entry in 0..4 {
-                    task.first[entry] = raw.i16_at(at + 8 + 2 * entry);
-                    task.second[entry] = raw.i16_at(at + 0x10 + 2 * entry);
-                }
-                for (kind, people) in task.people.iter_mut().enumerate() {
-                    let from = at + 0x18 + 4 * kind;
-                    people.copy_from_slice(&raw.0[from..from + 4]);
-                }
-                task.tried = raw.0[at + 0x28];
-                task.entry = raw.0[at + 0x29];
-                task.hold = raw.0[at + 0x2a] != 0;
+                task.data
+                    .copy_from_slice(&raw.0[at..at + pop_world::computer::TASK_DATA]);
                 for (number, made_with) in task.made_with.iter_mut().enumerate() {
                     *made_with = raw.u32_at(at + 0x32 + 4 * number);
                 }

@@ -21,6 +21,46 @@ mod stage {
     pub const NEXT: u16 = 6;
 }
 
+/// Where a task that sends people to markers keeps what it has, in its
+/// record.
+mod field {
+    /// A place to go instead of the first marker, or -1 (`i32`).
+    pub const TARGET: usize = 0x00;
+    /// How many people it has gathered (`i32`).
+    pub const GATHERED: usize = 0x04;
+    /// For each of up to four entries, the marker to go to, or -1
+    /// (`i16` each); and the one after it.
+    pub const FIRST: usize = 0x08;
+    pub const SECOND: usize = 0x10;
+    /// For each kind of person, braves, warriors, firewarriors and
+    /// preachers, how many to send for each entry (four bytes each).
+    pub const PEOPLE: usize = 0x18;
+    /// How many kinds of person it has looked for so far.
+    pub const TRIED: usize = 0x28;
+    /// Which entry it is at.
+    pub const ENTRY: usize = 0x29;
+    /// Those it sends are held to it.
+    pub const HOLD: usize = 0x2a;
+}
+
+fn first(task: &Task, entry: usize) -> i16 {
+    task.i16_at(field::FIRST + 2 * entry)
+}
+
+fn second(task: &Task, entry: usize) -> i16 {
+    task.i16_at(field::SECOND + 2 * entry)
+}
+
+/// How many of a kind of person, by its place in [`KINDS`], to send for
+/// an entry.
+fn wanted(task: &Task, kind: usize, entry: usize) -> u8 {
+    task.u8_at(field::PEOPLE + 4 * kind + entry)
+}
+
+fn set_wanted(task: &mut Task, kind: usize, entry: usize, count: u8) {
+    task.set_u8(field::PEOPLE + 4 * kind + entry, count);
+}
+
 /// How long the player waits once a task has gathered its people.
 const AFTER_GATHERING: u8 = 20;
 
@@ -45,32 +85,48 @@ pub(crate) fn to_markers(world: &mut World, tribe: Tribe, entries: [i32; 4], hol
     };
     let given = computer.entries;
     let task = &mut computer.tasks[index];
-    begin(task, TO_MARKERS);
+    begin(task, TO_MARKERS, [0; 3], stage::BEGIN);
     for (at, &entry) in entries.iter().enumerate() {
-        task.first[at] = -1;
+        task.set_i16(field::FIRST + 2 * at, -1);
         if entry == -1 {
             continue;
         }
         // (The original reads past the entries for a number beyond them.)
         let entry = given.get(entry as usize).copied().unwrap_or_default();
-        task.first[at] = entry.markers[0] as i16;
-        task.second[at] = entry.markers[1] as i16;
-        for (kind, people) in task.people.iter_mut().enumerate() {
-            people[at] = entry.people[kind];
+        task.set_i16(field::FIRST + 2 * at, entry.markers[0] as i16);
+        task.set_i16(field::SECOND + 2 * at, entry.markers[1] as i16);
+        for (kind, &count) in entry.people.iter().enumerate() {
+            set_wanted(task, kind, at, count);
         }
     }
-    task.entry = 0;
-    task.hold = hold;
-    task.target = -1;
+    task.set_u8(field::ENTRY, 0);
+    task.set_u8(field::HOLD, hold as u8);
+    task.set_i32(field::TARGET, -1);
 }
 
-/// Puts a task to use as a kind (`0x462790`). What it had is left, but
-/// for its stage and what it was made with.
-fn begin(task: &mut Task, kind: u8) {
+/// Puts a task to use as a kind (`0x462790`), made with three numbers
+/// and at a stage. What it had is left, but for a field or two by its
+/// kind (`0x462ca0`).
+pub(crate) fn begin(task: &mut Task, kind: u8, made_with: [u32; 3], stage: u16) {
     task.flags = (task.flags | 1) & !2;
     task.kind = kind;
-    task.made_with = [0; 3];
-    task.stage = stage::BEGIN;
+    task.made_with = made_with;
+    task.stage = stage;
+    match kind {
+        1 | 3 => task.set_i16(0x06, 0),
+        9 => task.set_i16(0x0a, 0),
+        0xd => task.set_i32(0x00, 0),
+        0x11 => {
+            task.set_i16(0x18, 0);
+            task.set_i16(0x16, 0);
+        }
+        0x12 => {
+            task.made_with[0] = 0;
+            task.set_i16(0x18, 0);
+        }
+        0x13 => task.set_i16(0x16, 0),
+        _ => {}
+    }
 }
 
 /// Ends a task (`0x462770`).
@@ -134,49 +190,56 @@ fn marker(world: &World, number: i16) -> u16 {
 /// A step of a task that sends people to markers (`0x4cedd0`).
 fn to_markers_step(world: &mut World, tribe: Tribe, index: usize) {
     let task = world.tribes[tribe.index()].computer.tasks[index];
-    let entry = task.entry as usize & 3;
+    let entry = task.u8_at(field::ENTRY) as usize & 3;
     match task.stage {
         stage::BEGIN => {
             let task = &mut world.tribes[tribe.index()].computer.tasks[index];
-            task.gathered = 0;
-            task.tried = 0;
+            task.set_i32(field::GATHERED, 0);
+            task.set_u8(field::TRIED, 0);
             task.stage = stage::WAITING;
             // Those already on their way there count against how many
             // are wanted.
             let mut there = going_to(world, tribe);
             let task = &mut world.tribes[tribe.index()].computer.tasks[index];
-            let wanted: i32 = task.people.iter().map(|people| people[entry] as i32).sum();
-            if wanted <= there {
+            let all: i32 = (0..KINDS.len())
+                .map(|kind| wanted(task, kind, entry) as i32)
+                .sum();
+            if all <= there {
                 task.stage = stage::NEXT;
                 return;
             }
-            for people in &mut task.people {
-                while there > 0 && people[entry] > 0 {
-                    people[entry] -= 1;
+            for kind in 0..KINDS.len() {
+                let mut count = wanted(task, kind, entry);
+                while there > 0 && count > 0 {
+                    count -= 1;
                     there -= 1;
                 }
+                set_wanted(task, kind, entry, count);
             }
             wait_to_gather(world, tribe, index);
         }
         stage::WAITING => wait_to_gather(world, tribe, index),
         stage::GATHERING => {
-            let at = marker(world, task.first[entry]);
-            let mut wanted = 0;
+            let at = marker(world, first(&task, entry));
+            let mut count = 0;
             let mut kind = None;
-            let mut tried = task.tried;
-            while wanted == 0 && tried < 5 {
+            let mut tried = task.u8_at(field::TRIED);
+            while count == 0 && tried < 5 {
                 tried += 1;
                 if let Some(&of) = KINDS.get(tried as usize - 1) {
                     kind = Some(of);
-                    wanted = task.people[tried as usize - 1][entry];
+                    count = wanted(&task, tried as usize - 1, entry);
                 }
             }
-            world.tribes[tribe.index()].computer.tasks[index].tried = tried;
-            if wanted != 0
+            let now = &mut world.tribes[tribe.index()].computer.tasks[index];
+            now.set_u8(field::TRIED, tried);
+            if count != 0
                 && let Some(kind) = kind
             {
-                let picked = pick(world, tribe, kind, at, wanted);
-                world.tribes[tribe.index()].computer.tasks[index].gathered += picked.len() as i32;
+                let picked = pick(world, tribe, kind, at, count);
+                let now = &mut world.tribes[tribe.index()].computer.tasks[index];
+                let gathered = now.i32_at(field::GATHERED) + picked.len() as i32;
+                now.set_i32(field::GATHERED, gathered);
                 for id in picked {
                     let Some(mut thing) = world.things.get(id).cloned() else {
                         continue;
@@ -187,7 +250,7 @@ fn to_markers_step(world: &mut World, tribe: Tribe, index: usize) {
                     {
                         people::enter(world, &mut thing, State::TO_TASK);
                     }
-                    if task.hold
+                    if task.u8_at(field::HOLD) != 0
                         && let Some(person) = thing.person.as_mut()
                     {
                         person.held = HELD;
@@ -197,10 +260,10 @@ fn to_markers_step(world: &mut World, tribe: Tribe, index: usize) {
             }
             let computer = &mut world.tribes[tribe.index()].computer;
             let task = &mut computer.tasks[index];
-            if task.tried != 5 {
+            if task.u8_at(field::TRIED) != 5 {
                 return;
             }
-            if task.gathered == 0 {
+            if task.i32_at(field::GATHERED) == 0 {
                 task.stage = stage::NEXT;
                 return;
             }
@@ -211,8 +274,8 @@ fn to_markers_step(world: &mut World, tribe: Tribe, index: usize) {
             world.tribes[tribe.index()].computer.tasks[index].stage = stage::SENDING;
         }
         stage::SENDING => {
-            let at = marker(world, task.first[entry]);
-            if task.hold {
+            let at = marker(world, first(&task, entry));
+            if task.u8_at(field::HOLD) != 0 {
                 // Into the building there, or else to the place.
                 let (x, z) = ((at & 0xff) as i32 >> 1, (at >> 8) as i32 >> 1);
                 let order = match world.land.taken_by(x, z) {
@@ -220,12 +283,11 @@ fn to_markers_step(world: &mut World, tribe: Tribe, index: usize) {
                     None => Order::Walk(place(at)),
                 };
                 send(world, tribe, &[order], None);
-            } else if task.second[entry] == -1 {
+            } else if second(&task, entry) == -1 {
                 // The preachers walk there, and the rest guard about it.
-                let to = if task.target == -1 {
-                    at
-                } else {
-                    task.target as u16
+                let to = match task.i32_at(field::TARGET) {
+                    -1 => at,
+                    target => target as u16,
                 };
                 send(
                     world,
@@ -236,7 +298,7 @@ fn to_markers_step(world: &mut World, tribe: Tribe, index: usize) {
                 send(world, tribe, &[guard(to)], None);
             } else {
                 // They guard about the one marker and then the other.
-                let then = marker(world, task.second[entry]);
+                let then = marker(world, second(&task, entry));
                 send(world, tribe, &[guard(at), guard(then)], None);
             }
             let computer = &mut world.tribes[tribe.index()].computer;
@@ -246,8 +308,9 @@ fn to_markers_step(world: &mut World, tribe: Tribe, index: usize) {
         stage::NEXT => {
             let_go_task(world, tribe, index);
             let task = &mut world.tribes[tribe.index()].computer.tasks[index];
-            task.entry += 1;
-            if task.entry >= 4 || task.first[task.entry as usize] == -1 {
+            let entry = task.u8_at(field::ENTRY) + 1;
+            task.set_u8(field::ENTRY, entry);
+            if entry >= 4 || first(task, entry as usize) == -1 {
                 end(task);
                 return;
             }

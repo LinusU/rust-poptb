@@ -39,10 +39,14 @@ pub struct MarkerEntry {
     pub people: [u8; 4],
 }
 
+/// How many bytes of a task's record mean something of their own for
+/// each kind of task (`0x00` to `0x32`).
+pub const TASK_DATA: usize = 0x32;
+
 /// Something a computer player has under way, carried out a step at a
 /// time. Most of the record means something of its own for each kind of
-/// task; the names are what it means for [`TO_MARKERS`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+/// task, and is read as such.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Task {
     /// In use (bit 1 of `0x3e`), and the rest of its flags.
     pub flags: u32,
@@ -50,30 +54,51 @@ pub struct Task {
     pub kind: u8,
     /// Which step it is at (`0x42`).
     pub stage: u16,
-    /// Where to go, if not a marker (`0x00`): -1 for none.
-    pub target: i32,
-    /// How many people it has gathered (`0x04`).
-    pub gathered: i32,
-    /// For each of up to four entries, the marker to go to and the one
-    /// after it, or -1 (`0x08`, `0x10`).
-    pub first: [i16; 4],
-    pub second: [i16; 4],
-    /// For each kind of person, braves, warriors, firewarriors and
-    /// preachers, how many to send for each entry (`0x18`).
-    pub people: [[u8; 4]; 4],
-    /// How many kinds of person it has looked for so far (`0x28`).
-    pub tried: u8,
-    /// Which entry it is at (`0x29`).
-    pub entry: u8,
-    /// Those it sends are held to it (`0x2a`).
-    pub hold: bool,
     /// Numbers it was made with (`0x32`).
     pub made_with: [u32; 3],
+    /// The rest (`0x00` on), by the kind.
+    pub data: [u8; TASK_DATA],
+}
+
+impl Default for Task {
+    fn default() -> Self {
+        Task {
+            flags: 0,
+            kind: 0,
+            stage: 0,
+            made_with: [0; 3],
+            data: [0; TASK_DATA],
+        }
+    }
 }
 
 impl Task {
     pub fn in_use(&self) -> bool {
         self.flags & 1 != 0
+    }
+
+    pub fn u8_at(&self, at: usize) -> u8 {
+        self.data[at]
+    }
+
+    pub fn set_u8(&mut self, at: usize, value: u8) {
+        self.data[at] = value;
+    }
+
+    pub fn i16_at(&self, at: usize) -> i16 {
+        i16::from_le_bytes([self.data[at], self.data[at + 1]])
+    }
+
+    pub fn set_i16(&mut self, at: usize, value: i16) {
+        self.data[at..at + 2].copy_from_slice(&value.to_le_bytes());
+    }
+
+    pub fn i32_at(&self, at: usize) -> i32 {
+        i32::from_le_bytes(self.data[at..at + 4].try_into().expect("four bytes"))
+    }
+
+    pub fn set_i32(&mut self, at: usize, value: i32) {
+        self.data[at..at + 4].copy_from_slice(&value.to_le_bytes());
     }
 }
 
