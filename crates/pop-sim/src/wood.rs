@@ -546,6 +546,49 @@ fn end(finder: &mut pop_world::WoodFinder, index: usize) {
     finder.live -= 1;
 }
 
+/// When the land changes two cells or more about a point (`0x4951b0`,
+/// from `0x44f2f0`), every search with its yard within its furthest ring
+/// of there looks for the ways to its places again: none of them counts
+/// as checked, or as found to have no way. For a change seven cells or
+/// more about, it is not the point alone that is measured from but four:
+/// one `reach` cells off along both axes either side of it in x, the
+/// point, and one twice `reach` off in x.
+pub(crate) fn look_again_near(world: &mut World, x: i32, z: i32, reach: i32) {
+    if world.wood.live < 1 || reach < 2 {
+        return;
+    }
+    let points = if reach >= 7 {
+        vec![(x - reach, z + reach), (x + reach, z + reach), (x, z), (x - 2 * reach, z)]
+    } else {
+        vec![(x, z)]
+    };
+    let finder = &mut world.wood;
+    for search in finder.searches.iter_mut().filter(|search| search.used) {
+        let last_ring = RINGS[(search.steps as usize).clamp(1, RINGS.len()) - 1].1 as i32;
+        let middle = |at: i32| (((at & 0xfe) + 1) << 8) as u16;
+        let (mx, mz) = (middle(search.cell.x as i32), middle(search.cell.z as i32));
+        let near = points.iter().any(|&(px, pz)| {
+            let apart = |a: u16, b: i32| {
+                let d = (b << 9) as u16 as i32 - a as i32;
+                if d.abs() > 0x8000 { 0x10000 - d.abs() } else { d }
+            };
+            let (dx, dz) = (apart(mx, px), apart(mz, pz));
+            (((dx * dx + dz * dz) as f64).sqrt() as i32) < last_ring * 0x200
+        });
+        if !near {
+            continue;
+        }
+        for place in &mut search.places {
+            if place.checked {
+                place.checked = false;
+                search.unchecked += 1;
+                finder.unchecked += 1;
+            }
+            place.unreachable = false;
+        }
+    }
+}
+
 /// Ends the search for the yard in a cell, if there is one
 /// (`0x493770`).
 /// Whether there was one: the slot a thing keeps for its search is then

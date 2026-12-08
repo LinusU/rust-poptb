@@ -473,6 +473,7 @@ pub(crate) fn shake_within(world: &mut World, x: i32, z: i32, reach: i32) {
             }
         }
     }
+    crate::wood::look_again_near(world, x, z, reach);
 }
 
 /// Whether a levelling waits for a piece of scenery to go.
