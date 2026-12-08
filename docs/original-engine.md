@@ -2324,6 +2324,139 @@ A tribe out is passed over when mana is shared out, and Armageddon
 In `cast-armageddon` blue is beaten on turn 831, its shaman struck
 down and nobody left.
 
+## The computer players
+
+A tribe the computer plays (`0xc1f` 1 in its record) has a player that
+takes its turn in the world update before the things take theirs
+(`0x461510`, after `0x4b3920`): for each tribe up to the number in the
+game (`0x96eabf`) that is not out (`0x419480`: in play, `0x949` at most
+`0x60`) and has no bit `0x40` in its `0x941`, `0x4615f0` if the computer
+plays it, otherwise `0x4f6c20`. (Before that, every tribe in play has its
+wait to cast, `0xc5e`, counted down; see "Spells".) `0x4615f0` is the
+whole computer player. In order:
+
+1. Its wait at `0x5bd` goes down, if not 0.
+2. If its flag `0x40000` (in `0x596`) is set, its buckets are counted
+   down: one for each of 22 spells, four bytes each from `0x53e`, how
+   many times more it may come due (a byte), how long it takes in 64
+   turns (a byte, `0x53f`) and the turns left (`u16`, `0x540`). A bucket
+   with turns left counts one down; when it reaches 0 and it may come
+   due again, that count goes down too, and if it is not then 0 the
+   bucket starts over.
+3. `0x461f90` looks through its ten tasks (`0x52` bytes each from
+   `0x74`; bit 1 of the first `u32` in use) and marks those whose thing
+   is gone (not ported).
+4. Its script runs (`0x48c6b0`; below).
+5. The rest: a choice every 64 turns among `0x4623e0`, `0x4625e0` and a
+   reach worked out from its people; `0x45ff30`, `0x4c6a20`, `0x4c6760`,
+   `0x4f6c20`, `0x4c6680`, `0x4d0860`; and every 16 turns, people sent
+   to tasks (not ported, nor anything of the player but its script).
+
+As the level begins, each tribe the computer plays is set up by
+`0x461d70` (from `0x42b660`, which marks the tribe 1, or 2 for the
+human player's): `0x36` to `0x5c6` of its record cleared, `0x36e` on
+filled from a table, `0x59e` set to -1, `0x5be` to 11, every bucket's
+length to 1, its attribute `0x2b` to 12, and its script given a block
+with nothing in it if it does not begin with one.
+
+### The scripts
+
+Each player after the first has a script, `levels/cpscrNNN.dat` by the
+number the header gives the player (see "Mana" under "Tribes"), loaded
+whole into a record of `0x3108` bytes at `0x95d7b2 + 0x3108 × tribe`
+(`0x486550`; a file that is not there gives the empty script of
+`0x492be0`). The record is:
+
+| Offset | Size | What |
+| --- | --- | --- |
+| `0x0000` | 2 × `0x1000` | Tokens. The first is 12 (not read); the script proper begins at the second |
+| `0x2000` | 8 × `0x200` | Values: a kind (0 a number, 1 one of the script's variables, 2 one of the game's values) and what it is |
+| `0x3000` | 4 × 64 | The script's own variables |
+| `0x3100` | 4 | Where the values are (set when loaded) |
+| `0x3104` | 4 | Where the script has got to while it runs |
+
+A player's attributes are `0x30` bytes at `0x9607ea + 0x30 × tribe`,
+straight after the tribes' spells (see "Mana"), and are game values
+1000 to `0x417`.
+
+A script is blocks one after another, each `0x3eb` (begin), statements,
+`0x3ec` (end), until `0x3fb`. A statement is:
+
+* `1000` (if), a condition, a block, perhaps `0x3e9` (else) and a block,
+  then one token more (`0x3ea`), passed over. A block not run is
+  passed over by counting begins and ends.
+* `0x3ed` (every), the index of a value whose number (not what it is) is
+  a mask, perhaps the index of an offset, and a block: the block is run
+  when the mask has no bit in common with the tribe's number plus the
+  world's turn (`0x89d188`, not yet counted up for the turn) plus the
+  offset. The scripts give a power of two less one.
+* `0x3ee` (do), a command and its operands (`0x48cc60`; below).
+* `0x3ef`, `0x3f0`, `0x3f1` (set, increase, decrease) a variable or
+  attribute by a value (`0x48ef00`); an attribute keeps the low byte.
+* `0x401`, `0x402` (multiply, divide) two values into a variable or
+  attribute (`0x48ed90`); a division by 0 gives 0.
+* A token of 0 is made `0x3ec`, ending the block. Any other token there
+  is never left: the game would hang.
+
+A condition is `0x3f4` to `0x3f9` (greater, less, equal, not equal, at
+least, at most; signed) and two values, or `0x3fc` (and) or `0x3fd` (or)
+and two conditions, both of which are weighed. The operands of a
+statement are indices of values. What a value is (`0x48f350`): a number
+itself; a variable's value; or a game value:
+
+| Value | What |
+| --- | --- |
+| 0 | The world's turn (`0x89d188`) |
+| 1 | The tribe's people (`0x91d`); 2 to 5, those of each tribe |
+| 6 | `0x9608ac + 2 × (tribe − 1)` (not looked into) |
+| 10 | The wild men (`0x89bc76`) |
+| 11 to 14 | Each tribe's computer mana (`0x94d`) |
+| 1000 to `0x417` | The player's attributes |
+| `0x418` | Its own computer mana |
+| `0x419` to `0x428`, `0x429`, `0x4da` | What a charge of spell 1 to 16, 18 and 19 costs |
+| `0x42a` to `0x439` | How many of its buildings stand finished (`0xb7d`), by model 1 to 16; if flag `0x10000` is set, how many there are at all (`0xbaf`), and the flag is cleared |
+| `0x43a` to `0x479` | The same for each tribe, 16 each |
+| `0x47a` to `0x47f` | How many of its people there are, by model 2 to 7 (`0xa2b`) |
+| `0x480` to `0x497` | The same for each tribe, 6 each |
+| `0x498` to `0x49f` | `u16`s from `0xa1f` of the tribes' records (not looked into) |
+| `0x4a0` to `0x4c9` | Numbers: 1 to 16 (`0x4a0`), `0x12`, 2 to 7 (`0x4b1`), 1 to 8 (`0x4b7`), 10, 11, 13 to 16 (`0x4c2`), 0, 0, 0, 999 |
+| `0x4ca`, `0x4d4`, `0x4d6` | Worked out by `0x4f2340`, `0x462750`, `0x4f3350` (not looked into) |
+| `0x4cb` to `0x4d3` | `0xba7`, `0xbab` of the tribes' records (not looked into) |
+| `0x4d5` | A number from 0 to 99: the game's seed drawn, modulo 100 |
+| `0x4d7` to `0x4d9` | The human player's view: its angle, and `& 0xfe` of the high bytes of its x and z |
+| `0x4db` to `0x4de` | `0x13`, `0x11`, `0x15`, `0x14` |
+
+A command is its token less `0x404`. The scripts that come with the game
+use about 120 of them, with 0 to 13 operands; an operand is mostly the
+index of a value, sometimes `0x3fe` or `0x3ff` (on, off) or another
+token. Those ported, which only set what the player keeps:
+
+* `0x00` to `0x17` but `0x15`: switch bit *n* of `0x59a` (what the
+  player is to be doing) on or off. `0x0a` also takes a place (x, z)
+  first: while its bit is on, flag `0x100` is set and the place kept at
+  `0x46e`, else the flag is cleared.
+* `0x25` clears flag `0x10`; `0x26` sets it and a spell at `0x5b7`;
+  `0x27` sets `0x5b8`.
+* `0x35`: `0x5a8` is the number of a value, not what it is.
+* `0x51` and `0x52` set and clear flag `0x400`; `0x59`, `0x5f`, `0x61`
+  set `0x800`, `0x2000`, `0x4000`; `0x6c` sets `0x10000`. Command `0x40`
+  clears `0x800` (the rest of it not ported).
+* `0x86`: `0x5ba`, a token `0x45e` to `0x461` as 0 to 3, else a value.
+* `0x90`: flag `0x40000` (the buckets) on or off; `0x91`: a spell's
+  bucket length (`0x53f + 4 × spell`); `0xa8`: `0x5be`.
+
+The rest give the player tasks, set its people to things, send
+messages and the like, and are not ported: their operands are passed
+over without being weighed, which is not what the game does where one
+of them is the random number.
+
+On level 1 (`script-level-1` in `crates/pop-oracle/scenarios/README.md`) red's
+script sets its attributes and variables on turn 0, and its buckets on
+turn 133; with what is ported they come out the same as the original's
+on every turn of 1000. What differs is the rest of the player: its flag
+`0x2`, set and cleared every few turns (`0x4f5cda` and on), its people
+put to work, and the reincarnation site, made at once.
+
 ## The land
 
 Each of the 128 x 128 cells has a record of 16 bytes at `0x8a03e4`, row by

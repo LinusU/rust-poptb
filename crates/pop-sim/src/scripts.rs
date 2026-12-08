@@ -1,0 +1,603 @@
+//! The computer players' scripts (`0x48c6b0`), run for each computer
+//! player every turn. A script is a list of tokens: blocks of statements,
+//! conditions and commands, each operand the index of a value in the
+//! script's table. See "The computer players' scripts" in
+//! `docs/original-engine.md`.
+
+use pop_world::computer::{BEGIN, END, END_OF_SCRIPT, flags};
+use pop_world::{Tribe, World};
+
+use crate::census;
+
+/// The statements.
+const IF: u16 = 1000;
+const ELSE: u16 = 0x3e9;
+const EVERY: u16 = 0x3ed;
+const DO: u16 = 0x3ee;
+const SET: u16 = 0x3ef;
+const INCREASE: u16 = 0x3f0;
+const DECREASE: u16 = 0x3f1;
+const MULTIPLY: u16 = 0x401;
+const DIVIDE: u16 = 0x402;
+
+/// The conditions.
+const GREATER: u16 = 0x3f4;
+const LESS: u16 = 0x3f5;
+const EQUAL: u16 = 0x3f6;
+const NOT_EQUAL: u16 = 0x3f7;
+const AT_LEAST: u16 = 0x3f8;
+const AT_MOST: u16 = 0x3f9;
+const AND: u16 = 0x3fc;
+const OR: u16 = 0x3fd;
+
+/// The operands that switch something.
+const ON: u16 = 0x3fe;
+const OFF: u16 = 0x3ff;
+
+/// The first command; a command's number is its token less this.
+const COMMANDS: u16 = 0x404;
+
+/// The kinds of value.
+const NUMBER: i32 = 0;
+const VARIABLE: i32 = 1;
+const GAME: i32 = 2;
+
+/// The game's values from 1000 on that are a computer player's
+/// attributes.
+const ATTRIBUTES: i32 = 1000;
+
+/// Runs each computer player's script (`0x461510`, which runs the rest of
+/// a computer player's turn round it, not ported): for each tribe in the
+/// game not beaten that the computer plays.
+pub fn turn(world: &mut World) {
+    for tribe in Tribe::ALL {
+        let state = &world.tribes[tribe.index()];
+        let beaten = !state.in_play || state.out > 0x60;
+        if beaten || state.player != 1 {
+            continue;
+        }
+        before(world, tribe);
+        run(world, tribe);
+    }
+}
+
+/// What a computer player does before its script (`0x4615f0`): its wait
+/// goes down, and while it uses its buckets each comes due in turn.
+fn before(world: &mut World, tribe: Tribe) {
+    let computer = &mut world.tribes[tribe.index()].computer;
+    computer.wait = computer.wait.saturating_sub(1);
+    if computer.flags & flags::BUCKETS != 0 {
+        for bucket in &mut computer.buckets {
+            if bucket.left == 0 {
+                continue;
+            }
+            bucket.left -= 1;
+            if bucket.left == 0 && bucket.times != 0 {
+                bucket.times -= 1;
+                if bucket.times != 0 {
+                    bucket.left = (bucket.size as u16) << 6;
+                }
+            }
+        }
+    }
+}
+
+fn run(world: &mut World, tribe: Tribe) {
+    let Some(mut tokens) = world.scripts[tribe.index()]
+        .as_mut()
+        .map(|script| std::mem::take(&mut script.tokens))
+    else {
+        return;
+    };
+    let mut script = Run {
+        world,
+        tribe,
+        tokens: &mut tokens,
+        at: 1,
+    };
+    script.blocks();
+    if let Some(script) = world.scripts[tribe.index()].as_mut() {
+        script.tokens = tokens;
+    }
+}
+
+/// A script being run: where it has got to.
+struct Run<'a> {
+    world: &'a mut World,
+    tribe: Tribe,
+    tokens: &'a mut Vec<u16>,
+    at: usize,
+}
+
+impl Run<'_> {
+    fn token(&self) -> u16 {
+        self.tokens.get(self.at).copied().unwrap_or(END_OF_SCRIPT)
+    }
+
+    /// The next token, moving on to it.
+    fn next(&mut self) -> u16 {
+        self.at += 1;
+        self.token()
+    }
+
+    /// What the value the next token names is, moving on to it.
+    fn next_value(&mut self) -> i32 {
+        let index = self.next();
+        self.value(index)
+    }
+
+    /// The number the next token's value holds, moving on to it.
+    fn next_number(&mut self) -> i32 {
+        let index = self.next();
+        self.number_of(index)
+    }
+
+    /// The blocks the script is made of, one after another.
+    fn blocks(&mut self) {
+        if self.token() == END_OF_SCRIPT {
+            return;
+        }
+        loop {
+            self.at += 1;
+            self.statements();
+            self.at += 1;
+            if self.token() == END_OF_SCRIPT || self.at >= self.tokens.len() {
+                return;
+            }
+        }
+    }
+
+    /// The statements up to the end of a block (`0x48c980` after its
+    /// first token).
+    fn statements(&mut self) {
+        while self.token() != END {
+            if self.at >= self.tokens.len() || !self.statement() {
+                return;
+            }
+        }
+    }
+
+    /// A block: past its beginning, its statements and its end.
+    fn block(&mut self) {
+        self.at += 1;
+        self.statements();
+        self.at += 1;
+    }
+
+    /// Passes over a block without running it, from its beginning to past
+    /// its end.
+    fn pass_over(&mut self) {
+        let mut depth = 0;
+        loop {
+            match self.token() {
+                BEGIN => depth += 1,
+                END => depth -= 1,
+                _ => {}
+            }
+            self.at += 1;
+            if depth == 0 || self.at >= self.tokens.len() {
+                return;
+            }
+        }
+    }
+
+    /// One statement, leaving the script at the next. False for a token
+    /// that is no statement, on which the original would go round for
+    /// ever.
+    fn statement(&mut self) -> bool {
+        match self.token() {
+            IF => self.choose(),
+            EVERY => self.every(),
+            DO => self.command(),
+            SET | INCREASE | DECREASE => self.set(),
+            MULTIPLY | DIVIDE => self.multiply(),
+            // A token of 0 is made the end of the block.
+            0 => self.tokens[self.at] = END,
+            _ => return false,
+        }
+        true
+    }
+
+    /// `IF` a condition, a block, perhaps `ELSE` and another, and the
+    /// token that ends it.
+    fn choose(&mut self) {
+        self.at += 1;
+        if self.condition() {
+            self.block();
+            if self.token() == ELSE {
+                self.at += 1;
+                self.pass_over();
+            }
+        } else {
+            self.pass_over();
+            if self.token() == ELSE {
+                self.at += 1;
+                self.block();
+            }
+        }
+        self.at += 1;
+    }
+
+    /// `EVERY` so many turns, perhaps put off by so many, a block: run on
+    /// the turns on which the tribe's number, the world's turn and the
+    /// offset added have none of the bits of the first value
+    /// (which a script gives as a power of two less one).
+    fn every(&mut self) {
+        let mask = self.next_number();
+        let mut offset = 0;
+        if self.next() != BEGIN {
+            offset = self.value(self.token());
+            self.at += 1;
+        }
+        let turn = self.world.tick as i32;
+        if mask & (self.tribe.index() as i32 + turn + offset) != 0 {
+            self.pass_over();
+        } else {
+            self.block();
+        }
+    }
+
+    /// A condition (`0x48f130`, `0x48f230`), leaving the script past it.
+    /// Both halves of `AND` and `OR` are weighed.
+    fn condition(&mut self) -> bool {
+        let operator = self.token();
+        match operator {
+            GREATER..=AT_MOST => {
+                let a = self.next_value();
+                let b = self.next_value();
+                self.at += 1;
+                match operator {
+                    GREATER => a > b,
+                    LESS => a < b,
+                    EQUAL => a == b,
+                    NOT_EQUAL => a != b,
+                    AT_LEAST => a >= b,
+                    _ => a <= b,
+                }
+            }
+            AND | OR => {
+                self.at += 1;
+                let a = self.condition();
+                let b = self.condition();
+                if operator == AND { a && b } else { a || b }
+            }
+            _ => false,
+        }
+    }
+
+    /// `SET`, `INCREASE` or `DECREASE` a variable or attribute by a value
+    /// (`0x48ef00`).
+    fn set(&mut self) {
+        let operator = self.token();
+        let to = self.next();
+        let by = self.next_value();
+        self.at += 1;
+        self.change(to, |was| match operator {
+            SET => by,
+            INCREASE => was.wrapping_add(by),
+            _ => was.wrapping_sub(by),
+        });
+    }
+
+    /// `MULTIPLY` or `DIVIDE` two values into a variable or attribute
+    /// (`0x48ed90`); a division by 0 gives 0.
+    fn multiply(&mut self) {
+        let operator = self.token();
+        let to = self.next();
+        let a = self.next_value();
+        let b = self.next_value();
+        self.at += 1;
+        self.change(to, |_| match operator {
+            MULTIPLY => a.wrapping_mul(b),
+            _ if b == 0 => 0,
+            _ => a.wrapping_div(b),
+        });
+    }
+
+    /// Changes the variable or attribute the value of `index` names; an
+    /// attribute keeps the low byte.
+    fn change(&mut self, index: u16, how: impl FnOnce(i32) -> i32) {
+        let (kind, which) = self.entry(index);
+        let computer = &mut self.world.tribes[self.tribe.index()].computer;
+        match kind {
+            VARIABLE => {
+                if let Some(variable) = computer.variables.get_mut(which as usize) {
+                    *variable = how(*variable);
+                }
+            }
+            GAME => {
+                if let Some(attribute) = which
+                    .checked_sub(ATTRIBUTES)
+                    .and_then(|at| computer.attributes.get_mut(at as usize))
+                {
+                    *attribute = how(*attribute as i32) as u8;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn entry(&self, index: u16) -> (i32, i32) {
+        self.world.scripts[self.tribe.index()]
+            .as_ref()
+            .and_then(|script| script.values.get(index as usize).copied())
+            .unwrap_or((NUMBER, 0))
+    }
+
+    /// The number a value's entry holds, whatever its kind.
+    fn number_of(&self, index: u16) -> i32 {
+        self.entry(index).1
+    }
+
+    /// What a value is (`0x48f350`).
+    fn value(&mut self, index: u16) -> i32 {
+        let (kind, which) = self.entry(index);
+        match kind {
+            NUMBER => which,
+            VARIABLE => self.variable(which),
+            GAME => self.game_value(which),
+            _ => 0,
+        }
+    }
+
+    fn variable(&self, which: i32) -> i32 {
+        let computer = &self.world.tribes[self.tribe.index()].computer;
+        computer.variables.get(which as usize).copied().unwrap_or(0)
+    }
+
+    /// One of the game's values, by its number.
+    fn game_value(&mut self, which: i32) -> i32 {
+        let world = &*self.world;
+        let me = self.tribe.index();
+        let state = &world.tribes[me];
+        let tribe = |index: i32| Tribe::ALL[index as usize];
+        match which {
+            // The world's turn (`0x89d188`).
+            0 => world.tick as i32,
+            // How many people the tribe, or the tribes by number, have.
+            1 => census::everyone(world, self.tribe),
+            2..=5 => census::everyone(world, tribe(which - 2)),
+            // How many wild men there are.
+            10 => world.wild_men,
+            // A computer player's mana, by tribe.
+            11..=14 => world.tribes[(which - 11) as usize].mana_pool,
+            1000..=0x417 => state.computer.attributes[(which - ATTRIBUTES) as usize] as i32,
+            0x418 => state.mana_pool,
+            // What a charge of each spell costs.
+            0x419..=0x428 => self.spell_cost(which - 0x418),
+            0x429 => self.spell_cost(18),
+            0x4da => self.spell_cost(19),
+            // How many of its buildings stand finished, or are there at
+            // all once the script has asked for that, by number.
+            0x42a..=0x439 => self.buildings(me, which - 0x429),
+            0x43a..=0x479 => {
+                let of = (which - 0x43a) / 16;
+                self.buildings(of as usize, (which - 0x43a) % 16 + 1)
+            }
+            // How many people it has of each kind, by model, and each
+            // tribe has.
+            0x47a..=0x47f => state.people[(which - 0x479) as usize] as i32,
+            0x480..=0x497 => {
+                let of = (which - 0x480) / 6;
+                world.tribes[of as usize].people[((which - 0x480) % 6 + 1) as usize] as i32
+            }
+            // Numbers that stand for themselves: spells, buildings,
+            // kinds of people and the like.
+            0x4a0..=0x4af => which - 0x49f,
+            0x4b0 => 0x12,
+            0x4b1..=0x4b6 => which - 0x4af,
+            0x4b7..=0x4be => which - 0x4b6,
+            0x4c0 => 10,
+            0x4c1 => 11,
+            0x4c2..=0x4c5 => which - 0x4b5,
+            0x4c6..=0x4c8 => 0,
+            0x4c9 => 999,
+            // A number from 0 to 99, drawn from the game's seed.
+            0x4d5 => (self.world.random.next() % 100) as i32,
+            // Where the human player is looking, and which way.
+            0x4d7 => world.tribes[0].view_angle as i16 as i32,
+            0x4d8 => ((world.tribes[0].view.x >> 8) & 0xfe) as i32,
+            0x4d9 => ((world.tribes[0].view.z >> 8) & 0xfe) as i32,
+            0x4db => 0x13,
+            0x4dc => 0x11,
+            0x4dd => 0x15,
+            0x4de => 0x14,
+            // Not ported: the counts at `0x9608ac`, `0xa1f`, `0xba7` and
+            // `0xbab` of the tribes' records, and what `0x4f2340`,
+            // `0x462750` and `0x4f3350` work out.
+            _ => 0,
+        }
+    }
+
+    fn spell_cost(&self, model: i32) -> i32 {
+        self.world
+            .rules
+            .spells
+            .get(model as usize)
+            .map_or(0, |spell| spell.cost)
+    }
+
+    /// How many buildings of a number a tribe has finished; or, the first
+    /// time it is asked after the script asked for it, how many there are
+    /// at all, finished or not.
+    fn buildings(&mut self, of: usize, number: i32) -> i32 {
+        let computer = &mut self.world.tribes[self.tribe.index()].computer;
+        let all = computer.flags & flags::COUNT_ALL != 0;
+        computer.flags &= !flags::COUNT_ALL;
+        let state = &self.world.tribes[of];
+        let counts = if all {
+            &state.standing
+        } else {
+            &state.finished
+        };
+        counts.get(number as usize).copied().unwrap_or(0) as i32
+    }
+
+    /// `DO` a command (`0x48cc60`), leaving the script past its operands.
+    fn command(&mut self) {
+        let command = self.next().wrapping_sub(COMMANDS);
+        let first = self.at + 1;
+        let tribe = self.tribe.index();
+        match command {
+            // Switch one of what the player is to be doing on or off.
+            0x00..=0x09 | 0x0b..=0x14 | 0x16 | 0x17 => {
+                let on = self.next();
+                self.switch(on, 1 << command);
+                self.at += 1;
+            }
+            // The same, for the state of defending a place, which also
+            // keeps the place while it is on.
+            0x0a => {
+                let x = self.next_value();
+                let z = self.next_value();
+                let on = self.next();
+                self.switch(on, 1 << command);
+                self.at += 1;
+                let computer = &mut self.world.tribes[tribe].computer;
+                if computer.states & (1 << command) != 0 {
+                    computer.flags |= flags::DEFEND;
+                    computer.defend_at = (z as u8 as u16) << 8 | x as u8 as u16;
+                } else {
+                    computer.flags &= !flags::DEFEND;
+                }
+            }
+            0x25 => {
+                self.at += 1;
+                self.world.tribes[tribe].computer.flags &= !flags::SHAMAN_SPELL;
+            }
+            0x26 => {
+                let spell = self.next_value();
+                self.at += 1;
+                let computer = &mut self.world.tribes[tribe].computer;
+                computer.flags |= flags::SHAMAN_SPELL;
+                computer.shaman_spell = spell as u8;
+            }
+            0x27 => {
+                let spell = self.next_value();
+                self.at += 1;
+                self.world.tribes[tribe].computer.other_spell = spell as u8;
+            }
+            // The number a value has in the script, not what it is.
+            0x35 => {
+                let number = self.next_number();
+                self.at += 1;
+                self.world.tribes[tribe].computer.number = number as u16;
+            }
+            0x51 | 0x52 | 0x59 | 0x5f | 0x61 | 0x6c => {
+                self.at += 1;
+                let flag = match command {
+                    0x51 | 0x52 => flags::BY_51,
+                    0x59 => flags::BY_59,
+                    0x5f => flags::BY_5F,
+                    0x61 => flags::BY_61,
+                    _ => flags::COUNT_ALL,
+                };
+                let computer = &mut self.world.tribes[tribe].computer;
+                if command == 0x52 {
+                    computer.flags &= !flag;
+                } else {
+                    computer.flags |= flag;
+                }
+            }
+            0x86 => {
+                let operand = self.next();
+                let choice = if (0x45e..=0x461).contains(&operand) {
+                    operand as i32 - 0x45e
+                } else {
+                    self.value(operand)
+                };
+                self.at += 1;
+                self.world.tribes[tribe].computer.choice = choice as u8;
+            }
+            // Use the buckets or not.
+            0x90 => {
+                let on = self.next();
+                self.at += 1;
+                let computer = &mut self.world.tribes[tribe].computer;
+                match on {
+                    ON => computer.flags |= flags::BUCKETS,
+                    OFF => computer.flags &= !flags::BUCKETS,
+                    _ => {}
+                }
+            }
+            // How long a spell's bucket takes.
+            0x91 => {
+                let spell = self.next_value();
+                let size = self.next_value();
+                self.at += 1;
+                let computer = &mut self.world.tribes[tribe].computer;
+                if let Some(bucket) = computer.buckets.get_mut(spell as usize) {
+                    bucket.size = size as u8;
+                }
+            }
+            0xa8 => {
+                let limit = self.next_value();
+                self.at += 1;
+                self.world.tribes[tribe].computer.limit = limit as u8;
+            }
+            // Not ported but for the flag it uses up.
+            0x40 => {
+                self.at = first + operands(command);
+                self.world.tribes[tribe].computer.flags &= !flags::BY_59;
+            }
+            _ => {
+                // Not ported: its operands are passed over.
+                self.at = first + operands(command);
+            }
+        }
+    }
+
+    /// Sets or clears bits of what the player is to be doing as the
+    /// operand says.
+    fn switch(&mut self, on: u16, bits: u32) {
+        let computer = &mut self.world.tribes[self.tribe.index()].computer;
+        match on {
+            ON => computer.states |= bits,
+            OFF => computer.states &= !bits,
+            _ => {}
+        }
+    }
+}
+
+/// How many operands each command takes, as the scripts that come with
+/// the game use them.
+fn operands(command: u16) -> usize {
+    match command {
+        0x1f => 13,
+        0x38 | 0x3f => 7,
+        0x49 | 0x4e | 0x50 => 6,
+        0x5e | 0xb9 => 5,
+        0x28 | 0x40 | 0x41 | 0x8a | 0x95 | 0xb5 | 0xba => 4,
+        0x0a | 0x24 | 0x30 | 0x31 | 0x45 | 0x46 | 0x53 | 0x67 | 0xa2 | 0xab | 0xb6 | 0xb7
+        | 0xbc => 3,
+        0x29 | 0x36 | 0x39 | 0x43 | 0x44 | 0x57 | 0x6e | 0x72 | 0x74 | 0x87 | 0x8c | 0x8f
+        | 0x91 | 0xa4 | 0xbb => 2,
+        0x4b
+        | 0x51
+        | 0x52
+        | 0x54
+        | 0x55
+        | 0x59
+        | 0x5f..=0x64
+        | 0x6c
+        | 0x71
+        | 0x77
+        | 0x78
+        | 0x7e
+        | 0x82
+        | 0x8d
+        | 0x8e
+        | 0x98..=0x9f
+        | 0xa1
+        | 0xa5
+        | 0xa9
+        | 0xaa
+        | 0xad
+        | 0xaf
+        | 0xb1..=0xb3
+        | 0xbd
+        | 0x25
+        | 0x3d => 0,
+        _ => 1,
+    }
+}

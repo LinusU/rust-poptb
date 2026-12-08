@@ -9,6 +9,7 @@
 //! divided into [`MAP_SIZE`] x [`MAP_SIZE`] cells of [`CELL_UNITS`] each.
 
 pub mod building;
+pub mod computer;
 pub mod land;
 pub mod person;
 pub mod random;
@@ -20,9 +21,10 @@ pub mod trigger;
 pub mod vehicle;
 pub mod wood;
 
-use pop_assets::level::{Level, ThingKind};
+use pop_assets::level::{Level, Script, ThingKind};
 
 pub use building::{BuildingShapes, Plan};
+pub use computer::{Bucket, Computer};
 pub use land::{Built, Entering, Land, Pass, Quarter, Shore, Slope};
 pub use person::{Gait, Guarding, Order, Person, State, Wings};
 pub use random::Random;
@@ -206,6 +208,8 @@ pub struct TribeState {
     /// sent them all there (bit `0x100` of `0x93d`).
     pub in_arena: i16,
     pub all_in_arena: bool,
+    /// What its computer player keeps, if the computer plays it.
+    pub computer: Computer,
 }
 
 /// The room every tribe has for people before it builds any huts.
@@ -261,6 +265,9 @@ pub struct World {
     /// The player has won, and its people celebrate (bit `0x2000000` of
     /// `0x89c661`).
     pub won: bool,
+    /// Each tribe's computer player's script, by tribe (none for the
+    /// first, the human player's).
+    pub scripts: [Option<Script>; 4],
 }
 
 /// The `General` models of a discovery (a spell or building to be found,
@@ -650,6 +657,9 @@ impl World {
             if tribe.in_play {
                 tribe.player = if index == 0 { 2 } else { 1 };
                 tribe.mana_in = rules.start_mana;
+                if index != 0 {
+                    tribe.computer = Computer::new();
+                }
             }
         }
         let mut tribe_starts = [WorldPos::default(); 4];
@@ -688,6 +698,12 @@ impl World {
             last_wild_man: None,
             armageddon: None,
             won: false,
+            scripts: std::array::from_fn(|index| {
+                let script = index
+                    .checked_sub(1)
+                    .and_then(|player| level.scripts.get(player));
+                script.map(Computer::script)
+            }),
         }
     }
 

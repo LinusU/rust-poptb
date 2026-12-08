@@ -42,6 +42,50 @@ pub struct Level {
     /// of the tribes after the first: `levels/cpatrNNN.dat`, where `NNN` is
     /// the player's number in the header (`0x485660`).
     pub computers: Vec<ComputerStart>,
+    /// The computer players' scripts in the same order: `levels/cpscrNNN.dat`
+    /// by the same number (`0x486550`).
+    pub scripts: Vec<Script>,
+}
+
+/// A computer player's script (`levels/cpscrNNN.dat`), as the game loads
+/// it whole: tokens, then the values they name.
+#[derive(Debug, Clone)]
+pub struct Script {
+    /// [`Script::TOKENS`] tokens: what to do, and where an operand is
+    /// wanted, the index of a value in [`Script::values`].
+    pub tokens: Vec<u16>,
+    /// [`Script::VALUES`] values, each a kind (0 a number, 1 one of the
+    /// script's own variables, 2 something of the game's) and what it is.
+    pub values: Vec<(i32, i32)>,
+}
+
+impl Script {
+    pub const TOKENS: usize = 0x1000;
+    pub const VALUES: usize = 0x200;
+
+    /// What a player whose file is missing runs: a block with nothing in
+    /// it (`0x492be0`).
+    pub fn empty() -> Self {
+        let mut tokens = vec![0; Self::TOKENS];
+        tokens[..4].copy_from_slice(&[0x0c, 0x3eb, 0x3ec, 0x3fb]);
+        Self {
+            tokens,
+            values: vec![(0, 0); Self::VALUES],
+        }
+    }
+
+    /// The file, padded with zeros where it is short, as the game reads
+    /// it into a zeroed record.
+    pub fn parse(file: &[u8]) -> Self {
+        let mut whole = file.to_vec();
+        whole.resize(2 * Self::TOKENS + 8 * Self::VALUES, 0);
+        let mut r = Reader::new(&whole);
+        let tokens = (0..Self::TOKENS).map(|_| r.u16()).collect();
+        let values = (0..Self::VALUES)
+            .map(|_| (r.u32() as i32, r.u32() as i32))
+            .collect();
+        Self { tokens, values }
+    }
 }
 
 /// What a computer player's tribe has to begin with: the part of its
@@ -284,6 +328,12 @@ impl Level {
             } else {
                 ComputerStart::default()
             });
+            let script = format!("levels/cpscr{which:03}.dat");
+            level.scripts.push(if game.exists(&script) {
+                Script::parse(&game.read(&script)?)
+            } else {
+                Script::empty()
+            });
         }
         Ok(level)
     }
@@ -379,6 +429,7 @@ impl Level {
             sunlight,
             things,
             computers: Vec::new(),
+            scripts: Vec::new(),
         })
     }
 }

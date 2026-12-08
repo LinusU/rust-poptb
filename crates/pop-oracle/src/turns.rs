@@ -1241,6 +1241,9 @@ struct Row {
     tribes: Vec<Vec<u8>>,
     /// What spells and buildings each tribe has, if it was recorded.
     spells: Vec<Vec<u8>>,
+    /// Each tribe's computer player's attributes and its script's own
+    /// variables, if they were recorded.
+    computers: Vec<(Vec<u8>, Vec<u8>)>,
     pools: Pools,
     /// The heights and folds of the land, if it had changed.
     land: Option<(Vec<u16>, Vec<bool>)>,
@@ -1292,6 +1295,13 @@ impl Row {
             .flatten()
             .map(|tribe| decode_hex(tribe.as_str().unwrap_or("")))
             .collect::<Result<_, _>>()?;
+        let mut computers = Vec::new();
+        for computer in row["computers"].as_array().into_iter().flatten() {
+            computers.push((
+                decode_hex(computer["attributes"].as_str().unwrap_or(""))?,
+                decode_hex(computer["variables"].as_str().unwrap_or(""))?,
+            ));
+        }
         let slots = |value: &Value| numbers(value).into_iter().map(|slot| slot as u16).collect();
         let pools = &row["pools"];
         let mut made = [0; 12];
@@ -1336,6 +1346,7 @@ impl Row {
             seed: row["seed"].as_u64().unwrap_or(0) as u32,
             tribes,
             spells,
+            computers,
             pools,
             land,
             routes,
@@ -1457,6 +1468,33 @@ impl Row {
             state.ghosts = raw.u32_at(0x9ed) as i32;
             state.in_arena = raw.i16_at(0xa99);
             state.all_in_arena = raw.u16_at(0x93d) & 0x100 != 0;
+            let computer = &mut state.computer;
+            computer.states = raw.u32_at(0x59a);
+            computer.flags = raw.u32_at(0x596);
+            for (index, bucket) in computer.buckets.iter_mut().enumerate() {
+                bucket.times = raw.0[0x53e + 4 * index];
+                bucket.size = raw.0[0x53f + 4 * index];
+                bucket.left = raw.u16_at(0x540 + 4 * index);
+            }
+            computer.wait = raw.0[0x5bd];
+            computer.shaman_spell = raw.0[0x5b7];
+            computer.other_spell = raw.0[0x5b8];
+            computer.marker = raw.u16_at(0x5a6);
+            computer.number = raw.u16_at(0x5a8);
+            computer.choice = raw.0[0x5ba];
+            computer.limit = raw.0[0x5be];
+            computer.defend_at = raw.u16_at(0x46e);
+        }
+        // (The first tribe's script is never run, and what was recorded as
+        // its variables is other things of the game's.)
+        for (state, (attributes, variables)) in tribes.iter_mut().zip(&self.computers).skip(1) {
+            let computer = &mut state.computer;
+            if attributes.len() == computer.attributes.len() {
+                computer.attributes.copy_from_slice(attributes);
+            }
+            for (variable, raw) in computer.variables.iter_mut().zip(variables.chunks_exact(4)) {
+                *variable = i32::from_le_bytes([raw[0], raw[1], raw[2], raw[3]]);
+            }
         }
         for (state, raw) in tribes.iter_mut().zip(&self.spells) {
             let raw = Raw(raw);
@@ -1662,6 +1700,7 @@ pub fn turns(
             }
         }
         pop_sim::spells::count_down(&mut world);
+        pop_sim::scripts::turn(&mut world);
         // What a tribe being beaten makes takes its turn with the things.
         pop_sim::defeat::check(&mut world);
 

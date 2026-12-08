@@ -46,6 +46,7 @@ pub mod queue;
 pub mod rings;
 pub mod rocks;
 pub mod routes;
+pub mod scripts;
 pub mod shots;
 pub mod site;
 pub mod souls;
@@ -315,6 +316,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
         apply(world, command);
     }
     spells::count_down(world);
+    scripts::turn(world);
     // The original counts at the end of every turn; the count at the start
     // is for the first.
     census::count(world);

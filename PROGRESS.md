@@ -551,11 +551,16 @@ Each step is checked against the oracle.
    spinning, and comes down, and empty it drifts off and looks for a
    place by the shore. `turns` and `play` match on every turn. Left of
    vehicles: being beached, sinking, going to pieces, and balloons.
-9. The computer players' script interpreter (`cpscr`/`cpatr`). Nothing
-   read yet, and the files are not parsed. Every campaign level leans on
-   it: without it the other tribes stand still. Map 84 has no script,
-   which is why the scenarios use it; this step needs scenarios on
-   campaign levels (`pop-oracle record --level N` starts 38 of them).
+9. The computer players' script interpreter (`cpscr`/`cpatr`). Each
+   player's record and script are loaded by the number the header gives
+   it, and the script runs every turn (`pop-sim::scripts`): its blocks,
+   conditions, `EVERY`, its variables and attributes, the game's values
+   it reads, and the commands that only set what the player keeps
+   (what it is to be doing, its buckets and the like). On level 1
+   (`script-level-1`, 1000 turns) red's attributes and variables match on
+   every turn. Not ported: the commands that act (tasks, building,
+   training, attacking, messages), and everything else of the computer
+   player's turn (`0x4615f0`), so its people stand still.
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
    nobody's, its ghosts and its shaman's soul go), and a shaman's death
