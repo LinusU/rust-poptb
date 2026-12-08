@@ -599,8 +599,8 @@ would cover shown green where it may stand (`poptb/src/laying.rs`). Left:
 
 * effects and shots are not drawn, a stone is drawn at its full height
   while it is still rising, a shape (a building laid out and not yet
-  begun) is not drawn at all, and a building is drawn finished from the
-  turn it is made;
+  begun) is not drawn at all, and a building under way is drawn only
+  squashed to how far it has come;
 * dragging a box to pick many, walking and working animations (people
   slide for now), the spell and building panels, minimap, sounds.
 

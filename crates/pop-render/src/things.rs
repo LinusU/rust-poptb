@@ -104,5 +104,12 @@ pub fn place_things(
         let turn = Quat::from_rotation_y(-(thing.angle as f32) / FULL_TURN as f32 * TAU);
         transform.translation = position;
         transform.rotation = upright * turn;
+        // A building under way stands as far as it has come, a fifth more
+        // for each of its stages.
+        let stood = match thing.building {
+            Some(building) if building.under_way => (building.progress.min(3) as f32 + 1.0) / 5.0,
+            _ => 1.0,
+        };
+        transform.scale = Vec3::new(1.0, stood, 1.0);
     }
 }
