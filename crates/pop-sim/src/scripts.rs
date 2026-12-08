@@ -78,7 +78,8 @@ pub fn turn(world: &mut World) {
         } else {
             crate::tasks::turn(world, tribe);
         }
-        // (`0x45ff30`, `0x4c6a20` and `0x4c6760` are not ported.)
+        crate::defend::turn(world, tribe);
+        // (`0x4c6a20` and `0x4c6760` are not ported.)
         crate::territory::turn(world, tribe);
     }
 }

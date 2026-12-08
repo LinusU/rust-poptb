@@ -194,6 +194,31 @@ pub struct Computer {
     /// The half cell its tribe's shaman was put in as the level was
     /// loaded (`0x5a2`, set at `0x485b9a`), x in the low byte.
     pub shaman_start: u16,
+    /// How its shaman goes to defend where it is to (see `defend` in
+    /// `pop-sim`).
+    pub defence: Defence,
+}
+
+/// How a computer player's shaman goes to defend (`0x45e` to `0x474`):
+/// into a guard tower about where it is to defend, or else to a place
+/// about it she can get to. The cells about a cell are looked at one or
+/// more a turn, by the square rings round it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Defence {
+    /// What she is at (`0x474`).
+    pub stage: u8,
+    /// The half cell looked about (`0x45e`), x in the low byte.
+    pub about: u16,
+    /// The last of the cells to look at, counted from 0 for the cell
+    /// itself (`0x462`), the one to look at next (`0x464`), and how many
+    /// to look at a turn (`0x468`).
+    pub last: u16,
+    pub next: u16,
+    pub each_turn: u16,
+    /// The half cell found to go to (`0x470`), and the guard tower there
+    /// (`0x472`).
+    pub found: u16,
+    pub tower: u16,
 }
 
 /// The flags of [`Computer::flags`].
@@ -290,6 +315,7 @@ impl Default for Computer {
             gathered_wait: 0,
             ideas: [Idea::default(); IDEAS],
             shaman_start: 0,
+            defence: Defence::default(),
         }
     }
 }

@@ -23,6 +23,7 @@ pub mod census;
 pub mod charms;
 pub mod convert;
 pub mod defeat;
+mod defend;
 pub mod discoveries;
 pub mod downfall;
 pub mod drive;

@@ -2374,10 +2374,36 @@ whole computer player. In order:
 5. The rest: a step of one of its tasks (`0x4623e0`, see "Tasks"), but
    on two turns in 64 its ideas for new tasks (`0x4625e0`, see "Ideas
    for new tasks") or a reach worked out from its people;
-   `0x45ff30`, `0x4c6a20`, `0x4c6760`, `0x4f6c20` (the land it may
-   build on, see below), `0x4c6680`, `0x4d0860`; and every 16 turns,
+   `0x45ff30` (its shaman defending, below), `0x4c6a20`, `0x4c6760`,
+   `0x4f6c20` (the land it may build on, see below), `0x4c6680`,
+   `0x4d0860`; and every 16 turns,
    people sent to tasks (not ported, but the steps of tasks of kind
    `0x18`, the ideas and the land).
+
+**The shaman defending** (`0x45ff30`). With flag `0x100` of `0x596`
+(where to defend set, `0x46e`), its shaman (`0x89d`) there, at ease or
+already at it, and no task of kind 2, she goes by the stage at `0x474`;
+otherwise, and on every turn whose low byte is 0, the stage is 0. The
+cells looked at go about the half cell at `0x45e`: by `0x464`, 0 for the
+cell and then the square rings round it a cell a step (`0x49c890`,
+turned a quarter), up to `0x462`, `0x468` of them a turn, and no more
+than two ways tried a turn. By stage:
+
+* 0: 1. 1: 2, `0x464` 0, `0x468` 1, `0x462` 9, `0x45e` where to defend.
+* 2: (`0x460270`) in each cell the first finished guard tower of the
+  tribe's is kept at `0x472`, and if a way is to be had from the
+  shaman's cell to its yard (`0x4ea920`, which leaves the route made),
+  its yard's half cell at `0x470`. With one, if it is full (its count at
+  `0x5a7248`) and the shaman is not the first inside, the first comes
+  out (`0x407490`); stage 3, and the shaman, at ease, is told to go in
+  (`0x43b180`), or else it is stage 0. Past the last cell, stage 4.
+* 3: once she is inside (bit `0x80` of `0x0e`), 7; in state 33, 0.
+* 4: 5, `0x464` 0.
+* 5: (`0x460420`) the first cell she has a way to goes to `0x470`, and
+  stage 6; past the last, 0.
+* 6: within `0x3ff` each way of the middle of that cell, 7; otherwise
+  she is told to walk there (`0x43b2a0`), every turn anew.
+* 7: `0x468` 9, `0x462` `0x51`, `0x45e` where to defend.
 
 As the level begins, each tribe the computer plays is set up by
 `0x461d70` (from `0x42b660`, which marks the tribe 1, or 2 for the

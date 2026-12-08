@@ -552,15 +552,21 @@ fn callable(thing: &Thing) -> bool {
         && person.idle > IDLE_ENOUGH
 }
 
-/// Calls a brave into a hut: what it was told before is taken away, and
-/// it turns to going in when its turn comes (`0x43b180`).
+/// Calls a brave into a hut.
 fn call(world: &mut World, brave: ThingId, hut: ThingId) {
-    let Some(thing) = world.things.get_mut(brave) else {
+    tell(world, brave, Order::Enter(hut));
+}
+
+/// Tells a person to do something in place of what it was told before,
+/// which it turns to when its turn comes (`0x43b180` to go into a
+/// building, `0x43b2a0` to walk somewhere).
+pub(crate) fn tell(world: &mut World, person: ThingId, order: Order) {
+    let Some(thing) = world.things.get_mut(person) else {
         return;
     };
     groups::leave(thing, &world.rules, &mut world.random);
     if let Some(person) = thing.person.as_mut() {
-        person.give(Order::Enter(hut));
+        person.give(order);
         person.new_order = true;
     }
 }

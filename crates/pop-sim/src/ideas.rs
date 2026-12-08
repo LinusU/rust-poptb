@@ -118,7 +118,7 @@ pub(crate) fn buildings_of(world: &World, tribe: Tribe) -> Vec<&Thing> {
 }
 
 /// At ease and not held (`0x4f25b0`).
-fn at_ease(thing: &Thing) -> bool {
+pub(crate) fn at_ease(thing: &Thing) -> bool {
     thing
         .person
         .is_some_and(|person| person.state.looks_up() && person.held == 0)
