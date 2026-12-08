@@ -132,7 +132,7 @@ fn nearest(world: &mut World, at: WorldPos, reach: i32) -> Option<ThingId> {
             let (x, z) = ((cx + dx).rem_euclid(128), (cz + dz).rem_euclid(128));
             let here: Vec<ThingId> = world.things.in_cell(x as usize, z as usize).collect();
             for other in here {
-                let Some(wild) = world.things.get_mut(other) else {
+                let Some(mut wild) = world.things.get(other).cloned() else {
                     continue;
                 };
                 if wild.class != ThingClass::Person(PersonKind::Wild) {
@@ -147,15 +147,23 @@ fn nearest(world: &mut World, at: WorldPos, reach: i32) -> Option<ThingId> {
                     }
                     continue;
                 }
-                let Some(person) = wild.person.as_mut() else {
+                let Some(person) = wild.person else {
                     continue;
                 };
                 if person.state != State::ROAMING {
-                    person.came_from = person.state;
-                    person.state = State::ROAMING;
+                    if !crate::people::past_saving(person.state) {
+                        crate::people::enter(world, &mut wild, State::ROAMING);
+                    }
+                    let person = wild.person.as_mut().expect("a person");
+                    person.stage = AT_SEA;
+                    person.entered = true;
                 }
-                person.stage = AT_SEA;
-                person.entered = true;
+                let person = wild.person.as_mut().expect("a person");
+                if person.stage != AT_SEA {
+                    person.stage = AT_SEA;
+                    person.entered = true;
+                }
+                world.things.put_back(wild);
             }
         }
     }

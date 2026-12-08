@@ -1147,9 +1147,10 @@ where the people the shots hurt die otherwise.
   (that is, a building stands in it, it has flag 4, or it is land all
   over) is a candidate, and the nearest (`0x450450`, the first of
   equals) is kept. One in a cell that gives 4 (not all land) is put in
-  state 8 if he is not in it already (the state he was in kept at
-  `0x7d`, without what entering it does), at stage 3 (`0x2d`), with
-  flag `0x40000000` of `0x0c`. With a candidate, the turns go back to 18
+  state 8 if he is not in it already (leaving his state and entering
+  that one as ever, unless he is past saving), at stage 3 (`0x2d`), with
+  flag `0x40000000` of `0x0c`; one already in it is put at stage 3 so,
+  unless he is at it. With a candidate, the turns go back to 18
   (22) and he is converted (`0x4d7fd0`): a brave of the tribe is made
   where he stands (`0x4ed8a0`), facing his way (`0x26`); unless bit 2 of
   his `0x7f` is set (not seen), the brave gets flag `0x40000` of `0x10`;
@@ -3771,8 +3772,18 @@ Else, by stage:
 * *Stage 1, standing.* Something may catch his eye. On beginning: speed
   0 and a draw for the countdown (64 to 127). Every 32nd turn a draw for
   a new direction to face. When the countdown is below zero, stage 0.
-* Stages 2 and 3 exist (setting the waits anew; getting back to land
-  from the sea) but nothing has been seen to put him in them.
+* Stage 2 exists (setting the waits anew) but nothing has been seen to
+  put him in it.
+* *Stage 3, at sea*, as Convert puts him (`0x4d60d0`). On beginning the
+  countdown is `0x40`. His waits for a tree and for water are held at
+  16. As he begins and every fourth turn, in a cell that `0x518200`
+  gives 4 (not land all over) the countdown is `0x40` again and he heads
+  for land: the way (`0x465580`) is that from the water to the land of
+  the cell's kind as it was last set up (`(byte 1 of its row at
+  `0x5aa328` + 4) & 7` eighths), or 0 where it has none; his route is
+  given up (`0x4ea460`), his heading, aim and angle are that way, a speed
+  is drawn (`0x4d6660`) and he is shown walking. Anywhere else he stands
+  (speed 0, shown standing). When the countdown is below zero, stage 0.
 
 A level starts with every wild man in stage 1, just begun.
 

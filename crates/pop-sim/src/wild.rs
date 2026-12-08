@@ -7,8 +7,8 @@
 //! his eye and he stops to stare, another wild man staring back.
 //!
 //! All of it is the original's, draw for draw; see "Wild men" in
-//! `docs/original-engine.md`. Not here yet: what he does on finding
-//! himself in the sea, drowning, and what his visit does to the tree.
+//! `docs/original-engine.md`. Not here yet: drowning, and what his
+//! visit does to the tree.
 
 use pop_world::person::{TREE_WAIT, WATER_WAIT, wait};
 use pop_world::thing::scenery;
@@ -35,7 +35,13 @@ mod stage {
     pub const WALKING: u8 = 0;
     pub const STANDING: u8 = 1;
     pub const SETTING_OUT: u8 = 2;
+    pub const AT_SEA: u8 = 3;
 }
+
+/// How long he heads for land, at sea, before he walks again; and what
+/// his waits for a tree and for water are held at meanwhile.
+const HEADS_FOR_LAND: i16 = 0x40;
+const WAITS_AT_SEA: u8 = 0x10;
 
 /// What a wild man does in a turn, after the walking step. Gives the
 /// state he is to go into next, if the state he is in has run its course.
@@ -152,6 +158,49 @@ fn roam(world: &mut World, thing: &mut Thing) -> Option<()> {
             person.countdown -= 1;
             if person.countdown < 0 {
                 person.stage = stage::STANDING;
+                person.entered = true;
+            }
+        }
+        // In a cell that is not land all over (as Convert puts him), every
+        // fourth turn and as he begins, he heads for land: the way to it
+        // from the water of the cell, or way 0 where there is no shore.
+        // On land he stands. (What he is shown doing is not kept.)
+        stage::AT_SEA => {
+            let person = thing.person.as_mut()?;
+            let mut look = person.entered || age & 3 == 0;
+            if person.entered {
+                person.entered = false;
+                person.countdown = HEADS_FOR_LAND;
+                look = true;
+            }
+            person.until_tree = WAITS_AT_SEA;
+            person.until_water = WAITS_AT_SEA;
+            if look {
+                let (cx, cz) = thing.pos.cell();
+                let at_sea = world.land.built(cx as i32, cz as i32).is_none()
+                    && !world.land.is_all_land(cx as i32, cz as i32);
+                if at_sea {
+                    thing.person.as_mut()?.countdown = HEADS_FOR_LAND;
+                    let shore = crate::vehicles::world_shore(&world.land, thing.pos);
+                    let way = crate::vehicles::shore_way(shore, 0);
+                    crate::routes::give_up(&mut world.routes, thing);
+                    let motion = thing.motion.as_mut()?;
+                    face(motion, way);
+                    motion.heading = way;
+                    thing.angle = if motion.faces_backwards {
+                        (way + 0x400) & 0x7ff
+                    } else {
+                        way
+                    };
+                    motion.speed = world.rules.roll_speed(PersonKind::Wild, &mut world.random);
+                } else {
+                    thing.motion.as_mut()?.speed = 0;
+                }
+            }
+            let person = thing.person.as_mut()?;
+            person.countdown -= 1;
+            if person.countdown < 0 {
+                person.stage = stage::WALKING;
                 person.entered = true;
             }
         }
