@@ -6,7 +6,7 @@
 //!
 //! Ported: its setting up, raising the arena, bringing everyone into it
 //! (state 39), and the fight, where everyone but the shamans guards the
-//! arena (see [`crate::guard`]); not the shamans' casts at each other. See
+//! arena (see [`crate::guard`]) and the shamans cast at each other. See
 //! "Armageddon" in `docs/original-engine.md`.
 
 use pop_world::person::State;
@@ -455,15 +455,67 @@ fn release(world: &mut World, at: WorldPos) {
 const GUARD_REACH: u8 = 0xe;
 
 /// Stirs the shamans up now and then (`0x478610`): every 32 to 63 turns
-/// (drawn afresh each time), the shamans are shielded and one casts at
-/// another (not ported).
+/// (drawn afresh each time), if two tribes in play or more have their
+/// shaman, each is shielded for 100 eighths of her turns while her tribe
+/// has two people or more (flag `0x20000` of `0x14` too), and is not
+/// otherwise. Then the shaman of the tribe with the fewest is cast at,
+/// by the one after her in the order of the tribes, counted on from the
+/// Armageddon's `0x89` (always 0): with Blast if she is shielded,
+/// Lightning if not. (An unshielded one that was shielded gets 1 at
+/// `0x6e`: not understood, not ported.)
 fn stir(world: &mut World, armageddon: &mut Armageddon) {
     armageddon.stirring -= 1;
-    if armageddon.stirring <= 0 {
-        let draw = world.random.next();
-        armageddon.stirring = (draw & 0x1f) as i16 + 0x20;
+    if armageddon.stirring > 0 {
+        return;
+    }
+    let draw = world.random.next();
+    armageddon.stirring = (draw & 0x1f) as i16 + 0x20;
+    let shamans: Vec<(Tribe, ThingId, i32)> = Tribe::ALL
+        .into_iter()
+        .filter(|&tribe| in_play(world, tribe))
+        .filter_map(|tribe| {
+            let shaman = crate::spells::shaman(world, tribe)?;
+            Some((tribe, shaman, census::everyone(world, tribe)))
+        })
+        .collect();
+    if shamans.len() < 2 {
+        return;
+    }
+    for &(_, shaman, everyone) in &shamans {
+        if let Some(person) = world
+            .things
+            .get_mut(shaman)
+            .and_then(|it| it.person.as_mut())
+        {
+            person.shielded = if everyone >= 2 { SHIELDED } else { 0 };
+        }
+    }
+    let mut weakest = None;
+    let mut fewest = 2000;
+    for (index, &(_, _, everyone)) in shamans.iter().enumerate() {
+        if everyone < fewest {
+            fewest = everyone;
+            weakest = Some(index);
+        }
+    }
+    let Some(weakest) = weakest else {
+        return;
+    };
+    let caster = (1..=shamans.len())
+        .map(|step| step % shamans.len())
+        .find(|&index| index != weakest);
+    if let Some(caster) = caster {
+        let (_, target, everyone) = shamans[weakest];
+        let spell = if everyone >= 2 { BLAST } else { LIGHTNING };
+        crate::spells::cast_at(world, shamans[caster].0, spell, target);
     }
 }
+
+/// How long the shamans are shielded for, in eighths of their turns, and
+/// the spells they cast at each other.
+const SHIELDED: u8 = 100;
+const BLAST: u8 = 2;
+const LIGHTNING: u8 = 3;
 
 /// Raises the arena a turn further (`0x477d50`); whether it is done.
 ///

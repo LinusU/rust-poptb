@@ -1325,16 +1325,31 @@ every person of each tribe in play but the shaman, the oldest first, is
 given an order to guard (kind 11, see "Guarding") the effect's cell
 (`& 0xfefe`) 14 half cells about it on both axes, at the head of its
 queue and as a new order. Once it is 0, `0x478610` runs each turn: `0x76`
-counts down and, at 0 or below, is drawn afresh (32 to 63), the shamans
-shielded and one made to cast at another (not ported); and `0x78` counts
-down. While `0x7a` is 0 and `0x78` is not, each tribe in play draws once
-and cheers on an even draw (a sound).
+counts down and, at 0 or below, is drawn afresh (32 to 63), and the
+shamans are stirred up (below); and `0x78` counts down. While `0x7a` is 0
+and `0x78` is not, each tribe in play draws once and cheers on an even
+draw (a sound).
+
+**The shamans stirred up.** The shamans of the tribes in play (`0x419480`)
+that have one (`0x89d`) are taken in the tribes' order with how many
+people each tribe has (`0x91d`). With two or more: each is shielded,
+`0xa5` 100 and flags `0x28000` of `0x14` set, while her tribe has two
+people or more, and otherwise has `0xa5` 0 and those flags cleared (and
+`0x6e` 1 if she was shielded; not understood, not ported). Then the one
+whose tribe has the fewest (the first such) is cast at by the next after
+the one counted from Armageddon's `0x89` (never set: 0), skipping her: a
+spell is made where she stands (`0x4ed8a0` with type 11) with nothing to
+pay and her as what it is cast at, of the caster's tribe, Blast (2) if
+flag `0x20000` says she is shielded, else Lightning (3). Its set-up puts
+the caster's shaman in state 22 there and then, as a cast she went to
+would. In `cast-armageddon` the first such Blast is sent back by the
+shield of the shaman it comes down on (see "Casting").
 
 While Armageddon is on nobody looks for a way (see "Being sent
 somewhere"), a preacher sees everyone as an enemy and a firewarrior no
 shaman (`0x51eab0`), and a shaman's default state is 39 (`0x4d3e30`).
-Not ported: the shamans' casts in `0x478610`, and the other readers of
-flag 2 of `0x89d17c` and of bits `0x2100000` of `0x895da4`.
+Not ported: the other readers of flag 2 of `0x89d17c` and of bits
+`0x2100000` of `0x895da4`.
 
 **Swamp** (model 18, state 19; set up at `0x511340`, turn at
 `0x511400`) is made where the spell comes down with 32000 turns

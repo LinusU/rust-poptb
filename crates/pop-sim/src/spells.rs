@@ -295,12 +295,17 @@ fn face(world: &mut World, thing: &mut Thing, angle: i32) {
 /// Makes a spell where a shaman casts it (`0x4ed8a0` with type 11, set up
 /// by `0x4c14c0` and `0x4c1b80`). She casts it: she stops and turns to
 /// it. It waits a while before it sends its shot.
-fn make(world: &mut World, me: &mut Thing, tribe: Tribe, spell: u8, at: WorldPos) {
+fn make(
+    world: &mut World,
+    me: &mut Thing,
+    tribe: Tribe,
+    spell: u8,
+    at: WorldPos,
+) -> Option<ThingId> {
     let height = world.land.height_at(at);
     let class = ThingClass::Marker(11, spell);
-    let Some(made) = world.things.make(class, Some(tribe), at) else {
-        return;
-    };
+    let made = world.things.make(class, Some(tribe), at)?;
+    let id = made.id;
     made.height = height;
     made.cast = Some(Cast {
         stage: stage::WAITING,
@@ -336,6 +341,7 @@ fn make(world: &mut World, me: &mut Thing, tribe: Tribe, spell: u8, at: WorldPos
             angle
         };
     }
+    Some(id)
 }
 
 /// How far a shield sends a shot off.
@@ -392,6 +398,26 @@ fn send_back(world: &mut World, cast: &mut Cast, tribe: Tribe, spell: u8) -> boo
     cast.shot = Some(shot);
     cast.target = None;
     true
+}
+
+/// Has a tribe's shaman cast a spell at someone, wherever she is (as
+/// Armageddon has them do: `0x4ed8a0` with type 11, the one cast at
+/// handed over on `0x892443` and kept at `0x6a`). Nothing is paid for it.
+pub(crate) fn cast_at(world: &mut World, tribe: Tribe, spell: u8, target: ThingId) {
+    let Some(at) = world.things.get(target).map(|thing| thing.pos) else {
+        return;
+    };
+    let Some(mut me) = shaman(world, tribe).and_then(|id| world.things.get(id).cloned()) else {
+        return;
+    };
+    let made = make(world, &mut me, tribe, spell, at);
+    world.things.put_back(me);
+    if let Some(cast) = made
+        .and_then(|id| world.things.get_mut(id))
+        .and_then(|made| made.cast.as_mut())
+    {
+        cast.target = Some(target);
+    }
 }
 
 /// How much higher than its caster a spell's shot sets off, and how far
