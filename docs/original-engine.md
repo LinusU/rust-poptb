@@ -2950,7 +2950,7 @@ only if it wants one:
   attribute 6, 5, 7 or 8 in hundredths of everyone (`0x91d`), and one
   finished (`0xb7d` and `0x4f36d0`); one of them by the seed, if those
   at ease and those building (`0x4f6730`) are at least as many as it
-  holds (5). Made with the building.
+  holds (1 in the game, though the row says 5). Made with the building.
 * 4 (`0x4e5ca0`), kind `0x10`; not ported.
 * 5 (`0x4e5950`), kind 3: someone with nothing to do (`0x4f8cb0`), of
   its people one not a ghost, not in a vehicle, at ease and not held,

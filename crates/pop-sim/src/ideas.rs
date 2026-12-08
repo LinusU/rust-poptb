@@ -443,9 +443,9 @@ fn train(world: &mut World, tribe: Tribe, slot: usize) -> bool {
         return false;
     }
     let model = can[(world.random.next() % can.len() as u32) as usize];
-    // How many one holds (`0x5a7248`).
-    const HOLDS: i32 = 5;
-    if HOLDS > free_people(world, tribe) + builders(world, tribe) {
+    // How many one holds (`0x5a7248`, as the game has it).
+    let holds = BuildingKind::from_number(model).map_or(0, crate::huts::room) as i32;
+    if holds > free_people(world, tribe) + builders(world, tribe) {
         return false;
     }
     let Some(building) = finished(world, tribe, model) else {
