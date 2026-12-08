@@ -2537,8 +2537,11 @@ and its four counts at `0x18 + n`, `0x1c + n`, `0x20 + n`, `0x24 + n`;
 (a place instead of the marker) -1. By stage:
 
 * 0: `0x04` (how many gathered) and `0x28` (kinds tried) 0, stage 2.
-  Those already going there (`0x4f3880`: people whose order is of kind
-  11 or 25, `0x4df1c0`, with its place in the marker's cell) count
+  Those already going there (`0x4f3880`: people under orders, or in
+  state 33, whose order is of kind 11 or 25 and not flagged 1 in its
+  second byte, `0x4df1c0`, with its place in the marker's cell; for
+  kind 25, flag 1 of its row at `0x5a7dca`, the place is a position
+  and may be in the second marker's cell instead) count
   against the four counts in turn; if they are as many as all four,
   stage 6. Else as stage 2.
 * 2: with the flag, stage 3.

@@ -196,13 +196,14 @@ fn to_markers_step(world: &mut World, tribe: Tribe, index: usize) {
     let entry = task.u8_at(field::ENTRY) as usize & 3;
     match task.stage {
         stage::BEGIN => {
+            let at = marker(world, first(&task, entry));
             let task = &mut world.tribes[tribe.index()].computer.tasks[index];
             task.set_i32(field::GATHERED, 0);
             task.set_u8(field::TRIED, 0);
             task.stage = stage::WAITING;
             // Those already on their way there count against how many
             // are wanted.
-            let mut there = going_to(world, tribe);
+            let mut there = going_to(world, tribe, at);
             let task = &mut world.tribes[tribe.index()].computer.tasks[index];
             let all: i32 = (0..KINDS.len())
                 .map(|kind| wanted(task, kind, entry) as i32)
@@ -345,11 +346,21 @@ fn place(at: u16) -> WorldPos {
     WorldPos::new((at & 0xff) << 8 | 0x80, (at & 0xff00) | 0x80)
 }
 
-/// How many of the tribe's people are already on their way to the
-/// marker (`0x4f3880`): those whose order is of kind 11 or 25 there,
-/// neither of which is ported, so none.
-fn going_to(_world: &World, _tribe: Tribe) -> i32 {
-    0
+/// How many of the tribe's people are already guarding about a half
+/// cell (`0x4f3880`): those under orders (`0x4df1c0`; or in state 33,
+/// not ported) whose order is to guard (kind 11) with the half cell in
+/// the same cell. (Kind 25, which says where by a place and may be
+/// about the second marker too, is not ported.)
+fn going_to(world: &World, tribe: Tribe, at: u16) -> i32 {
+    people_of(world, tribe)
+        .into_iter()
+        .filter_map(|id| world.things.get(id)?.person)
+        .filter(|person| {
+            person.state == State::UNDER_ORDERS
+                && matches!(person.order(), Some(Order::Guard { cell: (x, z), .. })
+                    if (x ^ at as u8) & 0xfe == 0 && (z ^ (at >> 8) as u8) & 0xfe == 0)
+        })
+        .count() as i32
 }
 
 /// The tribe's people, oldest first, as its list has them.
