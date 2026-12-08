@@ -169,6 +169,8 @@ pub struct Flame {
     /// It leaves a mark on the ground as it goes out (bit `0x10` of
     /// `0x90`).
     pub marks: bool,
+    /// It sends up smoke (bit 1 of `0x90` clear).
+    pub smokes: bool,
 }
 
 impl Timber {

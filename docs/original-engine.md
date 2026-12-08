@@ -450,11 +450,12 @@ is, but the count goes on as for any.
 
 Something can throw a particle (flags `0x2000` and `0x80000` of `0x0c`,
 as for a person; see "Off its feet"); only a wave does, and only debris
-that has bit `0x100` of `0x10` (see below). The throw is added to the velocity it has, the last step it took
-(none if it has not had a turn yet). Thrown, the mover first
-moves it by that velocity, kept within the limits of columns 4 and 5 of
-its row (192 and 512), no lower than the ground (`0x463750`), and the
-upward speed falls by 32; no one ever takes the flag away. Then, while it is off its feet:
+that has bit `0x100` of `0x10` (see below). The throw is added to the
+velocity it has, the last step it took (none if it has not had a turn
+yet). Thrown, the mover first moves it by that velocity, kept within the
+limits of columns 4 and 5 of its row (192 and 512), no lower than the
+ground (`0x463750`), and the upward speed falls by 32; no one ever
+takes the flag away. Then, while it is off its feet:
 
 * on the ground, it bounces if it was in the air (`0x400` of `0x10`)
   and came down faster than 64, the upward speed a quarter of the
@@ -500,7 +501,10 @@ people and debris among what is ported). For a person:
   it is not hurt.
 
 Nothing with bit `0x8000` of `0x14` is thrown or hurt (not ported).
-Thrown: flags `0x2000` and `0x80000` of `0x0c` (and on the wave's first
+A wave with bit 1 of `0x7a` (Firestorm's) first knocks a person it
+throws off its feet: one not in state 26 goes into it (the state it was
+in kept at `0x7d`, as for any change of state; see Swarm above) and is
+set burning for 24 turns. Thrown: flags `0x2000` and `0x80000` of `0x0c` (and on the wave's first
 turn `0x8` of `0x14`, not ported). Its distance from the wave
 (`0x4503f0`), no more than `0x500` (`0x6c`), leaves `near` = `0x500`
 less it; it is pushed (`0x4e93f0`, the slope-weighted step of walking)
@@ -512,13 +516,15 @@ and the wave has `0x7d`, it is set burning for `(r & 0xf) + 16` turns
 (`0x4da080`, `0x5aa510`). Buildings and some scenery in the cells are
 marked (`0x65`, `0x61`) and, on the first turn and not friendly,
 damaged by 40 (`0x409200`); vehicles are damaged too (`0x466f00`).
-Neither is ported. At the end the wave has begun (`0x7c`); its turns go
-down and, while some are left, it reaches further; else it is removed.
+Neither is ported. A person in state 26 when it has been thrown gets
+bit `0x2000` of `0x10`, knocked. At the end the wave has begun
+(`0x7c`); its turns go down and, while some are left, it reaches
+further; else it is removed.
 
-Of the debris ported, what a burst throws out lacks bit `0x100` of
-`0x10` (the maker clears it on its pieces when it lacks it itself) and
-so do puffs; a fire's smoke and the smoke of one burning have it, and a
-wave throws them.
+Of the debris ported, what a burst or a fireball's impact throws out
+lacks bit `0x100` of `0x10` (the maker clears it on its pieces when it
+lacks it itself) and so do puffs; a fire's smoke and the smoke of one
+burning have it, and a wave throws them.
 
 All of this comes out the same in `spawn-blast`.
 
@@ -559,6 +565,38 @@ shot, which is sent `0x600` short of where it is cast, `0x400` up):
   removed.
 
 All of this comes out the same in `cast-lightning`.
+
+**Firestorm** (model 22, state 23; set up in `0x509c10`, turn at
+`0x511640`) is made where the spell comes down, with
+`FIRESTORM_DURATION` on its count (`0x6c`, 300 built in, 220 in the
+balance file). Every turn the count goes down, and at 0 it is removed.
+On its first turn it only becomes stage 1 (`0x2d`). After that, on each
+turn the count leaves a multiple of 4, it rains a fireball: two draws
+put it `r % 0xc00 - 0x600` from the storm along x and then z, and Blast's
+shot (model 4; see "Blast's shot") is made there. Being Blast's, it waits
+above the cell the tribe last cast from until its first turn. The storm
+then gives it speed 250, sets it off from that place `0x4b0` up and
+sends it straight down to `0x14` below the ground there, clears bit 1 of
+`0x6e` and sets bit 2 (a glow, no debris), and has it bring effect 28
+handed `0x50, 8, 0x20, 0` (`0x7c` to `0x86`).
+
+**Where a fireball comes down** (model 28, state 8; set up at
+`0x511800`, which first takes bit `0x100` of `0x10` off it): a burst as
+it was handed (speed `0x50`, counts up to 8, 32 pieces, from the
+ground; the pieces lack bit `0x100` too, and its own count is 8); then
+on a cell of sea (bit 2 of its kind's row at `0x5aa328`) a gust (model
+43) where it is, else a fire there handed `1, 0, 0x20, 0` (not moved to
+the middle of its cell, no mark) with bit 1 of `0x90` (no smoke), set to
+burn 22 turns (`0x4a8c60`); and a wave, model 1, set up as Lightning's
+but with bit 1 of `0x7a`, so that it knocks people off their feet and
+sets them burning (above). A building in its cell is damaged
+(`0x408cb0`, not ported). The shot gives it its turn at once: the count
+goes down, and it is removed when it reaches 0.
+
+All of this comes out the same in `cast-firestorm`, where the storm
+rains on braves of the caster's own tribe: the waves knock some of them
+off their feet and set them burning, and one stung runs into the shore
+and is thrown again there.
 
 **Flatten** (model 31, state 31; set up at `0x5126a0`, turn at
 `0x512700`) is made where the spell is cast, with 15 turns to run
@@ -740,7 +778,10 @@ the running about of one stung is not checked.
 where it was made and at once makes 32 pieces of debris there. For each
 one that there was a slot for, three draws: the count is 1 or 2, then
 the pitch and the yaw, any angle each; the speed is 60. The burst itself
-is removed on its second turn.
+is removed on its second turn. The same set-up serves others, which may
+hand it four numbers (and a fifth, how the count is had, here always 0
+for a draw): the speed (60), the most a piece's count is and the
+effect's own (2), how many pieces (32), and how far up (90).
 
 **Dust** (model 51, state 42; set up at `0x5137c0`) is put 112 below the
 ground and removed on its 20th turn. A rising stone makes it.
@@ -836,10 +877,10 @@ the spell's place and height (`0x76`, `0x7a`), and what it goes for
 A turn: with bit 4 of `0x6e` it goes where its thing is, or forgets the
 thing if it has gone. In stage 2 it is removed. In stage 0, its first
 turn, it becomes stage 1, is put where it sets off from and makes the
-things that follow it (effect model 10, `0x50cea0`, 700 above the
-ground; their slots at `0x88`; as many as `0x6a`, kept within 0 to
-4), and with bit 2 of `0x6e` an effect 79 (not for
-Blast). Then, if it is within `0x407` of where it goes along x, along z
+things that follow it there (effect model 10, a particle with -1 on its
+count, no lower than the ground; their slots at `0x88`; as many as
+`0x6a`, kept within 0 to 4), and with bit 2 of `0x6e` a glow (effect
+model 79, its slot at `0x94`; not for Blast). Then, if it is within `0x407` of where it goes along x, along z
 and in height (plain differences) and nearer than its speed
 (`0x450520`, the distance in three dimensions, the short way round the
 map), it is put there and its stage goes up: it has arrived. Otherwise
@@ -847,18 +888,28 @@ it moves its speed straight at the place (`0x4e6ac0`, yaw and pitch as
 for the other shots). It is kept no lower than the ground. On arriving
 it lands (`0x4bb290`, which for Blast's makes nothing) and those that
 follow it are removed (`0x4ef180`), and so are any effects at `0x94`
-and `0x96`. Otherwise those that follow it are put behind it along its
-way, the n-th n × `0x6c` back, but only while `0x6c` × n is less than
-how far it is from where it set off; and after its first turn it leaves
-4 pieces of debris (effect model 3, count 0, so speed 20 straight up)
-2 × n × `0x6c` back for n of 1 to 4, on the same condition counted on
-from the last of those following it, each with two draws: up to 8 to
-either side along x and then z.
+and `0x96`; for the glow that is to lie 16 turns on the ground (below).
+Otherwise those that follow it are put behind it along its way, the
+n-th n × `0x6c` back, but only while `0x6c` × n is less than how far
+it is from where it set off; and with bit 1 of `0x6e`, after its first
+turn, it leaves 4 pieces of debris (effect model 3, count 0, so speed
+20 straight up) 2 × n × `0x6c` back for n of 1 to 4, on the same
+condition counted on, each with two draws: up to 8 to either side along
+x and then z. The place it works these back from is where the last of
+those following it that is still there belongs, moved there or not
+(the place is worked out in the same variable), or with none, where the
+shot is. With bit 2 of `0x6e` the glow is put at that place too.
+
+The glow (model 79, state 64; set up in `0x509c10`) has flag `0x4000`
+and 0 on its count. While the count is 0 its turn does nothing; when
+its shot lands it gets 16, and then every turn it is put on the ground
+(`0x445c20`) and the count goes down, and at 0 it is removed.
 
 Over the 904 from the shaman to where she cast Blast in
 `spawn-blast.jsonl` the shot arrives on its first turn, so the things
-that follow it are made and removed in the one turn. Their own turns
-are not ported.
+that follow it are made and removed in the one turn. Firestorm's
+fireballs are this shot too, slower and without debris, and in
+`cast-firestorm` all of it comes out the same.
 
 ## Tribes
 

@@ -124,14 +124,16 @@ fn light(world: &mut World, at: pop_world::WorldPos) {
         fire.flame = Some(Flame {
             left: BURNS_FOR,
             marks: true,
+            smokes: true,
         });
     }
 }
 
 /// Starts a fire at a place that burns for so many turns (made as any
 /// thing is, `0x4ed8a0`, and its time set by `0x4a8c60`), as Lightning
-/// does: one of no tribe that leaves no mark.
-pub(crate) fn start(world: &mut World, at: pop_world::WorldPos, burns_for: i16) {
+/// and Firestorm do: one of no tribe that leaves no mark, and sends up
+/// smoke if it `smokes`.
+pub(crate) fn start(world: &mut World, at: pop_world::WorldPos, burns_for: i16, smokes: bool) {
     let height = world.land.height_at(at);
     let class = ThingClass::Scenery(SceneryKind::Fire);
     if let Some(fire) = world.things.make(class, None, at) {
@@ -139,6 +141,7 @@ pub(crate) fn start(world: &mut World, at: pop_world::WorldPos, burns_for: i16) 
         fire.flame = Some(Flame {
             left: burns_for,
             marks: false,
+            smokes,
         });
     }
 }
@@ -177,7 +180,9 @@ pub(crate) fn flame_turn(world: &mut World, id: ThingId) {
     if let Some(thing) = world.things.get_mut(id) {
         thing.flame = Some(flame);
     }
-    smoke(world, at, height);
+    if flame.smokes {
+        smoke(world, at, height);
+    }
     if marks && flame.marks {
         let class = ThingClass::Marker(7, effect::MARK);
         // (`0x5119d0`, its turns `0x50be00`; it is only seen, but how long

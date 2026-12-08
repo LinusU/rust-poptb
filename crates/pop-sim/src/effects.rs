@@ -7,12 +7,12 @@
 
 use pop_world::thing::effect;
 use pop_world::{
-    CELL_UNITS, Drift, Effect, Land, PersonKind, Thing, ThingClass, ThingId, Things, Tribe, World,
-    WorldPos,
+    CELL_UNITS, Drift, Effect, Land, PersonKind, State, Thing, ThingClass, ThingId, Things, Tribe,
+    World, WorldPos,
 };
 
 use crate::motion::{self, bearing, cosine, sine};
-use crate::{fights, melee, rings};
+use crate::{fights, melee, people, rings};
 
 /// How much further a levelling reaches each turn, and its sparks circle.
 const WIDENING: i16 = 0xa0;
@@ -108,25 +108,77 @@ pub fn burst(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16)
     let Some(burst) = make(things, land, effect::BURST, tribe, at, height) else {
         return;
     };
-    burst.height += BURST_HEIGHT;
-    burst.effect = Some(Effect::Passing { life: BURST_LIFE });
-    let height = burst.height;
-    for _ in 0..BURST_DEBRIS {
+    let id = burst.id;
+    scatter(world, id, Scatter::default());
+}
+
+/// How an effect throws debris out (`0x50ccd0`), as the four numbers it
+/// may be handed say; without, they are those of a burst.
+#[derive(Clone, Copy)]
+struct Scatter {
+    /// How fast the pieces fly.
+    speed: i32,
+    /// The most turns a piece flies for, and how long the effect is
+    /// there.
+    lives: i16,
+    /// How many pieces.
+    pieces: i16,
+    /// How far above where it is made it throws them from.
+    lift: i16,
+}
+
+impl Default for Scatter {
+    fn default() -> Self {
+        Self {
+            speed: DEBRIS_SPEED,
+            lives: BURST_LIFE,
+            pieces: BURST_DEBRIS as i16,
+            lift: BURST_HEIGHT,
+        }
+    }
+}
+
+impl Scatter {
+    fn handed(handing: Option<[i16; 4]>) -> Self {
+        match handing {
+            Some([speed, lives, pieces, lift]) => Self {
+                speed: speed as i32,
+                lives,
+                pieces,
+                lift,
+            },
+            None => Self::default(),
+        }
+    }
+}
+
+/// Throws debris out from an effect, every way, and gives it as long to
+/// be there as a piece may fly. Three draws a piece there was room for.
+/// A wave passes the pieces by.
+fn scatter(world: &mut World, id: ThingId, how: Scatter) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    thing.height += how.lift;
+    let (tribe, at, height) = (thing.tribe, thing.pos, thing.height);
+    thing.effect = Some(Effect::Passing { life: how.lives });
+    let (things, land) = (&mut world.things, &world.land);
+    for _ in 0..how.pieces {
         // Nothing is drawn for a piece there was no room for.
         let Some(piece) = make(things, land, effect::DEBRIS, tribe, at, height) else {
             continue;
         };
-        let life = (world.random.next() % 2) as i16 + 1;
+        let life = (world.random.next() % how.lives.max(1) as u32) as i16 + 1;
         let pitch = (world.random.next() & 0x7ff) as i32;
         let yaw = (world.random.next() & 0x7ff) as i32;
         piece.effect = Some(Effect::Particle {
             yaw,
             pitch,
-            speed: DEBRIS_SPEED,
+            speed: how.speed,
             life,
             fading: false,
-            // A wave passes it by, as it does the burst (`0x10` of both
-            // lacks `0x100`).
+            // A wave passes it by, as it does the effect (`0x10` of
+            // both lacks `0x100`).
             drift: Drift {
                 steady: true,
                 ..Drift::default()
@@ -214,8 +266,9 @@ const BLAST_LIFT: i32 = 0x62;
 /// its last turn only (`0x5aa5b8`).
 const BLAST_HURT: i32 = 50;
 /// How long an enemy right at a wave burns, less a draw of up to 15
-/// more.
+/// more, and how long one a wave knocks off its feet does.
 const BURNING: u8 = 0x10;
+const KNOCKED_BURNING: u8 = 0x18;
 const FRIENDS_THROWN: u32 = 5;
 
 /// Makes one of what a spell does where it comes down (made by the
@@ -244,6 +297,10 @@ pub fn spell_effect(
         effect::EROSION => Effect::Eroding {
             turns: EROSION_TURNS,
         },
+        effect::FIRESTORM => Effect::Firestorm {
+            life: world.rules.firestorm_turns,
+            begun: false,
+        },
         effect::FLATTENING => Effect::Flattening {
             begun: false,
             turns: FLATTENING_TURNS,
@@ -269,6 +326,7 @@ pub fn spell_effect(
             turns: BLAST_TURNS,
             rings: BLAST_RINGS,
             begun: false,
+            knocks: false,
         },
         _ => return,
     };
@@ -697,20 +755,12 @@ fn strike(world: &mut World, id: ThingId) {
             })
             .collect();
         if burns.is_empty() {
-            crate::fire::start(world, aim, STRIKE_FIRE);
+            crate::fire::start(world, aim, STRIKE_FIRE, true);
         }
         for there in burns {
             crate::fire::set_alight(world, there);
         }
-        let (things, land) = (&mut world.things, &world.land);
-        if let Some(wave) = make(things, land, effect::LIGHTNING_WAVE, tribe, aim, aim_height) {
-            wave.height = land.height_at(aim);
-            wave.effect = Some(Effect::Blast {
-                turns: BLAST_TURNS,
-                rings: BLAST_RINGS,
-                begun: false,
-            });
-        }
+        wave(world, tribe, aim, false);
     }
 
     let ground = world.land.height_at(at) as i32;
@@ -743,6 +793,132 @@ fn strike(world: &mut World, id: ThingId) {
         }
     }
     if turns >= STRIKE_TURNS {
+        world.things.remove(id);
+    }
+}
+
+/// Sends out a wave as a Blast's from a place on the ground (model 1),
+/// as Lightning and Firestorm do where they come down; Firestorm's
+/// `knocks` people off their feet.
+fn wave(world: &mut World, tribe: Option<Tribe>, at: WorldPos, knocks: bool) {
+    let (things, land) = (&mut world.things, &world.land);
+    if let Some(wave) = make(things, land, effect::LIGHTNING_WAVE, tribe, at, 0) {
+        wave.height = land.height_at(at);
+        wave.effect = Some(Effect::Blast {
+            turns: BLAST_TURNS,
+            rings: BLAST_RINGS,
+            begun: false,
+            knocks,
+        });
+    }
+}
+
+/// How many turns a Firestorm lasts is a rule; it rains a fireball on
+/// every fourth, from this high, somewhere within this either way of
+/// it along x and z, and the fireball flies so fast and comes down this
+/// far below the ground.
+const FIREBALL_HEIGHT: i16 = 0x4b0;
+const FIREBALL_SPREAD: u32 = 0xc00;
+const FIREBALL_SPEED: i16 = 0xfa;
+const FIREBALL_DEPTH: i16 = 0x14;
+/// What a fireball hands where it comes down: how fast its debris flies,
+/// how long it flies at most, how many pieces, and how high above the
+/// ground they start.
+const FIREBALL_HANDING: [i16; 4] = [0x50, 8, 0x20, 0];
+/// How long the fire a fireball starts burns.
+const FIREBALL_FIRE: i16 = 0x16;
+/// How long the gust where a fireball comes down on water is there.
+const GUST_LIFE: i16 = 8;
+
+/// A turn of Firestorm (`0x511640`): it counts down to its end, when it
+/// goes; after its first turn, on every turn the count leaves a multiple
+/// of four it sends a fireball down at a place two draws pick round it.
+fn firestorm(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    let Some(Effect::Firestorm { life, begun }) = thing.effect else {
+        return;
+    };
+    let (tribe, at) = (thing.tribe, thing.pos);
+    let life = life - 1;
+    thing.effect = Some(Effect::Firestorm { life, begun: true });
+    if life == 0 {
+        world.things.remove(id);
+        return;
+    }
+    if !begun || life & 3 != 0 {
+        return;
+    }
+    let mut aside =
+        || (world.random.next() % FIREBALL_SPREAD) as i32 - (FIREBALL_SPREAD / 2) as i32;
+    let dx = aside();
+    let dz = aside();
+    let to = at.offset(dx, dz);
+    let to_height = world.land.height_at(to) - FIREBALL_DEPTH;
+    if let Some(tribe) = tribe {
+        crate::shots::rain(
+            world,
+            tribe,
+            (to, FIREBALL_HEIGHT),
+            (to, to_height),
+            FIREBALL_SPEED,
+            pop_world::Brings::Effect {
+                model: effect::IMPACT,
+                handing: Some(FIREBALL_HANDING),
+            },
+        );
+    }
+}
+
+/// Where a fireball comes down (model 28, set up at `0x511800`): it
+/// throws out debris as it was handed, starts a fire, or on the sea
+/// stirs up a gust, and sends out a wave as a Blast's. It is there as
+/// long as the debris may fly, and has its first turn at once.
+///
+/// (A building in its cell is also damaged: not ported.)
+pub fn impact(
+    world: &mut World,
+    tribe: Option<Tribe>,
+    at: WorldPos,
+    height: i16,
+    handing: Option<[i16; 4]>,
+) {
+    let (things, land) = (&mut world.things, &world.land);
+    let Some(impact) = make(things, land, effect::IMPACT, tribe, at, height) else {
+        return;
+    };
+    let id = impact.id;
+    scatter(world, id, Scatter::handed(handing));
+    let (cx, cz) = at.cell();
+    if world.land.is_sea(cx as i32, cz as i32) {
+        let (things, land) = (&mut world.things, &world.land);
+        if let Some(gust) = make(things, land, effect::GUST, tribe, at, 0) {
+            gust.effect = Some(Effect::Passing { life: GUST_LIFE });
+        }
+    } else {
+        crate::fire::start(world, at, FIREBALL_FIRE, false);
+    }
+    wave(world, tribe, at, true);
+    update(world, id);
+}
+
+/// A turn of the glow that goes along with a fireball, once that has
+/// landed (`0x50a750`, state 64): it is put on the ground and counts
+/// down to going.
+fn glow(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    let Some(Effect::Glow { life }) = thing.effect else {
+        return;
+    };
+    if life < 1 {
+        return;
+    }
+    thing.height = world.land.height_at(thing.pos);
+    thing.effect = Some(Effect::Glow { life: life - 1 });
+    if life == 1 {
         world.things.remove(id);
     }
 }
@@ -783,7 +959,13 @@ fn blast(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
     };
-    let Some(Effect::Blast { turns, rings, .. }) = thing.effect else {
+    let Some(Effect::Blast {
+        turns,
+        rings,
+        knocks,
+        ..
+    }) = thing.effect
+    else {
         return;
     };
     let (at, tribe) = (thing.pos, thing.tribe);
@@ -820,6 +1002,17 @@ fn blast(world: &mut World, id: ThingId) {
                 }
             }
             if throw {
+                // One knocked off its feet is stung, as by a swarm,
+                // unless it is already.
+                if knocks
+                    && let Some(person) = other.person
+                    && person.state != State::STUNG
+                {
+                    people::enter(world, &mut other, State::STUNG);
+                    if let Some(person) = other.person.as_mut() {
+                        person.burning = KNOCKED_BURNING;
+                    }
+                }
                 let (dx, dz) = other.pos.delta_to(at);
                 let away = ((bearing(dx, dz) & 0x7ff) + 0x400) & 0x7ff;
                 let near = BLAST_REACH - (fights::distance(other.pos, at) as i32).min(BLAST_REACH);
@@ -845,6 +1038,13 @@ fn blast(world: &mut World, id: ThingId) {
                     velocity[0] += along_x;
                     velocity[1] += lift;
                     velocity[2] += along_z;
+                }
+                if let Some(motion) = other.motion.as_mut()
+                    && other
+                        .person
+                        .is_some_and(|person| person.state == State::STUNG)
+                {
+                    motion.knocked = true;
                 }
             }
             if hurt {
@@ -875,6 +1075,7 @@ fn blast(world: &mut World, id: ThingId) {
             turns: turns - 1,
             rings: (rings + BLAST_WIDENING).min(MOST_BLAST_RINGS),
             begun: true,
+            knocks,
         });
     }
 }
@@ -974,6 +1175,8 @@ pub fn update(world: &mut World, id: ThingId) {
         Some(Effect::Particle { .. }) => drift(world, id),
         Some(Effect::Kindling) => kindle(world, id),
         Some(Effect::Bolt { .. }) => bolt(world, id),
+        Some(Effect::Firestorm { .. }) => firestorm(world, id),
+        Some(Effect::Glow { .. }) => glow(world, id),
         Some(Effect::Eroding { .. }) => erosion(world, id),
         Some(Effect::Whirlwind { .. }) => crate::whirlwind::turn(world, id),
         Some(Effect::Swarm { .. }) => crate::swarm::turn(world, id),

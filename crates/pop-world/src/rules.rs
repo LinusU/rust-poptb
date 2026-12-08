@@ -31,6 +31,8 @@ pub struct Rules {
     pub fight_damage: [i32; 8],
     /// How much life a sting of a swarm takes (`0x5aa514`).
     pub swarm_hurt: i32,
+    /// How many turns Firestorm lasts (`0x5aa590`).
+    pub firestorm_turns: i16,
     /// How much life each kind of person gets back every eighth turn, by
     /// [`PersonKind`] (`0x16` of the people table's row).
     pub heals: [i32; 8],
@@ -169,6 +171,7 @@ impl Default for Rules {
             life: [32, 1400, 1800, 1400, 1400, 1200, 900, 10000],
             fight_damage: [0, 60, 180, 60, 60, 180, 60, 60],
             swarm_hurt: 100,
+            firestorm_turns: 300,
             heals: [0, 4, 6, 4, 4, 6, 32, 0],
             tree_wood: [400; 6],
             tree_growth: [2; 6],
@@ -301,6 +304,9 @@ impl Rules {
         }
         if let Some(hurt) = constants.get("SWARM_PERSON_DAMAGE") {
             rules.swarm_hurt = hurt as i32;
+        }
+        if let Some(turns) = constants.get("FIRESTORM_DURATION") {
+            rules.firestorm_turns = turns as i16;
         }
         for species in 0..6 {
             if let Some(wood) = constants.get(&format!("TREE{}_WOOD_VALUE", species + 1)) {

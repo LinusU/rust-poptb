@@ -52,8 +52,6 @@ const BLAST_SPEED: i16 = 1000;
 const BLAST_TRAILING: u8 = 4;
 const BLAST_SPACING: i16 = 0x50;
 const WAITING_HEIGHT: i16 = 0xa80;
-/// How high above the ground those following it are made.
-const TRAIL_HEIGHT: i16 = 700;
 /// Within this of where it is going, along x, along z and in height,
 /// such a shot may arrive.
 const NEAR: i32 = 0x407;
@@ -125,11 +123,54 @@ pub fn send(
             trailing: BLAST_TRAILING,
             spacing: BLAST_SPACING,
             debris: true,
+            glows: false,
+            glow: None,
             target,
             follows: follows && target.is_some(),
         }),
     });
     Some(id)
+}
+
+/// Sends a fireball of Firestorm's down from one place to another, at
+/// its own speed, with a glow going along with it and no debris left
+/// behind; where it lands it brings what it is handed. It is Blast's
+/// shot (set up at `0x4bb350`), so until its first turn it waits as
+/// Blast's does.
+pub fn rain(
+    world: &mut World,
+    tribe: Tribe,
+    (from, from_height): (WorldPos, i16),
+    (to, to_height): (WorldPos, i16),
+    speed: i16,
+    brings: Brings,
+) {
+    let Some(id) = send(
+        world,
+        shot::BLAST,
+        tribe,
+        (from, 0),
+        0,
+        to,
+        to_height,
+        None,
+        false,
+    ) else {
+        return;
+    };
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    let Some(shot) = thing.shot.as_mut() else {
+        return;
+    };
+    (shot.from, shot.from_height) = (from, from_height);
+    shot.brings = Some(brings);
+    if let Some(flight) = shot.flight.as_mut() {
+        flight.speed = speed;
+        flight.debris = false;
+        flight.glows = true;
+    }
 }
 
 /// How far apart two places are, in height too (`0x450520`), the
@@ -200,7 +241,10 @@ fn fly(world: &mut World, id: ThingId) {
         world.things.move_to(id, at);
         flight.trailing = flight.trailing.min(TRAIL as u8);
         for index in 0..flight.trailing as usize {
-            flight.trail[index] = trail(world, tribe, at);
+            flight.trail[index] = trail(world, tribe, at, height);
+        }
+        if flight.glows {
+            flight.glow = glow(world, tribe, at, height);
         }
     }
     let speed = flight.speed as i32;
@@ -223,8 +267,19 @@ fn fly(world: &mut World, id: ThingId) {
     height = height.max(world.land.height_at(at));
     world.things.move_to(id, at);
     if flight.arrived {
-        // (Where it lands it makes nothing; the spell that sent it does
-        // what is done there.)
+        // Blast's makes nothing where it lands: the spell that sent it
+        // does what is done there.
+        if let Some(Brings::Effect { model, handing }) = shot.brings
+            && model == effect::IMPACT
+        {
+            effects::impact(world, tribe, shot.to, shot.to_height, handing);
+        }
+        // Its glow is left lying (`0x4ef180`).
+        if let Some(glow) = flight.glow
+            && let Some(thing) = world.things.get_mut(glow)
+        {
+            thing.effect = Some(Effect::Glow { life: GLOW_LIFE });
+        }
         for follower in flight.trail.iter().take(flight.trailing as usize).flatten() {
             world.things.remove(*follower);
         }
@@ -232,6 +287,9 @@ fn fly(world: &mut World, id: ThingId) {
         let from_start = distance(at, height, shot.from, shot.from_height) as i32;
         let spacing = flight.spacing as i32;
         let mut behind = 0;
+        // Where the last of those following it that is still there
+        // belongs, moved there or not; with none, where it is.
+        let mut last = (at, height);
         for (index, follower) in flight
             .trail
             .iter()
@@ -244,6 +302,7 @@ fn fly(world: &mut World, id: ThingId) {
             behind += spacing;
             let (there, there_height) =
                 stepped(at, height, yaw, pitch, -((index as i32 + 1) * spacing));
+            last = (there, there_height);
             if behind < from_start {
                 world.things.move_to(follower, there);
                 if let Some(thing) = world.things.get_mut(follower) {
@@ -254,13 +313,20 @@ fn fly(world: &mut World, id: ThingId) {
         if !first && flight.debris {
             for step in 1..=4 {
                 behind += spacing * 2;
-                let (there, there_height) = stepped(at, height, yaw, pitch, -(spacing * step * 2));
+                let (there, there_height) =
+                    stepped(last.0, last.1, yaw, pitch, -(spacing * step * 2));
                 if behind < from_start {
                     let aside = |draw: u32| 8 - (draw & 0xf) as i32;
                     let dx = aside(world.random.next());
                     let dz = aside(world.random.next());
                     effects::left_behind(world, tribe, there.offset(dx, dz), there_height);
                 }
+            }
+        }
+        if let Some(glow) = flight.glow {
+            world.things.move_to(glow, last.0);
+            if let Some(thing) = world.things.get_mut(glow) {
+                thing.height = last.1;
             }
         }
     }
@@ -272,14 +338,14 @@ fn fly(world: &mut World, id: ThingId) {
 }
 
 /// Makes one of the things that follow a flying shot (effect model 10,
-/// set up at `0x50cea0`), high above the ground; it is there until the
-/// shot takes it away.
-fn trail(world: &mut World, tribe: Option<Tribe>, at: WorldPos) -> Option<ThingId> {
+/// set up at `0x50c410`) where the shot is, no lower than the ground;
+/// it is there until the shot takes it away.
+fn trail(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16) -> Option<ThingId> {
     let ground = world.land.height_at(at);
     let thing = world
         .things
         .make(ThingClass::Marker(7, effect::FOLLOWING), tribe, at)?;
-    thing.height = ground + TRAIL_HEIGHT;
+    thing.height = height.max(ground);
     // A particle that never fades and is not sent anywhere.
     thing.effect = Some(Effect::Particle {
         yaw: 0,
@@ -292,6 +358,22 @@ fn trail(world: &mut World, tribe: Option<Tribe>, at: WorldPos) -> Option<ThingI
             ..Drift::default()
         },
     });
+    Some(thing.id)
+}
+
+/// How long the glow that goes along with a shot lies on the ground once
+/// the shot has landed.
+const GLOW_LIFE: i16 = 16;
+
+/// Makes the glow that goes along with a flying shot (effect model 79),
+/// where the shot is, no lower than the ground.
+fn glow(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16) -> Option<ThingId> {
+    let ground = world.land.height_at(at);
+    let thing = world
+        .things
+        .make(ThingClass::Marker(7, effect::GLOW), tribe, at)?;
+    thing.height = height.max(ground);
+    thing.effect = Some(Effect::Glow { life: 0 });
     Some(thing.id)
 }
 

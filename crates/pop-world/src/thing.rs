@@ -442,6 +442,11 @@ pub mod effect {
     /// What a whirlwind stirs up at the foot of its funnel, for a few
     /// turns.
     pub const GUST: u8 = 43;
+    /// Firestorm, raining fireballs down round it; where one comes down,
+    /// and the glow that goes along with one.
+    pub const FIRESTORM: u8 = 22;
+    pub const IMPACT: u8 = 28;
+    pub const GLOW: u8 = 79;
     /// The mark a fire leaves on the ground.
     pub const MARK: u8 = 76;
     pub const SPARK: u8 = 60;
@@ -536,6 +541,16 @@ pub enum Effect {
     /// Erosion wearing the land away round it, so many turns more
     /// (`0x6c`).
     Eroding { turns: i16 },
+    /// Rains fireballs down round it every fourth turn while it lasts.
+    Firestorm {
+        /// Turns left (`0x6c`).
+        life: i16,
+        /// It has had a turn (`0x2d`).
+        begun: bool,
+    },
+    /// Goes along with a flying shot; once that has landed, it lies on
+    /// the ground for so many turns (`0x6c`), and with none it stays.
+    Glow { life: i16 },
     /// A whirlwind going about the land.
     Whirlwind {
         /// How many turns it has left before it dies down, and then
@@ -614,6 +629,9 @@ pub enum Effect {
         rings: i16,
         /// It has had a turn (`0x7c`).
         begun: bool,
+        /// It knocks the people it throws off their feet (bit 1 of
+        /// `0x7a`).
+        knocks: bool,
     },
     /// Something only to be seen, for so many turns: the burst where a
     /// stone comes out of the ground, the dust round its foot.
@@ -632,7 +650,7 @@ pub enum Effect {
 pub mod shot {
     /// What a shaman sends to where a stone of her site is to stand.
     pub const CALL: u8 = 1;
-    /// Blast's.
+    /// Blast's, and the fireballs Firestorm rains down.
     pub const BLAST: u8 = 4;
 }
 
@@ -674,6 +692,10 @@ pub struct Flight {
     pub spacing: i16,
     /// It leaves debris behind it as it goes (bit 1 of `0x6e`).
     pub debris: bool,
+    /// It has a glow going along with it (bit 2 of `0x6e`), and that
+    /// glow (`0x94`).
+    pub glows: bool,
+    pub glow: Option<ThingId>,
     /// The thing it goes for (`0x98`), and whether it follows it there
     /// (bit 4 of `0x6e`).
     pub target: Option<ThingId>,
@@ -686,6 +708,12 @@ pub enum Brings {
     /// Raises one of the stones of its tribe's reincarnation site: which
     /// of them, and where.
     Stone { index: u8, at: WorldPos },
+    /// Makes an effect of this model where it lands, handing its set-up
+    /// four numbers if it has them (`0x80` to `0x86`).
+    Effect {
+        model: u8,
+        handing: Option<[i16; 4]>,
+    },
 }
 
 /// A spell being cast (type 11; its model is the spell's): what it is in

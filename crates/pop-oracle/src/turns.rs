@@ -325,6 +325,13 @@ impl Raw<'_> {
             (7, effect::FUNNEL) => Some(Effect::Funnel {
                 next: self.id_at(0x74),
             }),
+            (7, effect::FIRESTORM) => Some(Effect::Firestorm {
+                life: self.i16_at(0x6c),
+                begun: self.0[0x2d] != 0,
+            }),
+            (7, effect::GLOW) => Some(Effect::Glow {
+                life: self.i16_at(0x6c),
+            }),
             (7, effect::EROSION) => Some(Effect::Eroding {
                 turns: self.i16_at(0x6c),
             }),
@@ -342,6 +349,7 @@ impl Raw<'_> {
                 turns: self.u32_at(0x68) as i32,
                 rings: self.i16_at(0x70),
                 begun: self.0[0x7c] != 0,
+                knocks: self.0[0x7a] & 1 != 0,
             }),
             (7, effect::SPARK) if self.state() == SPARKLING => Some(Effect::Passing {
                 life: self.i16_at(0x6c),
@@ -362,7 +370,8 @@ impl Raw<'_> {
                 | effect::FLASH
                 | effect::GLARE
                 | effect::STREAK
-                | effect::GUST,
+                | effect::GUST
+                | effect::IMPACT,
             ) => Some(Effect::Passing {
                 life: self.i16_at(0x6c),
             }),
@@ -382,6 +391,8 @@ impl Raw<'_> {
                 trailing,
                 spacing: self.i16_at(0x6c),
                 debris: self.0[0x6e] & 1 != 0,
+                glows: self.0[0x6e] & 2 != 0,
+                glow: self.id_at(0x94),
                 target: self.id_at(0x98),
                 follows: self.0[0x6e] & 4 != 0,
             }
@@ -396,10 +407,18 @@ impl Raw<'_> {
             trail_life: self.0[0x7f] as i16,
             // The type and model of what it makes where it lands, and
             // whether that is told anything.
-            brings: (self.0[0x7c..0x7f] == [7, effect::RAISING, 3]).then(|| Brings::Stone {
-                index: self.0[0x80],
-                at: place(0x82),
-            }),
+            brings: match self.0[0x7c..0x7f] {
+                [7, effect::RAISING, 3] => Some(Brings::Stone {
+                    index: self.0[0x80],
+                    at: place(0x82),
+                }),
+                [7, model, handed] if model != 0 => Some(Brings::Effect {
+                    model,
+                    handing: (handed != 0)
+                        .then(|| std::array::from_fn(|index| self.i16_at(0x80 + 2 * index))),
+                }),
+                _ => None,
+            },
             flight,
         });
         // One that is sinking is not known to the simulation.
@@ -518,6 +537,7 @@ impl Raw<'_> {
         let flame = (class == ThingClass::Scenery(SceneryKind::Fire)).then(|| Flame {
             left: self.i16_at(0x7c),
             marks: self.0[0x90] & 0x10 != 0,
+            smokes: self.0[0x90] & 1 == 0,
         });
         let stump = (class == ThingClass::Scenery(SceneryKind::Stump)).then(|| Stump {
             tree: self.0[0x6a],
