@@ -1869,7 +1869,12 @@ in, at `0x5aa4ec`) through `0x41a500`, which adds to `0x951` and has it
 wait 1000 turns (`0xa05`; 50 with bit 8 of `0x89c661`). Both players are
 told, which only shows. In `cast-armageddon` blue's shaman, struck down
 by red's Lightning, takes 11902 of blue's 47608, and red is owed as
-much.
+much. What the tribe at this machine is owed is shown flying to its
+panel (`0x482290`, its step 10), and once there the wait is over
+(`0xa05` 0, unless bit 8 of `0x89c661`). That is drawn, by the frames
+shown; in `cast-angel-long`, where blue's angel throws red's shaman,
+blue's wait is over 25 turns on (999 at the end of the turn it is owed,
+975 at the end of the 24th after, then 0).
 
 A person's killer is set by `0x4da0d0` (unless it or the tribe is
 `0xff`) by what kills it: Lightning, a swamp and others not yet looked

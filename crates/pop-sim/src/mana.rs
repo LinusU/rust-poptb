@@ -25,6 +25,11 @@ const OWED_OVER_WHEN_BIG: i32 = 240;
 const BIG: i32 = 241;
 /// How many turns mana owed waits before it starts to come in.
 const OWED_WAIT: i16 = 1000;
+/// How many turns the mana owed to the tribe at this machine is shown
+/// flying to its panel (`0x482290`, step 10 of what it shows). Once it
+/// is there the wait is over. (This is drawn, and goes by the frames
+/// shown; the recordings show it 25 turns on.)
+const OWED_SHOWN: i16 = 25;
 
 /// As the level begins, once the tribes are counted, their people bring
 /// their mana.
@@ -42,7 +47,7 @@ pub fn end_turn(world: &mut World) {
     for tribe in Tribe::ALL {
         let state = &world.tribes[tribe.index()];
         if state.in_play && state.out == 0 {
-            take_owed(&mut world.tribes[tribe.index()]);
+            take_owed(&mut world.tribes[tribe.index()], tribe == Tribe::Blue);
             if world.tribes[tribe.index()].mana_in != 0 {
                 crate::train::share_mana(world, tribe);
             }
@@ -117,10 +122,14 @@ fn share(state: &mut TribeState, rules: &Rules) {
     share_among_spells(state, spells);
 }
 
-/// What a tribe is owed comes in, a part a turn.
-fn take_owed(state: &mut TribeState) {
+/// What a tribe is owed comes in, a part a turn, once it has waited;
+/// the tribe at this machine waits only until it has seen the mana come.
+fn take_owed(state: &mut TribeState, at_this_machine: bool) {
     if state.owed_wait != 0 {
         state.owed_wait -= 1;
+        if at_this_machine && OWED_WAIT - state.owed_wait > OWED_SHOWN {
+            state.owed_wait = 0;
+        }
     } else if state.mana_owed != 0 {
         let owed = state.mana_owed;
         if state.owed_a_turn == 0 {
