@@ -52,7 +52,7 @@ fn of_kind(computer: &Computer, kind: u8) -> usize {
 }
 
 /// The first task not in use (`0x462730`).
-fn free_task(computer: &Computer) -> Option<usize> {
+pub(crate) fn free_task(computer: &Computer) -> Option<usize> {
     computer.tasks.iter().position(|task| !task.in_use())
 }
 
@@ -62,7 +62,7 @@ fn room(computer: &Computer) -> usize {
 
 /// Whether the player is to be doing a kind of task and may make another
 /// (`0x4627f0`).
-fn wants(world: &World, tribe: Tribe, kind: u8) -> bool {
+pub(crate) fn wants(world: &World, tribe: Tribe, kind: u8) -> bool {
     let computer = &world.tribes[tribe.index()].computer;
     if computer.states & (1 << (kind & 0x1f)) == 0 {
         return false;
@@ -92,7 +92,7 @@ fn wants(world: &World, tribe: Tribe, kind: u8) -> bool {
 }
 
 /// The tribe's people, as its list has them, but its angel.
-fn people_of(world: &World, tribe: Tribe) -> Vec<&Thing> {
+pub(crate) fn people_of(world: &World, tribe: Tribe) -> Vec<&Thing> {
     let mut list = world.things.turn_order();
     list.reverse();
     list.into_iter()
@@ -105,7 +105,7 @@ fn people_of(world: &World, tribe: Tribe) -> Vec<&Thing> {
 }
 
 /// The tribe's buildings, newest first.
-fn buildings_of(world: &World, tribe: Tribe) -> Vec<&Thing> {
+pub(crate) fn buildings_of(world: &World, tribe: Tribe) -> Vec<&Thing> {
     world
         .things
         .turn_order()

@@ -200,6 +200,11 @@ pub struct Computer {
 pub mod flags {
     /// A task is gathering people: [`super::Computer::gathering`].
     pub const GATHERING: u32 = 2;
+    /// On guard: an enemy was found on its land, and an attribute says
+    /// so (see `watch` in `pop-sim`); what reads it is not looked into.
+    pub const ON_GUARD: u32 = 4;
+    /// An enemy was found on its land, when it last looked.
+    pub const ENEMY_FOUND: u32 = 8;
     /// [`super::Computer::watch_marker`] is set.
     pub const WATCH: u32 = 0x10;
     /// [`super::Computer::defend_at`] is set.

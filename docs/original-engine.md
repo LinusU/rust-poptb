@@ -2582,6 +2582,34 @@ let go of those gathered, end. By stage:
   ported). Stage 3.
 * 3: the task is done and ends.
 
+**Kind 9, watching the land** (`0x4c5cf0`), made by the watch idea with
+how far (`n`) and where. By stage:
+
+* 0: `0x02` is `4 × (n + 1) × n - 1`, `0x00` where; flag 8 of `0x596`
+  cleared; `0x0e` 50; `0x0a` (the enemy found), `0x04`, `0x10` (the
+  pass: 0 people, 1 buildings) and `0x11` (the tribe looked at next) 0.
+  Stage 2, and on as stage 2.
+* 2: a look (`0x4f8e10`). Past pass 1, stage 3. Else from the tribe at
+  `0x11`, its own and allied ones (`0x4f6800`) passed over, the first
+  other tribe's list of people (`0x881`) or buildings (`0x885`) is gone
+  through for one on a cell the player may build on (`0x4f3ef0`). A spy
+  in the player's colours (`0x4de7b0`) is not found: by chance, under
+  attribute `0x28` in 100, or with `0x87` over attribute `0x18`, those
+  within a cell of it are unmasked (`0x4f35b0`; disguises are not
+  ported). Else unless a task of kind 8 is after something within 25
+  (`0x49c720`) of it (`0x4f3f20`), it is found: `0x06` the thing,
+  `0x08` its half cell, and if `0x0a` is 0 they are put at `0x0a` and
+  `0x0c` and it is stage 3. One tribe is looked at a step; past the
+  last, `0x11` is 0 and the next pass begins.
+* 3: with an enemy, flag 4 of `0x596` with attribute `0xf`, flag 8, and
+  if a task is free and the player wants one, a task of kind 8 with the
+  enemy and its half cell, counting the enemies about it (`0x4f4030`,
+  not ported), and ended at once with none. Without flag 8, flag 4 is
+  cleared, and with attribute `0x1f` and a task free, by the seed's low
+  bit a task of kind `0xb` (made with 0, 0, 1) or `0xf` (0, 0, 0), at
+  stage 2, if wanted. Stage 5.
+* 5: `0x4f6840`, and the task ends.
+
 **Picking people** (`0x4f8490`, as this task uses it: of a model, the
 nearest to a half cell, up to a count). The tribe's list of people
 (`0x881`) is gone through once for each of the busy classes 0 to 6

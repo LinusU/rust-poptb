@@ -32,7 +32,7 @@ const GIVEN_UP: u32 = 2;
 
 /// How far apart two half cells are (`0x49c720`): the squares of their
 /// distances in cells along x and z, the short way round, added.
-fn apart(a: u16, b: u16) -> i32 {
+pub(crate) fn apart(a: u16, b: u16) -> i32 {
     let along = |a: u8, b: u8| {
         let d = (a as i32 - b as i32).abs();
         let d = if d >= 0x81 { 0x100 - d } else { d };

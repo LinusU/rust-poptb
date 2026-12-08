@@ -64,6 +64,7 @@ pub mod triggers;
 pub mod vaults;
 pub mod vehicles;
 pub mod volcano;
+mod watch;
 pub mod whirlwind;
 pub mod wild;
 pub mod wood;
