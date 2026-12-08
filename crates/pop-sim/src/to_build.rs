@@ -353,7 +353,7 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
         }
         stage::GATHERING => {
             let at = task.i16_at(field::AT) as u16;
-            let picked = tasks::pick(world, tribe, PersonKind::Brave, at, BUILDERS);
+            let picked = tasks::pick(world, tribe, PersonKind::Brave, at, BUILDERS, 0, None);
             if picked.is_empty() {
                 task_mut(world, tribe, index).stage = stage::DONE;
                 return;

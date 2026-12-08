@@ -2838,14 +2838,22 @@ how far (`n`) and where. By stage:
   stage 2, if wanted. Stage 5.
 * 5: `0x4f6840`, and the task ends.
 
-**Picking people** (`0x4f8490`, as this task uses it: of a model, the
-nearest to a half cell, up to a count). The tribe's list of people
-(`0x881`) is gone through once for each of the busy classes 0 to 6
-(see "How busy"), in that order, for those of the model that are not in a guard tower, nor
-in a vehicle (`0x4f7720`), nor building (order kind 6), nor in a full
-boat or balloon hut, and are free: at ease or the like (flag 8 of the
-state's row at `0x5a6f79`) and not held (`0xaf` 0), or kept (bit 1 of
-`0x14`). Each is put among the nearest by the half cells between it
+**Picking people** (`0x4f8490`: of a model, the nearest to a half
+cell, up to a count, by flags; this task gives `0x47`, kind 0 gives 0
+and kind 6 gives 6). The tribe's list of people (`0x881`) is gone
+through once for each of the busy classes 0 to 6 (see "How busy"), in
+that order, for those of the model, not the shaman, that are not in a
+guard tower (only with flag `0x40`), nor in a vehicle (`0x4f7720`), nor
+building (order kind 6; unless flag 4), nor inside the building it is
+given (bit `0x80` of `0x0e` and the building in its cell; kind 6 gives
+its trainer), nor in a full boat or balloon hut, and are free: at ease
+or the like (flag 8 of the state's row at `0x5a6f79`) and not held
+(`0xaf` 0), or kept (bit 1 of `0x14`); with flag 2 also those guarding
+(`0x4df1c0`: kind 11 or 25) or under orders of kinds `0x11`, `0x1f` or
+`0x20` near the middle of their land (`0x4f55d0`); with flag 4 those
+building. (Flag 1, those with bit 4 or `0x800` of `0x76`, and flags 8,
+`0x10` and `0x20`, which pass over some busy classes, are not
+ported.) Each is put among the nearest by the half cells between it
 and the place, x and z each the short way round, added (`0x4f8390`):
 before the first that is further, if that is within the count. Those
 picked are no longer kept.

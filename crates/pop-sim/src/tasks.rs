@@ -243,7 +243,8 @@ fn to_markers_step(world: &mut World, tribe: Tribe, index: usize) {
             if count != 0
                 && let Some(kind) = kind
             {
-                let picked = pick(world, tribe, kind, at, count);
+                let how = picking::GUARDING | picking::BUILDING | picking::NOT_IN_TOWERS;
+                let picked = pick(world, tribe, kind, at, count, how, None);
                 let now = &mut world.tribes[tribe.index()].computer.tasks[index];
                 let gathered = now.i32_at(field::GATHERED) + picked.len() as i32;
                 now.set_i32(field::GATHERED, gathered);
@@ -400,17 +401,31 @@ pub(crate) fn people_of(world: &World, tribe: Tribe) -> Vec<ThingId> {
     list
 }
 
+/// How [`pick`] picks (the flags `0x4f8490` is given): also those
+/// guarding (kind 11) and the like; also those building; and not those in
+/// a guard tower. (Bit 1, also those with bit 4 or `0x800` of `0x76`, and
+/// bits 8, `0x10` and `0x20` are not ported.)
+pub(crate) mod picking {
+    pub const GUARDING: u32 = 2;
+    pub const BUILDING: u32 = 4;
+    pub const NOT_IN_TOWERS: u32 = 0x40;
+}
+
 /// Picks up to `count` of the tribe's people of a kind to send to a half
-/// cell (`0x4f8490`, as this task asks): the least busy first, of those
-/// standing about and not held, or kept for a task; and of them the
-/// nearest, by the half cells between them each way the short way
-/// round. Those picked are no longer kept.
+/// cell (`0x4f8490`): the least busy first, of those not in a vehicle and
+/// not building (unless `how` says), nor inside the building `not_in`,
+/// that are at ease and not held, kept for a task, or as `how` says
+/// guarding or building; and of them the nearest, by the half cells
+/// between them each way the short way round. Those picked are no longer
+/// kept.
 pub(crate) fn pick(
     world: &mut World,
     tribe: Tribe,
     kind: PersonKind,
     at: u16,
     count: u8,
+    how: u32,
+    not_in: Option<ThingId>,
 ) -> Vec<ThingId> {
     let list = people_of(world, tribe);
     // The nearest so far, nearest first: how near, and who.
@@ -424,15 +439,20 @@ pub(crate) fn pick(
             let Some(person) = thing.person else {
                 continue;
             };
+            let builds = building(person);
             if person.busy != busy
                 || thing.class != ThingClass::Person(kind)
-                || in_guard_tower(world, thing)
+                || (how & picking::NOT_IN_TOWERS != 0 && in_guard_tower(world, thing))
                 || thing.vehicle.is_some()
-                || building(person)
+                || (how & picking::BUILDING == 0 && builds)
+                || not_in.is_some_and(|building| inside(world, thing, building))
             {
                 continue;
             }
-            let free = (person.state.looks_up() && person.held == 0) || person.kept;
+            let free = (person.state.looks_up() && person.held == 0)
+                || (how & picking::GUARDING != 0 && guarding(person))
+                || (how & picking::BUILDING != 0 && builds)
+                || person.kept;
             if !free {
                 continue;
             }
@@ -464,6 +484,21 @@ pub(crate) fn pick(
         }
     }
     picked
+}
+
+/// Inside a building, as the cell it stands in says.
+fn inside(world: &World, thing: &pop_world::Thing, building: ThingId) -> bool {
+    let (x, z) = thing.pos.cell();
+    thing.person.is_some_and(|person| person.inside)
+        && world.land.taken_by(x as i32, z as i32) == Some(building)
+}
+
+/// Under an order to guard (`0x4df1c0`: kind 11, or 25, which is not
+/// ported).
+fn guarding(person: pop_world::Person) -> bool {
+    matches!(person.state, State::UNDER_ORDERS | State(33))
+        && matches!(person.order(), Some(Order::Guard { .. }))
+        && !person.order_cancelled()
 }
 
 /// Inside a guard tower (`0x4f3200`).
