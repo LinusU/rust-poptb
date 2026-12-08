@@ -308,14 +308,15 @@ fn wild_men(world: &mut World, tribe: Tribe, slot: usize) -> bool {
     true
 }
 
-/// A building to build (`0x4e5580`), about where the shaman began: a
-/// guard tower first, unless flag `0x400`; then the temple and the
+/// A building to build (`0x4e5580`), about the middle of the land: a
+/// guard tower first, unless flag `0x400` (with towers, only before the
+/// land has a middle and while none is being built); then the temple and the
 /// trainers, boat and balloon huts, as many as the attributes say; then
 /// huts, while they are for fewer people than attribute 10 says.
 fn build(world: &mut World, tribe: Tribe, slot: usize) -> bool {
     let computer = &world.tribes[tribe.index()].computer;
     let attribute = |at: usize| computer.attributes[at] as i32;
-    let at = computer.shaman_start as u32;
+    let at = crate::to_build::middle(computer) as u32;
     if attribute(9) <= of_kind(computer, kind::BUILD) as i32 {
         return false;
     }
@@ -326,7 +327,10 @@ fn build(world: &mut World, tribe: Tribe, slot: usize) -> bool {
         let begun = computer.tasks.iter().any(|task| {
             task.in_use() && task.kind == kind::BUILD && task.made_with[0] == tower as u32
         });
-        if (!towers || !begun) && plan(world, tribe, slot, tower, at) {
+        // With towers, another is planned only before the land has a
+        // middle and with none being built.
+        let another = !towers || (computer.middle.is_none() && !begun);
+        if another && plan(world, tribe, slot, tower, at) {
             return true;
         }
     }

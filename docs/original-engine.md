@@ -2883,7 +2883,8 @@ warrior (`0xa2d`), and *free* at least 5; `0x14`, *n* below attribute
 The ideas, by which, each making a task (`0x462790`) of the kind given
 only if it wants one:
 
-* 1 (`0x4e5580`), kind 0, a building, about `0x5a2` (as above): none
+* 1 (`0x4e5580`), kind 0, a building, about the middle (`0x4f6020`: `0x5a2`, or `0x36a`
+  once `0x5b4` is set): none
   if attribute 9 is no more than the tasks of kind 0. Unless flag
   `0x400`, a guard tower (model 4) if the tribe has none (finished,
   `0xb85`, or at all, `0x4f6480`: its buildings of the model, its shapes
