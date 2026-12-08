@@ -945,9 +945,9 @@ A shield keeps off:
 * A wave: one shielded is neither thrown nor hurt (`0x50b8df`).
 * A whirlwind, which does not catch one shielded (`0x50f6f5`).
 
-A shot sent back at its caster's people by a shield in the cell where
-it lands, and the readers of the flag among the computer players and
-buildings, are not ported.
+A shield also sends off again the shot of a spell that comes down in
+its cell (below). The readers of the flag among the computer players and
+buildings are not ported.
 
 **Bloodlust** (model 87, state 72; turn at `0x50af29`) is a spell of
 the second sort, which the cheat packet does not give; the debug packet
@@ -3197,11 +3197,19 @@ higher. A shot of model 1, as all but Blast's are, is set up
 (`0x4bab10`) as the shaman's for a stone of her site: speed 1400 over 20
 steps, its puffs lasting 4 turns (`0x7f`), and nothing to make where it
 lands.
-Once the shot is gone, unless the spell's row has `0x2f` set and an
-enemy shielded person (bit `0x8000` of `0x14`) is in the cell of its
-place, when the shot is sent back at the caster's (not ported), the
-spell makes the effects of its row (`0x28` to `0x2c`, 0 for none) at its
-place and height (`0x6c`, `0x70`) with its `0x57` given to each. Model
+Once the shot is gone, unless the spell's row has `0x2f` set (Burn,
+Blast, Lightning, Whirlwind and Plague) and a shielded person (bit
+`0x8000` of `0x14`) not of the spell's tribe is in the cell of its place,
+the spell makes the effects of its row (`0x28` to `0x2c`, 0 for none) at
+its place and height (`0x6c`, `0x70`) with its `0x57` given to each.
+
+With such a one there (the first in the cell's list), the shield sends
+the shot off again (`0x4c1fe4`): a new shot of the spell's model, of the
+shielded one's tribe, from the spell's place and height (`0x60` above,
+as ever) to `0x1000` from there the way drawn (`rand & 0x7ff`) at the
+same height, at no thing. The spell keeps it as it kept the first and
+waits for it in stage 2, to look again where it comes down
+(`cast-armageddon`, a Blast at a shielded shaman). Model
 24 is made at where it set off from instead, and model 20 is given that
 place. Then the spell is removed. See "Effects" for Blast's.
 

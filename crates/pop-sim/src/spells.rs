@@ -338,6 +338,62 @@ fn make(world: &mut World, me: &mut Thing, tribe: Tribe, spell: u8, at: WorldPos
     }
 }
 
+/// How far a shield sends a shot off.
+const SENT_BACK: i32 = 0x1000;
+
+/// The tribe of the first person in the cell of a place (in the cell's
+/// order) who is of another tribe than a spell's and shielded.
+fn shielded_enemy(world: &World, at: WorldPos, tribe: Tribe) -> Option<Tribe> {
+    let (cx, cz) = at.cell();
+    world
+        .things
+        .in_cell(cx as usize, cz as usize)
+        .filter_map(|id| world.things.get(id))
+        .find(|thing| {
+            matches!(thing.class, ThingClass::Person(_))
+                && thing.tribe != Some(tribe)
+                && thing.person.is_some_and(|person| person.shielded != 0)
+        })
+        .and_then(|thing| thing.tribe)
+}
+
+/// A shield where a spell's shot came down sends it off again
+/// (`0x4c1fe4`): a new shot of the spell's, the shielded one's, from
+/// there to `0x1000` away the way drawn, at the same height, at no one.
+/// The spell waits for that one in turn. Whether a shot was made.
+fn send_back(world: &mut World, cast: &mut Cast, tribe: Tribe, spell: u8) -> bool {
+    let way = (world.random.next() & 0x7ff) as i32;
+    let (from, height) = (cast.to, cast.to_height);
+    let to = from.offset(
+        (sine(way) * SENT_BACK) >> 16,
+        (cosine(way) * SENT_BACK) >> 16,
+    );
+    let from_height = height + ABOVE_CASTER;
+    let rules = world.rules.spells[spell as usize];
+    let Some(shot) = crate::shots::send(
+        world,
+        rules.shot,
+        tribe,
+        (from, height),
+        from_height,
+        to,
+        height,
+        None,
+        rules.follows,
+    ) else {
+        return false;
+    };
+    (cast.aim, cast.aim_height) = (to, height);
+    (cast.to, cast.to_height) = (to, height);
+    cast.from = from;
+    cast.from_height = from_height;
+    cast.stage = stage::SENT;
+    cast.entered = true;
+    cast.shot = Some(shot);
+    cast.target = None;
+    true
+}
+
 /// How much higher than its caster a spell's shot sets off, and how far
 /// sending it lifts her.
 const ABOVE_CASTER: i16 = 0x60;
@@ -460,17 +516,22 @@ pub fn update(world: &mut World, id: ThingId) {
             // With no shot made it is gone.
             cast.wait <= 0 && !send(world, &mut cast, tribe, spell, caster)
         }
-        // It waits for its shot to land, and then makes its effects.
-        // (A shot that lands on a shielded enemy is sent back: not
-        // ported.)
+        // It waits for its shot to land, and then makes its effects;
+        // unless a shield there sends the shot off again.
         stage::SENT => {
             let landed = cast
                 .shot
                 .is_none_or(|shot| world.things.get(shot).is_none());
-            if landed {
+            if !landed {
+                false
+            } else if world.rules.spells[spell as usize].sent_back
+                && let Some(shield) = shielded_enemy(world, cast.to, tribe)
+            {
+                !send_back(world, &mut cast, shield, spell)
+            } else {
                 come_down(world, &cast, tribe, spell);
+                true
             }
-            landed
         }
         stage::NO_SHAMAN => true,
         _ => false,

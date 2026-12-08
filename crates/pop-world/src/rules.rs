@@ -171,6 +171,9 @@ pub struct Spell {
     /// The models of the effects it makes where its shot lands (`0x28`
     /// to `0x2c`, 0 for none).
     pub effects: [u8; 5],
+    /// An enemy's shield where its shot lands sends the shot off again
+    /// (`0x2f`).
+    pub sent_back: bool,
 }
 
 /// The names the balance file gives the spells, by model.
@@ -265,6 +268,7 @@ impl Default for Rules {
                     spell.cost = costs[model];
                     spell.range = ranges[model];
                     spell.follows = matches!(model, 1..=7 | 9 | 17 | 19 | 20);
+                    spell.sent_back = matches!(model, 1..=5);
                     spell.shot = 1;
                     spell.effects = [effects[model], 0, 0, 0, 0];
                     spell.most = if matches!(model, 17 | 18) { 1 } else { 4 };
