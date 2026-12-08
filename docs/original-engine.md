@@ -443,8 +443,8 @@ velocity is 0.
   it stays where it is and only rises with the ground.
 
 Something can throw a particle (flags `0x2000` and `0x80000` of `0x0c`,
-as for a person; see "Off its feet"); only a Blast's wave does, and only
-debris. The throw is added to the velocity it has, the last step it took
+as for a person; see "Off its feet"); only a wave does, and only debris
+that has bit `0x100` of `0x10` (see below). The throw is added to the velocity it has, the last step it took
 (none if it has not had a turn yet). Thrown, the mover first
 moves it by that velocity, kept within the limits of columns 4 and 5 of
 its row (192 and 512), no lower than the ground (`0x463750`), and the
@@ -507,6 +507,10 @@ marked (`0x65`, `0x61`) and, on the first turn and not friendly,
 damaged by 40 (`0x409200`); vehicles are damaged too (`0x466f00`).
 Neither is ported. At the end the wave has begun (`0x7c`); its turns go
 down and, while some are left, it reaches further; else it is removed.
+
+Of the debris ported, what a burst throws out lacks bit `0x100` of
+`0x10` (the maker clears it on its pieces when it lacks it itself) and
+so do puffs; a fire's smoke has it, and a wave throws it.
 
 All of this comes out the same in `spawn-blast`.
 

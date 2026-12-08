@@ -468,6 +468,8 @@ pub struct Drift {
     /// It has not landed and come to rest since (flag `0x80000` of
     /// `0x0c`).
     pub lost_footing: bool,
+    /// A wave passes it by (flag `0x100` of `0x10` clear).
+    pub steady: bool,
 }
 
 /// What an effect is in the middle of.

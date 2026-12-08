@@ -125,7 +125,12 @@ pub fn burst(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16)
             speed: DEBRIS_SPEED,
             life,
             fading: false,
-            drift: Drift::default(),
+            // A wave passes it by, as it does the burst (`0x10` of both
+            // lacks `0x100`).
+            drift: Drift {
+                steady: true,
+                ..Drift::default()
+            },
         });
     }
 }
@@ -177,7 +182,11 @@ pub fn puff(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16, 
             speed: 0,
             life,
             fading: false,
-            drift: Drift::default(),
+            // A wave passes it by.
+            drift: Drift {
+                steady: true,
+                ..Drift::default()
+            },
         });
     }
 }
@@ -794,7 +803,10 @@ fn blast(world: &mut World, id: ThingId) {
                     !(kind == PersonKind::Shaman && friendly) && kind != PersonKind::AngelOfDeath,
                     true,
                 ),
-                ThingClass::Marker(7, effect::DEBRIS) => (true, false),
+                ThingClass::Marker(7, effect::DEBRIS) => (
+                    !matches!(other.effect, Some(Effect::Particle { drift, .. }) if drift.steady),
+                    false,
+                ),
                 _ => (false, false),
             };
             if hurt && friendly {

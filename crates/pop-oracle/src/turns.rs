@@ -282,6 +282,7 @@ impl Raw<'_> {
                     airborne: self.u32_at(0x10) & 0x400 != 0,
                     thrown: self.u32_at(0x0c) & flag::THROWN != 0,
                     lost_footing: self.u32_at(0x0c) & flag::LOST_FOOTING != 0,
+                    steady: self.u32_at(0x10) & 0x100 == 0,
                 },
             }),
             (7, effect::KINDLING) => Some(Effect::Kindling),
