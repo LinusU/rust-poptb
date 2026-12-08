@@ -574,7 +574,11 @@ pub(crate) fn walk(world: &mut World, thing: &mut Thing) {
     let ThingClass::Person(kind) = thing.class else {
         return;
     };
-    let speed = world.rules.roll_speed(kind, &mut world.random);
+    let speed = world.rules.roll_speed_for(
+        kind,
+        thing.person.is_some_and(|person| person.bloodlust != 0),
+        &mut world.random,
+    );
     if let (Some(motion), Some(person)) = (thing.motion.as_mut(), thing.person.as_mut()) {
         motion.speed = speed;
         person.anim = anim::WALK;

@@ -366,7 +366,11 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
     match state {
         State::UNDER_ORDERS => {
             let order = thing.person?.order()?;
-            let speed = world.rules.roll_speed(kind, &mut world.random);
+            let speed = world.rules.roll_speed_for(
+                kind,
+                thing.person.is_some_and(|person| person.bloodlust != 0),
+                &mut world.random,
+            );
             // It is no longer taken to be among a building's cells
             // (`0x4e9b40`).
             thing.motion.as_mut()?.among = false;
@@ -642,7 +646,11 @@ fn at_ease(world: &mut World, thing: &mut Thing) -> Option<State> {
     if thing.person?.stage == stage::SETTING_OUT {
         let spot = own_spot(thing)?;
         thing.person.as_mut()?.stage = stage::WALKING;
-        let speed = world.rules.roll_speed(kind, &mut world.random);
+        let speed = world.rules.roll_speed_for(
+            kind,
+            thing.person.is_some_and(|person| person.bloodlust != 0),
+            &mut world.random,
+        );
         let pos = thing.pos;
         let motion = thing.motion.as_mut()?;
         motion.turns_at_once = true;

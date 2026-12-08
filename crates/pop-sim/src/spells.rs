@@ -142,7 +142,11 @@ pub(crate) fn going_to_cast(world: &mut World, thing: &mut Thing) -> Option<Stat
         going::ON_HER_WAY => {
             if person.entered {
                 thing.person.as_mut()?.entered = false;
-                let speed = world.rules.roll_speed(kind, &mut world.random);
+                let speed = world.rules.roll_speed_for(
+                    kind,
+                    thing.person.is_some_and(|person| person.bloodlust != 0),
+                    &mut world.random,
+                );
                 thing.motion.as_mut()?.speed = speed;
                 go_straight(world, thing, person.goal);
             }

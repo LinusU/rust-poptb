@@ -156,7 +156,7 @@ pub fn leave(thing: &mut Thing, rules: &Rules, random: &mut pop_world::Random) {
     };
     if person.in_group {
         person.in_group = false;
-        motion.speed = rules.roll_speed(kind, random);
+        motion.speed = rules.roll_speed_for(kind, person.bloodlust != 0, random);
     }
 }
 

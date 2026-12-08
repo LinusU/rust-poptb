@@ -285,8 +285,12 @@ pub(crate) fn on_fire(world: &mut World, thing: &mut Thing) -> Option<State> {
             crate::people::face(motion, angle);
         }
     }
-    let loses = (world.rules.life[kind as usize] >> 5) as i16;
+    let mut loses = (world.rules.life[kind as usize] >> 5) as i16;
     let person = thing.person.as_mut()?;
+    // In a bloodlust it loses less (`0x5aa5b0`).
+    if person.bloodlust != 0 {
+        loses >>= world.rules.bloodlust_health;
+    }
     person.burning = KEPT_BURNING;
     person.life = person.life.wrapping_sub(loses);
     person.countdown -= 1;

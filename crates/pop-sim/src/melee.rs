@@ -622,7 +622,14 @@ fn damage(world: &World, thing: &Thing) -> i32 {
         return LEAST_HURT;
     };
     let most = (person.most_life as i32).max(1);
-    (world.rules.fight_damage[kind as usize] * person.life as i32 / most).max(LEAST_HURT)
+    let damage =
+        (world.rules.fight_damage[kind as usize] * person.life as i32 / most).max(LEAST_HURT);
+    // One in a bloodlust strikes harder (`0x5aa5ac`).
+    if person.bloodlust != 0 {
+        damage * world.rules.bloodlust_damage
+    } else {
+        damage
+    }
 }
 
 /// One strikes another, which is hurt, and unless `clean` strikes back
@@ -630,19 +637,32 @@ fn damage(world: &World, thing: &Thing) -> i32 {
 fn hurt_each_other(world: &World, struck: &mut Thing, striker: &mut Thing, clean: bool) {
     let to_struck = damage(world, striker);
     let to_striker = damage(world, struck);
-    hurt(struck, striker.tribe, to_struck, false);
+    hurt(&world.rules, struck, striker.tribe, to_struck, false);
     if !clean {
-        hurt(striker, struck.tribe, to_striker, false);
+        hurt(&world.rules, striker, struck.tribe, to_striker, false);
     }
 }
 
 /// Takes life from a person (`0x4da080`), unless `shield_holds` and it
 /// is shielded: a shield keeps off what spells do, but not blows or a
-/// fall. (The original also notes the tribe that did it.)
-pub(crate) fn hurt(thing: &mut Thing, _by: Option<Tribe>, by_how_much: i32, shield_holds: bool) {
+/// fall. One in a bloodlust loses less, halved as many times as the
+/// rules say (`0x5aa5b0`). (The original also notes the tribe that did
+/// it.)
+pub(crate) fn hurt(
+    rules: &pop_world::Rules,
+    thing: &mut Thing,
+    _by: Option<Tribe>,
+    by_how_much: i32,
+    shield_holds: bool,
+) {
     if let Some(person) = thing.person.as_mut()
         && !(shield_holds && person.shielded != 0)
     {
+        let by_how_much = if person.bloodlust != 0 {
+            by_how_much >> rules.bloodlust_health
+        } else {
+            by_how_much
+        };
         person.life = (person.life as i32 - by_how_much) as i16;
     }
 }

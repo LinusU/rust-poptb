@@ -250,6 +250,11 @@ impl Raw<'_> {
             } else {
                 0
             },
+            bloodlust: if self.u32_at(0x14) & 0x8_0000 != 0 {
+                self.0[0xb1]
+            } else {
+                0
+            },
             groups: self.0[0x76] & 8 != 0,
             in_group: self.0[0x76] & 0x20 != 0,
             until_group: self.0[0xab],
@@ -345,7 +350,7 @@ impl Raw<'_> {
             (7, effect::GLOW) => Some(Effect::Glow {
                 life: self.i16_at(0x6c),
             }),
-            (7, effect::INVISIBILITY | effect::SHIELD) => Some(Effect::Charm),
+            (7, effect::INVISIBILITY | effect::SHIELD | effect::BLOODLUST) => Some(Effect::Charm),
             (7, effect::SWAMP) => Some(Effect::Swamp {
                 turns: self.i16_at(0x6c),
                 taken: self.i16_at(0x70),

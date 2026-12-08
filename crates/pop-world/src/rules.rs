@@ -33,11 +33,17 @@ pub struct Rules {
     pub swarm_hurt: i32,
     /// How many turns Firestorm lasts (`0x5aa590`).
     pub firestorm_turns: i16,
-    /// How many of a tribe's people Invisibility and Shield each take at
-    /// most, and how long each lasts, in eighths of their turns
-    /// (`INVIS_NUM_PEOPLE` and so on, `INVISIBLE_COUNT_X8` and so on).
-    pub charm_people: [usize; 2],
-    pub charm_for: [u8; 2],
+    /// How many of a tribe's people Invisibility, Shield and Bloodlust
+    /// each take at most, and how long each lasts, in eighths of their
+    /// turns (`INVIS_NUM_PEOPLE` and so on, `INVISIBLE_COUNT_X8` and so
+    /// on).
+    pub charm_people: [usize; 3],
+    pub charm_for: [u8; 3],
+    /// How many times as hard one in a bloodlust strikes, and by how
+    /// many halvings what it loses is less (`BLOODLUST_DAMAGE_X`,
+    /// `BLOODLUST_HEALTH_X`).
+    pub bloodlust_damage: i32,
+    pub bloodlust_health: u32,
     /// How many turns Land bridge lasts (`0x5aa5a8`), and the most it
     /// moves a grid point's height from where it is towards the height
     /// it raises it to (`0x5aa518`).
@@ -182,8 +188,10 @@ impl Default for Rules {
             fight_damage: [0, 60, 180, 60, 60, 180, 60, 60],
             swarm_hurt: 100,
             firestorm_turns: 300,
-            charm_people: [10; 2],
-            charm_for: [180, 180],
+            charm_people: [10; 3],
+            charm_for: [180, 180, 90],
+            bloodlust_damage: 2,
+            bloodlust_health: 1,
             bridge_turns: 64,
             bridge_most_change: 256,
             heals: [0, 4, 6, 4, 4, 6, 32, 0],
@@ -322,6 +330,7 @@ impl Rules {
         for (index, (people, turns)) in [
             ("INVIS_NUM_PEOPLE", "INVISIBLE_COUNT_X8"),
             ("SHIELD_NUM_PEOPLE", "SHIELD_COUNT_X8"),
+            ("BLOODLUST_NUM_PEOPLE", "BLOODLUST_COUNT_X8"),
         ]
         .into_iter()
         .enumerate()
@@ -332,6 +341,12 @@ impl Rules {
             if let Some(turns) = constants.get(turns) {
                 rules.charm_for[index] = turns as u8;
             }
+        }
+        if let Some(times) = constants.get("BLOODLUST_DAMAGE_X") {
+            rules.bloodlust_damage = times as i32;
+        }
+        if let Some(halvings) = constants.get("BLOODLUST_HEALTH_X") {
+            rules.bloodlust_health = halvings as u32;
         }
         if let Some(turns) = constants.get("FIRESTORM_DURATION") {
             rules.firestorm_turns = turns as i16;
@@ -550,6 +565,13 @@ impl Rules {
     pub fn roll_speed(&self, kind: PersonKind, random: &mut Random) -> i32 {
         let pace = self.pace[kind as usize];
         pace + (random.next() % (pace as u32 >> 2).max(1)) as i32
+    }
+
+    /// Draws a walking speed for a person: one in a bloodlust walks twice
+    /// as fast (flag `0x80000` of `0x14`, everywhere a speed is drawn).
+    pub fn roll_speed_for(&self, kind: PersonKind, bloodlust: bool, random: &mut Random) -> i32 {
+        let speed = self.roll_speed(kind, random);
+        if bloodlust { speed * 2 } else { speed }
     }
 
     /// Draws a running speed for a kind of person, as for walking.

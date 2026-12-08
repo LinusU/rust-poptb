@@ -466,7 +466,9 @@ Each step is checked against the oracle.
    (`scenarios/cast-volcano.jsonl`), Invisibility
    (`scenarios/cast-invisible.jsonl`: whom it makes invisible, and what
    that hides them from), Shield (`scenarios/cast-shield.jsonl`: whom it
-   shields, and what that keeps off), Swamp
+   shields, and what that keeps off), Bloodlust
+   (`scenarios/cast-bloodlust.jsonl`, its effect made by the debug
+   packet: whom it takes, and their speed, blows and wounds), Swamp
    (`scenarios/cast-swamp.jsonl`: those it sinks), and Convert
    (`scenarios/cast-convert.jsonl`: the wild men it converts, their
    halos, its sparkles, and the braves walking back);

@@ -712,7 +712,10 @@ pub(crate) fn set_off(world: &mut World, thing: &mut Thing) {
     let ThingClass::Person(kind) = thing.class else {
         return;
     };
-    let speed = world.rules.roll_speed(kind, &mut world.random);
+    let bloodlust = thing.person.as_ref().is_some_and(|p| p.bloodlust != 0);
+    let speed = world
+        .rules
+        .roll_speed_for(kind, bloodlust, &mut world.random);
     if let Some(motion) = thing.motion.as_mut() {
         motion.speed = speed;
     }

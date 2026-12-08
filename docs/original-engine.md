@@ -939,6 +939,28 @@ A shot sent back at its caster's people by a shield in the cell where
 it lands, and the readers of the flag among the computer players and
 buildings, are not ported.
 
+**Bloodlust** (model 87, state 72; turn at `0x50af29`) is a spell of
+the second sort, which the cheat packet does not give; the debug packet
+`0x86` makes its effect. It works as Shield does on its first turn: up
+to `BLOODLUST_NUM_PEOPLE` (`0x5aa4e0`, 6) of its tribe's people that
+are not the shaman, the angel of death or a wild man and are not in a
+bloodlust already (`0x515650`) are taken, and get flag `0x80000` of
+`0x14` with `0xb1` set to `BLOODLUST_COUNT_X8` (`0x5aa508`, 180). It is
+then removed. At the end of a person's turn, after the shield, `0xb1`
+goes down every eighth turn of its own as `0xa3` does, and at 0 the
+flag is cleared. One in a bloodlust:
+
+* walks twice as fast: wherever a person's walking speed is drawn, the
+  draw is doubled when the flag is set;
+* strikes `BLOODLUST_DAMAGE_X` (`0x5aa5ac`, 3) times as hard in a
+  melee;
+* loses less: what taking life (`0x4da080`) takes, and what burning
+  takes each turn, is shifted right by `BLOODLUST_HEALTH_X`
+  (`0x5aa5b0`, 3).
+
+`BLOODLUST_SW_BLAST_X` (`0x5aa5b4`) is read from the balance file but
+used nowhere.
+
 **Picking people** (`0x515e30`, given a tribe, a place, how many, how
 many cells across, and a test and a deed): it goes through the cells,
 that many across round the place's own (a row along x at a time from

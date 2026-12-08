@@ -1,7 +1,7 @@
 //! The spells a shaman casts on her own people, which work through the
 //! people round where they come down: Invisibility (effect model 13,
-//! state 14, turn at `0x50a89d`) and Shield (model 82, state 68, turn at
-//! `0x50aed7`).
+//! state 14, turn at `0x50a89d`), Shield (model 82, state 68, turn at
+//! `0x50aed7`) and Bloodlust (model 87, state 72, turn at `0x50af29`).
 
 use pop_world::thing::effect;
 use pop_world::{Effect, PersonKind, Thing, ThingClass, ThingId, Tribe, World, WorldPos};
@@ -10,7 +10,8 @@ use crate::fights::distance;
 
 /// How many cells across the square is that a charm looks through. How
 /// many people each takes and for how long are the balance file's
-/// (`0x5aa4d8`, `0x5aa4dc`; `0x5aa4f0`, `0x5aa4f8`).
+/// (`0x5aa4d8`, `0x5aa4dc`, `0x5aa4e0`; `0x5aa4f0`, `0x5aa4f8`,
+/// `0x5aa508`).
 const CELLS: i32 = 3;
 
 /// Makes a charm where the spell comes down; it works on its first turn.
@@ -63,6 +64,24 @@ pub fn turn(world: &mut World, id: ThingId) {
         for other in chosen {
             if let Some(person) = world.things.get_mut(other).and_then(|o| o.person.as_mut()) {
                 person.shielded = turns;
+            }
+        }
+    }
+    // Bloodlust takes them as Shield does, but for those in a bloodlust
+    // already instead of those shielded (`0x515650`).
+    if model == effect::BLOODLUST {
+        let chosen = pick(world, tribe, at, world.rules.charm_people[2], |other| {
+            !matches!(
+                other.class,
+                ThingClass::Person(
+                    PersonKind::Shaman | PersonKind::AngelOfDeath | PersonKind::Wild
+                )
+            ) && other.person.is_some_and(|person| person.bloodlust == 0)
+        });
+        let turns = world.rules.charm_for[2];
+        for other in chosen {
+            if let Some(person) = world.things.get_mut(other).and_then(|o| o.person.as_mut()) {
+                person.bloodlust = turns;
             }
         }
     }
@@ -129,8 +148,8 @@ pub(crate) fn pick(
 }
 
 /// The end of a person's turn: every eighth turn of its own, an
-/// invisible or shielded one has an eighth less to stay so (`0x4d3ba4`,
-/// `0x4d3c74`).
+/// invisible, shielded or bloodlusting one has an eighth less to stay so
+/// (`0x4d3ba4`, `0x4d3c74`, `0x4d3c95`).
 pub(crate) fn fade(thing: &mut Thing) {
     let age = thing.age;
     if let Some(person) = thing.person.as_mut()
@@ -138,5 +157,6 @@ pub(crate) fn fade(thing: &mut Thing) {
     {
         person.invisible = person.invisible.saturating_sub(1);
         person.shielded = person.shielded.saturating_sub(1);
+        person.bloodlust = person.bloodlust.saturating_sub(1);
     }
 }
