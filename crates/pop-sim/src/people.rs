@@ -43,9 +43,10 @@ pub fn update(world: &mut World, id: ThingId) {
         return;
     };
     fights::forget_attackers(&mut thing);
-    // Jolted, it forgets what it knew of going round things.
+    // Jolted, or off its feet, it forgets what it knew of going round
+    // things (`0x4eefd0`).
     if let Some(motion) = thing.motion.as_mut()
-        && motion.jolted()
+        && (motion.jolted() || motion.lost_footing)
     {
         settle(motion);
     }
