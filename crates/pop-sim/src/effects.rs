@@ -1783,17 +1783,31 @@ pub(crate) fn shake(world: &mut World, x: i32, z: i32) {
 /// A jolt with flag 2 (`0x44f2f0`), from hot ground: each person in the
 /// cells within `reach` of a point's own is scorched (flag 8 at `0x0c`),
 /// all but the shaman of the tribe that heated it, and so is the wood
-/// there. (Every other thing gets the flag too, which nothing else
-/// heeds; the buildings that have
-/// taken those cells are damaged, `0x408d00`, not ported; and a person's
-/// `0xb0` becomes that tribe, not ported.)
+/// there; and so is a building that has taken one of the four cells
+/// round each point, which then has that tribe as the one that burned it
+/// (`0x408d00`). (Every other thing gets the flag too, which nothing
+/// else heeds; and a person's `0xb0` becomes that tribe, not ported.)
 pub(crate) fn scorch_within(world: &mut World, x: i32, z: i32, reach: i32, tribe: Option<Tribe>) {
     for dz in -reach..=reach {
         for dx in -reach..=reach {
-            let (cx, cz) = (
-                (x + dx).rem_euclid(128) as usize,
-                (z + dz).rem_euclid(128) as usize,
-            );
+            let (px, pz) = (x + dx, z + dz);
+            for (bx, bz) in [(px, pz), (px, pz - 1), (px - 1, pz - 1), (px - 1, pz)] {
+                let Some(taken) = world.land.taken_by(bx, bz) else {
+                    continue;
+                };
+                let built = world.land.built(bx, bz).is_some();
+                if let Some(building) = world
+                    .things
+                    .get_mut(taken)
+                    .and_then(|thing| thing.building.as_mut())
+                {
+                    building.scorched = true;
+                    if built && tribe.is_some() {
+                        building.burned_by = tribe;
+                    }
+                }
+            }
+            let (cx, cz) = (px.rem_euclid(128) as usize, pz.rem_euclid(128) as usize);
             let there: Vec<ThingId> = world.things.in_cell(cx, cz).collect();
             for id in there {
                 let Some(thing) = world.things.get_mut(id) else {

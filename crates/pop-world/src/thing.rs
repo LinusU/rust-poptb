@@ -1297,7 +1297,11 @@ pub struct Building {
     /// Made without the ground under it set: that is done on its next
     /// turn (flag `0x8000000` of `0x0c`).
     pub ground_unset: bool,
-    /// The tribe that last struck it, as Lightning does (`0xaf`).
+    /// Hot ground has reached it, and it has yet to catch fire (flag 8 of
+    /// `0x0c`).
+    pub scorched: bool,
+    /// The tribe that last struck it, as Lightning does, or whose hot
+    /// ground last reached it (`0xaf`).
     pub burned_by: Option<Tribe>,
     /// Burning (state 4): the turns it has left (`0xa7`).
     pub burning: Option<u8>,
@@ -1347,6 +1351,7 @@ impl Building {
             broken_at: 0,
             hull: None,
             ground_unset: false,
+            scorched: false,
             burned_by: None,
             burning: None,
             coming_down: None,

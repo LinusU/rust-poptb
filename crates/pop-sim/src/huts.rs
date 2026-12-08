@@ -99,6 +99,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     }
     build::set_ground(world, id);
     build::keep_ground(world, id);
+    blaze::catch_fire(world, id);
     forget_the_coming(world, id);
     // Those who no longer belong in the line at its door are taken out
     // of it (bit 8 at `0x49` of the row).

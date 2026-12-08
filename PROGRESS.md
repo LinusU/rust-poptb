@@ -505,8 +505,8 @@ Each step is checked against the oracle.
    under the mouse in `cast-erosion`, which is the interface's. Not
    yet:
    what Whirlwind does to buildings, trees and other scenery, Swarm
-   going after buildings, buildings set burning by hot ground and
-   brought down by the land under them (states 4 and 3), rocks
+   going after buildings, buildings brought down by the land under them
+   (state 3), rocks
    bouncing off buildings,
    buildings and vehicles in a wave, what else a ghost or a hypnotised
    person does differently, the Angel of death attacking another angel

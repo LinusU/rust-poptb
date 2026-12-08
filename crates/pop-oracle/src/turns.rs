@@ -712,6 +712,7 @@ impl Raw<'_> {
                 None
             },
             ground_unset: has(0x800_0000),
+            scorched: has(flag::SCORCHED),
             burned_by: Tribe::from_owner(self.0[0xaf] as i8),
             burning: (self.state() == 4).then_some(self.0[0xa7]),
             coming_down: (self.state() == 3).then_some(self.0[0x2d]),

@@ -2132,8 +2132,9 @@ wood"). That is flag 1. With flag 2, from hot ground, the things get
 flag 8 instead (or as well): a person with it catches fire as it next
 looks to its life (see "On fire"), but for the shaman of the tribe
 named with the jolt, whose flag 8 is taken off again; a person's `0xb0`
-becomes that tribe (not ported), and the buildings are damaged
-(`0x408d00`, not ported). The searches look again only with flag 1.
+becomes that tribe (not ported), and the buildings get it too, those of
+a cell with flag `0x200` also the tribe at `0xaf` (`0x408d00`; see
+"Burning"). The searches look again only with flag 1.
 
 **Cooling** (`0x4509d0(kind, cell, across x, across z)`) keeps up to 100
 blocks of cells, each with how long it has waited. Every sixteenth turn,
@@ -5045,14 +5046,17 @@ shape, a pile of wood falls from it, and about thirty pieces fly off.
 When the land splits on turn 158, braves stuck among the huts' cells
 are bounced out (see "In the air"), and the pile left on the sunken
 side comes down after the ground. On turn 159 the cracks' hot ground
-sets both huts burning (state 4), and they are brought down (state 3)
-and gone by turn 162; that is not ported, and the
+sets both huts burning (state 4, see "Burning"), and they are brought
+down (state 3) and gone by turn 162; that is not ported, and the
 recording stops before it.
 
 ### Burning
 
 A building is set burning (state 4) by Lightning striking its cell
-(`0x408cb0`, with the strike's tribe). The vault of knowledge and the prison never burn (flag `0x10000` of the row
+(`0x408cb0`, with the strike's tribe) or by hot ground: a jolt with
+flag 2 gives it flag 8 (see "Jolts"), and its next turn (`0x403280`,
+after keeping its ground) takes the flag off and sets it burning. The
+vault of knowledge and the prison never burn (flag `0x10000` of the row
 at `0x5a7270`), nor does one burning already; one coming down (flag
 `0x100000` of `0x0c`) is not set burning, but the tribe is kept at
 `0xaf` all the same.

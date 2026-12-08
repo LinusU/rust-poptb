@@ -1,6 +1,7 @@
 //! Buildings set burning (building state 4).
 //!
-//! Lightning striking a building sets it burning: fires break out at the places its footprint names, and its
+//! Lightning striking a building, or hot ground reaching it, sets it
+//! burning: fires break out at the places its footprint names, and its
 //! own people standing there run off burning. A few turns in, those
 //! inside run out burning too; halfway through it loses a log; and once
 //! its time is up it is a building under way again, for its builders to
@@ -169,6 +170,25 @@ fn fire_places(
         }
     }
     places
+}
+
+/// Hot ground has reached a building (flag 8, in `0x403280`): unless it
+/// does not burn or burns already, it is set burning, unless it is coming
+/// down.
+pub(crate) fn catch_fire(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    let (ThingClass::Building(kind), Some(record)) = (thing.class, thing.building.as_mut()) else {
+        return;
+    };
+    if !std::mem::take(&mut record.scorched) {
+        return;
+    }
+    if fireproof(kind) || record.burning.is_some() || record.coming_down.is_some() {
+        return;
+    }
+    set_burning(world, id);
 }
 
 /// A turn of a burning building (`0x408ab0`). It counts down, and when
