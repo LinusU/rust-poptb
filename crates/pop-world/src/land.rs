@@ -30,6 +30,9 @@ pub struct Land {
     /// The quarters of cells that the search for the gentler way takes
     /// for too steep although they are not. See [`Land::footing`].
     mistaken: Vec<bool>,
+    /// The points whose height changed in this turn, to be set up again
+    /// at its end (see [`Land::set_up_changed`]).
+    changed: Vec<(i32, i32)>,
     revision: u64,
 }
 
@@ -172,6 +175,7 @@ impl Land {
             sites: vec![None; MAP_SIZE * MAP_SIZE],
             yards: vec![false; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
+            changed: Vec::new(),
             revision: 1,
         };
         for z in 0..MAP_SIZE as i32 {
@@ -197,6 +201,7 @@ impl Land {
             sites: vec![None; MAP_SIZE * MAP_SIZE],
             yards: vec![false; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
+            changed: Vec::new(),
             revision: 1,
         }
     }
@@ -375,12 +380,102 @@ impl Land {
     }
 
     pub fn set_height(&mut self, x: i32, z: i32, height: u16) {
+        self.put_height(x, z, height);
+        self.set_up_later(x, z, 1);
+    }
+
+    /// Queues the points within `reach` of a grid point for
+    /// [`Land::set_up_changed`] (`0x44ddf0`).
+    fn set_up_later(&mut self, x: i32, z: i32, reach: i32) {
+        for dz in -reach..=reach {
+            for dx in -reach..=reach {
+                let point = ((x + dx).rem_euclid(MAP_SIZE as i32), (z + dz).rem_euclid(MAP_SIZE as i32));
+                self.changed.push(point);
+            }
+        }
+    }
+
+    /// What the original does for the points whose height changed, and
+    /// those near them (`0x44df40`): as at load, a point left at sea
+    /// level with land all round is lifted a step. All are judged before
+    /// any is lifted. It is done at the end of a turn, or at once for a
+    /// corner that is dug.
+    pub fn set_up_changed(&mut self) {
+        self.set_up(true);
+    }
+
+    fn set_up(&mut self, lift: bool) {
+        let mut queued = std::mem::take(&mut self.changed);
+        queued.sort_unstable();
+        queued.dedup();
+        // Each queued point's cell is folded anew, before any lift; the
+        // cells round a point that is lifted keep their folds.
+        for &(x, z) in &queued {
+            self.folds[index(x, z)] = self.fold_of(x, z);
+        }
+        if !lift {
+            return;
+        }
+        let lifted: Vec<(i32, i32)> = queued
+            .into_iter()
+            .filter(|&(x, z)| self.height(x, z) == 0 && self.inland(x, z))
+            .collect();
+        for (x, z) in lifted {
+            self.heights[index(x, z)] = 1;
+            for (cx, cz) in [(x - 1, z - 1), (x, z - 1), (x - 1, z), (x, z)] {
+                self.look_again(cx, cz);
+            }
+            self.revision += 1;
+        }
+    }
+
+    /// A corner dug by a builder (`0x44fde0`): brought nearer `target` by
+    /// `step` at most, and the land within two set up at once. Whether it
+    /// changed, and whether it reached the target (before any lift).
+    pub fn dig(&mut self, x: i32, z: i32, target: i16, step: i16) -> (bool, bool) {
+        self.dig_and(x, z, target, step, Some(true))
+    }
+
+    fn dig_and(&mut self, x: i32, z: i32, target: i16, step: i16, lift: Option<bool>) -> (bool, bool) {
+        let now = self.height(x, z) as i16;
+        if now == target {
+            return (false, true);
+        }
+        let next = if (now - target).abs() <= step {
+            target
+        } else if now < target {
+            now + step
+        } else {
+            now - step
+        };
+        // The cells round it are folded as the land is set up, or not
+        // at all.
+        self.heights[index(x, z)] = next as u16;
+        for (cx, cz) in [(x - 1, z - 1), (x, z - 1), (x - 1, z), (x, z)] {
+            self.look_again(cx, cz);
+        }
+        self.revision += 1;
+        if let Some(lift) = lift {
+            self.set_up_later(x, z, 2);
+            self.set_up(lift);
+        }
+        (true, next == target)
+    }
+
+    fn put_height(&mut self, x: i32, z: i32, height: u16) {
         self.heights[index(x, z)] = height;
         for (cx, cz) in [(x - 1, z - 1), (x, z - 1), (x - 1, z), (x, z)] {
             self.folds[index(cx, cz)] = self.fold_of(cx, cz);
             self.look_again(cx, cz);
         }
         self.revision += 1;
+    }
+
+    /// Whether the four cells round a grid point are all land.
+    fn inland(&self, x: i32, z: i32) -> bool {
+        [(x - 1, z - 1), (x, z - 1), (x - 1, z), (x, z)]
+            .iter()
+            .all(|&(cx, cz)| self.is_all_land(cx, cz))
     }
 
     /// Brings a grid point's height nearer to `target`, by `step` at most.

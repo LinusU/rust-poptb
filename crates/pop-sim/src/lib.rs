@@ -197,6 +197,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     groups::muster(world);
     census::count(world);
     mana::end_turn(world);
+    world.land.set_up_changed();
     world.things.end_turn();
     followers::cancel_orders(world);
     routes::end_turn(&mut world.routes);

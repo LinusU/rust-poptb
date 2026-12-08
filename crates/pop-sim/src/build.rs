@@ -2587,12 +2587,12 @@ fn levelling(world: &mut World, thing: &mut Thing, site: &Shape, at: ThingId) ->
                 } else {
                     level
                 };
-                if world.land.step_height(cx, cz, to, site.kind.plan().dig) {
+                let (changed, done) = world.land.dig(cx, cz, to, site.kind.plan().dig);
+                if changed {
                     effects::shake(world, cx, cz);
                 }
                 // Level, it rests and looks for another corner; else it
                 // digs here again.
-                let done = world.land.height(cx, cz) as i16 == to;
                 turn_to_part(
                     thing,
                     if done {

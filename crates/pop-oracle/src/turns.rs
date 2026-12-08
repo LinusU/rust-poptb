@@ -1036,6 +1036,7 @@ pub fn turns(
         // So are the routes, which only people make and give up.
         pop_sim::census::count(&mut world);
         pop_sim::mana::end_turn(&mut world);
+        world.land.set_up_changed();
         pop_sim::routes::end_turn(&mut world.routes);
         if let Some(theirs) = &now.routes {
             let same = routes_agree(&world.routes, theirs);
