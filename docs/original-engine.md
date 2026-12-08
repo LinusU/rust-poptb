@@ -2289,7 +2289,10 @@ yard nearest to it (`0x40a460`: from whichever end is nearer, in steps
 of 64 along the line while that comes nearer, then 32 on towards the
 yard), and within `0x70` of it on both axes the detour becomes 1 and it
 heads for the yard. Once its cell is not one of a building it may not
-be in, it has stopped going round and the flag is cleared.
+be in, it has stopped going round and the flag is cleared; the step it
+then takes is held back by the cells of buildings it may not be in,
+and a brave going into one of two huts side by side is stopped again
+at the other's cell.
 
 **In the air.** Before any of that, after the turning, the mover looks
 whether the person is above the ground where it stands. If so it does

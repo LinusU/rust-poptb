@@ -553,6 +553,11 @@ pub fn advance(
             along_z.clamp(-gait.longest_step, gait.longest_step),
         ];
         let to = thing.pos.offset(motion.velocity[0], motion.velocity[2]);
+        // Out from among a building's cells, it is held back by them again.
+        let pass = Pass {
+            among: pass.among && motion.among,
+            ..pass
+        };
         if !in_the_way(kind, land, to, pass) {
             thing.pos = to;
         } else if still_turning {
