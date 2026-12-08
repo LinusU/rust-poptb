@@ -7,7 +7,7 @@
 
 use pop_world::thing::effect;
 use pop_world::{
-    CELL_UNITS, Effect, Land, PersonKind, Thing, ThingClass, ThingId, Things, Thrown, Tribe, World,
+    CELL_UNITS, Drift, Effect, Land, PersonKind, Thing, ThingClass, ThingId, Things, Tribe, World,
     WorldPos,
 };
 
@@ -125,7 +125,7 @@ pub fn burst(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16)
             speed: DEBRIS_SPEED,
             life,
             fading: false,
-            thrown: None,
+            drift: Drift::default(),
         });
     }
 }
@@ -146,7 +146,7 @@ pub fn landing_dust(world: &mut World, tribe: Option<Tribe>, at: WorldPos, heigh
             speed: LANDING_DUST_SPEED,
             life: LANDING_DUST_LIFE,
             fading: false,
-            thrown: None,
+            drift: Drift::default(),
         });
     }
 }
@@ -162,7 +162,7 @@ pub fn left_behind(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height
             speed: LANDING_DUST_SPEED,
             life: 0,
             fading: false,
-            thrown: None,
+            drift: Drift::default(),
         });
     }
 }
@@ -177,7 +177,7 @@ pub fn puff(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16, 
             speed: 0,
             life,
             fading: false,
-            thrown: None,
+            drift: Drift::default(),
         });
     }
 }
@@ -228,7 +228,7 @@ pub fn spell_effect(
             speed: SPELL_DEBRIS_SPEED,
             life: SPELL_DEBRIS_LIFE,
             fading: false,
-            thrown: None,
+            drift: Drift::default(),
         },
         effect::FLASH => Effect::Passing { life: FLASH_LIFE },
         effect::BLAST => Effect::Blast {
@@ -331,15 +331,10 @@ fn blast(world: &mut World, id: ThingId) {
                     motion.thrown = true;
                     motion.lost_footing = true;
                     Some(&mut motion.velocity)
-                } else if let Some(Effect::Particle { thrown, .. }) = other.effect.as_mut() {
-                    // (A particle not thrown before is taken to be still.)
-                    let thrown = thrown.get_or_insert(Thrown {
-                        velocity: [0; 3],
-                        lost_footing: true,
-                        airborne: false,
-                    });
-                    thrown.lost_footing = true;
-                    Some(&mut thrown.velocity)
+                } else if let Some(Effect::Particle { drift, .. }) = other.effect.as_mut() {
+                    drift.thrown = true;
+                    drift.lost_footing = true;
+                    Some(&mut drift.velocity)
                 } else {
                     None
                 };
@@ -487,10 +482,11 @@ pub fn update(world: &mut World, id: ThingId) {
 }
 
 /// A turn of a particle (`0x4e7a80`): a step the way it was sent, and a
-/// turn nearer to fading or to being gone. One that something has thrown
-/// flies first, and falls; until it has landed and come to rest, that is
-/// all it does, sliding downhill once it is down. (The original also has
-/// it bounce off buildings, and slide less on some kinds of ground.)
+/// turn nearer to fading or to being gone. The step is kept as its
+/// velocity. One that something has thrown flies by its velocity first,
+/// and falls; until it has landed and come to rest, that is all it
+/// does, sliding downhill once it is down. (The original also has it
+/// bounce off buildings, and slide less on some kinds of ground.)
 fn drift(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -501,76 +497,71 @@ fn drift(world: &mut World, id: ThingId) {
         speed,
         mut life,
         mut fading,
-        mut thrown,
+        mut drift,
     }) = thing.effect
     else {
         return;
     };
     let land = &world.land;
     let (mut at, mut height) = (thing.pos, thing.height as i32);
-    if let Some(thrown) = thrown.as_mut() {
-        thrown.velocity = clamped(thrown.velocity);
-        let [x, y, z] = thrown.velocity;
+    if drift.thrown {
+        drift.velocity = clamped(drift.velocity);
+        let [x, y, z] = drift.velocity;
         at = at.offset(x, z);
         height += y;
-        thrown.velocity[1] -= THROWN_GRAVITY;
+        drift.velocity[1] -= THROWN_GRAVITY;
     }
-    match thrown.as_mut() {
-        Some(thrown) if thrown.lost_footing => {
-            let velocity = &mut thrown.velocity;
-            if height <= land.height_at(at) as i32 {
-                if thrown.airborne && velocity[1] < -BOUNCING {
-                    velocity[1] = -velocity[1] >> 2;
-                }
-                thrown.airborne = false;
-                let (down_x, down_z) = motion::downhill(land, at);
-                velocity[0] = motion::slowed(velocity[0] + down_x, GROUND_FRICTION);
-                velocity[2] = motion::slowed(velocity[2] + down_z, GROUND_FRICTION);
-            } else {
-                // Nothing more pulls it down than its throw.
-                thrown.airborne = true;
-                velocity[0] = motion::slowed(velocity[0], DRAG);
-                velocity[2] = motion::slowed(velocity[2], DRAG);
+    let velocity = &mut drift.velocity;
+    if drift.lost_footing {
+        if height <= land.height_at(at) as i32 {
+            if drift.airborne && velocity[1] < -BOUNCING {
+                velocity[1] = -velocity[1] >> 2;
             }
-            *velocity = clamped(*velocity);
-            let [x, y, z] = *velocity;
-            at = at.offset(x, z);
-            height += y;
-            // At rest on land, it has found its feet.
-            let slow = x * x + z * z <= REST_PACE * REST_PACE + REST_PACE / 4;
-            if !thrown.airborne && land.is_ground(at) && slow {
-                thrown.lost_footing = false;
-            }
+            drift.airborne = false;
+            let (down_x, down_z) = motion::downhill(land, at);
+            velocity[0] = motion::slowed(velocity[0] + down_x, GROUND_FRICTION);
+            velocity[2] = motion::slowed(velocity[2] + down_z, GROUND_FRICTION);
+        } else {
+            // Nothing more pulls it down than its throw.
+            drift.airborne = true;
+            velocity[0] = motion::slowed(velocity[0], DRAG);
+            velocity[2] = motion::slowed(velocity[2], DRAG);
         }
-        _ => {
-            // Half of the speed counts for the height. Nothing pulls it
-            // down.
-            let mut step = [0; 3];
-            if speed >= 0 {
-                if speed != 0 {
-                    step[1] = (cosine(pitch) * (speed >> 1)) >> 16;
-                    let along = (sine(pitch) * speed) >> 16;
-                    if along != 0 {
-                        step[0] = (sine(yaw) * along) >> 16;
-                        step[2] = (cosine(yaw) * along) >> 16;
-                    }
-                }
-                step = clamped([
-                    motion::slowed(step[0], DRAG),
-                    step[1],
-                    motion::slowed(step[2], DRAG),
-                ]);
-                at = at.offset(step[0], step[2]);
-                height += step[1];
-            }
-            if let Some(thrown) = thrown.as_mut() {
-                thrown.airborne = height > land.height_at(at) as i32;
-                if !thrown.airborne {
-                    step[1] = 0;
-                }
-                thrown.velocity = step;
-            }
+        *velocity = clamped(*velocity);
+        let [x, y, z] = *velocity;
+        at = at.offset(x, z);
+        height += y;
+        // At rest on land, it has found its feet.
+        let slow = x * x + z * z <= REST_PACE * REST_PACE + REST_PACE / 4;
+        if !drift.airborne && land.is_ground(at) && slow {
+            drift.lost_footing = false;
         }
+    } else {
+        // Half of the speed counts for the height. Nothing pulls it
+        // down.
+        let mut step = [0; 3];
+        if speed >= 0 {
+            if speed != 0 {
+                step[1] = (cosine(pitch) * (speed >> 1)) >> 16;
+                let along = (sine(pitch) * speed) >> 16;
+                if along != 0 {
+                    step[0] = (sine(yaw) * along) >> 16;
+                    step[2] = (cosine(yaw) * along) >> 16;
+                }
+            }
+            step = clamped([
+                motion::slowed(step[0], DRAG),
+                step[1],
+                motion::slowed(step[2], DRAG),
+            ]);
+            at = at.offset(step[0], step[2]);
+            height += step[1];
+        }
+        drift.airborne = height > land.height_at(at) as i32;
+        if !drift.airborne {
+            step[1] = 0;
+        }
+        *velocity = step;
     }
     let height = height.max(land.height_at(at) as i32) as i16;
     world.things.move_to(id, at);
@@ -597,7 +588,7 @@ fn drift(world: &mut World, id: ThingId) {
             speed,
             life,
             fading,
-            thrown,
+            drift,
         });
     }
 }

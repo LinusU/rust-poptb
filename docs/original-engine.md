@@ -431,7 +431,10 @@ between x and z by the yaw. Then 2 is taken off the step along x and z
 (a step shorter than 2 becomes none), all three are kept within the
 limits of row 10 of the movement table (192 and 512), and the particle
 is moved, to the ground's height if that leaves it below the ground.
-Nothing pulls it down (flag `0x40000` at `0x0c`).
+Nothing pulls it down (flag `0x40000` at `0x0c`). The step is kept as its
+velocity (`0x49`, `0x4b`, `0x4d`), and it is in the air (`0x400` of
+`0x10`) if the step leaves it above the ground; on the ground the upward
+velocity is 0.
 
 * Model 3 is debris. It is set up with 4 on the count and speed 20, and
   draws once from another seed (`0x89bc72`, which the sounds use), but
@@ -441,7 +444,8 @@ Nothing pulls it down (flag `0x40000` at `0x0c`).
 
 Something can throw a particle (flags `0x2000` and `0x80000` of `0x0c`,
 as for a person; see "Off its feet"); only a Blast's wave does, and only
-debris. The velocity is then kept at `0x49`. Thrown, the mover first
+debris. The throw is added to the velocity it has, the last step it took
+(none if it has not had a turn yet). Thrown, the mover first
 moves it by that velocity, kept within the limits of columns 4 and 5 of
 its row (192 and 512), and the upward speed falls by 32; no one ever
 takes the flag away. Then, while it is off its feet:
@@ -455,10 +459,9 @@ takes the flag away. Then, while it is off its feet:
 
 Its velocity is kept within 192 and 512 again and it moves by it. It
 finds its feet (`0x4e9160`) on land, not in the air and no faster than
-100 (column 0 of row 10) and a quarter. Found, the step from its angles
-is worked out every turn as for any particle, but it is also kept as the
-velocity, with no upward speed once on the ground, and the thrown move
-comes first. (It bounces off buildings as well, `0x4e9be0`; not ported.)
+100 (column 0 of row 10) and a quarter. Found, it steps by its angles
+again as any particle does, but the thrown move still comes first.
+(It bounces off buildings as well, `0x4e9be0`; not ported.)
 
 **What a Blast does where it comes down**, made by the spell once its
 shot has landed (see "Casting"), in this order:

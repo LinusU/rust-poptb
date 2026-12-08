@@ -433,14 +433,19 @@ pub mod effect {
     pub const SMOKE: u8 = 75;
 }
 
-/// How a particle that something threw flies.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct Thrown {
+/// How a particle moves.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Drift {
+    /// How it moved last turn, or how it was thrown (`0x49`).
     pub velocity: [i32; 3],
-    /// It has not landed and come to rest yet (flag `0x80000` of `0x0c`).
-    pub lost_footing: bool,
     /// It is off the ground (flag `0x400` of `0x10`).
     pub airborne: bool,
+    /// Something has thrown it (flag `0x2000` of `0x0c`), which is never
+    /// undone.
+    pub thrown: bool,
+    /// It has not landed and come to rest since (flag `0x80000` of
+    /// `0x0c`).
+    pub lost_footing: bool,
 }
 
 /// What an effect is in the middle of.
@@ -479,9 +484,7 @@ pub enum Effect {
         /// Turns left until it fades, or fading until it is gone.
         life: i16,
         fading: bool,
-        /// Once something has thrown it, how it flies: it is never let
-        /// go of again.
-        thrown: Option<Thrown>,
+        drift: Drift,
     },
     /// Sets alight what burns in its cell, and goes, on its first turn.
     Kindling,

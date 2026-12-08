@@ -7,7 +7,9 @@
 //! ground. `docs/original-engine.md` has the details under "Fire".
 
 use pop_world::thing::effect;
-use pop_world::{Burning, Effect, Flame, SceneryKind, Thing, ThingClass, ThingId, Tribe, World};
+use pop_world::{
+    Burning, Drift, Effect, Flame, SceneryKind, Thing, ThingClass, ThingId, Tribe, World,
+};
 
 use crate::build;
 use crate::motion::bearing;
@@ -201,7 +203,7 @@ fn smoke(world: &mut World, at: pop_world::WorldPos, height: i16) {
             speed,
             life: SMOKE_LIFE,
             fading: false,
-            thrown: None,
+            drift: Drift::default(),
         });
     }
 }
