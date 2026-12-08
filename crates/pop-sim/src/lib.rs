@@ -39,6 +39,7 @@ pub mod souls;
 pub mod spells;
 pub mod swamp;
 pub mod swarm;
+pub mod teleport;
 pub mod train;
 pub mod vehicles;
 pub mod volcano;

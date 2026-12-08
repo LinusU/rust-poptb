@@ -94,18 +94,18 @@ fn thrown(at: WorldPos, way: i32, far: i32) -> WorldPos {
 }
 
 /// The half cell a place is in, rounded down to a grid point.
-fn half_cells(at: WorldPos) -> (u8, u8) {
+pub(crate) fn half_cells(at: WorldPos) -> (u8, u8) {
     (((at.x >> 8) as u8) & 0xfe, ((at.z >> 8) as u8) & 0xfe)
 }
 
 /// The cell of a half cell.
-fn cell((x, z): (u8, u8)) -> (i32, i32) {
+pub(crate) fn cell((x, z): (u8, u8)) -> (i32, i32) {
     ((x >> 1) as i32, (z >> 1) as i32)
 }
 
 /// How far apart two half cells are, in units, the short way round
 /// (`0x450370`).
-fn apart(a: (u8, u8), b: (u8, u8)) -> i32 {
+pub(crate) fn apart(a: (u8, u8), b: (u8, u8)) -> i32 {
     let short = |a: u8, b: u8| {
         let way = (b as i32 - a as i32).abs();
         if way >= 0x81 { 0x100 - way } else { way }

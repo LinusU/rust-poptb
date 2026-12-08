@@ -310,6 +310,10 @@ pub fn spell_effect(
             crate::charms::make(world, model, tribe, at, height);
             return;
         }
+        effect::TELEPORT => {
+            crate::teleport::make(world, tribe, at, height);
+            return;
+        }
         effect::SWAMP => {
             crate::swamp::make(world, tribe, at, height);
             return;
@@ -1243,6 +1247,10 @@ pub fn update(world: &mut World, id: ThingId) {
         Some(Effect::Crack) => crate::quake::crack_turn(world, id),
         Some(Effect::Volcano { .. }) => crate::volcano::turn(world, id),
         Some(Effect::Charm) => crate::charms::turn(world, id),
+        Some(Effect::Teleport { .. }) => crate::teleport::turn(world, id),
+        Some(Effect::Beacon { .. }) => crate::teleport::beacon_turn(world, id),
+        Some(Effect::Mote { .. }) => crate::teleport::mote_turn(world, id),
+        Some(Effect::Ripple { .. }) => crate::teleport::ripple_turn(world, id),
         Some(Effect::Swamp { .. }) => crate::swamp::turn(world, id),
         Some(Effect::Converting { .. }) => crate::convert::turn(world, id),
         Some(Effect::Halo { .. }) => crate::convert::halo_turn(world, id),

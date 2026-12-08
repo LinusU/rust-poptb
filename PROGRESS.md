@@ -468,7 +468,9 @@ Each step is checked against the oracle.
    that hides them from), Shield (`scenarios/cast-shield.jsonl`: whom it
    shields, and what that keeps off), Bloodlust
    (`scenarios/cast-bloodlust.jsonl`, its effect made by the debug
-   packet: whom it takes, and their speed, blows and wounds), Swamp
+   packet: whom it takes, and their speed, blows and wounds), Teleport
+   (`scenarios/cast-teleport.jsonl`, the same way: its beacon, motes
+   and ripples, and the shaman brought to it), Swamp
    (`scenarios/cast-swamp.jsonl`: those it sinks), and Convert
    (`scenarios/cast-convert.jsonl`: the wild men it converts, their
    halos, its sparkles, and the braves walking back);

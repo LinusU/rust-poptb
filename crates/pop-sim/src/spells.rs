@@ -274,7 +274,7 @@ pub(crate) fn begin_casting(thing: &mut Thing) {
 
 /// She is to rest in the cell she stands in (`0x402e70`), on no spot of
 /// it yet.
-fn rest_here(thing: &mut Thing, here: WorldPos) {
+pub(crate) fn rest_here(thing: &mut Thing, here: WorldPos) {
     if let Some(person) = thing.person.as_mut() {
         person.rest = cell_middle(here);
         person.spot_slot = 0;

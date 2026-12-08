@@ -961,6 +961,69 @@ flag is cleared. One in a bloodlust:
 `BLOODLUST_SW_BLAST_X` (`0x5aa5b4`) is read from the balance file but
 used nowhere.
 
+**Teleport** (model 88, state 73; turn at `0x515180`) is of the second
+sort too, and made with the debug packet. It is made on the ground. Each
+turn its count at `0x6c` goes up. On the first it makes a beacon (model
+72) where it is. From the eighth to the twelfth it brings its tribe's
+shaman if the ground it stands on is at least `0x334`, `0x268`,
+`0x19c`, `0xd0` or 0, for each of those turns in order (a jump table at
+`0x51561c`, indexed by the bytes at `0x515638`); so the higher it is,
+the sooner, and after the twelfth it would wait for good.
+
+To bring her (the tribe's shaman at `0x89da65`; with none it is just
+removed) it throws up 81 pieces of debris (model 3, set up at
+`0x50bf60`) round where she is: nine by nine, each two draws, `& 0x1ff`
+into her cell along x and then z, on the ground there. Then:
+
+* She is taken out of the building or vehicle she is in (`0x9f`) and
+  put on a building in the cell she comes to (not ported).
+* With flag `0x20000` of `0x0c` (on her cell's list) she is moved to it
+  (`0x4ee580`), height and all.
+* She is to rest in its cell (`0x68`, the middle), on no spot (`0x82`).
+* Unless flag `0x100000` of `0x0c` is set, her state is set straight to
+  her kind's default (10; 39 with bit 2 of `0x89d17c`), the old one
+  kept at `0x7d`, without what going into a state does.
+* She stops (`0x4d4ee0`), is sent straight to where she is
+  (`0x4e9dd0`), her route given up (`0x4ea460`), and aims the way she
+  heads (flags `0x80` and `0x1000` of `0x0c`, `0x57` from `0x5d`).
+* A vehicle of type 4 in her cell that is empty or has one of her
+  tribe in it takes her in (`0x4657d0`; not ported).
+
+The Teleport is then removed.
+
+The **beacon** (model 72, state 59; turn at `0x514f60`) starts at height
+`0x800`. On its first turn it makes 42 **motes** (model 70, state 57;
+set up at `0x514c90`, turn at `0x514d00`) where it is, for each angle up
+(`0x7a`) from `0xaa` below `0x400` in steps of `0xaa`, each angle round
+(`0x78`) from 0 below `0x800` in steps of `0x155`, each going round it
+(`0x6e`) at `0x200` (`0x76`); how each looks is drawn from the other
+seed (`0x89bc72`). Each turn it comes down `0x100`; once less than 2
+above the ground it makes a **ripple** (model 69) where it is, every
+turn, until it is more than `0x1fe` below the ground and is removed.
+
+A mote whose beacon is there (and not being removed) is put `0x200`
+from it: with `a` its angle up less `0x200`, out along the ground by
+cos `a` × `0x200` (`>> 16`) the way of its angle round (x by the cosine,
+z by the sine), and up by sin `a` × `0x200` `>> 17`; its angle round
+then goes on `0x40`. On its first turn without it, it draws how fast
+along the ground (`0x60` and `& 0x7f`, at `0x5f`), which way (`&
+0x7ff`, at `0x5d`; x by the sine, z by the cosine), and how fast up
+(`0x100` and `& 0x7f`). Each turn after, it falls `0x20` faster and
+moves; once below the ground it is removed.
+
+A ripple (state 56; set up at `0x514970`, turn at `0x5149f0`) keeps the
+grid point of the half cell it is made in (`0x72`), a ring (`0x75`, 1)
+and a rise (`0x76`, `0x40`). For each of its first nine turns, if its
+ring is not 1 it lowers that ring by the rise; for the first eight it
+then goes out a ring, the rise `8` less, and raises that ring by the
+rise, only where a point is above 0. Ring `n` is the points of the
+square from `n + 2` before its point to `n + 1` after, nearer than
+`0x200 × n` (`0x450370`); those within `0x1ff` of `0x100 × n` are moved,
+but each is kept within 0 and `0x400`, written straight in. Then the
+land `n + 2` round its point is set up at once (`0x44ddf0` and
+`0x44df40`). On its tenth turn it is removed. While it works it sets
+`0x88f000` to 3, which only the drawing reads.
+
 **Picking people** (`0x515e30`, given a tribe, a place, how many, how
 many cells across, and a test and a deed): it goes through the cells,
 that many across round the place's own (a row along x at a time from

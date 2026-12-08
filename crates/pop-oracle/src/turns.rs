@@ -351,6 +351,25 @@ impl Raw<'_> {
                 life: self.i16_at(0x6c),
             }),
             (7, effect::INVISIBILITY | effect::SHIELD | effect::BLOODLUST) => Some(Effect::Charm),
+            (7, effect::TELEPORT) => Some(Effect::Teleport {
+                turns: self.i16_at(0x6c),
+            }),
+            (7, effect::BEACON) => Some(Effect::Beacon {
+                turns: self.i16_at(0x6c),
+            }),
+            (7, effect::MOTE) => Some(Effect::Mote {
+                around: self.id_at(0x6e),
+                round: self.u16_at(0x78) as i32,
+                up: self.u16_at(0x7a) as i32,
+                flying: (self.i16_at(0x6c) != 0)
+                    .then(|| [self.i16_at(0x49), self.i16_at(0x4b), self.i16_at(0x4d)]),
+            }),
+            (7, effect::RIPPLE) => Some(Effect::Ripple {
+                turns: self.i16_at(0x6c),
+                ring: self.0[0x75],
+                rise: self.i16_at(0x76),
+                from: (self.0[0x72], self.0[0x73]),
+            }),
             (7, effect::SWAMP) => Some(Effect::Swamp {
                 turns: self.i16_at(0x6c),
                 taken: self.i16_at(0x70),

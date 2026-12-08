@@ -477,6 +477,13 @@ pub mod effect {
     pub const SHIELD: u8 = 82;
     /// Bloodlust, sending the people round it into a bloodlust.
     pub const BLOODLUST: u8 = 87;
+    /// Teleport, bringing its tribe's shaman to it; the light that comes
+    /// down where it is, the motes that go round that, and the ripple it
+    /// sends through the land where it comes down.
+    pub const TELEPORT: u8 = 88;
+    pub const BEACON: u8 = 72;
+    pub const MOTE: u8 = 70;
+    pub const RIPPLE: u8 = 69;
     /// Swamp, sinking whoever comes into it.
     pub const SWAMP: u8 = 18;
     /// Convert, and the halo over one it has just converted.
@@ -627,6 +634,37 @@ pub enum Effect {
     Glow { life: i16 },
     /// Works on its tribe's people round it, on its first turn, and goes.
     Charm,
+    /// Brings its tribe's shaman to it, after a while.
+    Teleport {
+        /// Turns it has had (`0x6c`).
+        turns: i16,
+    },
+    /// A light coming down from on high to the ground.
+    Beacon {
+        /// Turns it has had (`0x6c`).
+        turns: i16,
+    },
+    /// Goes round a beacon; once that has gone, flies off and falls.
+    Mote {
+        /// The beacon it goes round (`0x6e`).
+        around: Option<ThingId>,
+        /// Its angles round and up from the beacon (`0x78`, `0x7a`).
+        round: i32,
+        up: i32,
+        /// How fast it flies, once it has flown off (`0x49`, `0x4b`,
+        /// `0x4d`).
+        flying: Option<[i16; 3]>,
+    },
+    /// A ring raised in the land, going out from a grid point.
+    Ripple {
+        /// Turns it has had (`0x6c`).
+        turns: i16,
+        /// The ring raised last (`0x75`), how high (`0x76`), and the
+        /// grid point it goes out from, in half cells (`0x72`).
+        ring: u8,
+        rise: i16,
+        from: (u8, u8),
+    },
     /// Sinks whoever comes into the cells round it.
     Swamp {
         /// Turns left (`0x6c`).
