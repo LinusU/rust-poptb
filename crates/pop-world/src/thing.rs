@@ -485,6 +485,8 @@ pub mod effect {
     pub const GHOST_ARMY: u8 = 12;
     /// Angel of death, making the angel.
     pub const ANGEL: u8 = 19;
+    /// Blood at the angel of death's mouth as it throws its victim.
+    pub const BLOOD: u8 = 39;
     /// Armageddon, raising an arena and gathering everyone to fight in
     /// it; and what has a tribe's stones sink, one after another.
     pub const ARMAGEDDON: u8 = 86;

@@ -1248,7 +1248,82 @@ Then:
     have enough set on it (flag `0x100000` of `0x10`), or failing that
     the first of them, and one more is set on it (`0x51fe40`). A
     building gives the first of those in it.
-  * Stage 6 attacks.
+  * Stage 6 attacks its victim (`0x72`). Gone, or inside (flag
+    `0x800000` of `0x0c`) where no building stands, the victim is lost.
+    Otherwise, by its step:
+    * Step 0, closing in: a draw `& 0x3f` of 1 has it breathe fire for
+      3 turns. Then `0x4dada0`: fresh, it holds the way it faces (how it
+      flies 0), climbs by `0xc`, waits `0x20` turns (`0x70`) and draws
+      `& 1` which way round it goes (`0xaa`). It makes for `0x10` above
+      the victim's head (its height and `0x1c`) and `0x30c` more
+      (`0x249` where a guard tower stands, `0x40a3f0` with model 4), and
+      for the place `0x500` from the victim this side of it (`0xa00` at
+      a tower). While it waits still, or is `0x10` below that height, or
+      the line to the victim is not clear (`0x4db280`, when it waits 4
+      turns more at least), it goes instead for the place as far from
+      the victim a quarter turn and `0x38` (by `0xaa`) round from the far
+      side. It is sent there (`0x4e9dd0`: `0x4f`, `0x53` and `0x57`, the
+      route given up). Short of it by `0x70` on either axis it makes for
+      `0x3c` (`0x6e` at a victim moving); within, for 0, and its speed
+      falls to a quarter. It heads for the victim and turns to it by
+      `0x70`. Ready (within, with the line clear, high enough, done
+      waiting), or with 7 at `0x7b` (when it breathes fire for 8 and
+      `0x7b` is 0), step 1.
+    * The line is clear (`0x4db280`) if each half cell on the way from
+      its half cell to the victim's (`0x421f30`, `0x421ff0`: a step at a
+      time along the axis that is behind, the first left out) has no flag
+      `0x80004`, no building (`0x200`) but one where the victim is, and
+      footing (the bitmap at `0x96aa74`).
+    * Step 1, the swoop: fresh, it flies to its waypoint (how it flies
+      2), waits 2 turns, climbs by `0x400`, and makes for `0xa0` (200 at
+      a victim standing still where a building is, or in a finished
+      guard tower), from half that. When the 2 turns are up it scatters
+      those about the victim (`0x4db5e0`, unless the victim is in a
+      vehicle) and swoops (how it flies 3): in the victim's half cell and
+      the 8 about it, from the one before along x and after along z on
+      round, each person of another tribe, not a shaman or an angel (flag
+      `0x100` of the kind's row at `0x5a7090`), takes a draw, goes into
+      state 26 unless past saving, gives up its route and faces that
+      draw `% 0x38e` less `0x1c7` round from the way from the angel to
+      the victim. Thrown, the angel is no longer, nor off its feet, and
+      stops. It makes for the victim's height and `0x1c`, its waypoint
+      and aim the victim's place. Within `0x1f7` on both axes it doubles
+      its speed, the victim gets the angel at `0x72` and, unless past
+      saving, goes into state 40, and step 2.
+    * Step 2, pulling up: fresh, `0x1c` turns, climbing by `0x30` to
+      `800` above where it is, at 30 32nds of half its speed. With room
+      ahead along its heading (`0x4db420`: the half cells on the way to
+      `0xa00` along it have no flag `0x206`, footing, and no vehicle,
+      `0x4666a0`) it turns (how it flies 4) along it, making for half
+      its speed; else it turns about (flag `0x8000`), holds the way it
+      faces (0), and makes for 0. Not turned about, it turns `0x16` to
+      one side (to the right for a victim of odd slot) while there is
+      room that way. Each turn `0x7b` is 0. Above 8 turns left it
+      carries the victim; at 8 the victim's stage is 1 and it is thrown
+      (`0x4e0a30`), carried a last time, with blood at the mouth; at 7
+      the angel breathes fire for 4, makes for 0, and is thrown itself
+      (flags `0x82000`) `0x100` (`0x4e94f0`) the way it faces turned
+      about. At 0 the victim is lost.
+    * Losing its victim it looks for another (`0x4dac20`) and goes to
+      stage 6 for it, or to stage 2. It looks to its end (below) only
+      at step 0 and as it loses a victim.
+    * Thrown (`0x4e0a30`), the victim is off the ground (`0x400` of
+      `0x10`), thrown and off its feet, flung 400 (`0x4e94f0`) the way
+      the angel faces and `0x8a` up. A victim not a ghost counts as one
+      the angel killed (`0xb2`). Unless flag 4 of `0x895da7`, it loses
+      its life (half, or as `BLOODLUST_HEALTH` says, in a bloodlust),
+      and the angel's tribe is its killer (`0xb0`).
+    * After it flies, at the figure's mouth (as for its fire, below)
+      it carries the victim, `0x2e` below but not below the ground
+      (`0x4ee580`, and `0x43` to `0x47` from the angel's); and the blood
+      is an effect of model 39 there, `0x2e` below, of the angel's tribe
+      (unless flag 8 of `0x89c661`), in state 37 for 12 turns (`0x6c`).
+    * State 40, in the angel's claws (`0x4e05e0`): past saving, speed 0,
+      stage 0, held, off its feet, off the ground (`0x480` of `0x10`),
+      `0x43` to `0x47` 0. (One in a vehicle or a building is taken from
+      it: not ported.) Each turn (`0x4e0760`), once its stage is not 0
+      or the angel is gone, it is let go, knocked (`0x2000` of `0x10`)
+      and burns (state 31); a ghost is removed instead.
 * With turns left, fewer than `AOD_KILL_COUNT` (`0x5aa5a0`, 40) killed,
   and not spent, it flies on; otherwise it goes to stage 7, or 8 when
   spent, to die.
@@ -1273,14 +1348,16 @@ Then:
   figure faces, tilted `0x293` more, lasts `0xc` turns, and is then
   gone without fading (`0x10` and `0x200`).
 
-Ported: all of it up to its attack. `cast-angel` matches on every turn;
-the angel hunts about at stage 5 from turn 230, finding nobody near.
-Not ported: stages 6 to 8 and 10 to 16 (its attacks, being struck, and
-dying), people in vehicles, alliances, the spy's disguise, flag
-`0x10000` of `0x0c`, the search passing over buildings of model 10
-while the angel's tribe has 1 at `0xc1f`, the buildings and scenery
-under it (`0x44e860` gives only the ground here), and the cells it shows
-to the player of its tribe.
+Ported: all of it but its end. `cast-angel` matches on every turn; the
+angel hunts about at stage 5 from turn 230, finding nobody near. Its
+1250-turn run (`cast-angel-long`) matches too: from turn 699 it
+attacks, throws four, the red shaman among them, and hunts on. Not
+ported: stages 7, 8 and 10 to 16 (dying, and being struck), attacking
+another angel (`0x4e0830`), people in vehicles, alliances, the spy's
+disguise, flag `0x10000` of `0x0c`, the search passing over buildings
+of model 10 while the angel's tribe has 1 at `0xc1f`, the buildings and
+scenery under it (`0x44e860` gives only the ground here), and the cells
+it shows to the player of its tribe.
 
 **Armageddon** (model 86, state 71; set up at `0x477060`, turn at
 `0x4772e0`) is of the second sort, made with the debug packet. Set up,

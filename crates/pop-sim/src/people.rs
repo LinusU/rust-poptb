@@ -40,11 +40,11 @@ pub fn default_state(world: &World, kind: PersonKind) -> State {
 }
 
 /// Whether a person is past saving (flag `0x100000`, set going into
-/// states 2, 3, 27 and 44): a new order or finding its feet does not put
+/// states 2, 3, 27, 40 and 44): a new order or finding its feet does not put
 /// it in its default state again, nor does being scorched set it on
 /// fire.
 pub(crate) fn past_saving(state: State) -> bool {
-    matches!(state.0, 2 | 3 | 27 | 44)
+    matches!(state.0, 2 | 3 | 27 | 40 | 44)
 }
 
 /// How many turns one struck by Lightning stands before it dies.
@@ -200,6 +200,7 @@ pub fn update(world: &mut World, id: ThingId) {
             None
         }
         Some(State::BURNING) => crate::fire::on_fire(world, &mut thing),
+        Some(State::CARRIED) => crate::angel::carried(world, &mut thing),
         Some(State::STRUCK) => struck(&mut thing),
         _ if kind == PersonKind::Wild => wild::turn(world, &mut thing),
         _ => followers::turn(world, &mut thing),
@@ -567,6 +568,15 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
         State::LOOKING_UP => {
             motion.speed = 0;
             person.countdown = LOOKING_UP;
+        }
+        // Taken in the angel of death's claws (`0x4e05e0`): it stops, off
+        // its feet and off the ground, and is kept where the angel holds
+        // it. (Taken from a building or a vehicle: not ported.)
+        State::CARRIED => {
+            motion.speed = 0;
+            motion.held = true;
+            motion.lost_footing = true;
+            motion.airborne = true;
         }
         // Told to cast, a new order is no longer waiting.
         State::TO_CAST => person.new_order = false,

@@ -481,7 +481,8 @@ Each step is checked against the oracle.
    running out), Angel of death
    (`scenarios/cast-angel.jsonl`: its beacon, the angel rising, flying
    to show itself to the player and breathing fire, picking whom to
-   hunt, and hunting about there), Armageddon (`scenarios/cast-armageddon.jsonl`, its effect
+   hunt, hunting about there, and, over 1250 turns, swooping on its
+   victims, carrying them off and throwing them), Armageddon (`scenarios/cast-armageddon.jsonl`, its effect
    made by the debug packet: the world cleared, the tribes gathered at
    their sites, their stones and the stone head sinking, the arena
    raised, everyone brought into it, the fight there, the shamans
@@ -498,7 +499,8 @@ Each step is checked against the oracle.
    going after buildings, Earthquake shaking buildings, rocks
    bouncing off buildings,
    buildings and vehicles in a wave, what else a ghost or a hypnotised
-   person does differently, the Angel of death's attacks and death,
+   person does differently, the Angel of death attacking another angel
+   and its death, a shaman coming back after she dies,
    and the other spells. The site's
    levelling in `effects.rs` and its shots in `shots.rs` are effects and
    shots of the same machinery, and the pattern to follow.

@@ -4,15 +4,16 @@
 //! (state 28, turn at `0x4db980`) rises, flies off to show itself to the
 //! player at this machine, and then hunts the other tribes' people.
 //!
-//! Its rising, its flight to show itself and its hunt up to the attack
-//! are ported; see "Angel of death" in `docs/original-engine.md` for
-//! what is not.
+//! Its rising, its flight to show itself, its hunt and its attack are
+//! ported; see "Angel of death" in `docs/original-engine.md` for what
+//! is not.
 
+use pop_world::land::{Pass, Quarter, Slope};
 use pop_world::person::Wings;
 use pop_world::thing::{ANGEL_FIGURE, effect};
 use pop_world::{
-    Aim, Drift, Effect, Figure, Person, PersonKind, State, Thing, ThingClass, ThingId, Tribe,
-    World, WorldPos,
+    Aim, BuildingKind, Drift, Effect, Figure, Motion, Person, PersonKind, State, Thing, ThingClass,
+    ThingId, Tribe, World, WorldPos,
 };
 
 use crate::motion::{bearing, cosine, sine};
@@ -280,6 +281,7 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) {
         ..person
     });
     thing.motion = Some(motion);
+    let mut attack = Attack::default();
     let flies_on = match person.stage {
         1 => {
             rise(world, thing, figure);
@@ -296,6 +298,10 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) {
         5 => {
             hunt(world, thing);
             true
+        }
+        6 => {
+            attack = attack_on(world, thing);
+            attack.looks
         }
         9 => {
             show_itself(world, thing, figure);
@@ -322,6 +328,7 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) {
     if breathes {
         breathe(world, thing, figure);
     }
+    hold_in_mouth(world, thing, figure, &attack);
 }
 
 /// How far below its mouth and ahead of it the fire it breathes starts,
@@ -1180,6 +1187,685 @@ fn victim(world: &mut World, thing: &Thing) -> Option<ThingId> {
             .into_iter()
             .flatten()
             .find(|&id| world.things.get(id).is_some()),
+    }
+}
+
+/// What the angel's attack has it do once it has flown: whether it looks
+/// to how long it has left, whom it carries in its mouth, and whether
+/// blood shows there.
+#[derive(Default)]
+struct Attack {
+    looks: bool,
+    carries: Option<ThingId>,
+    bleeds: bool,
+}
+
+/// The steps of stage 6.
+mod strike {
+    pub const CLOSE: u8 = 0;
+    pub const SWOOP: u8 = 1;
+    pub const PULL_UP: u8 = 2;
+}
+
+/// Swooping: how many turns until it scatters those about its victim,
+/// how fast it climbs, how fast it makes for (and at a victim standing
+/// still where a building is, or in a guard tower), and how near it
+/// takes its victim.
+const SWOOP_SCATTERS: i16 = 2;
+const SWOOP_CLIMB: i16 = 0x400;
+const SWOOP_SPEED_TO: i16 = 0xa0;
+const SWOOP_HARD_SPEED_TO: i16 = 200;
+const SWOOP_TAKES: i32 = 0x1f7;
+/// Pulling up: for how many turns, how fast it climbs and how much
+/// higher it makes for, how far ahead it looks for room, and how far it
+/// turns aside for more.
+const PULL_UP_TURNS: i16 = 0x1c;
+const PULL_UP_CLIMB: i16 = 0x30;
+const PULL_UP_ABOVE: i16 = 800;
+const PULL_UP_ROOM: i32 = 0xa00;
+const PULL_UP_ASIDE: i32 = 0x16;
+/// The turn left of pulling up on which it throws its victim, the one
+/// after, on which it is thrown back itself, how hard, and how long it
+/// breathes fire then.
+const THROWS_AT: i16 = 8;
+const RECOILS_AT: i16 = 7;
+const RECOIL: i32 = 0x100;
+const RECOIL_BREATH: i16 = 4;
+/// Closing in: how many of its turns blocked (`0x7b`) it waits, and how
+/// long it breathes fire then.
+const CLOSE_BLOCKED: u8 = 7;
+const CLOSE_BREATH: i16 = 8;
+/// How far below its mouth the one it carries hangs, and the blood shows.
+const CARRIED_BELOW: i16 = 0x2e;
+/// How long the blood at its mouth shows.
+const BLOOD_LIFE: i16 = 12;
+
+/// Stage 6, the attack (`0x4db980`, case 5), on the victim it picked
+/// (`0x72`). If that is gone, or inside where no building stands, it
+/// loses it. Otherwise, in steps:
+///
+/// 0. It closes in (see [`close_in`]), breathing fire one turn in 64
+///    (a draw, `& 0x3f` being 1). Once it is ready, or after 7 eighths
+///    of its turns blocked (`0x7b`), when it breathes fire for 8, it
+///    swoops.
+/// 1. It swoops, flying to its waypoint (mode 2), climbing `0x400`,
+///    making for `0xa0` (200 at a victim standing still where a
+///    building is, or in a finished guard tower) from half that, for
+///    the height of its victim's head and its place; 2 turns on it
+///    scatters those about the victim (see [`scatter`]) and swoops (mode
+///    3). Thrown, it stops being so. Within `0x1f7` of the victim on
+///    both axes it doubles its speed, takes it in its claws (state 40,
+///    unless the victim is past saving) and pulls up.
+/// 2. It pulls up for `0x1c` turns, climbing `0x30` to `800` above where
+///    it is, at 30 32nds of half its speed. If there is room ahead
+///    (see [`room_ahead`]) it turns (mode 4) along its heading, making
+///    for half its speed; else it turns about (flag `0x8000`) and stops.
+///    Not turned about, it turns `0x16` to one side (to the right for a
+///    victim of odd number) while there is room that way. It carries the
+///    victim in its mouth until 8 turns are left, when it throws it (see
+///    [`throw`]) with blood at its mouth; at 7 it is thrown back itself
+///    (`0x100`, the way it faces turned about), breathing fire for 4.
+///    At the end it loses the victim.
+///
+/// Losing the victim it looks for another (see [`victim`]), and attacks
+/// that, or wanders (stage 2) without one. It looks to how long it has
+/// left as it closes in and as it loses a victim.
+///
+/// Not ported: attacking another angel, and people in vehicles.
+fn attack_on(world: &mut World, thing: &mut Thing) -> Attack {
+    let mut attack = Attack::default();
+    let target = thing.person.and_then(|person| person.target);
+    let them = target.and_then(|id| Some((id, world.things.get(id)?.clone())));
+    let lost = match them {
+        None => true,
+        Some((id, them)) => {
+            let (cx, cz) = them.pos.cell();
+            let built = world.land.built(cx as i32, cz as i32);
+            if them.person.is_some_and(|person| person.inside) && built.is_none() {
+                true
+            } else if matches!(them.class, ThingClass::Person(PersonKind::AngelOfDeath)) {
+                false
+            } else {
+                strike(world, thing, id, &them, &mut attack)
+            }
+        }
+    };
+    if lost {
+        attack.looks = true;
+        let found = victim(world, thing);
+        if let Some(person) = thing.person.as_mut() {
+            person.target = found;
+            person.stage = if found.is_some() { 6 } else { 2 };
+            person.entered = true;
+        }
+        if let Some(motion) = thing.motion.as_mut() {
+            motion.faces_backwards = false;
+        }
+    }
+    attack
+}
+
+/// The steps of the attack on a victim that is not an angel. Whether it
+/// loses the victim.
+fn strike(
+    world: &mut World,
+    thing: &mut Thing,
+    id: ThingId,
+    them: &Thing,
+    attack: &mut Attack,
+) -> bool {
+    let (Some(mut person), Some(mut motion)) = (thing.person, thing.motion) else {
+        return true;
+    };
+    let Some(mut wings) = person.wings else {
+        return true;
+    };
+    if person.entered {
+        wings.step = strike::CLOSE;
+        person.fresh = true;
+        person.entered = false;
+    }
+    let mut lost = false;
+    match wings.step {
+        strike::CLOSE => {
+            attack.looks = true;
+            if world.random.next() & 0x3f == 1 {
+                wings.breath = WANDER_BREATH;
+            }
+            let mut angle = thing.angle;
+            let ready = close_in(
+                world,
+                (thing.pos, thing.height, &mut angle),
+                (&mut person, &mut motion, &mut wings),
+                them,
+            );
+            thing.angle = angle;
+            if ready {
+                wings.step = strike::SWOOP;
+                person.fresh = true;
+            } else if person.until_tree >= CLOSE_BLOCKED {
+                person.fresh = true;
+                wings.breath = CLOSE_BREATH;
+                person.until_tree = 0;
+                wings.step = strike::SWOOP;
+            }
+        }
+        strike::SWOOP => {
+            if person.fresh {
+                person.fresh = false;
+                wings.mode = mode::TO_WAYPOINT;
+                person.countdown = SWOOP_SCATTERS;
+                wings.climb = SWOOP_CLIMB;
+                let (cx, cz) = them.pos.cell();
+                let built = world.land.built(cx as i32, cz as i32);
+                let in_tower = them.person.is_some_and(|person| person.inside)
+                    && built.is_some_and(|built| {
+                        world.things.get(built.building).is_some_and(|building| {
+                            matches!(
+                                building.class,
+                                ThingClass::Building(BuildingKind::GuardTower)
+                            ) && !built.under_way
+                        })
+                    });
+                let still = built.is_some() && them.motion.is_some_and(|motion| motion.speed == 0);
+                wings.speed_to = if in_tower || still {
+                    SWOOP_HARD_SPEED_TO
+                } else {
+                    SWOOP_SPEED_TO
+                };
+                motion.speed = (wings.speed_to / 2) as i32;
+            }
+            if person.countdown != 0 {
+                person.countdown -= 1;
+                if person.countdown == 0 {
+                    scatter(world, thing, them);
+                    wings.mode = mode::SWOOP;
+                }
+            }
+            if motion.thrown {
+                motion.thrown = false;
+                motion.lost_footing = false;
+                motion.velocity = [0; 3];
+            }
+            person.until_tree = 0;
+            let their_perch = them.person.map_or(0, |person| person.perch);
+            wings.height_to = their_perch.wrapping_add(them.height);
+            motion.waypoint = them.pos;
+            motion.aim = Aim::Point(them.pos);
+            motion.re_aim = true;
+            let near = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs() <= SWOOP_TAKES;
+            if near(them.pos.x, thing.pos.x) && near(them.pos.z, thing.pos.z) {
+                motion.speed = (motion.speed as i16).wrapping_shl(1) as i32;
+                take(world, thing.id, id);
+                wings.step = strike::PULL_UP;
+                person.fresh = true;
+            }
+        }
+        strike::PULL_UP => {
+            if person.fresh {
+                person.fresh = false;
+                person.countdown = PULL_UP_TURNS;
+                wings.climb = PULL_UP_CLIMB;
+                wings.height_to = thing.height.wrapping_add(PULL_UP_ABOVE);
+                let speed = (motion.speed as i16 / 2) as i32 * 30;
+                motion.speed = (speed + ((speed >> 31) & 0x1f)) >> 5;
+                let heading = motion.heading;
+                let way = if room_ahead(world, thing.pos, heading) {
+                    wings.mode = mode::TURNING;
+                    wings.speed_to = motion.speed as i16 / 2;
+                    heading
+                } else {
+                    motion.faces_backwards = true;
+                    wings.mode = mode::ON;
+                    wings.speed_to = 0;
+                    (heading + 0x400) & 0x7ff
+                };
+                drop_route(world, &mut motion, &mut wings);
+                motion.aim = Aim::Facing(way);
+                motion.re_aim = true;
+            }
+            if !motion.faces_backwards {
+                let aside = if id.0 & 1 != 0 {
+                    PULL_UP_ASIDE
+                } else {
+                    -PULL_UP_ASIDE
+                };
+                let way = (motion.heading + aside) & 0x7ff;
+                if room_ahead(world, thing.pos, way) {
+                    drop_route(world, &mut motion, &mut wings);
+                    motion.aim = Aim::Facing(way);
+                    motion.re_aim = true;
+                }
+            }
+            person.countdown -= 1;
+            person.until_tree = 0;
+            match person.countdown {
+                THROWS_AT => {
+                    if let Some(theirs) = world
+                        .things
+                        .get_mut(id)
+                        .and_then(|them| them.person.as_mut())
+                    {
+                        theirs.stage = 1;
+                    }
+                    if throw(world, thing, id) {
+                        wings.kills = wings.kills.wrapping_add(1);
+                    }
+                    attack.carries = Some(id);
+                    attack.bleeds = true;
+                }
+                RECOILS_AT => {
+                    wings.breath = RECOIL_BREATH;
+                    wings.speed_to = 0;
+                    motion.thrown = true;
+                    motion.lost_footing = true;
+                    fling(&mut motion, RECOIL, thing.angle + 0x400);
+                    motion.faces_backwards = false;
+                }
+                left if left > THROWS_AT => attack.carries = Some(id),
+                _ => {}
+            }
+            if person.countdown <= 0 {
+                motion.faces_backwards = false;
+                lost = true;
+            }
+        }
+        _ => {}
+    }
+    thing.person = Some(Person {
+        wings: Some(wings),
+        ..person
+    });
+    thing.motion = Some(motion);
+    lost
+}
+
+/// Gives up the route the angel flies (`0x4ea460`), and with it how it
+/// flew.
+fn drop_route(world: &mut World, motion: &mut Motion, wings: &mut Wings) {
+    if motion.route != 0 {
+        world.routes.leave(motion.route);
+        motion.route = 0;
+        motion.route_at = 0;
+        wings.mode = mode::ON;
+    }
+}
+
+/// Sends the angel to a place (`0x4e9dd0`): its route given up, the
+/// place is where it is going, its waypoint and its aim.
+fn head_to(
+    world: &mut World,
+    person: &mut Person,
+    motion: &mut Motion,
+    wings: &mut Wings,
+    to: WorldPos,
+) {
+    drop_route(world, motion, wings);
+    person.goal = to;
+    motion.waypoint = to;
+    motion.aim = Aim::Point(to);
+    motion.re_aim = true;
+}
+
+/// Adds to a thing's velocity along the ground, so hard the way of an
+/// angle (`0x4e94f0`).
+fn fling(motion: &mut Motion, force: i32, angle: i32) {
+    let angle = angle & 0x7ff;
+    motion.velocity[0] += ((sine(angle) * force) >> 16) as i16 as i32;
+    motion.velocity[2] += ((cosine(angle) * force) >> 16) as i16 as i32;
+}
+
+/// How long it stays closing in at first, how fast it climbs, how far
+/// above its victim's head it flies (more where it stands at a guard
+/// tower), and how far from it it waits (further at a guard tower); how
+/// far round it goes when it cannot get at it; how near the place it is
+/// making for it is ready; how fast it makes for, at one moving or not;
+/// and how fast it turns to face the victim.
+const CLOSE_TURNS: i16 = 0x20;
+const CLOSE_CLIMB: i16 = 0xc;
+const CLOSE_ABOVE: i16 = 0x10;
+const CLOSE_HIGHER: i16 = 0x30c;
+const CLOSE_TOWER_HIGHER: i16 = 0x249;
+const CLOSE_FAR: i32 = 0x500;
+const CLOSE_TOWER_FAR: i32 = 0xa00;
+const CLOSE_ROUND: i32 = 0x38;
+const CLOSE_NEAR: i32 = 0x70;
+const CLOSE_SPEED_TO: i16 = 0x3c;
+const CLOSE_MOVING_SPEED_TO: i16 = 0x6e;
+const CLOSE_TURNS_BY: i16 = 0x70;
+
+/// Closes in on a victim that is not an angel (`0x4dada0`). Fresh, it
+/// holds the way it faces (mode 0), climbs at `0xc`, and is to wait `0x20`
+/// turns; a draw (`& 1`) says which way round it goes. It makes for
+/// `0x10` above the victim's head, and `0x30c` more (`0x249` where a
+/// guard tower stands), and for a place `0x500` from the victim this
+/// side of it (`0xa00` at a tower). While it is waiting still, or below
+/// that height by `0x10`, or there is no clear line to the victim (see
+/// [`clear_line`], when it waits 4 turns more at least), it goes instead
+/// for the place as far from the victim a quarter turn and `0x38` round
+/// from the far side. Short of that by `0x70` on either axis it makes for
+/// `0x3c` (`0x6e` at a victim moving); within, for nothing, and its speed
+/// falls to a quarter. It heads for the victim and turns to face it by
+/// `0x70`. Ready, it is within, with the line clear, high enough, and
+/// done waiting.
+fn close_in(
+    world: &mut World,
+    (pos, height, angle): (WorldPos, i16, &mut i32),
+    (person, motion, wings): (&mut Person, &mut Motion, &mut Wings),
+    them: &Thing,
+) -> bool {
+    if person.fresh {
+        wings.mode = mode::ON;
+        person.fresh = false;
+        wings.climb = CLOSE_CLIMB;
+        person.countdown = CLOSE_TURNS;
+        wings.count = (world.random.next() & 1) as i8;
+    }
+    let (cx, cz) = them.pos.cell();
+    let tower = world.land.built(cx as i32, cz as i32).is_some_and(|built| {
+        world.things.get(built.building).is_some_and(|building| {
+            matches!(
+                building.class,
+                ThingClass::Building(BuildingKind::GuardTower)
+            )
+        })
+    });
+    let their_perch = them.person.map_or(0, |person| person.perch);
+    wings.height_to = their_perch
+        .wrapping_add(them.height)
+        .wrapping_add(CLOSE_ABOVE)
+        .wrapping_add(if tower {
+            CLOSE_TOWER_HIGHER
+        } else {
+            CLOSE_HIGHER
+        });
+    let far = if tower { CLOSE_TOWER_FAR } else { CLOSE_FAR };
+    let high = height as i32 >= wings.height_to as i32 - 0x10;
+    let low = person.countdown != 0 || !high || (height as i32) < wings.height_to as i32 - 0x20;
+    let (dx, dz) = pos.delta_to(them.pos);
+    let toward = bearing(dx, dz) & 0x7ff;
+    let mut clear = false;
+    let round = if low {
+        true
+    } else if !clear_line(world, pos, them) {
+        if person.countdown <= 3 {
+            person.countdown = 4;
+        }
+        true
+    } else {
+        clear = true;
+        false
+    };
+    let to = if round {
+        let way = ((toward + 0x400) & 0x7ff)
+            + if wings.count != 0 {
+                CLOSE_ROUND
+            } else {
+                -CLOSE_ROUND
+            };
+        along(them.pos, way & 0x7ff, far)
+    } else {
+        along(them.pos, toward, -far)
+    };
+    head_to(world, person, motion, wings, to);
+    let short = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs() >= CLOSE_NEAR;
+    let mut ready = false;
+    if short(to.x, pos.x) || short(to.z, pos.z) {
+        let moving = them.motion.is_some_and(|motion| motion.speed != 0);
+        wings.speed_to = if moving {
+            CLOSE_MOVING_SPEED_TO
+        } else {
+            CLOSE_SPEED_TO
+        };
+    } else {
+        ready = true;
+        wings.speed_to = 0;
+        motion.speed = (motion.speed as i16 >> 2) as i32;
+    }
+    motion.heading = toward;
+    *angle = ease(*angle, toward, CLOSE_TURNS_BY);
+    if person.countdown != 0 {
+        person.countdown -= 1;
+    }
+    ready && clear && high && person.countdown == 0
+}
+
+/// Walks the half cells of a line, from one after the first to the last
+/// (`0x421f30`, `0x421ff0`), a step at a time along whichever axis is
+/// behind, until `on` says to stop. Whether it came to the end.
+fn walk_line(from: (u8, u8), to: (u8, u8), mut on: impl FnMut(u8, u8) -> bool) -> bool {
+    let (mut x, mut z) = (from.0 as i32, from.1 as i32);
+    let (ex, ez) = (to.0 as i32, to.1 as i32);
+    let (dx, dz) = (ex - x, ez - z);
+    let (adx, adz) = (dx.abs(), dz.abs());
+    let mut along_x = if dx > 0 { (1, 0) } else { (-1, 0) };
+    let mut along_z = if dz > 0 { (0, 1) } else { (0, -1) };
+    if x == ex {
+        along_x = along_z;
+    }
+    if z == ez {
+        along_z = along_x;
+    }
+    let mut left = adz / 2 + adx / 2;
+    while x != ex || z != ez {
+        let (sx, sz) = if adx <= left {
+            left -= adx;
+            along_z
+        } else {
+            left += adz;
+            along_x
+        };
+        x += sx;
+        z += sz;
+        if !on(x as u8, z as u8) {
+            return false;
+        }
+    }
+    true
+}
+
+/// The half cell a place is in, to an even one.
+fn half_cell(at: WorldPos) -> (u8, u8) {
+    ((at.x >> 8) as u8 & 0xfe, (at.z >> 8) as u8 & 0xfe)
+}
+
+/// Whether the angel has a clear line to its victim (`0x4db280`): no cell
+/// on the way is blocked, or has a building other than one where the
+/// victim is, and the ground is fit to stand on all along.
+fn clear_line(world: &World, from: WorldPos, them: &Thing) -> bool {
+    let (cx, cz) = them.pos.cell();
+    let theirs = world
+        .land
+        .built(cx as i32, cz as i32)
+        .map(|built| built.building);
+    walk_line(half_cell(from), half_cell(them.pos), |x, z| {
+        let (cx, cz) = ((x >> 1) as i32, (z >> 1) as i32);
+        if world
+            .land
+            .built(cx, cz)
+            .is_some_and(|built| Some(built.building) != theirs)
+        {
+            return false;
+        }
+        world
+            .land
+            .footing_for(Quarter::new(x, z), Slope::Any, Pass::ANY)
+    })
+}
+
+/// Whether there is room for the angel to fly `0xa00` a way
+/// (`0x4db420`): no building and no water on the way, and the ground fit
+/// to stand on all along. (Nor a vehicle: not ported.)
+fn room_ahead(world: &World, from: WorldPos, way: i32) -> bool {
+    let to = along(from, way, PULL_UP_ROOM);
+    walk_line(half_cell(from), half_cell(to), |x, z| {
+        let (cx, cz) = ((x >> 1) as i32, (z >> 1) as i32);
+        if world.land.built(cx, cz).is_some() || world.filled(cx, cz) {
+            return false;
+        }
+        world
+            .land
+            .footing_for(Quarter::new(x, z), Slope::Any, Pass::ANY)
+    })
+}
+
+/// The cells about a victim, in half cells, that the angel scatters
+/// people from.
+const SCATTERED: [(u8, u8); 9] = [
+    (0xfe, 2),
+    (0, 2),
+    (2, 2),
+    (2, 0),
+    (2, 0xfe),
+    (0, 0xfe),
+    (0xfe, 0xfe),
+    (0xfe, 0),
+    (0, 0),
+];
+/// How far either side of the way from the angel to its victim they run.
+const SCATTER_SPREAD: u32 = 0x38e;
+
+/// Scatters the people of other tribes about the angel's victim
+/// (`0x4db5e0`): in the victim's cell and the 8 about it (from the one
+/// before along x and after along z, on round), each that is not a
+/// shaman or an angel goes into state 26 again or anew, unless past
+/// saving, and runs off up to `0x1c7` either side of the way from the
+/// angel to the victim (a draw, `% 0x38e`, drawn first).
+fn scatter(world: &mut World, thing: &Thing, them: &Thing) {
+    let (x, z) = half_cell(them.pos);
+    let (dx, dz) = thing.pos.delta_to(them.pos);
+    let toward = bearing(dx, dz) & 0x7ff;
+    for (ox, oz) in SCATTERED {
+        let (hx, hz) = (x.wrapping_add(ox), z.wrapping_add(oz));
+        let there: Vec<ThingId> = world
+            .things
+            .in_cell((hx >> 1) as usize, (hz >> 1) as usize)
+            .collect();
+        for other in there {
+            let Some(mut other) = world.things.get(other).cloned() else {
+                continue;
+            };
+            let (ThingClass::Person(kind), Some(person)) = (other.class, other.person) else {
+                continue;
+            };
+            if other.tribe == thing.tribe
+                || matches!(kind, PersonKind::Shaman | PersonKind::AngelOfDeath)
+            {
+                continue;
+            }
+            let draw = world.random.next();
+            if !crate::people::past_saving(person.state) {
+                crate::people::enter(world, &mut other, State::STUNG);
+            }
+            crate::routes::give_up(&mut world.routes, &mut other);
+            if let Some(motion) = other.motion.as_mut() {
+                let off = (draw % SCATTER_SPREAD) as i32 - (SCATTER_SPREAD / 2) as i32;
+                motion.aim = Aim::Facing((off + toward) & 0x7ff);
+                motion.re_aim = true;
+            }
+            world.things.put_back(other);
+        }
+    }
+}
+
+/// Takes a victim in the angel's claws (in `0x4db980`): the victim
+/// knows its angel, and unless past saving goes into state 40.
+fn take(world: &mut World, angel: ThingId, id: ThingId) {
+    let Some(mut them) = world.things.get(id).cloned() else {
+        return;
+    };
+    let Some(person) = them.person.as_mut() else {
+        return;
+    };
+    person.target = Some(angel);
+    if !crate::people::past_saving(person.state) {
+        crate::people::enter(world, &mut them, State::CARRIED);
+    }
+    world.things.put_back(them);
+}
+
+/// How hard the angel throws its victim along the way it faces, and how
+/// fast up.
+const THROW: i32 = 400;
+const THROW_UP: i32 = 0x8a;
+
+/// The angel throws its victim (`0x4e0a30`): off its feet, flung `400`
+/// the way the angel faces and `0x8a` up, it loses all its life (half,
+/// or as the level says, in a bloodlust), the angel's tribe being its
+/// killer. Whether it counts as one the angel killed (a ghost does not).
+fn throw(world: &mut World, thing: &Thing, id: ThingId) -> bool {
+    let halvings = world.rules.bloodlust_health;
+    let Some(them) = world.things.get_mut(id) else {
+        return false;
+    };
+    let (Some(person), Some(motion)) = (them.person.as_mut(), them.motion.as_mut()) else {
+        return false;
+    };
+    motion.airborne = true;
+    motion.thrown = true;
+    motion.lost_footing = true;
+    fling(motion, THROW, thing.angle);
+    motion.velocity[1] = THROW_UP;
+    let kills = !person.ghost;
+    let lost = if person.bloodlust != 0 {
+        person.life >> halvings
+    } else {
+        person.life
+    };
+    person.life -= lost;
+    if them.tribe.is_some() && thing.tribe.is_some() {
+        person.killer = thing.tribe;
+    }
+    crate::fights::pose(them);
+    kills
+}
+
+/// A turn of one in the angel's claws (state 40, `0x4e0760`). Once
+/// thrown, or with the angel gone, it is let go, knocked off its feet,
+/// and burns. (A ghost is gone instead: not ported.)
+pub(crate) fn carried(world: &World, thing: &mut Thing) -> Option<State> {
+    let person = thing.person?;
+    let angel = person.target.and_then(|id| world.things.get(id));
+    if person.stage == 0 && angel.is_some() {
+        return None;
+    }
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.held = false;
+        motion.knocked = true;
+    }
+    Some(State::BURNING)
+}
+
+/// After it has flown, the angel carries its victim at its mouth (see
+/// [`mouth`]), `0x2e` below it but not below the ground, and blood shows
+/// there (effect model 39, unless the game says not).
+fn hold_in_mouth(world: &mut World, thing: &Thing, figure: ThingId, attack: &Attack) {
+    if attack.carries.is_none() && !attack.bleeds {
+        return;
+    }
+    let Some(shown) = world.things.get(figure) else {
+        return;
+    };
+    let Some(look) = shown.figure else {
+        return;
+    };
+    let (at, height) = mouth(&world.rules, shown, &look);
+    let height = height.wrapping_sub(CARRIED_BELOW);
+    if let Some(id) = attack.carries {
+        let ground = world.land.height_at(at);
+        world.things.move_to(id, at);
+        if let Some(them) = world.things.get_mut(id) {
+            them.height = height.max(ground);
+        }
+    }
+    if attack.bleeds
+        && let Some(blood) =
+            world
+                .things
+                .make(ThingClass::Marker(7, effect::BLOOD), thing.tribe, at)
+    {
+        blood.height = height;
+        blood.effect = Some(Effect::Passing { life: BLOOD_LIFE });
     }
 }
 

@@ -568,7 +568,8 @@ impl Raw<'_> {
                 | effect::SPLASH
                 | effect::BLAZE
                 | effect::EMBER
-                | effect::IMPACT,
+                | effect::IMPACT
+                | effect::BLOOD,
             ) => Some(Effect::Passing {
                 life: self.i16_at(0x6c),
             }),
