@@ -483,6 +483,8 @@ pub mod effect {
     pub const TELEPORT: u8 = 88;
     /// Ghost army, making ghosts of its tribe's people round it.
     pub const GHOST_ARMY: u8 = 12;
+    /// Angel of death, making the angel.
+    pub const ANGEL: u8 = 19;
     /// Hypnotise, turning the people round it to its tribe for a while.
     pub const HYPNOTISE: u8 = 16;
     pub const BEACON: u8 = 72;
@@ -523,6 +525,9 @@ pub struct Drift {
     pub steady: bool,
     /// It does not move of itself (flag `0x4000` of `0x0c`).
     pub held: bool,
+    /// It is gone when its life runs out, without fading (flag `0x200`
+    /// of `0x10`).
+    pub vanishes: bool,
 }
 
 /// What an effect is in the middle of.
@@ -648,6 +653,13 @@ pub enum Effect {
     GhostArmy {
         /// Turns it has had (`0x6c`).
         turns: i16,
+    },
+    /// Angel of death: sends down a beacon, and once that has gone,
+    /// makes the angel where it is.
+    Angel {
+        /// Turns it has had (`0x6c`), and its beacon (`0x6e`).
+        turns: i16,
+        beacon: Option<ThingId>,
     },
     /// Brings its tribe's shaman to it, after a while.
     Teleport {
@@ -1221,6 +1233,29 @@ pub struct Thing {
     pub melee: Option<Melee>,
     /// For a spell being cast.
     pub cast: Option<Cast>,
+    /// For what shows the angel of death.
+    pub figure: Option<Figure>,
+}
+
+/// The model of the thing of type 6 that shows the angel of death.
+pub const ANGEL_FIGURE: u8 = 8;
+
+/// What shows the angel of death (type 6, model 8): it keeps it with it,
+/// tilted and rolled as it flies, and has it keep what it went by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Figure {
+    /// The model shown (`0x33`), and the one it is to change to
+    /// (`0x7a`) after `morph` turns (`0x7c`).
+    pub model: i16,
+    pub wanted: i16,
+    pub morph: i8,
+    /// How far it is tilted forward (`0x6c`) and rolled (`0x6e`).
+    pub tilt: i32,
+    pub roll: i32,
+    /// Where the player at this machine looked from (`0x4f`) and which
+    /// way (`0x5f`), when the angel flew to show itself.
+    pub view: WorldPos,
+    pub view_angle: i32,
 }
 
 impl Thing {
@@ -1261,6 +1296,7 @@ impl Thing {
             fight: None,
             melee: None,
             cast: None,
+            figure: None,
         })
     }
 }

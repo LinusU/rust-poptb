@@ -153,6 +153,10 @@ pub fn update(world: &mut World, id: ThingId) {
             Some(State::DYING)
         }
         Some(State::STUNG) => crate::swarm::stung(&mut thing),
+        Some(State::FLYING) => {
+            crate::angel::turn(world, &mut thing);
+            None
+        }
         Some(State::BURNING) => crate::fire::on_fire(world, &mut thing),
         _ if kind == PersonKind::Wild => wild::turn(world, &mut thing),
         _ => followers::turn(world, &mut thing),
@@ -220,8 +224,12 @@ pub fn make(
     });
     let mut thing = thing.clone();
     enter(world, &mut thing, default_state(kind));
+    if kind == PersonKind::AngelOfDeath {
+        crate::angel::set_up(world, &mut thing);
+    } else {
+        census::born(world, tribe, kind);
+    }
     world.things.put_back(thing);
-    census::born(world, tribe, kind);
     Some(id)
 }
 
@@ -532,6 +540,9 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     }
     if state == State::STUNG {
         crate::swarm::begin_stung(world, thing);
+    }
+    if state == State::FLYING {
+        crate::angel::begin(&world.rules, thing);
     }
     if state == State::BURNING {
         crate::fire::catch_fire(world, thing);

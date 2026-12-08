@@ -1115,6 +1115,77 @@ in the list's order; then everyone in the list has `0x87` set to 0
 with bit `0x40` of `0x14` is removed (not seen). It gives how many it
 took.
 
+**Angel of death** (model 19, state 20; set up at `0x5121c0`, turn at
+`0x512240`) counts its turns at `0x6c`. On its first it sends down a
+beacon (model 72, as Teleport's) where it is, kept at `0x6e`. Once that
+beacon is gone it makes the angel there (a person of model 8, below) and
+is removed.
+
+Made (`0x4d23d0`, case 8), the angel is held (flag `0x4000` of `0x0c`)
+and faces, heads and aims a way drawn `& 0x7ff`. It is not counted
+as it is made; at the end of the turn (`0x4ecac0`, at
+`0x4ecf02`) it is counted with its tribe's angels, as any other kind.
+Going into state 28 (`0x4d2e3b`) it is at stage 0 with nobody killed
+(`0xb2`), `AOD_DURATION` turns left (`0x97`; `0x5aa5a4`, 2500) and the
+speed and height it makes for (`0x68`, `0x6a`) taken from where it was
+to rest. Its fields from `0x8b` to `0x9a` are its own and not orders:
+`0x95` breath, `0x97` turns left, `0x99` climb, `0x93` spent (1) and
+struck (2); and `0x67` how it flies, `0x83` how high it hovers, `0xa8`
+its step, `0xa9` its hovering, `0xaa` its count.
+
+Its turn (`0x4db980`) first keeps the figure that shows it, a thing of
+type 6, model 8 (turn `0x4fa8f0`, which does nothing in state 9), held
+at `0x7a` and made anew should it be gone. Its model (`0x33`: 69 flying,
+62 swooping), tilt (`0x6c`) and roll (`0x6e`) are the angel's to set.
+Then:
+
+* At stages 0, 10 and 13 it stops and goes to the next stage.
+* With a route its life is kept at 16000; otherwise its turns left count
+  down. Its life down to 2 or less, it is spent. Its breath counts down.
+* Struck, it goes to stage 16 unless busy; thrown, to stage 2.
+* Its stage, switched on stage less 1:
+  * Stage 1 rises 100 above the ground, throws up two pieces of debris
+    within `0x280` of it (a draw `& 0x7ff` for the way and one
+    `% 0x280` for how far; `0x28` below the ground, `0x12` turns), and
+    goes to stage 9 the same turn.
+  * Stage 9 shows it to the player at this machine. Step 0: it flies at
+    `0xa0`, `0xb00` high, to `0x1a00` to the right of where the player
+    looks from (kept on the figure at `0x4f`, `0x5f`), for up to `0x78`
+    turns; within `0x237` it hovers, and it flies off should the player
+    look from elsewhere, the turns run out, or it be over `0x3000` away.
+    Step 1: it hovers `0x20` turns, turned to the player, with breath
+    put at 4 while 10 to 18 are left; then, within `0x20` of the height
+    it makes for, it flies off. Step 2: it turns a sixth or a third of
+    a turn (by its age) and flies on for `0x20` turns at `0x300` high.
+    Step 3 goes to stage 4.
+  * Stage 4 picks whom to hunt: the nearest angel of another tribe, or
+    else the nearest person of another tribe it is not allied to and
+    may see (the spy's disguise, flag `0x10` of `0x11` and the like
+    count), and flies at it at stage 5; stage 5 flies about over it
+    (`0x4dd7a0`, `0x4dab60`, `0x4dac20`); stage 6 attacks.
+* With turns left, fewer than `AOD_KILL_COUNT` (`0x5aa5a0`, 40) killed,
+  and not spent, it flies on; otherwise it goes to stage 7, or 8 when
+  spent, to die.
+* It flies (`0x4ddb30`): by how it flies, it comes to its speed by 38
+  32nds or down by 30, turns `0x38` a turn (`0x70` swooping), moves no
+  more than 192 along each axis and 256 up or down, keeps 100 above what
+  stands under it, and tilts and rolls the figure as it speeds up and
+  turns. The figure swoops after counting 5 turns, and back.
+* With breath it breathes fire (`0x4dd4ae`): a piece of debris from the
+  figure's mouth, point 6 of the model of its first wing beat (70
+  flying, 63 swooping) at scale 160, turned by the figure's tilt about
+  x, its roll about z and its angle about up (`0x47fab0`, the rows made
+  whole again with a square root), `0x2e` below and `0x80` ahead the
+  way it faces. It flies `0x28` faster than the angel, the way the
+  figure faces, tilted `0x293` more, lasts `0xc` turns, and is then
+  gone without fading (`0x10` and `0x200`).
+
+Ported: all of it up to its hunt. `cast-angel` matches until turn 229,
+when the angel picks whom to hunt. Not ported: stages 2 to 8 and 10 to
+16 (the hunt, its attacks, being thrown or struck, and dying), the
+buildings and scenery under it (`0x44e860` gives only the ground here),
+and the cells it shows to the player of its tribe.
+
 **Swamp** (model 18, state 19; set up at `0x511340`, turn at
 `0x511400`) is made where the spell comes down with 32000 turns
 (`0x6c`), a draw (`& 3`) at `0x72` for how it looks, and frame `0x34`.

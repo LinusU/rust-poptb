@@ -63,7 +63,7 @@ const GROUND_FRICTION: i32 = 28;
 const REST_PACE: i32 = 100;
 
 /// Makes an effect. No effect starts out below the ground.
-fn make<'a>(
+pub(crate) fn make<'a>(
     things: &'a mut Things,
     land: &Land,
     model: u8,
@@ -312,6 +312,10 @@ pub fn spell_effect(
         }
         effect::HYPNOTISE => {
             crate::hypnotise::make(world, tribe, at);
+            return;
+        }
+        effect::ANGEL => {
+            crate::angel::make(world, tribe, at, height);
             return;
         }
         effect::GHOST_ARMY => {
@@ -1258,6 +1262,7 @@ pub fn update(world: &mut World, id: ThingId) {
         Some(Effect::Teleport { .. }) => crate::teleport::turn(world, id),
         Some(Effect::GhostArmy { .. }) => crate::ghosts::turn(world, id),
         Some(Effect::Hypnotise { .. }) => crate::hypnotise::turn(world, id),
+        Some(Effect::Angel { .. }) => crate::angel::effect_turn(world, id),
         Some(Effect::Beacon { .. }) => crate::teleport::beacon_turn(world, id),
         Some(Effect::Mote { .. }) => crate::teleport::mote_turn(world, id),
         Some(Effect::Ripple { .. }) => crate::teleport::ripple_turn(world, id),
@@ -1424,6 +1429,10 @@ fn drift(world: &mut World, id: ThingId) {
     if !fading {
         if life >= 0 {
             life -= 1;
+            if life <= 0 && drift.vanishes {
+                world.things.remove(id);
+                return;
+            }
             if life <= 0 {
                 fading = true;
                 life = FADING;

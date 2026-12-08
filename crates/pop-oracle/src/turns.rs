@@ -20,15 +20,16 @@ use std::io::{BufRead, BufReader};
 use std::path::Path;
 
 use pop_assets::level::Level;
+use pop_assets::object3d::ModelBank;
 use pop_assets::{Constants, GameDir};
 use pop_world::thing::{effect, unseen};
 use pop_world::wood::{Place, Search};
 use pop_world::{
     Aim, Brings, Building, BuildingKind, BuildingShapes, Burning, Cast, DeadEnd, Drift, Effect,
-    Entering, Fight, Flame, Flight, GROUP_SIZE, Group, MOST_WORKERS, Melee, Motion, Order, Person,
-    Pools, Quarter, Rock, RockState, Route, Routes, Rules, SceneryKind, Shape, Shot, Soul, State,
-    Stone, Stump, Thing, ThingClass, ThingId, Things, Timber, Tribe, TribeState, Want, WoodFinder,
-    WoodWanted, World, WorldPos,
+    Entering, Fight, Figure, Flame, Flight, GROUP_SIZE, Group, MOST_WORKERS, Melee, Motion, Order,
+    Person, Pools, Quarter, Rock, RockState, Route, Routes, Rules, SceneryKind, Shape, Shot, Soul,
+    State, Stone, Stump, Thing, ThingClass, ThingId, Things, Timber, Tribe, TribeState, Want,
+    Wings, WoodFinder, WoodWanted, World, WorldPos,
 };
 use serde_json::Value;
 
@@ -100,7 +101,12 @@ impl Raw<'_> {
         order: impl Fn(usize) -> Option<Vec<u8>>,
     ) -> Option<Thing> {
         let mut thing = self.thing(slot)?;
-        let Some(person) = thing.person.as_mut() else {
+        // The angel of death keeps its flight where others keep orders.
+        let Some(person) = thing
+            .person
+            .as_mut()
+            .filter(|person| person.wings.is_none())
+        else {
             return Some(thing);
         };
         // Its queue of orders; one that overrides the queue (`0x9b`) is
@@ -235,6 +241,23 @@ impl Raw<'_> {
             anim: self.u16_at(0x33),
             fidgeting: self.0[0x7e],
             burning: self.0[0xa4],
+            wings: (class == ThingClass::Person(pop_world::PersonKind::AngelOfDeath)).then(|| {
+                Wings {
+                    mode: self.0[0x67],
+                    speed_to: self.i16_at(0x68),
+                    height_to: self.i16_at(0x6a),
+                    above: self.i16_at(0x83),
+                    climb: self.i16_at(0x99),
+                    breath: self.i16_at(0x95),
+                    lasts: self.i16_at(0x97),
+                    spent: self.0[0x93] & 1 != 0,
+                    struck: self.0[0x93] & 2 != 0,
+                    step: self.0[0xa8],
+                    hover: self.0[0xa9],
+                    count: self.0[0xaa] as i8,
+                    kills: self.0[0xb2],
+                }
+            }),
             spot_cell: (self.0[0x80] >> 1, self.0[0x81] >> 1),
             spot_slot: self.0[0x82] & 0xf,
             spot_sharers: self.0[0x82] >> 4,
@@ -283,6 +306,17 @@ impl Raw<'_> {
             // otherwise, and leave it set.
             anew: self.state() == 10 && self.0[0x2d] == 11 && self.0[0x77] & 1 != 0,
         });
+        // The angel of death keeps its flight where others keep these.
+        let (mut motion, mut person) = (motion, person);
+        if let (Some(motion), Some(person)) = (motion.as_mut(), person.as_mut())
+            && person.wings.is_some()
+        {
+            motion.route_at = 0;
+            person.rest = WorldPos::default();
+            person.activity = 0;
+            person.moving_up = 0;
+            person.settling = 0;
+        }
         let place = |offset: usize| WorldPos::new(self.u16_at(offset), self.u16_at(offset + 2));
         let effect = match (kind, model) {
             (7, effect::LEVELLING) => Some(Effect::Levelling {
@@ -310,6 +344,7 @@ impl Raw<'_> {
                     airborne: self.u32_at(0x10) & 0x400 != 0,
                     thrown: self.u32_at(0x0c) & flag::THROWN != 0,
                     lost_footing: self.u32_at(0x0c) & flag::LOST_FOOTING != 0,
+                    vanishes: self.u32_at(0x10) & 0x200 != 0,
                     steady: self.u32_at(0x10) & 0x100 == 0,
                     held: self.u32_at(0x0c) & 0x4000 != 0,
                 },
@@ -362,6 +397,10 @@ impl Raw<'_> {
             (7, effect::INVISIBILITY | effect::SHIELD | effect::BLOODLUST) => Some(Effect::Charm),
             (7, effect::HYPNOTISE) => Some(Effect::Hypnotise {
                 turns: self.i16_at(0x6c),
+            }),
+            (7, effect::ANGEL) => Some(Effect::Angel {
+                turns: self.i16_at(0x6c),
+                beacon: self.id_at(0x6e),
             }),
             (7, effect::GHOST_ARMY) => Some(Effect::GhostArmy {
                 turns: self.i16_at(0x6c),
@@ -769,6 +808,17 @@ impl Raw<'_> {
             fight,
             melee,
             cast,
+            figure: (class == ThingClass::Marker(6, pop_world::thing::ANGEL_FIGURE)).then(|| {
+                Figure {
+                    model: self.i16_at(0x33),
+                    wanted: self.i16_at(0x7a),
+                    morph: self.0[0x7c] as i8,
+                    tilt: self.i16_at(0x6c) as i32,
+                    roll: self.i16_at(0x6e) as i32,
+                    view: place(0x4f),
+                    view_angle: self.u16_at(0x5f) as i32,
+                }
+            }),
         }))
     }
 }
@@ -1139,10 +1189,12 @@ impl Row {
 
 /// A thing without what only shows: out of orders, how far a person is
 /// into what it does goes by how it is drawn, and by random numbers of
-/// their own. A shaman casting keeps the spell there instead.
+/// their own. A shaman casting keeps the spell there instead, and the
+/// angel of death keeps its flight there.
 fn but_for_show(mut thing: Thing) -> Thing {
     if let Some(person) = thing.person.as_mut()
         && person.state != State::UNDER_ORDERS
+        && person.wings.is_none()
     {
         if !matches!(person.state, State::TO_CAST | State::CASTING) {
             person.activity = 0;
@@ -1234,11 +1286,9 @@ pub fn turns(
             .ok_or("recording without a level")?,
     )?;
     let level = Level::load(game, number)?;
-    let mut world = World::from_level(
-        &level,
-        &BuildingShapes::load(game)?,
-        Rules::from_constants(&Constants::load(game)?),
-    );
+    let mut rules = Rules::from_constants(&Constants::load(game)?);
+    rules.take_models(&ModelBank::load_for_level(game, level.header.object_bank)?);
+    let mut world = World::from_level(&level, &BuildingShapes::load(game)?, rules);
     let mut land = world.land.clone();
 
     // By the thing's type, model and state before its turn.
@@ -1346,7 +1396,8 @@ pub fn turns(
                 || thing.wants.is_some()
                 || thing.fight.is_some()
                 || thing.melee.is_some()
-                || thing.cast.is_some();
+                || thing.cast.is_some()
+                || thing.figure.is_some();
             all_ported &= ported;
             if !ported {
                 continue;

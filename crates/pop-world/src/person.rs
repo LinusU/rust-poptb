@@ -50,6 +50,8 @@ impl State {
     pub const STUNG: State = State(26);
     /// Sunk into a swamp.
     pub const SWAMPED: State = State(27);
+    /// The angel of death's one state.
+    pub const FLYING: State = State(28);
     /// On fire, running about.
     pub const BURNING: State = State(31);
     /// Turned to something that caught its eye.
@@ -224,6 +226,41 @@ pub struct Person {
     pub fidgeting: u8,
     /// Turns it has left to burn (`0xa4`): every turn it smokes.
     pub burning: u8,
+    /// How the angel of death flies, for it alone.
+    pub wings: Option<Wings>,
+}
+
+/// How the angel of death flies (state 28). Some of these are bytes
+/// other people keep other things in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Wings {
+    /// How it moves (`0x67`): 0 straight on, 1 and 5 hovering about,
+    /// 2 and 3 towards its waypoint, 4 turning, 6 on its heading, 7 not
+    /// at all, 8 spinning.
+    pub mode: u8,
+    /// The speed it makes for (`0x68`), and the height (`0x6a`).
+    pub speed_to: i16,
+    pub height_to: i16,
+    /// How high above the ground it hovers (`0x83`).
+    pub above: i16,
+    /// How fast it rises or sinks towards the height it makes for, at
+    /// most (`0x99`).
+    pub climb: i16,
+    /// Turns left of breathing fire (`0x95`).
+    pub breath: i16,
+    /// Turns it has left (`0x97`).
+    pub lasts: i16,
+    /// Its life has run low (bit 1 of `0x93`), and something has struck
+    /// it (bit 2).
+    pub spent: bool,
+    pub struck: bool,
+    /// The step of its stage (`0xa8`), turns until it hovers elsewhere
+    /// (`0xa9`), and a count its stages keep (`0xaa`).
+    pub step: u8,
+    pub hover: u8,
+    pub count: i8,
+    /// How many it has killed (`0xb2`).
+    pub kills: u8,
 }
 
 /// How many orders a person's queue holds.

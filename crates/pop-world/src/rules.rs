@@ -49,6 +49,16 @@ pub struct Rules {
     /// `HYPNO_COUNT_X8`).
     pub hypnotise_people: usize,
     pub hypnotise_for: u8,
+    /// How many turns the angel of death lasts (`AOD_DURATION`,
+    /// `0x5aa5a4`), and how many it may kill before it goes
+    /// (`AOD_KILL_COUNT`, `0x5aa5a0`).
+    pub angel_lasts: i16,
+    pub angel_kills: u8,
+    /// Where the angel of death breathes fire from, flying and swooping:
+    /// point 6 of the first frame of the wing-beat of the model that
+    /// shows it (game models 70 and 63), scaled by that model's scale
+    /// (`0x470780`).
+    pub angel_mouths: [[i32; 3]; 2],
     /// How many turns Land bridge lasts (`0x5aa5a8`), and the most it
     /// moves a grid point's height from where it is towards the height
     /// it raises it to (`0x5aa518`).
@@ -199,6 +209,9 @@ impl Default for Rules {
             bloodlust_health: 1,
             hypnotise_people: 10,
             hypnotise_for: 25,
+            angel_lasts: 2500,
+            angel_kills: 40,
+            angel_mouths: [[-3, 59, 205], [-3, -36, 200]],
             bridge_turns: 64,
             bridge_most_change: 256,
             heals: [0, 4, 6, 4, 4, 6, 32, 0],
@@ -280,6 +293,20 @@ impl Rules {
     }
 
     /// The built-in numbers with those of the balance file in their place.
+    /// Takes what the game reads from its 3D models (see
+    /// [`Rules::angel_mouths`]).
+    pub fn take_models(&mut self, bank: &pop_assets::object3d::ModelBank) {
+        for (mouth, model) in self.angel_mouths.iter_mut().zip([70, 63]) {
+            let Some(model) = bank.game_model(model) else {
+                continue;
+            };
+            let Some(point) = model.points.get(6) else {
+                continue;
+            };
+            *mouth = point.map(|axis| (axis as i32 * model.scale as i32) >> 8);
+        }
+    }
+
     pub fn from_constants(constants: &Constants) -> Self {
         let mut rules = Self::default();
         for (kind, name) in [
@@ -354,6 +381,12 @@ impl Rules {
         }
         if let Some(turns) = constants.get("HYPNO_COUNT_X8") {
             rules.hypnotise_for = turns as u8;
+        }
+        if let Some(turns) = constants.get("AOD_DURATION") {
+            rules.angel_lasts = turns as i16;
+        }
+        if let Some(kills) = constants.get("AOD_KILL_COUNT") {
+            rules.angel_kills = kills as u8;
         }
         if let Some(times) = constants.get("BLOODLUST_DAMAGE_X") {
             rules.bloodlust_damage = times as i32;

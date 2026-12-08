@@ -13,6 +13,7 @@ use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use bevy::window::{PresentMode, WindowResolution};
 use pop_assets::Constants;
 use pop_assets::level::Level;
+use pop_assets::object3d::ModelBank;
 use pop_render::{GameFiles, GameWorld, PopRenderPlugin};
 use pop_world::{BuildingShapes, Rules, World};
 
@@ -63,13 +64,18 @@ fn main() {
         None => game::Script::default(),
     };
     // Without the balance file the game's built-in numbers are played by.
-    let rules = match Constants::load(&game) {
+    let mut rules = match Constants::load(&game) {
         Ok(constants) => Rules::from_constants(&constants),
         Err(e) => {
             eprintln!("Could not load the balance file: {e}");
             Rules::default()
         }
     };
+    // Without the models the stock ones' numbers are played by.
+    match ModelBank::load_for_level(&game, level.header.object_bank) {
+        Ok(bank) => rules.take_models(&bank),
+        Err(e) => eprintln!("Could not load the 3D models: {e}"),
+    }
     let mut world = World::from_level(&level, &shapes, rules);
     pop_sim::begin(&mut world);
     for _ in 0..args.turns {

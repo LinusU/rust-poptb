@@ -475,20 +475,25 @@ Each step is checked against the oracle.
    and how they are counted), Hypnotise
    (`scenarios/cast-hypnotise.jsonl`, its effect made among people of
    another tribe: whom it takes, how they are remade, and their time
-   running out), Swamp
+   running out), Angel of death
+   (`scenarios/cast-angel.jsonl`: its beacon, the angel rising, flying
+   to show itself to the player and breathing fire, until it picks whom
+   to hunt), Swamp
    (`scenarios/cast-swamp.jsonl`: those it sinks), and Convert
    (`scenarios/cast-convert.jsonl`: the wild men it converts, their
    halos, its sparkles, and the braves walking back);
    `turns`
    and `play` match on every turn, but for the original's query marker
-   under the mouse in `cast-erosion`, which is the interface's, and
-   a warrior's fidget on turn 135 of `cast-volcano`. Not yet:
+   under the mouse in `cast-erosion`, which is the interface's,
+   a warrior's fidget on turn 135 of `cast-volcano`, and `cast-angel`
+   from turn 229, when the angel's hunt begins. Not yet:
    what Whirlwind does to buildings, trees and other scenery, Swarm
    going after buildings, Earthquake shaking buildings, rocks
    bouncing off buildings,
    buildings and vehicles in a wave, Lightning killing those it hits,
    shields sending a shot back, what else a ghost or a hypnotised person
-   does differently, and the other spells. The site's
+   does differently, the Angel of death's hunt and death, and the other
+   spells. The site's
    levelling in `effects.rs` and its shots in `shots.rs` are effects and
    shots of the same machinery, and the pattern to follow.
 8. Vehicles, towers, stone heads, vaults, triggers. Triggers come first:

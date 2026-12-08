@@ -8,6 +8,7 @@ use std::io::{BufRead, BufReader};
 use std::path::Path;
 
 use pop_assets::level::Level;
+use pop_assets::object3d::ModelBank;
 use pop_assets::{Constants, GameDir};
 use pop_sim::Command;
 use pop_world::{BuildingShapes, Rules, ThingId, Tribe, World, WorldPos};
@@ -42,11 +43,9 @@ pub fn play(
             .ok_or("recording without a level")?,
     )?;
     let level = Level::load(game, number)?;
-    let mut world = World::from_level(
-        &level,
-        &BuildingShapes::load(game)?,
-        Rules::from_constants(&Constants::load(game)?),
-    );
+    let mut rules = Rules::from_constants(&Constants::load(game)?);
+    rules.take_models(&ModelBank::load_for_level(game, level.header.object_bank)?);
+    let mut world = World::from_level(&level, &BuildingShapes::load(game)?, rules);
     pop_sim::begin(&mut world);
 
     for line in lines {

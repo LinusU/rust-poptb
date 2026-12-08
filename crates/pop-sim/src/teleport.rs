@@ -94,7 +94,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     };
     let brings = match turns {
         1 => {
-            beacon(world, tribe, at, height);
+            beacon(world, tribe, at);
             false
         }
         8..=12 => height >= BRINGS_AT[turns as usize - 8],
@@ -143,14 +143,13 @@ pub(crate) fn debris_in_cell(world: &mut World, tribe: Tribe, at: WorldPos) {
 
 /// Makes the beacon (model 72, set up in `0x509c10`): high above the
 /// place.
-fn beacon(world: &mut World, tribe: Tribe, at: WorldPos, _height: i16) {
-    if let Some(thing) = world
+pub(crate) fn beacon(world: &mut World, tribe: Tribe, at: WorldPos) -> Option<ThingId> {
+    let thing = world
         .things
-        .make(ThingClass::Marker(7, effect::BEACON), Some(tribe), at)
-    {
-        thing.height = BEACON_FROM;
-        thing.effect = Some(Effect::Beacon { turns: 0 });
-    }
+        .make(ThingClass::Marker(7, effect::BEACON), Some(tribe), at)?;
+    thing.height = BEACON_FROM;
+    thing.effect = Some(Effect::Beacon { turns: 0 });
+    Some(thing.id)
 }
 
 /// A turn of a beacon (`0x514f60`). On its first it sends out 42 motes

@@ -130,6 +130,7 @@ impl Recorded {
             fight: None,
             melee: None,
             cast: None,
+            figure: None,
             person: None,
             motion: Some(Motion {
                 heading: self.u16_at(0x5d) as i32,
