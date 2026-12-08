@@ -567,6 +567,7 @@ impl Raw<'_> {
             cooling: self.0[0x32],
             spoken_for: self.u32_at(0x10) & 0x10_0000 != 0,
             shaken: has(flag::SHAKEN),
+            scorched: has(flag::SCORCHED),
             burning: (self.state() == 5).then(|| Burning {
                 left: self.i16_at(0x7c),
                 lit: self.0[0x2d] != 0,

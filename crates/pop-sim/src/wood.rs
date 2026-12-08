@@ -815,9 +815,10 @@ pub(crate) fn give(world: &mut World, thing: &mut Thing, to: ThingId) {
 }
 
 /// A tree's turn, or a plant's (`0x4a6f40`): it is put back on the
-/// ground if that has changed under it, it grows, and it forgets those who set out for it
-/// and did not come. One at height 0 is taken to have been shaken.
-/// (What is then not on land sinks, `0x44f980`; not ported.)
+/// ground if that has changed under it, and set alight if hot ground has
+/// scorched it (`0x4a80b0`); it grows, and it forgets those who set out
+/// for it and did not come. One at height 0 is taken to have been
+/// shaken. (What is then not on land sinks, `0x44f980`; not ported.)
 pub(crate) fn tree_turn(world: &mut World, id: ThingId) {
     if let Some(thing) = world.things.get_mut(id)
         && let Some(timber) = thing.timber.as_mut()
@@ -825,6 +826,22 @@ pub(crate) fn tree_turn(world: &mut World, id: ThingId) {
     {
         timber.shaken = false;
         thing.height = world.land.height_at(thing.pos);
+    }
+    if let Some(thing) = world.things.get_mut(id)
+        && let Some(timber) = thing.timber.as_mut()
+        && std::mem::take(&mut timber.scorched)
+    {
+        crate::fire::set_alight(world, id);
+        // The turn goes on to count down what is left of it (`0x7c`),
+        // which is now how long it burns.
+        if let Some(burning) = world
+            .things
+            .get_mut(id)
+            .and_then(|thing| thing.timber.as_mut())
+            .and_then(|timber| timber.burning.as_mut())
+        {
+            burning.left -= 1;
+        }
     }
     let Some(thing) = world.things.get(id) else {
         return;

@@ -467,7 +467,7 @@ Each step is checked against the oracle.
    `turns`
    and `play` match on every turn, but for the original's query marker
    under the mouse in `cast-erosion`, which is the interface's, and
-   the braves Volcano sets burning from turn 229 of `cast-volcano`. Not yet:
+   a warrior's fidget on turn 135 of `cast-volcano`. Not yet:
    what Whirlwind does to buildings, trees and other scenery, Swarm
    going after buildings, Earthquake shaking buildings, rocks
    bouncing off buildings,

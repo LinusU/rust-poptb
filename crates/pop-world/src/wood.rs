@@ -144,6 +144,9 @@ pub struct Timber {
     pub spoken_for: bool,
     /// The ground under it has just changed.
     pub shaken: bool,
+    /// The hot ground under it has scorched it (flag 8 at `0x0c`): a tree
+    /// or plant standing catches fire on its turn.
+    pub scorched: bool,
     /// It is on fire, having been pulled up (scenery state 5).
     pub burning: Option<Burning>,
     /// For a pile, the turns it has lain (`0x99`): it rots away when they

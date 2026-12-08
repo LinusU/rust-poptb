@@ -1584,8 +1584,9 @@ pub(crate) fn shake(world: &mut World, x: i32, z: i32) {
 
 /// A jolt with flag 2 (`0x44f2f0`), from hot ground: each person in the
 /// cells within `reach` of a point's own is scorched (flag 8 at `0x0c`),
-/// all but the shaman of the tribe that heated it. (Every other thing
-/// gets the flag too, which nothing else heeds; the buildings that have
+/// all but the shaman of the tribe that heated it, and so is the wood
+/// there. (Every other thing gets the flag too, which nothing else
+/// heeds; the buildings that have
 /// taken those cells are damaged, `0x408d00`, not ported; and a person's
 /// `0xb0` becomes that tribe, not ported.)
 pub(crate) fn scorch_within(world: &mut World, x: i32, z: i32, reach: i32, tribe: Option<Tribe>) {
@@ -1606,6 +1607,9 @@ pub(crate) fn scorch_within(world: &mut World, x: i32, z: i32, reach: i32, tribe
                     && !own_shaman
                 {
                     motion.scorched = true;
+                }
+                if let Some(timber) = thing.timber.as_mut() {
+                    timber.scorched = true;
                 }
             }
         }
