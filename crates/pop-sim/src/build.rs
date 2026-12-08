@@ -3385,12 +3385,76 @@ pub(crate) fn shake(world: &mut World, tribe: Option<Tribe>, at: WorldPos) {
                 world,
                 &before,
                 crate::pieces::Breaking::From(record.progress),
-                false,
+                crate::pieces::How::Flung,
             );
         }
     }
     if let Some(marker) = marker {
         world.things.remove(marker);
+    }
+}
+
+/// A building under a whirlwind's funnel (`0x50f490`), but for a vault
+/// or prison (bit `0x80` of `0x5a7271` in its row), is torn at on a
+/// draw of 0 or 1 `& 7`: it shows a stage less, and loses a log
+/// (`0x4980a0`); the whirlwind's tribe is the one that damaged it
+/// (`0x408d00`), and its shape, if it has one, sends nobody for wood
+/// for a while (`0x4ba590`, [`Rules::smoulders_for`]). If that leaves it
+/// gone, or at another stage than it was, the faces the stage it was at
+/// no longer shows break off, caught up in the whirlwind.
+///
+/// (Its shape is also marked as burned by that tribe, `0xa0`, and a
+/// sound is played: neither is ported.)
+///
+/// [`Rules::smoulders_for`]: pop_world::Rules::smoulders_for
+pub(crate) fn torn(world: &mut World, id: ThingId, by: Option<Tribe>, whirlwind: ThingId) {
+    let Some(before) = world.things.get(id).cloned() else {
+        return;
+    };
+    let (ThingClass::Building(kind), Some(was)) = (before.class, before.building) else {
+        return;
+    };
+    if matches!(kind, BuildingKind::VaultOfKnowledge | BuildingKind::Prison) {
+        return;
+    }
+    if world.random.next() & 7 > 1 {
+        return;
+    }
+    if let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+    {
+        record.progress = record.progress.wrapping_sub(1);
+    }
+    lose_logs(world, id, 1);
+    let mut record = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut());
+    if let Some(record) = record.as_deref_mut()
+        && by.is_some()
+    {
+        record.burned_by = by;
+    }
+    let (progress, shape) = match record {
+        Some(record) => (Some(record.progress), record.shape),
+        None => (None, None),
+    };
+    let smoulders_for = world.rules.smoulders_for;
+    if let Some(site) = shape
+        .and_then(|shape| world.things.get_mut(shape))
+        .and_then(|shape| shape.shape.as_mut())
+    {
+        site.smouldering = smoulders_for;
+    }
+    if progress != Some(was.progress) {
+        crate::pieces::break_off(
+            world,
+            &before,
+            crate::pieces::Breaking::From(was.progress),
+            crate::pieces::How::Whirled(whirlwind),
+        );
     }
 }
 

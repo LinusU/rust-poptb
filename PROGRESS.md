@@ -508,11 +508,14 @@ Each step is checked against the oracle.
    a fireball setting the building it lands on burning, a building
    losing wood once much damaged, and one burned down freeing its
    cells);
+   Whirlwind on an enemy hut (`scenarios/cast-whirlwind-hut.jsonl`:
+   the hut torn at, its pieces caught up and thrown out, and the hut gone
+   with no wood left);
    `turns`
    and `play` match on every turn, but for the original's query marker
    under the mouse in `cast-erosion`, which is the interface's. Not
    yet:
-   what Whirlwind does to buildings, trees and other scenery, Swarm
+   what Whirlwind does to trees and other scenery, Swarm
    going after buildings, rocks bouncing off buildings, what
    else a ghost or a hypnotised person does differently, the Angel of
    death attacking another angel or being struck down,

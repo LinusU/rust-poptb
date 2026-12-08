@@ -1675,8 +1675,24 @@ ground 0 before that and up `0xe6`; it goes into its kind's default
 state. (It also notes the whirlwind's tribe as the one that threw it, at
 `0xb0`.)
 
-What it does to the buildings, trees and other scenery under its funnel,
-and to a swarm, is not ported.
+A building in the cell's list of things (but a vault or prison, bit
+`0x80` of `0x5a7271` of its row) draws, and on `& 7` of 0 or 1 is torn
+at: `0x78` goes down by one, it loses a log (`0x4980a0`, see "Shaken by
+Earthquake"), its `0xaf` becomes the whirlwind's tribe (`0x408d00`), and
+its shape sends nobody for wood for `SW_BLDG_DAMAGE_DELAY` turns
+(`0x4ba590`) and is marked as burned by that tribe (`0x4ba5b0`, `0xa0`;
+not ported). If the building is then gone, or `0x78` is not what it
+was, the faces of the stage it was at break off (`0x407860` with the
+whirlwind as `a4`, see "Pieces"), caught up in the whirlwind, and a
+sound is played.
+
+What it does to trees and other scenery under its funnel, to vehicles
+(a wave, as Lightning's) and to a swarm, is not ported.
+
+In `cast-whirlwind-hut` the whirlwind tears at a hut of another tribe
+three times, the pieces of each go round in it and are thrown out, some
+into the sea, and with no wood left the hut is gone; all of it comes out
+the same.
 
 All of this comes out the same in `cast-whirlwind`, the warrior caught up
 twice and some braves once.
@@ -5117,11 +5133,31 @@ and z from the building and that above the ground, and keeps the face
 heading (`& 0x7ff`), speed (`& 0xff`, plus `0x40`), rise (`& 0x7f`, plus
 `0x80`, kept at `0x96` as the bounce to come) and three spins (each
 `% 0xaa` plus `0x16`), pitched up `0x200`; it then takes its first turn
-at once (`0x502660`). Pieces made gently (`a5` of `0x407860`, as a
+at once (`0x502660`). A piece made with a whirlwind (`a4` of
+`0x407860`) has it at `0x9f`, is off the ground (`0x400` of `0x10`) and
+starts at the stage `0x2d` its slot gives (`& 7`). Pieces made gently (`a5` of `0x407860`, as a
 building losing wood to damage makes them) are drawn the same, then
 before that first turn get a speed of `0x20`, a rise of `(r & 0x1f) +
 0x40`, a bounce of `0x18` and spins of `r & 0x15`, `r & 0xa9` and
-`r & 0x15`. Each turn it moves as the effects do
+`r & 0x15`. A piece with a whirlwind does not move by itself
+(`0x4a8220`): while the whirlwind is there and its stage is below
+`0x13`, it is put round it as a person caught up in it is (`0x49bcf0`,
+see "Whirlwind") and its stage goes on; past that it stays. At stage
+`0x13`, or once the whirlwind is gone (when it first draws a stage, `&
+7`), it is thrown out: flags `0x82000` of `0x0c`, a way drawn (`& 0x7ff`)
+and pushed `0xc0` that way from standing (`0x4e93f0`), rising at `0xe6`,
+held no longer, and its stage goes on; `0x9f` is cleared. Thrown
+(`0x2000`), the mover first moves it by its velocity, kept within
+192 and 512 (`0x4e7980`), pulls it down by 32, backs it out of a
+building's cells (`0x4e9be0`) and keeps it out of the ground; then,
+sliding (`0x80000`), as a rock slides: on the ground it bounces if it
+came down faster than `0x40` (a quarter of that, up), is pushed downhill
+(`0x4ebc20`) and slowed by 28 on a cell of land all over and by 72 on any
+other (sea among them); in the air it is pulled down and slowed by 2;
+it moves, is backed out of a building's cells turning back, and stops
+sliding where it may stand once it slides no faster than its pace, 40,
+and a quarter (`0x4e9160`). A piece thrown and no longer sliding is
+then sent as any other. Each turn it moves as the effects do
 (`0x4e7a80`, movement row 0) and turns by its spins; once it comes down
 it bounces: on the sea it is removed, and a splash (model `0x41`, of
 its tribe, there for 16 turns) is made where it came down (on the

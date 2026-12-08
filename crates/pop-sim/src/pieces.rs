@@ -1,21 +1,38 @@
 //! Pieces of a building (type 10, model 7, state 7): the faces of its
 //! model that break off when it is shaken down a stage. Each flies off
 //! the way it was sent, turning over as it goes, and where it comes down
-//! raises debris and either bounces or is gone.
+//! raises debris and either bounces or is gone. Those a whirlwind tears
+//! off go round in it first, and are thrown out of it.
 
 use pop_world::thing::unseen;
-use pop_world::{Piece, Thing, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::{Land, Pass, Piece, Thing, ThingClass, ThingId, Tribe, World, WorldPos};
 
 use crate::effects;
-use crate::motion::{cosine, sine};
+use crate::motion::{self, cosine, sine};
 
 /// What the pieces move by: row 0 of the movement table, which no piece
-/// sets (`0x30` is left 0).
+/// sets (`0x30` is left 0). How far it moves in a turn at most and how
+/// fast it falls; the same thrown; how slowly it slides before it finds
+/// its footing; how hard it is pulled down; and how much the ground
+/// slows it, on land all over and on any other kind of cell, the sea
+/// among them.
 const LONGEST_STEP: i32 = 192;
 const FASTEST_FALL: i32 = 2048;
+const LONGEST_THROWN_STEP: i32 = 192;
+const FASTEST_THROWN_FALL: i32 = 512;
+const PACE: i32 = 40;
 const PULL_DOWN: i32 = 32;
+const FRICTION: i32 = 28;
+const SHORE_FRICTION: i32 = 72;
 /// What a step along the land loses each turn.
 const DRAG: i32 = 2;
+/// Coming down at least this fast, a sliding piece bounces.
+const BOUNCING: i32 = 0x40;
+/// The stage at which a piece caught up in a whirlwind is thrown out of
+/// it, how hard, and how fast it then rises.
+const THROWN_AT: u8 = 0x13;
+const THROW: i32 = 0xc0;
+const THROW_LIFT: i32 = 0xe6;
 /// How far from straight up a piece is sent: along the land.
 const PITCH: i16 = 0x200;
 /// A piece bounces only while it would rise at least this fast again.
@@ -23,6 +40,17 @@ const BOUNCES_FROM: i16 = 0x20;
 /// How fast a piece broken off gently flies, and the bounce it has.
 const GENTLE_SPEED: i16 = 0x20;
 const GENTLE_BOUNCE: i16 = 0x18;
+
+/// How the pieces of a building are sent off (`0x407860`).
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum How {
+    /// Flung off as they are drawn.
+    Flung,
+    /// Gently (its `a5`), as by the damage a building has taken.
+    Gently,
+    /// Caught up in a whirlwind (its `a4`).
+    Whirled(ThingId),
+}
 
 /// Which faces of a building break off (`0x407860`).
 #[derive(Debug, Clone, Copy)]
@@ -42,8 +70,8 @@ pub(crate) enum Breaking {
 /// model, and set off at once. (A building turned from angle 0 turns
 /// its model's points first: not ported.) A corner over a cell whose
 /// ground has moved under the building is raised or lowered with the
-/// ground there. Broken off `gently`, the pieces fly slower.
-pub(crate) fn break_off(world: &mut World, thing: &Thing, breaking: Breaking, gently: bool) {
+/// ground there. Each is sent off as `how` says.
+pub(crate) fn break_off(world: &mut World, thing: &Thing, breaking: Breaking, how: How) {
     let ThingClass::Building(kind) = thing.class else {
         return;
     };
@@ -100,7 +128,7 @@ pub(crate) fn break_off(world: &mut World, thing: &Thing, breaking: Breaking, ge
         pieces.push((at, height.wrapping_add(y as i16), model.first_face + number));
     }
     for (at, height, face) in pieces {
-        make(world, tribe, at, height, face as u16, gently);
+        make(world, tribe, at, height, face as u16, how);
     }
 }
 
@@ -123,18 +151,13 @@ fn breaks(flags: u8, was: u8) -> bool {
 /// `0x502460`) and sets it off. It draws the way it flies, its speed
 /// (64 and up to 255 more), how fast it rises (128 and up to 127 more,
 /// kept for its bounces), and how far it turns over about each axis
-/// each turn (22 and up to 169 more). Made `gently`, it then flies at
-/// [`GENTLE_SPEED`], draws how fast it rises again (64 and up to 31
-/// more), bounces from [`GENTLE_BOUNCE`] and draws its turning again,
-/// smaller (`0x407860`), before it is set off.
-fn make(
-    world: &mut World,
-    tribe: Option<Tribe>,
-    at: WorldPos,
-    height: i16,
-    face: u16,
-    gently: bool,
-) {
+/// each turn (22 and up to 169 more). Then (`0x407860`): made in a
+/// whirlwind, it is caught up in it, off the ground, from the stage its
+/// slot gives (`& 7`); made gently, it flies at [`GENTLE_SPEED`], draws
+/// how fast it rises again (64 and up to 31 more), bounces from
+/// [`GENTLE_BOUNCE`] and draws its turning again, smaller. It is then
+/// set off.
+fn make(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16, face: u16, how: How) {
     let yaw = (world.random.next() & 0x7ff) as i16;
     let speed = ((world.random.next() & 0xff) + 0x40) as i16;
     let rise = ((world.random.next() & 0x7f) + 0x80) as i16;
@@ -156,9 +179,20 @@ fn make(
         turned: [0; 2],
         face,
         airborne: false,
+        whirled_by: None,
+        stage: 0,
+        thrown: false,
+        sliding: false,
     });
     let id = thing.id;
-    if gently {
+    if let How::Whirled(whirlwind) = how
+        && let Some(piece) = thing.piece.as_mut()
+    {
+        piece.whirled_by = Some(whirlwind);
+        piece.airborne = true;
+        piece.stage = (id.0 & 7) as u8;
+    }
+    if let How::Gently = how {
         let rise = ((world.random.next() & 0x1f) + 0x40) as i32;
         let spin = [0x15, 0xa9, 0x15].map(|most| (world.random.next() & most) as i16);
         if let Some(piece) = world
@@ -175,10 +209,12 @@ fn make(
     turn(world, id);
 }
 
-/// A turn of a piece (`0x502660`): it flies (`0x4e7a80`) and turns over.
-/// Come down on a cell of sea it is gone, and a splash is made there;
-/// on land it raises debris and draws: on an even draw, if it would
-/// rise fast enough, it bounces at half that, and otherwise it is gone.
+/// A turn of a piece (`0x502660`): it goes round in the whirlwind it is
+/// caught up in, if any, and otherwise flies (`0x4e7a80`); it turns
+/// over. Come down on a cell of sea it is gone, and a splash is made
+/// there; on land it raises debris and draws: on an even draw, if it
+/// would rise fast enough, it bounces at half that, and otherwise it is
+/// gone.
 pub fn turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -186,7 +222,10 @@ pub fn turn(world: &mut World, id: ThingId) {
     let Some(mut piece) = thing.piece else {
         return;
     };
-    let (at, height) = fly(world, &mut piece, thing.pos, thing.height);
+    let (at, height) = match piece.whirled_by {
+        Some(whirlwind) => whirled(world, &mut piece, whirlwind, thing.pos, thing.height),
+        None => fly(world, &mut piece, thing.pos, thing.height),
+    };
     let land = &world.land;
     let (cx, cz) = at.cell();
     let on_sea = land.is_sea(cx as i32, cz as i32);
@@ -221,12 +260,131 @@ pub fn turn(world: &mut World, id: ThingId) {
     world.things.remove(id);
 }
 
-/// Moves a piece (`0x4e7a80`, by row 0): its step along the land is
-/// worked out anew from the way it flies and its speed, less 2; it keeps
-/// its rise, less the pull down; and once it is down it neither rises
-/// nor falls.
+/// Goes round in the whirlwind a piece is caught up in (`0x4a8220`):
+/// while the whirlwind is there, up to stage [`THROWN_AT`] it is put
+/// round it at that stage, as a person is (`0x49bcf0`), and its stage
+/// goes on. At that stage, or once the whirlwind is gone (when it first
+/// draws a stage, `& 7`), it is thrown out of it: it draws a way, `&
+/// 0x7ff`, and is pushed [`THROW`] that way, from standing, rising at
+/// [`THROW_LIFT`]; its stage goes on, and it slides about until it finds
+/// its footing.
+fn whirled(
+    world: &mut World,
+    piece: &mut Piece,
+    whirlwind: ThingId,
+    at: WorldPos,
+    height: i16,
+) -> (WorldPos, i16) {
+    let around = world
+        .things
+        .get(whirlwind)
+        .map(|whirlwind| (whirlwind.pos, whirlwind.height));
+    match around {
+        Some((middle, up)) if piece.stage != THROWN_AT => {
+            if piece.stage < THROWN_AT {
+                let (place, lift) = crate::whirlwind::round(world, piece.stage as i32, middle, up);
+                piece.stage += 1;
+                return (place, lift.max(height));
+            }
+            return (at, height);
+        }
+        Some(_) => {}
+        None => piece.stage = (world.random.next() & 7) as u8,
+    }
+    piece.whirled_by = None;
+    piece.thrown = true;
+    piece.sliding = true;
+    let angle = (world.random.next() & 0x7ff) as i32;
+    let (along_x, along_z) = motion::stride(&world.land, at, THROW, angle);
+    piece.velocity = [along_x, THROW_LIFT, along_z];
+    piece.stage = piece.stage.wrapping_add(1);
+    (at, height)
+}
+
+/// Moves a piece (`0x4e7a80`, by row 0), never lower than the ground.
+///
+/// Thrown, it first moves by its velocity, kept to what a thrown thing
+/// may go at, and is pulled down; then it is backed out of any building
+/// it has come into (`0x4e9be0`), and kept up out of the ground. Then it
+/// slides, or is sent.
 fn fly(world: &World, piece: &mut Piece, at: WorldPos, height: i16) -> (WorldPos, i16) {
     let land = &world.land;
+    let (mut at, mut height) = (at, height as i32);
+    if piece.thrown {
+        let [x, y, z] = piece.velocity;
+        let mut velocity = [
+            x.clamp(-LONGEST_THROWN_STEP, LONGEST_THROWN_STEP),
+            y.clamp(-FASTEST_THROWN_FALL, FASTEST_THROWN_FALL),
+            z.clamp(-LONGEST_THROWN_STEP, LONGEST_THROWN_STEP),
+        ];
+        at = at.offset(velocity[0], velocity[2]);
+        height += velocity[1];
+        velocity[1] -= PULL_DOWN;
+        motion::back_out_of(land, &mut at, &mut velocity, false);
+        height = height.max(land.height_at(at) as i32);
+        piece.velocity = velocity;
+    }
+    let (at, height) = if piece.sliding {
+        slide(land, piece, at, height)
+    } else {
+        sent(land, piece, at, height)
+    };
+    (at, height.max(land.height_at(at) as i32) as i16)
+}
+
+/// A piece sliding about. On the ground it bounces if it came down fast,
+/// and the ground pushes it downhill (`0x4ebc20`) and slows it, harder
+/// where the cell is not land all over; in the air it is pulled down, and slowed by 2. Then it
+/// moves, is backed out of any building it has come into, turning back
+/// (`0x4e9be0`), and stops sliding where it may stand once it slides no
+/// faster than its pace and a quarter (`0x4e9160`).
+fn slide(land: &Land, piece: &mut Piece, at: WorldPos, height: i32) -> (WorldPos, i32) {
+    let mut velocity = piece.velocity;
+    if height <= land.height_at(at) as i32 {
+        if piece.airborne && velocity[1] < -BOUNCING {
+            velocity[1] = -velocity[1] >> 2;
+        }
+        piece.airborne = false;
+        let (down_x, down_z) = motion::downhill(land, at);
+        velocity[0] += down_x;
+        velocity[2] += down_z;
+        let (cx, cz) = at.cell();
+        let friction = if land.is_all_land(cx as i32, cz as i32) {
+            FRICTION
+        } else {
+            SHORE_FRICTION
+        };
+        velocity[0] = motion::slowed(velocity[0], friction);
+        velocity[2] = motion::slowed(velocity[2], friction);
+    } else {
+        piece.airborne = true;
+        velocity[1] -= PULL_DOWN;
+        velocity[0] = motion::slowed(velocity[0], DRAG);
+        velocity[2] = motion::slowed(velocity[2], DRAG);
+    }
+    velocity = [
+        velocity[0].clamp(-LONGEST_STEP, LONGEST_STEP),
+        velocity[1].clamp(-FASTEST_FALL, FASTEST_FALL),
+        velocity[2].clamp(-LONGEST_STEP, LONGEST_STEP),
+    ];
+    let mut at = at.offset(velocity[0], velocity[2]);
+    let height = height + velocity[1];
+    motion::back_out_of(land, &mut at, &mut velocity, true);
+    let [along_x, _, along_z] = velocity;
+    if !piece.airborne
+        && !land.is_too_steep(at, Pass::NONE)
+        && along_x * along_x + along_z * along_z <= PACE * PACE + PACE / 4
+    {
+        piece.sliding = false;
+    }
+    piece.velocity = velocity;
+    (at, height)
+}
+
+/// A piece sent the way it flies: its step along the land is worked out
+/// anew from that way and its speed, less 2; it keeps its rise, less the
+/// pull down; and once it is down it neither rises nor falls.
+fn sent(land: &Land, piece: &mut Piece, at: WorldPos, height: i32) -> (WorldPos, i32) {
     let mut velocity = [0, piece.velocity[1], 0];
     let speed = piece.speed as i32;
     if speed >= 0 {
@@ -256,14 +414,13 @@ fn fly(world: &World, piece: &mut Piece, at: WorldPos, height: i16) -> (WorldPos
         ];
     }
     let at = at.offset(velocity[0], velocity[2]);
-    let mut height = height as i32 + velocity[1];
+    let height = height + velocity[1];
     piece.airborne = true;
     let ground = land.height_at(at) as i32;
     if height <= ground {
         piece.airborne = false;
         velocity[1] = 0;
     }
-    height = height.max(ground);
     piece.velocity = velocity;
-    (at, height as i16)
+    (at, height)
 }

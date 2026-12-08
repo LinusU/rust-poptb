@@ -894,6 +894,14 @@ pub struct Piece {
     pub face: u16,
     /// It is off the ground (flag `0x400` at `0x10`).
     pub airborne: bool,
+    /// The whirlwind it is caught up in (`0x9f`), and how far round in
+    /// it it has gone (`0x2d`).
+    pub whirled_by: Option<ThingId>,
+    pub stage: u8,
+    /// It was thrown out of a whirlwind (flag `0x2000` at `0x0c`), and
+    /// slides about until it finds its footing (flag `0x80000`).
+    pub thrown: bool,
+    pub sliding: bool,
 }
 
 /// A building brought down with too much of its ground under water

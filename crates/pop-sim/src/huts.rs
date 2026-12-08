@@ -218,7 +218,12 @@ fn wear(world: &mut World, id: ThingId, kind: BuildingKind, age: u8) {
             downfall::everyone_out(world, id);
         }
         blaze::scorch(world, id);
-        pieces::break_off(world, &before, pieces::Breaking::From(was.progress), true);
+        pieces::break_off(
+            world,
+            &before,
+            pieces::Breaking::From(was.progress),
+            pieces::How::Gently,
+        );
     }
     let smoulders_for = world.rules.smoulders_for;
     let Some(site) = world

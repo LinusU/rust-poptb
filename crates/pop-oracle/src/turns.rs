@@ -764,6 +764,12 @@ impl Raw<'_> {
             turned: [self.i16_at(0x6c), self.i16_at(0x6e)],
             face: self.u16_at(0x94),
             airborne: self.u32_at(0x10) & 0x400 != 0,
+            whirled_by: Some(self.u16_at(0x9f))
+                .filter(|&id| id != 0)
+                .map(|id| ThingId(id as u32)),
+            stage: self.0[0x2d],
+            thrown: self.u32_at(0x0c) & 0x2000 != 0,
+            sliding: self.u32_at(0x0c) & 0x80000 != 0,
         });
         let ruin = (class == ThingClass::Marker(10, unseen::RUIN)).then(|| Ruin {
             model: self.u16_at(0x33),

@@ -6,7 +6,7 @@ use pop_world::thing::effect;
 use pop_world::{Effect, PersonKind, Thing, ThingClass, ThingId, Tribe, World, WorldPos};
 
 use crate::motion::{bearing, cosine, sine};
-use crate::{people, queue};
+use crate::{build, people, queue};
 
 /// How many turns a whirlwind goes about before it dies down, and how
 /// many it takes to die down.
@@ -206,15 +206,21 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
 
 /// Catches up the people in the cell under the foot of a whirlwind's
 /// funnel, whatever their tribe, but for the angel of death, the
-/// shielded and those caught up already. (What it does to buildings, trees and other
+/// shielded and those caught up already; and tears at the buildings
+/// there (see [`build::torn`]). (What it does to trees and other
 /// scenery there, and to a swarm, is not ported.)
 fn catch(world: &mut World, id: ThingId, at: WorldPos) {
     let (cx, cz) = at.cell();
     let there: Vec<ThingId> = world.things.in_cell(cx, cz).collect();
+    let tribe = world.things.get(id).and_then(|whirlwind| whirlwind.tribe);
     for other in there {
         let Some(mut thing) = world.things.get(other).cloned() else {
             continue;
         };
+        if let ThingClass::Building(_) = thing.class {
+            build::torn(world, other, tribe, id);
+            continue;
+        }
         let ThingClass::Person(kind) = thing.class else {
             continue;
         };
@@ -288,7 +294,7 @@ pub(crate) fn whirled(world: &mut World, thing: &mut Thing) -> Option<State> {
 /// Where one caught up in a whirlwind is at a stage of going round in it
 /// (`0x49bcf0`): further round, out and up at each, the height give or
 /// take a little by a draw from the game's seed.
-fn round(world: &mut World, stage: i32, at: WorldPos, height: i16) -> (WorldPos, i16) {
+pub(crate) fn round(world: &mut World, stage: i32, at: WorldPos, height: i16) -> (WorldPos, i16) {
     let angle = (stage * 0x143) & 0x7ff;
     let up = ((stage * 0x4bca) as u32 >> 8) as i32;
     let lift = ((world.random.next() % 0x4bca) >> 8) as i32 + up - 0x25;
