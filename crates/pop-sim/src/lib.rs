@@ -52,6 +52,9 @@ pub mod packet {
     pub const MAKE: u8 = 0x86;
     /// The kind of order that a click on the ground gives.
     pub const WALK: u32 = 3;
+    /// The kind of order to go into a building, whose slot is in the
+    /// high half of the packet's first argument.
+    pub const ENTER: u32 = 8;
 }
 
 /// An order from a player, applied at the start of a tick.
@@ -74,6 +77,11 @@ pub enum Command {
     Walk {
         tribe: Tribe,
         to: WorldPos,
+    },
+    /// Sends the picked people into a building.
+    Enter {
+        tribe: Tribe,
+        building: ThingId,
     },
     /// Lays out a building for the picked people to build, on a cell
     /// given in half cells, facing one of four ways.
@@ -137,6 +145,10 @@ impl Command {
                     ((b & 0xff) << 8 | 0x80) as u16,
                     ((b >> 8 & 0xff) << 8 | 0x80) as u16,
                 ),
+            }),
+            packet::ORDER if a & 0xffff == packet::ENTER => Some(Self::Enter {
+                tribe,
+                building: ThingId(a >> 16),
             }),
             packet::MAKE => Some(Self::Make {
                 tribe,
@@ -241,6 +253,32 @@ fn followers(world: &mut World, tribe: Tribe) -> impl Iterator<Item = &mut pop_w
     })
 }
 
+/// Gives the tribe's picked people an order, replacing what they were
+/// doing (`0x444f60`).
+fn tell(world: &mut World, tribe: Tribe, order: Order) {
+    // They are told one after another, the oldest first.
+    let mut told = world.things.turn_order();
+    told.reverse();
+    told.retain(|&id| {
+        world.things.get(id).is_some_and(|thing| {
+            thing.selected
+                && thing.tribe == Some(tribe)
+                && !thing.dormant
+                && matches!(thing.class, ThingClass::Person(kind) if people::takes_orders(kind))
+        })
+    });
+    // First each has the order it had taken away, which takes it
+    // out of the group it walked in.
+    for &id in &told {
+        if let Some(thing) = world.things.get_mut(id) {
+            groups::leave(thing, &world.rules, &mut world.random);
+        }
+    }
+    for id in told {
+        people::give_order(world, id, order);
+    }
+}
+
 /// Does what a player asked for. In a turn this comes before any thing
 /// takes its own.
 pub fn apply(world: &mut World, command: &Command) {
@@ -259,29 +297,8 @@ pub fn apply(world: &mut World, command: &Command) {
         Command::Deselect { tribe } => {
             followers(world, tribe).for_each(|follower| follower.selected = false);
         }
-        Command::Walk { tribe, to } => {
-            // They are told one after another, the oldest first.
-            let mut told = world.things.turn_order();
-            told.reverse();
-            told.retain(|&id| {
-                world.things.get(id).is_some_and(|thing| {
-                    thing.selected
-                        && thing.tribe == Some(tribe)
-                        && !thing.dormant
-                        && matches!(thing.class, ThingClass::Person(kind) if people::takes_orders(kind))
-                })
-            });
-            // First each has the order it had taken away, which takes it
-            // out of the group it walked in.
-            for &id in &told {
-                if let Some(thing) = world.things.get_mut(id) {
-                    groups::leave(thing, &world.rules, &mut world.random);
-                }
-            }
-            for id in told {
-                people::give_order(world, id, Order::Walk(to));
-            }
-        }
+        Command::Walk { tribe, to } => tell(world, tribe, Order::Walk(to)),
+        Command::Enter { tribe, building } => tell(world, tribe, Order::Enter(building)),
         Command::Build {
             tribe,
             kind,
