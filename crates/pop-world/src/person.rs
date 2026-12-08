@@ -42,6 +42,8 @@ impl State {
     pub const INSIDE: State = State(21);
     /// A shaman casting a spell, standing with her arms up.
     pub const CASTING: State = State(22);
+    /// Caught up in a whirlwind, going round and up with it.
+    pub const WHIRLED: State = State(24);
     /// Turned to something that caught its eye.
     /// Fighting another hand to hand.
     pub const MELEE: State = State(25);

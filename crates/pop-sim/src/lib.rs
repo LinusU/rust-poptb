@@ -34,6 +34,7 @@ pub mod souls;
 pub mod spells;
 pub mod train;
 pub mod vehicles;
+pub mod whirlwind;
 pub mod wild;
 pub mod wood;
 

@@ -221,6 +221,10 @@ pub fn spell_effect(
     let (things, land) = (&mut world.things, &world.land);
     let effect = match model {
         effect::BOLT => Effect::Bolt { aim, aim_height },
+        effect::WHIRLWIND => {
+            crate::whirlwind::make(world, tribe, at, height, aim);
+            return;
+        }
         effect::EROSION => Effect::Eroding {
             turns: EROSION_TURNS,
         },
@@ -949,6 +953,7 @@ pub fn update(world: &mut World, id: ThingId) {
         Some(Effect::Kindling) => kindle(world, id),
         Some(Effect::Bolt { .. }) => bolt(world, id),
         Some(Effect::Eroding { .. }) => erosion(world, id),
+        Some(Effect::Whirlwind { .. }) => crate::whirlwind::turn(world, id),
         Some(Effect::Flattening { .. }) => flatten(world, id),
         Some(Effect::Strike { .. }) => strike(world, id),
         Some(Effect::Blast { .. }) => blast(world, id),

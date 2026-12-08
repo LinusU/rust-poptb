@@ -255,6 +255,7 @@ impl Raw<'_> {
             // otherwise, and leave it set.
             anew: self.state() == 10 && self.0[0x2d] == 11 && self.0[0x77] & 1 != 0,
         });
+        let place = |offset: usize| WorldPos::new(self.u16_at(offset), self.u16_at(offset + 2));
         let effect = match (kind, model) {
             (7, effect::LEVELLING) => Some(Effect::Levelling {
                 turns: self.0[0x2d],
@@ -293,6 +294,19 @@ impl Raw<'_> {
                 growth: self.u32_at(0x7a) as i32,
                 sparks: self.id_at(0x6e),
             }),
+            (7, effect::WHIRLWIND) => Some(Effect::Whirlwind {
+                turns: self.i16_at(0x72),
+                dying: self.0[0x2d] != 0,
+                until_turning: self.i16_at(0x76),
+                homing: self.i16_at(0x61),
+                heading: self.u16_at(0x5d) as i32,
+                from: place(0x4f),
+                away_from: place(0x57),
+                funnel: self.id_at(0x74),
+            }),
+            (7, effect::FUNNEL) => Some(Effect::Funnel {
+                next: self.id_at(0x74),
+            }),
             (7, effect::EROSION) => Some(Effect::Eroding {
                 turns: self.i16_at(0x6c),
             }),
@@ -330,13 +344,13 @@ impl Raw<'_> {
                 | effect::FOLLOWING
                 | effect::FLASH
                 | effect::GLARE
-                | effect::STREAK,
+                | effect::STREAK
+                | effect::GUST,
             ) => Some(Effect::Passing {
                 life: self.i16_at(0x6c),
             }),
             _ => None,
         };
-        let place = |offset: usize| WorldPos::new(self.u16_at(offset), self.u16_at(offset + 2));
         let blast = class == ThingClass::Marker(8, pop_world::thing::shot::BLAST);
         let flight = blast.then(|| {
             let trailing = self.0[0x6a];

@@ -432,6 +432,13 @@ pub mod effect {
     pub const FLATTENING: u8 = 31;
     /// What Erosion wears the land round it away with.
     pub const EROSION: u8 = 23;
+    /// Whirlwind, going about the land.
+    pub const WHIRLWIND: u8 = 20;
+    /// A piece of a whirlwind's funnel.
+    pub const FUNNEL: u8 = 41;
+    /// What a whirlwind stirs up at the foot of its funnel, for a few
+    /// turns.
+    pub const GUST: u8 = 43;
     /// The mark a fire leaves on the ground.
     pub const MARK: u8 = 76;
     pub const SPARK: u8 = 60;
@@ -522,6 +529,30 @@ pub enum Effect {
     /// Erosion wearing the land away round it, so many turns more
     /// (`0x6c`).
     Eroding { turns: i16 },
+    /// A whirlwind going about the land.
+    Whirlwind {
+        /// How many turns it has left before it dies down, and then
+        /// before it is gone (`0x72`).
+        turns: i16,
+        /// It is dying down (stage 1 at `0x2d`).
+        dying: bool,
+        /// How many turns before it turns again (`0x76`).
+        until_turning: i16,
+        /// How many turns more it keeps near where it was made (`0x61`).
+        homing: i16,
+        /// The way it goes (`0x5d`).
+        heading: i32,
+        /// Where it was made (`0x4f`), and where it was cast from
+        /// (`0x57`), which once it no longer keeps near it goes away
+        /// from.
+        from: WorldPos,
+        away_from: WorldPos,
+        /// The top piece of its funnel left; each names the one below
+        /// (`0x74`).
+        funnel: Option<ThingId>,
+    },
+    /// A piece of a whirlwind's funnel, and the one below it (`0x74`).
+    Funnel { next: Option<ThingId> },
     /// Lightning's bolt, high above where it is to strike: on its first
     /// turn it makes the strike, and goes. It is aimed where the spell
     /// was (`0x57`, `0x5b`).

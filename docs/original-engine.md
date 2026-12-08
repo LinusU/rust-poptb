@@ -617,6 +617,61 @@ cell under the mouse, as the viewing player's tribe, and a brave walks
 under the recorder's pointer. It is not the simulation and draws
 nothing, but it takes a slot.
 
+**Whirlwind** (model 20, state 21; set up at `0x50f270`, turn at
+`0x50f490`) is made where the spell comes down, with the place it was
+cast from at `0x57`. As it is set up it draws how many turns before it
+turns (`0x76`, `& 7`) and the way it goes (`0x5d`, `& 0x7ff`); it has
+200 turns to go about (`0x72`), keeps near where it was made (`0x4f`) for
+100 (`0x61`), and goes `0x78` a turn (`0x5f`). Then it makes its funnel:
+16 pieces (model 41, state 11, which do nothing of themselves), each two
+draws, `(draw & 0x27) - 0x14`, off the one before along x and then z
+(the first off the whirlwind), and `0x5a` lower, from `0x5a0` above it
+down, but no lower than the ground. The top one is at its `0x74`, and
+each names the one below at its own `0x74`.
+
+Each turn the turns left and, while not 0, the turns to keep near go
+down. Unless it is dying down (stage 1 at `0x2d`) with no turns left:
+
+* It goes its way, on the ground. Its funnel is put above it again from
+  the top down, each piece two draws off the one before as when made,
+  from `0x5a0` above it down; dying down, from `(turns left - 8) * 0x5a`
+  above it.
+* Going about, it catches up the people in the cell under the foot of
+  the funnel, where its last piece was put. Dying down, the top piece
+  goes, and the next is the top.
+* It leaves a gust (model 43, state 40, set up at `0x5136d0`) at the
+  foot of the funnel, on the ground, gone after 8 turns.
+* The turns before it turns go down, and at 0: while it keeps near where
+  it was made, a draw `& 7` for the next, and its way is the way to
+  there, plus a draw `% 0x1c7`, less `0xe3`; after that, a draw
+  `& 0x1f`, and the way away from where it was cast from, plus a draw
+  `% 0x355`, less `0x1aa`.
+
+With no turns left it has 24 more and is dying down; at the end of those
+it is gone.
+
+A person it catches (but the angel of death, and one caught already)
+goes into state 24, whatever its tribe, with the whirlwind at `0x89`.
+Going into state 24 (`0x4d2740`) it stops, is off the ground (`0x10`
+bit `0x400`) and held (`0x0c` bit `0x4000`), and draws its stage,
+`& 7`. Its turn (`0x4d8e40`): while the whirlwind is there and going
+about, the stage goes on by one and, up to 18, it is put round the
+whirlwind (`0x49bcf0`): at the angle `stage * 0x143`, `(stage * 0x4bca
+>> 8) * 0xff / 0x5a0` out (x by the cosine, z by the sine), and that
+`stage * 0x4bca >> 8` above it, plus a draw `% 0x4bca >> 8`, less
+`0x25`, but no lower than it was. Otherwise it is let go: thrown and off
+its feet, no longer held, it draws a way, `& 0x7ff`, and is pushed `0xc0`
+that way as a person in a fight is (`0x4e93f0`), its velocity along the
+ground 0 before that and up `0xe6`; it goes into its kind's default
+state. (It also notes the whirlwind's tribe as the one that threw it, at
+`0xb0`.)
+
+What it does to the buildings, trees and other scenery under its funnel,
+and to a swarm, is not ported.
+
+All of this comes out the same in `cast-whirlwind`, the warrior caught up
+twice and some braves once.
+
 **A burst** (model 9, state 8; set up at `0x50ccd0`) is put 90 above
 where it was made and at once makes 32 pieces of debris there. For each
 one that there was a slot for, three draws: the count is 1 or 2, then

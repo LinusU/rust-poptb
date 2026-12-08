@@ -123,6 +123,7 @@ pub fn update(world: &mut World, id: ThingId) {
         Some(State::WAITING | State::STROLLING | State::STARING | State::LOOKING_UP) => {
             anyones(world, &mut thing)
         }
+        Some(State::WHIRLED) => crate::whirlwind::whirled(world, &mut thing),
         _ if kind == PersonKind::Wild => wild::turn(world, &mut thing),
         _ => followers::turn(world, &mut thing),
     };
@@ -419,6 +420,15 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
             motion.speed = 0;
             person.life = 0;
             person.target = None;
+        }
+        // Caught up in a whirlwind (`0x4d2740`): it stops, is off the
+        // ground and kept where the whirlwind puts it, and is a little way
+        // round in it already.
+        State::WHIRLED => {
+            motion.speed = 0;
+            motion.airborne = true;
+            motion.held = true;
+            person.stage = (random.next() & 7) as u8;
         }
         State::LOOKING_UP => {
             motion.speed = 0;
