@@ -89,6 +89,11 @@ pub struct Rules {
     /// in height (`BUILD_ALT_DIFF2`), and for a boat hut
     /// (`BOAT_HUT_ALT_DIFF2`).
     pub building_slope: [i32; 2],
+    /// How far a spell reaches when cast from each 128 units of height,
+    /// up to 7 of them, in 256ths of its range (`0x5aa538`,
+    /// `ALT_BAND_n_SPELL_INCR`, a percentage in the file); between two it
+    /// is worked out by the way from one to the next.
+    pub reach_by_height: [i32; 8],
 }
 
 /// How many spell models there are, with the 0 that is none.
@@ -123,6 +128,32 @@ pub struct Spell {
     /// to `0x2c`, 0 for none).
     pub effects: [u8; 5],
 }
+
+/// The names the balance file gives the spells, by model.
+const SPELL_NAMES: [&str; SPELLS] = [
+    "",
+    "BURN",
+    "BLAST",
+    "BOLT",
+    "WWIND",
+    "PLAGUE",
+    "INVIS",
+    "HYPNO",
+    "FIREST",
+    "GARMY",
+    "EROSION",
+    "SWAMP",
+    "LBRIDGE",
+    "AOD",
+    "QUAKE",
+    "FLATTEN",
+    "VOLCANO",
+    "CONVERT_WILD",
+    "ARMAGEDDON",
+    "SHIELD",
+    "BLOODLUST",
+    "TELEPORT",
+];
 
 impl Default for Rules {
     fn default() -> Self {
@@ -193,6 +224,7 @@ impl Default for Rules {
             },
             near_buildings: 3,
             building_slope: [160, 160],
+            reach_by_height: [0x100; 8],
         }
     }
 }
@@ -413,7 +445,17 @@ impl Rules {
                 rules.building_slope[index] = slope as i32;
             }
         }
+        for (model, name) in SPELL_NAMES.iter().enumerate().skip(1) {
+            if let Some(range) = constants.get(&format!("SP_W_RANGE_{name}")) {
+                rules.spells[model].range = range as i32;
+            }
+        }
         // The file has them as percentages.
+        for (band, reach) in rules.reach_by_height.iter_mut().enumerate() {
+            if let Some(percent) = constants.get(&format!("ALT_BAND_{band}_SPELL_INCR")) {
+                *reach = (percent * 0x100 / 100) as i32;
+            }
+        }
         for (band, row) in rules.sprog_bands.iter_mut().enumerate() {
             let name = format!("SPROG%_POP_BAND_{:02}_{:02}%", band * 5, band * 5 + 4);
             if let Some(percent) = constants.get(&name) {

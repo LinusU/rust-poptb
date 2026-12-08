@@ -2069,9 +2069,13 @@ not in the air (`0x400` of `0x10`) nor has bit 1 or 2 of `0x0c` (not
 understood, not ported), and for a
 computer player the tribe's `0x5bd` is 0; and her distance (`0x4503f0`)
 to the point is no more than her reach (`0x4c2e30`). The reach is the
-spell's (the `i32` at `0x1e` of its row) times a factor by her height,
-interpolated between the `i32`s at `0x5aa538` for each 128 of height,
-over 256; built in they are all 256. From a guard tower (bit `0x80` of
+spell's (the `i32` at `0x1e` of its row, which the balance file sets
+from `SP_W_RANGE_<name>`: Blast's 2048 is 3072 as the game comes, and
+Burn has none there) times a factor by her height, interpolated between
+the `i32`s at `0x5aa538` for each 128 of height, over 256, and the
+last's from 896 up. Built in they are all 256; the balance file has
+them as percentages (`ALT_BAND_0_SPELL_INCR` to `_7_`, 80 to 150 by tens
+as the game comes), turned into 256ths as its other percentages are. From a guard tower (bit `0x80` of
 `0x0e`, the building of her cell a tower in state 2) a third more.
 Swarm (12) also looks at the land; not ported.
 

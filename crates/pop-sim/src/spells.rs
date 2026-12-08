@@ -55,11 +55,6 @@ pub(crate) mod stage {
 /// How long a spell waits before it sends its shot.
 const BEFORE_SENDING: i16 = 6;
 
-/// How far a spell reaches, by its caster's height, in 256ths of the
-/// spell's own reach (`0x5aa538`), from each 128 units of height to the
-/// next. Built in, the same for every height.
-const REACH_BY_HEIGHT: [i32; 9] = [256; 9];
-
 /// A tribe's shaman (the tribe's `0x89d`), if she is in the world.
 pub(crate) fn shaman(world: &World, tribe: Tribe) -> Option<ThingId> {
     world
@@ -114,12 +109,13 @@ fn near_enough(world: &World, tribe: Tribe, spell: u8, at: WorldPos, me: &Thing)
 /// higher she stands. (A third more from a guard tower: not ported.)
 fn reach(world: &World, spell: u8, me: &Thing) -> i32 {
     let range = world.rules.spells[spell as usize].range;
+    let bands = &world.rules.reach_by_height;
     let band = (me.height as i32 / 128).clamp(0, 7) as usize;
     let by_height = if band >= 7 {
-        REACH_BY_HEIGHT[band]
+        bands[band]
     } else {
         let into = ((me.height as i32 - band as i32 * 0x80) * 0x100) / 0x80;
-        REACH_BY_HEIGHT[band] + (into * (REACH_BY_HEIGHT[band + 1] - REACH_BY_HEIGHT[band])) / 0x100
+        bands[band] + (into * (bands[band + 1] - bands[band])) / 0x100
     };
     (by_height * range) >> 8
 }
