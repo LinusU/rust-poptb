@@ -16,7 +16,7 @@ use pop_world::{
 
 use crate::motion::{self, cosine, sine};
 use crate::people::{cell_middle, face, go_to, settle};
-use crate::{build, fetch, fights, groups, huts, rings, site, wood};
+use crate::{build, fetch, fights, groups, huts, rings, routes, site, wood};
 
 /// Within this of where it means to rest, on both axes, one who stands
 /// alone stays where it is.
@@ -426,6 +426,10 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             None
         }
         State::TO_REST => {
+            // In a vehicle it rests there (`0x4d6f90`).
+            if thing.person?.vehicle.is_some() {
+                return Some(State::IN_VEHICLE);
+            }
             let rest = thing.person?.rest;
             if stands_alone(kind)
                 && near(rest, thing.pos, NEAR_ITS_REST)
@@ -462,6 +466,12 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
         }
         State::INSIDE => {
             huts::begin_inside(world, thing);
+            None
+        }
+        State::IN_VEHICLE => {
+            thing.person.as_mut()?.has_spot = true;
+            thing.motion.as_mut()?.speed = 0;
+            routes::give_up(&mut world.routes, thing);
             None
         }
         State::MELEE | State::FIGHTING => {

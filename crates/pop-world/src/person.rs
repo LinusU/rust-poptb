@@ -59,6 +59,8 @@ impl State {
     pub const MELEE: State = State(25);
     /// Set on another, or set upon, and not yet hand to hand.
     pub const FIGHTING: State = State(29);
+    /// In a vehicle with nothing to do.
+    pub const IN_VEHICLE: State = State(30);
     pub const STARING: State = State(34);
     /// Stopped to look at the player, a building having been laid out
     /// near it.
