@@ -147,6 +147,8 @@ pub mod scenery {
     pub const FILLS: u32 = 0x8_0000;
     /// Nothing is built over it.
     pub const UNBUILDABLE: u32 = 0x20_0000;
+    /// It catches fire where a Blast comes down.
+    pub const BURNS: u32 = 0x20;
 }
 
 impl SceneryKind {
@@ -412,6 +414,12 @@ pub mod effect {
     pub const LEVELLING: u8 = 8;
     pub const BURST: u8 = 9;
     pub const DUST: u8 = 51;
+    /// What sets alight what burns where a Blast comes down.
+    pub const KINDLING: u8 = 5;
+    /// The flash where a Blast comes down.
+    pub const FLASH: u8 = 38;
+    /// The wave a Blast sends out, which throws what is round it.
+    pub const BLAST: u8 = 78;
     /// The mark a fire leaves on the ground.
     pub const MARK: u8 = 76;
     pub const SPARK: u8 = 60;
@@ -423,6 +431,16 @@ pub mod effect {
     /// room for more (set up at `0x50c150`).
     pub const SMOKE_FULL: u8 = 74;
     pub const SMOKE: u8 = 75;
+}
+
+/// How a particle that something threw flies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Thrown {
+    pub velocity: [i32; 3],
+    /// It has not landed and come to rest yet (flag `0x80000` of `0x0c`).
+    pub lost_footing: bool,
+    /// It is off the ground (flag `0x400` of `0x10`).
+    pub airborne: bool,
 }
 
 /// What an effect is in the middle of.
@@ -461,6 +479,21 @@ pub enum Effect {
         /// Turns left until it fades, or fading until it is gone.
         life: i16,
         fading: bool,
+        /// Once something has thrown it, how it flies: it is never let
+        /// go of again.
+        thrown: Option<Thrown>,
+    },
+    /// Sets alight what burns in its cell, and goes, on its first turn.
+    Kindling,
+    /// Throws what is round it away from it, and hurts its enemies,
+    /// reaching further every turn.
+    Blast {
+        /// Turns left, its last included (`0x68`).
+        turns: i32,
+        /// How many rings of cells round its own it reaches (`0x70`).
+        rings: i16,
+        /// It has had a turn (`0x7c`).
+        begun: bool,
     },
     /// Something only to be seen, for so many turns: the burst where a
     /// stone comes out of the ground, the dust round its foot.

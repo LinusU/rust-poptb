@@ -27,8 +27,8 @@ use pop_world::{
     Aim, Brings, Building, BuildingKind, BuildingShapes, Burning, Cast, DeadEnd, Effect, Entering,
     Fight, Flame, Flight, GROUP_SIZE, Group, MOST_WORKERS, Melee, Motion, Order, Person, Pools,
     Quarter, Route, Routes, Rules, SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing,
-    ThingClass, ThingId, Things, Timber, Tribe, TribeState, Want, WoodFinder, WoodWanted, World,
-    WorldPos,
+    ThingClass, ThingId, Things, Thrown, Timber, Tribe, TribeState, Want, WoodFinder, WoodWanted,
+    World, WorldPos,
 };
 use serde_json::Value;
 
@@ -272,6 +272,21 @@ impl Raw<'_> {
                 speed: self.i16_at(0x5f) as i32,
                 life: self.i16_at(0x6c),
                 fading: self.state() == 4,
+                thrown: (self.u32_at(0x0c) & flag::THROWN != 0).then(|| Thrown {
+                    velocity: [
+                        self.i16_at(0x49) as i32,
+                        self.i16_at(0x4b) as i32,
+                        self.i16_at(0x4d) as i32,
+                    ],
+                    lost_footing: self.u32_at(0x0c) & flag::LOST_FOOTING != 0,
+                    airborne: self.u32_at(0x10) & 0x400 != 0,
+                }),
+            }),
+            (7, effect::KINDLING) => Some(Effect::Kindling),
+            (7, effect::BLAST) => Some(Effect::Blast {
+                turns: self.u32_at(0x68) as i32,
+                rings: self.i16_at(0x70),
+                begun: self.0[0x7c] != 0,
             }),
             (7, effect::SPARK) if self.state() == SPARKLING => Some(Effect::Passing {
                 life: self.i16_at(0x6c),
@@ -284,11 +299,12 @@ impl Raw<'_> {
                 reach: self.i16_at(0x6c),
                 widening: self.i16_at(0x70),
             }),
-            (7, effect::BURST | effect::DUST | effect::MARK | effect::FOLLOWING) => {
-                Some(Effect::Passing {
-                    life: self.i16_at(0x6c),
-                })
-            }
+            (
+                7,
+                effect::BURST | effect::DUST | effect::MARK | effect::FOLLOWING | effect::FLASH,
+            ) => Some(Effect::Passing {
+                life: self.i16_at(0x6c),
+            }),
             _ => None,
         };
         let place = |offset: usize| WorldPos::new(self.u16_at(offset), self.u16_at(offset + 2));

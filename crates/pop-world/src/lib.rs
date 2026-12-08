@@ -29,7 +29,7 @@ pub use rules::Rules;
 pub use thing::{
     Aim, Brings, Building, BuildingKind, Cast, Effect, Fight, Flight, GROUP_SIZE, Group,
     MOST_WORKERS, Melee, Motion, PersonKind, SceneryKind, Shape, Shot, Soul, Stone, Thing,
-    ThingClass, ThingId, Tribe, VehicleKind,
+    ThingClass, ThingId, Thrown, Tribe, VehicleKind,
 };
 pub use things::{Pools, Things};
 pub use wood::{Burning, Flame, Stump, Timber, Want, WoodFinder, WoodWanted};

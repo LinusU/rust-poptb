@@ -264,7 +264,7 @@ fn fall(thing: &mut Thing, motion: &mut Motion, gait: Gait, land: &Land) {
 }
 
 /// Slows a velocity along one axis by so much, down to nothing.
-fn slowed(along: i32, by: i32) -> i32 {
+pub(crate) fn slowed(along: i32, by: i32) -> i32 {
     if along.abs() >= by {
         along - by * along.signum()
     } else {
@@ -284,7 +284,7 @@ fn clamped(velocity: [i32; 3], gait: Gait) -> [i32; 3] {
 /// Which way the ground pushes something lying on it (`0x4ebc20`): the
 /// way it falls, but not along an axis where it is at the bottom of a
 /// hollow, the ground rising a little way to either side.
-fn downhill(land: &Land, at: WorldPos) -> (i32, i32) {
+pub(crate) fn downhill(land: &Land, at: WorldPos) -> (i32, i32) {
     let (mut x, mut z) = land.slope_at(at);
     if land.slope_at(at.offset(HOLLOW, 0)).0 <= -1 && land.slope_at(at.offset(-HOLLOW, 0)).0 >= 1 {
         x = 0;

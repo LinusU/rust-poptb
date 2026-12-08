@@ -6,6 +6,7 @@
 use pop_world::{Aim, Cast, PersonKind, State, Thing, ThingClass, ThingId, Tribe, World, WorldPos};
 
 use crate::build::go_straight;
+use crate::effects;
 use crate::fights::distance;
 use crate::motion::bearing;
 use crate::people::{self, cell_middle, default_state, settle};
@@ -377,6 +378,26 @@ pub fn count_down(world: &mut World) {
     }
 }
 
+/// The effect that is made where the spell was cast from rather than at,
+/// and the one made where it was cast at but aimed back at where it was
+/// cast from.
+const MADE_AT_CASTER: u8 = 24;
+const AIMED_BACK: u8 = 20;
+
+/// Makes what a spell does where its shot has landed: each of its
+/// effects, in turn, aimed at where it was cast at.
+fn come_down(world: &mut World, cast: &Cast, tribe: Tribe, spell: u8) {
+    for model in world.rules.spells[spell as usize].effects {
+        let (at, height, aim) = match model {
+            0 => continue,
+            MADE_AT_CASTER => (cast.from, cast.from_height, cast.to),
+            AIMED_BACK => (cast.to, cast.to_height, cast.from),
+            _ => (cast.to, cast.to_height, cast.to),
+        };
+        effects::spell_effect(world, model, tribe, at, height, aim);
+    }
+}
+
 /// A spell's turn (`0x4c1940`, `0x4c1d10`). A spell that follows what it
 /// is cast at goes where that is.
 pub fn update(world: &mut World, id: ThingId) {
@@ -409,11 +430,18 @@ pub fn update(world: &mut World, id: ThingId) {
             // With no shot made it is gone.
             cast.wait <= 0 && !send(world, &mut cast, tribe, spell, caster)
         }
-        // It waits for its shot to land. (What it does then is not
-        // ported yet.)
-        stage::SENT => cast
-            .shot
-            .is_none_or(|shot| world.things.get(shot).is_none()),
+        // It waits for its shot to land, and then makes its effects.
+        // (A shot that lands on a shielded enemy is sent back: not
+        // ported.)
+        stage::SENT => {
+            let landed = cast
+                .shot
+                .is_none_or(|shot| world.things.get(shot).is_none());
+            if landed {
+                come_down(world, &cast, tribe, spell);
+            }
+            landed
+        }
         stage::NO_SHAMAN => true,
         _ => false,
     };

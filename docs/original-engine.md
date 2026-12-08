@@ -439,6 +439,74 @@ Nothing pulls it down (flag `0x40000` at `0x0c`).
 * Model 4 is a puff, as a shot leaves along its way. It has no speed, so
   it stays where it is and only rises with the ground.
 
+Something can throw a particle (flags `0x2000` and `0x80000` of `0x0c`,
+as for a person; see "Off its feet"); only a Blast's wave does, and only
+debris. The velocity is then kept at `0x49`. Thrown, the mover first
+moves it by that velocity, kept within the limits of columns 4 and 5 of
+its row (192 and 512), and the upward speed falls by 32; no one ever
+takes the flag away. Then, while it is off its feet:
+
+* on the ground, it bounces if it was in the air (`0x400` of `0x10`)
+  and came down faster than 64, the upward speed a quarter of the
+  falling one; it is no longer in the air, is pushed down the slope as
+  a person is and slowed by 28 (by 72 on some ground; not ported);
+* in the air (`0x400` set), it slows by 2 along x and z. Nothing more
+  pulls it down.
+
+Its velocity is kept within 192 and 512 again and it moves by it. It
+finds its feet (`0x4e9160`) on land, not in the air and no faster than
+100 (column 0 of row 10) and a quarter. Found, the step from its angles
+is worked out every turn as for any particle, but it is also kept as the
+velocity, with no upward speed once on the ground, and the thrown move
+comes first. (It bounces off buildings as well, `0x4e9be0`; not ported.)
+
+**What a Blast does where it comes down**, made by the spell once its
+shot has landed (see "Casting"), in this order:
+
+* **Kindling** (model 5, state 6; turn at `0x50c510`). On its first turn
+  it sets alight (`0x4a7b60`) the scenery in its cell whose model has
+  flag `0x20` (trees, plants, fires, wood) and no bit 2 at `0x90`, and is
+  removed.
+* **Debris** (model 3, as above): count 4, speed 20, and the spell's
+  place (`0x57`) for the yaw and the pitch: x and z read as angles.
+* **The wave** (model 78, state 1; set up at `0x50b630` with `0x7d` set
+  after, turn at `0x50b740`). It is put on the ground, runs 3 turns
+  (`0x68`), reaches 2 rings round its cell (`0x70`) and 2 more each turn
+  (`0x76`), 5 at most (`0x72`). See below.
+* **A flash** (model 38, state 36): on the ground, removed on its ninth
+  turn (`0x6c`).
+
+The wave goes through the cells of its rings (`0x49a2f0` with mode 2,
+the same order as `0x49a3f0` gives elsewhere; the first cell of every
+ring but the last comes twice, so its own cell is gone through twice)
+and through the things in each that can be pushed (`0x100` of `0x10`:
+people and debris among what is ported). For a person:
+
+* its tribe's shaman and any angel of death are not thrown (and the
+  wave's `0x7b`, set, has it throw people of its own tribe);
+  nor is one at `0x9f` or with bit `0x20000` of `0x14`, which is not
+  hurt either (not ported);
+* one of the same tribe, or of none, or allied (`0x416d70`) is thrown
+  only on the wave's last turn, and only the first 5 (`0x5aa5b8`) such;
+  it is not hurt.
+
+Nothing with bit `0x8000` of `0x14` is thrown or hurt (not ported).
+Thrown: flags `0x2000` and `0x80000` of `0x0c` (and on the wave's first
+turn `0x8` of `0x14`, not ported). Its distance from the wave
+(`0x4503f0`), no more than `0x500` (`0x6c`), leaves `near` = `0x500`
+less it; it is pushed (`0x4e93f0`, the slope-weighted step of walking)
+by `0x8c × near / 0x500` the way from the wave to it, and its upward
+speed gains `0x62 × near / 0x500`. A person who may be hurt is posed
+(`0x4d3ea0`); if it is an enemy, in the wave's own cell and of a tribe,
+one draw (its `0xa4`, how it is shown); then it loses 50 life
+(`0x4da080`, `0x5aa510`). Buildings and some scenery in the cells are
+marked (`0x65`, `0x61`) and, on the first turn and not friendly,
+damaged by 40 (`0x409200`); vehicles are damaged too (`0x466f00`).
+Neither is ported. At the end the wave has begun (`0x7c`); its turns go
+down and, while some are left, it reaches further; else it is removed.
+
+All of this comes out the same in `spawn-blast`.
+
 **A burst** (model 9, state 8; set up at `0x50ccd0`) is put 90 above
 where it was made and at once makes 32 pieces of debris there. For each
 one that there was a slot for, three draws: the count is 1 or 2, then
@@ -2038,6 +2106,13 @@ stage 2. The shot lifts the shaman 48 (`0x30` onto her height), unless
 she has something at `0x9f` or stands in a building's cell
 (`0x40a3f0`); she then falls as anyone in the air does. If no shot is
 made the spell is removed. In stage 2 it waits while its shot is there.
+Once the shot is gone, unless the spell's row has `0x2f` set and an
+enemy shielded person (bit `0x8000` of `0x14`) is in the cell of its
+place, when the shot is sent back at the caster's (not ported), the
+spell makes the effects of its row (`0x28` to `0x2c`, 0 for none) at its
+place and height (`0x6c`, `0x70`) with its `0x57` given to each. Model
+24 is made at where it set off from instead, and model 20 is given that
+place. Then the spell is removed. See "Effects" for Blast's.
 
 ## The reincarnation site
 

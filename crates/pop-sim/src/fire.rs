@@ -201,6 +201,7 @@ fn smoke(world: &mut World, at: pop_world::WorldPos, height: i16) {
             speed,
             life: SMOKE_LIFE,
             fading: false,
+            thrown: None,
         });
     }
 }

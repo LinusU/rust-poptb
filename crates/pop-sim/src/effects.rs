@@ -7,11 +7,12 @@
 
 use pop_world::thing::effect;
 use pop_world::{
-    CELL_UNITS, Effect, Land, Thing, ThingClass, ThingId, Things, Tribe, World, WorldPos,
+    CELL_UNITS, Effect, Land, PersonKind, Thing, ThingClass, ThingId, Things, Thrown, Tribe, World,
+    WorldPos,
 };
 
-use crate::motion::{self, cosine, sine};
-use crate::rings;
+use crate::motion::{self, bearing, cosine, sine};
+use crate::{fights, melee, rings};
 
 /// How much further a levelling reaches each turn, and its sparks circle.
 const WIDENING: i16 = 0xa0;
@@ -52,6 +53,14 @@ const FADING: i16 = 3;
 const DRAG: i32 = 2;
 const LONGEST_STEP: i32 = 192;
 const FASTEST_RISE: i32 = 512;
+/// How much faster a thrown particle falls every turn; how fast it is to
+/// come down to bounce back up, by a quarter of that; how much it slows
+/// on the ground; and how slow it is to be to come to rest (the first
+/// field of its row of movement, 10, at `0x5a7b94`).
+const THROWN_GRAVITY: i32 = 32;
+const BOUNCING: i32 = 0x40;
+const GROUND_FRICTION: i32 = 28;
+const REST_PACE: i32 = 100;
 
 /// Makes an effect. No effect starts out below the ground.
 fn make<'a>(
@@ -116,6 +125,7 @@ pub fn burst(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16)
             speed: DEBRIS_SPEED,
             life,
             fading: false,
+            thrown: None,
         });
     }
 }
@@ -136,6 +146,7 @@ pub fn landing_dust(world: &mut World, tribe: Option<Tribe>, at: WorldPos, heigh
             speed: LANDING_DUST_SPEED,
             life: LANDING_DUST_LIFE,
             fading: false,
+            thrown: None,
         });
     }
 }
@@ -151,6 +162,7 @@ pub fn left_behind(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height
             speed: LANDING_DUST_SPEED,
             life: 0,
             fading: false,
+            thrown: None,
         });
     }
 }
@@ -165,6 +177,203 @@ pub fn puff(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16, 
             speed: 0,
             life,
             fading: false,
+            thrown: None,
+        });
+    }
+}
+
+/// How long the debris where a spell comes down rises, and how fast
+/// (set up at `0x50bf60`).
+const SPELL_DEBRIS_LIFE: i16 = 4;
+const SPELL_DEBRIS_SPEED: i32 = 20;
+/// How long the flash where a Blast comes down shows.
+const FLASH_LIFE: i16 = 9;
+/// How many turns a Blast's wave runs, how many rings of cells round its
+/// own it reaches on the first, how many more on each after, and the
+/// most (set up at `0x50b630`).
+const BLAST_TURNS: i32 = 3;
+const BLAST_RINGS: i16 = 2;
+const BLAST_WIDENING: i16 = 2;
+const MOST_BLAST_RINGS: i16 = 5;
+/// How far the wave's throw reaches; how hard it throws what is right
+/// at it, away and up, less the further off it is.
+const BLAST_REACH: i32 = 0x500;
+const BLAST_PUSH: i32 = 0x8c;
+const BLAST_LIFT: i32 = 0x62;
+/// How much the wave hurts an enemy each time it comes to it
+/// (`0x5aa510`), and how many of its own tribe's people it throws, on
+/// its last turn only (`0x5aa5b8`).
+const BLAST_HURT: i32 = 50;
+const FRIENDS_THROWN: u32 = 5;
+
+/// Makes one of what a spell does where it comes down (made by the
+/// spell's turn, `0x4c1d10`, once its shot has landed): `aim` is where
+/// it was cast at. Only the effects of Blast are ported.
+pub fn spell_effect(
+    world: &mut World,
+    model: u8,
+    tribe: Tribe,
+    at: WorldPos,
+    height: i16,
+    aim: WorldPos,
+) {
+    let (things, land) = (&mut world.things, &world.land);
+    let effect = match model {
+        effect::KINDLING => Effect::Kindling,
+        // It rises the way the place it was cast at says, read as a
+        // direction.
+        effect::DEBRIS => Effect::Particle {
+            yaw: aim.x as i32,
+            pitch: aim.z as i32,
+            speed: SPELL_DEBRIS_SPEED,
+            life: SPELL_DEBRIS_LIFE,
+            fading: false,
+            thrown: None,
+        },
+        effect::FLASH => Effect::Passing { life: FLASH_LIFE },
+        effect::BLAST => Effect::Blast {
+            turns: BLAST_TURNS,
+            rings: BLAST_RINGS,
+            begun: false,
+        },
+        _ => return,
+    };
+    let Some(thing) = make(things, land, model, Some(tribe), at, height) else {
+        return;
+    };
+    if matches!(model, effect::FLASH | effect::BLAST) {
+        thing.height = land.height_at(at);
+    }
+    thing.effect = Some(effect);
+}
+
+/// Sets alight what burns in its cell, and goes (`0x50c510`).
+fn kindle(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let (cx, cz) = thing.pos.cell();
+    let burns: Vec<ThingId> = world
+        .things
+        .in_cell(cx as usize, cz as usize)
+        .filter(|&there| {
+            world.things.get(there).is_some_and(|there| {
+                matches!(there.class, ThingClass::Scenery(kind)
+                    if kind.flags() & pop_world::thing::scenery::BURNS != 0)
+            })
+        })
+        .collect();
+    for there in burns {
+        crate::fire::set_alight(world, there);
+    }
+    world.things.remove(id);
+}
+
+/// A turn of a Blast's wave (`0x50b740`): it throws what can be thrown
+/// in the cells within its rings away from it, harder the nearer, and
+/// hurts its tribe's enemies among them. Its own tribe's people it
+/// throws only on its last turn, and only a few, and it never throws its
+/// tribe's shaman or an angel of death. The first cell of each ring but
+/// the last is gone through twice, so what is in the wave's own cell is
+/// thrown twice. Then it reaches further, or goes.
+///
+/// (The original also hurts buildings and vehicles, and spares people
+/// in shields or vehicles.)
+fn blast(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let Some(Effect::Blast { turns, rings, .. }) = thing.effect else {
+        return;
+    };
+    let (at, tribe) = (thing.pos, thing.tribe);
+    let (cx, cz) = thing.pos.cell();
+    let mut friends = 0;
+    for (dx, dz) in rings::cells(0, rings as usize) {
+        let here = (dx, dz) == (0, 0);
+        let (x, z) = (
+            (cx as i32 + dx).rem_euclid(128),
+            (cz as i32 + dz).rem_euclid(128),
+        );
+        let there: Vec<ThingId> = world.things.in_cell(x as usize, z as usize).collect();
+        for other in there {
+            let Some(mut other) = world.things.get(other).cloned() else {
+                continue;
+            };
+            let friendly = tribe.is_none() || other.tribe.is_none() || other.tribe == tribe;
+            let (mut throw, mut hurt) = match other.class {
+                ThingClass::Person(kind) => (
+                    !(kind == PersonKind::Shaman && friendly) && kind != PersonKind::AngelOfDeath,
+                    true,
+                ),
+                ThingClass::Marker(7, effect::DEBRIS) => (true, false),
+                _ => (false, false),
+            };
+            if hurt && friendly {
+                if turns != 1 || friends >= FRIENDS_THROWN {
+                    (throw, hurt) = (false, false);
+                } else {
+                    friends += 1;
+                }
+            }
+            if throw {
+                let (dx, dz) = other.pos.delta_to(at);
+                let away = ((bearing(dx, dz) & 0x7ff) + 0x400) & 0x7ff;
+                let near = BLAST_REACH - (fights::distance(other.pos, at) as i32).min(BLAST_REACH);
+                let push = BLAST_PUSH * near / BLAST_REACH;
+                let (along_x, along_z) = if push != 0 {
+                    motion::stride(&world.land, other.pos, push, away)
+                } else {
+                    (0, 0)
+                };
+                let lift = BLAST_LIFT * near / BLAST_REACH;
+                let velocity = if let Some(motion) = other.motion.as_mut() {
+                    motion.thrown = true;
+                    motion.lost_footing = true;
+                    Some(&mut motion.velocity)
+                } else if let Some(Effect::Particle { thrown, .. }) = other.effect.as_mut() {
+                    // (A particle not thrown before is taken to be still.)
+                    let thrown = thrown.get_or_insert(Thrown {
+                        velocity: [0; 3],
+                        lost_footing: true,
+                        airborne: false,
+                    });
+                    thrown.lost_footing = true;
+                    Some(&mut thrown.velocity)
+                } else {
+                    None
+                };
+                if let Some(velocity) = velocity {
+                    velocity[0] += along_x;
+                    velocity[1] += lift;
+                    velocity[2] += along_z;
+                }
+            }
+            if hurt {
+                fights::pose(&mut other);
+                if !friendly {
+                    // It draws how its victim is to be shown flying.
+                    if here && other.tribe.is_some() {
+                        world.random.next();
+                    }
+                    melee::hurt(&mut other, tribe, BLAST_HURT);
+                }
+            }
+            world.things.put_back(other);
+        }
+    }
+    let Some(Effect::Blast { turns, rings, .. }) =
+        world.things.get(id).and_then(|thing| thing.effect)
+    else {
+        return;
+    };
+    if turns <= 1 {
+        world.things.remove(id);
+    } else if let Some(thing) = world.things.get_mut(id) {
+        thing.effect = Some(Effect::Blast {
+            turns: turns - 1,
+            rings: (rings + BLAST_WIDENING).min(MOST_BLAST_RINGS),
+            begun: true,
         });
     }
 }
@@ -262,6 +471,8 @@ pub fn update(world: &mut World, id: ThingId) {
             }
         }
         Some(Effect::Particle { .. }) => drift(world, id),
+        Some(Effect::Kindling) => kindle(world, id),
+        Some(Effect::Blast { .. }) => blast(world, id),
         Some(Effect::Channel { .. }) => crate::build::dig_channel(world, id),
         // One with no life set is there for good.
         Some(Effect::Passing { life }) if life >= 0 => {
@@ -275,8 +486,11 @@ pub fn update(world: &mut World, id: ThingId) {
     }
 }
 
-/// A turn of a particle: a step the way it was thrown, and a turn nearer
-/// to fading or to being gone.
+/// A turn of a particle (`0x4e7a80`): a step the way it was sent, and a
+/// turn nearer to fading or to being gone. One that something has thrown
+/// flies first, and falls; until it has landed and come to rest, that is
+/// all it does, sliding downhill once it is down. (The original also has
+/// it bounce off buildings, and slide less on some kinds of ground.)
 fn drift(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -287,34 +501,78 @@ fn drift(world: &mut World, id: ThingId) {
         speed,
         mut life,
         mut fading,
+        mut thrown,
     }) = thing.effect
     else {
         return;
     };
+    let land = &world.land;
     let (mut at, mut height) = (thing.pos, thing.height as i32);
-    if speed >= 0 {
-        // Half of the speed counts for the height. Nothing pulls it down.
-        let mut step = [0; 3];
-        if speed != 0 {
-            step[1] = (cosine(pitch) * (speed >> 1)) >> 16;
-            let along = (sine(pitch) * speed) >> 16;
-            if along != 0 {
-                step[0] = (sine(yaw) * along) >> 16;
-                step[2] = (cosine(yaw) * along) >> 16;
+    if let Some(thrown) = thrown.as_mut() {
+        thrown.velocity = clamped(thrown.velocity);
+        let [x, y, z] = thrown.velocity;
+        at = at.offset(x, z);
+        height += y;
+        thrown.velocity[1] -= THROWN_GRAVITY;
+    }
+    match thrown.as_mut() {
+        Some(thrown) if thrown.lost_footing => {
+            let velocity = &mut thrown.velocity;
+            if height <= land.height_at(at) as i32 {
+                if thrown.airborne && velocity[1] < -BOUNCING {
+                    velocity[1] = -velocity[1] >> 2;
+                }
+                thrown.airborne = false;
+                let (down_x, down_z) = motion::downhill(land, at);
+                velocity[0] = motion::slowed(velocity[0] + down_x, GROUND_FRICTION);
+                velocity[2] = motion::slowed(velocity[2] + down_z, GROUND_FRICTION);
+            } else {
+                // Nothing more pulls it down than its throw.
+                thrown.airborne = true;
+                velocity[0] = motion::slowed(velocity[0], DRAG);
+                velocity[2] = motion::slowed(velocity[2], DRAG);
+            }
+            *velocity = clamped(*velocity);
+            let [x, y, z] = *velocity;
+            at = at.offset(x, z);
+            height += y;
+            // At rest on land, it has found its feet.
+            let slow = x * x + z * z <= REST_PACE * REST_PACE + REST_PACE / 4;
+            if !thrown.airborne && land.is_ground(at) && slow {
+                thrown.lost_footing = false;
             }
         }
-        let slowed = |along: i32| {
-            let along = if along.abs() >= DRAG {
-                along - DRAG * along.signum()
-            } else {
-                0
-            };
-            along.clamp(-LONGEST_STEP, LONGEST_STEP)
-        };
-        at = at.offset(slowed(step[0]), slowed(step[2]));
-        height += step[1].clamp(-FASTEST_RISE, FASTEST_RISE);
+        _ => {
+            // Half of the speed counts for the height. Nothing pulls it
+            // down.
+            let mut step = [0; 3];
+            if speed >= 0 {
+                if speed != 0 {
+                    step[1] = (cosine(pitch) * (speed >> 1)) >> 16;
+                    let along = (sine(pitch) * speed) >> 16;
+                    if along != 0 {
+                        step[0] = (sine(yaw) * along) >> 16;
+                        step[2] = (cosine(yaw) * along) >> 16;
+                    }
+                }
+                step = clamped([
+                    motion::slowed(step[0], DRAG),
+                    step[1],
+                    motion::slowed(step[2], DRAG),
+                ]);
+                at = at.offset(step[0], step[2]);
+                height += step[1];
+            }
+            if let Some(thrown) = thrown.as_mut() {
+                thrown.airborne = height > land.height_at(at) as i32;
+                if !thrown.airborne {
+                    step[1] = 0;
+                }
+                thrown.velocity = step;
+            }
+        }
     }
-    let height = height.max(world.land.height_at(at) as i32) as i16;
+    let height = height.max(land.height_at(at) as i32) as i16;
     world.things.move_to(id, at);
     if !fading {
         if life >= 0 {
@@ -339,8 +597,18 @@ fn drift(world: &mut World, id: ThingId) {
             speed,
             life,
             fading,
+            thrown,
         });
     }
+}
+
+/// Keeps a particle's velocity within the most it moves in a turn.
+fn clamped([x, y, z]: [i32; 3]) -> [i32; 3] {
+    [
+        x.clamp(-LONGEST_STEP, LONGEST_STEP),
+        y.clamp(-FASTEST_RISE, FASTEST_RISE),
+        z.clamp(-LONGEST_STEP, LONGEST_STEP),
+    ]
 }
 
 fn level(world: &mut World, id: ThingId) {
