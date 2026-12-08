@@ -6069,7 +6069,10 @@ wood, in a place's cells taken nearest first, that is not spoken for
 (see "Trees"). The first time through, a cell is passed over if its
 wood is wanted where it lies (`0x494490`): if the cell is the yard of a
 shape or building standing on one of the four cells next to it, and
-that still wants at least as much wood as lies there.
+that still wants at least as much wood as lies there: as `0x40b4f0`
+says, all it takes less what it has, so all of it for a building still
+being built (in level 3 a pile by a small hut being built is left
+there at turn 3223).
 
 **A change to the land** jolted two cells or more either side of a
 point (`0x4951b0`, from `0x44f2f0`; so not a builder's digging, but a
