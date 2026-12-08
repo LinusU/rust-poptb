@@ -303,7 +303,7 @@ fn sting(world: &mut World, at: WorldPos, tribe: Option<Tribe>) {
                 continue;
             }
             people::enter(world, &mut thing, State::STUNG);
-            melee::hurt(&mut thing, tribe, world.rules.swarm_hurt);
+            melee::hurt(&mut thing, tribe, world.rules.swarm_hurt, true);
             world.things.put_back(thing);
         }
     }

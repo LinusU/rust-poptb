@@ -240,7 +240,7 @@ const FALL_HURT: i32 = 700;
 fn came_down(world: &mut World, thing: &mut Thing, landing: motion::Landing) {
     let (cx, cz) = landing.at.cell();
     if landing.falling >= HARD_LANDING && !world.land.is_sea(cx as i32, cz as i32) {
-        crate::melee::hurt(thing, None, FALL_HURT);
+        crate::melee::hurt(thing, None, FALL_HURT, false);
     }
     effects::landing_dust(world, thing.tribe, landing.at, landing.height);
 }

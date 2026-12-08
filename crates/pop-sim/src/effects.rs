@@ -306,7 +306,7 @@ pub fn spell_effect(
             crate::volcano::make(world, tribe, at, height);
             return;
         }
-        effect::INVISIBILITY => {
+        effect::INVISIBILITY | effect::SHIELD => {
             crate::charms::make(world, model, tribe, at, height);
             return;
         }
@@ -1026,6 +1026,10 @@ fn blast(world: &mut World, id: ThingId) {
                     friends += 1;
                 }
             }
+            // A shield keeps it off.
+            if other.person.is_some_and(|person| person.shielded != 0) {
+                (throw, hurt) = (false, false);
+            }
             if throw {
                 // One knocked off its feet is stung, as by a swarm,
                 // unless it is already.
@@ -1086,7 +1090,7 @@ fn blast(world: &mut World, id: ThingId) {
                     {
                         person.burning = (world.random.next() & 0xf) as u8 + BURNING;
                     }
-                    melee::hurt(&mut other, tribe, BLAST_HURT);
+                    melee::hurt(&mut other, tribe, BLAST_HURT, true);
                 }
             }
             world.things.put_back(other);

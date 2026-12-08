@@ -205,8 +205,8 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
 }
 
 /// Catches up the people in the cell under the foot of a whirlwind's
-/// funnel, whatever their tribe, but for the angel of death and those
-/// caught up already. (What it does to buildings, trees and other
+/// funnel, whatever their tribe, but for the angel of death, the
+/// shielded and those caught up already. (What it does to buildings, trees and other
 /// scenery there, and to a swarm, is not ported.)
 fn catch(world: &mut World, id: ThingId, at: WorldPos) {
     let (cx, cz) = at.cell();
@@ -221,7 +221,7 @@ fn catch(world: &mut World, id: ThingId, at: WorldPos) {
         if kind == PersonKind::AngelOfDeath
             || thing
                 .person
-                .is_none_or(|person| person.state == State::WHIRLED)
+                .is_none_or(|person| person.shielded != 0 || person.state == State::WHIRLED)
         {
             continue;
         }

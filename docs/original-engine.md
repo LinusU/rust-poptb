@@ -916,6 +916,28 @@ and is no one's enemy when they look about them (`0x51eab0`) or choose
 whom to go for (`0x51c4c0`); further readers of the flag (the computer
 players, buildings, the shaman's and preacher's ways) are not ported.
 
+**Shield** (model 82, state 68; turn at `0x50aed7`) works the same way
+on its first turn: up to 10 (`0x5aa4dc`) of its tribe's people that
+are not the shaman, the angel of death or a wild man, are not shielded
+already and have neither flag `0x800` nor `0x4000` of `0x10`
+(`0x5156b0`) are shielded (`0x5156f0`): flag `0x8000` of `0x14`, and
+`0xa5` set to 180 (`0x5aa4f8`). It is then removed. At the end of a
+person's turn, after the invisibility, `0xa5` goes down every eighth
+turn of its own as `0xa3` does, and at 0 the flag is cleared.
+
+A shield keeps off:
+
+* What a spell does to life: taking life (`0x4da080`) does nothing to
+  one shielded unless its last argument is set, as it is for blows in
+  a melee (`0x4a3a52`) and a hard landing (`0x4e73b1`), but not for a
+  wave (`0x50baac`), a swarm's sting (`0x51063c`) and the rest.
+* A wave: one shielded is neither thrown nor hurt (`0x50b8df`).
+* A whirlwind, which does not catch one shielded (`0x50f6f5`).
+
+A shot sent back at its caster's people by a shield in the cell where
+it lands, and the readers of the flag among the computer players and
+buildings, are not ported.
+
 **Picking people** (`0x515e30`, given a tribe, a place, how many, how
 many cells across, and a test and a deed): it goes through the cells,
 that many across round the place's own (a row along x at a time from

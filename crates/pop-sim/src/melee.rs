@@ -630,16 +630,19 @@ fn damage(world: &World, thing: &Thing) -> i32 {
 fn hurt_each_other(world: &World, struck: &mut Thing, striker: &mut Thing, clean: bool) {
     let to_struck = damage(world, striker);
     let to_striker = damage(world, struck);
-    hurt(struck, striker.tribe, to_struck);
+    hurt(struck, striker.tribe, to_struck, false);
     if !clean {
-        hurt(striker, struck.tribe, to_striker);
+        hurt(striker, struck.tribe, to_striker, false);
     }
 }
 
-/// Takes life from a person (`0x4da080`). (The original also notes the
-/// tribe that did it.)
-pub(crate) fn hurt(thing: &mut Thing, _by: Option<Tribe>, by_how_much: i32) {
-    if let Some(person) = thing.person.as_mut() {
+/// Takes life from a person (`0x4da080`), unless `shield_holds` and it
+/// is shielded: a shield keeps off what spells do, but not blows or a
+/// fall. (The original also notes the tribe that did it.)
+pub(crate) fn hurt(thing: &mut Thing, _by: Option<Tribe>, by_how_much: i32, shield_holds: bool) {
+    if let Some(person) = thing.person.as_mut()
+        && !(shield_holds && person.shielded != 0)
+    {
         person.life = (person.life as i32 - by_how_much) as i16;
     }
 }

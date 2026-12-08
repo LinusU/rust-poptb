@@ -1,6 +1,7 @@
 //! The spells a shaman casts on her own people, which work through the
 //! people round where they come down: Invisibility (effect model 13,
-//! state 14, turn at `0x50a89d`).
+//! state 14, turn at `0x50a89d`) and Shield (model 82, state 68, turn at
+//! `0x50aed7`).
 
 use pop_world::thing::effect;
 use pop_world::{Effect, PersonKind, Thing, ThingClass, ThingId, Tribe, World, WorldPos};
@@ -14,6 +15,10 @@ const INVISIBLE_MOST: usize = 10;
 /// How long one made invisible stays so, in eighths of its turns
 /// (`0x5aa4f0`).
 const INVISIBLE_FOR: u8 = 180;
+/// How many Shield takes (`0x5aa4dc`), and for how long, in eighths of
+/// their turns (`0x5aa4f8`).
+const SHIELDED_MOST: usize = 10;
+const SHIELDED_FOR: u8 = 180;
 
 /// Makes a charm where the spell comes down; it works on its first turn.
 pub fn make(world: &mut World, model: u8, tribe: Tribe, at: WorldPos, height: i16) {
@@ -45,6 +50,24 @@ pub fn turn(world: &mut World, id: ThingId) {
         for other in chosen {
             if let Some(person) = world.things.get_mut(other).and_then(|o| o.person.as_mut()) {
                 person.invisible = INVISIBLE_FOR;
+            }
+        }
+    }
+    // Shield takes anyone of its tribe but the shaman, the angel of
+    // death and those shielded already (`0x5156b0`; and with flags `0x800`
+    // or `0x4000` of `0x10`, not seen).
+    if model == effect::SHIELD {
+        let chosen = pick(world, tribe, at, SHIELDED_MOST, |other| {
+            !matches!(
+                other.class,
+                ThingClass::Person(
+                    PersonKind::Shaman | PersonKind::AngelOfDeath | PersonKind::Wild
+                )
+            ) && other.person.is_some_and(|person| person.shielded == 0)
+        });
+        for other in chosen {
+            if let Some(person) = world.things.get_mut(other).and_then(|o| o.person.as_mut()) {
+                person.shielded = SHIELDED_FOR;
             }
         }
     }
@@ -110,14 +133,15 @@ pub(crate) fn pick(
         .collect()
 }
 
-/// An invisible person's turn, at the end of it: every eighth turn of
-/// its own it has an eighth less to stay invisible (`0x4d3ba4`).
+/// The end of a person's turn: every eighth turn of its own, an
+/// invisible or shielded one has an eighth less to stay so (`0x4d3ba4`,
+/// `0x4d3c74`).
 pub(crate) fn fade(thing: &mut Thing) {
     let age = thing.age;
     if let Some(person) = thing.person.as_mut()
-        && person.invisible != 0
         && age & 7 == 0
     {
-        person.invisible -= 1;
+        person.invisible = person.invisible.saturating_sub(1);
+        person.shielded = person.shielded.saturating_sub(1);
     }
 }

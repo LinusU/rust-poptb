@@ -146,6 +146,9 @@ pub struct Person {
     /// How long it stays invisible, in eighths of its turns (`0xa3`,
     /// with flag `0x1000` of `0x10`); 0 if it is not.
     pub invisible: u8,
+    /// How long it stays shielded, in eighths of its turns (`0xa5`, with
+    /// flag `0x8000` of `0x14`); 0 if it is not.
+    pub shielded: u8,
     /// What it is told to do is something to walk in a group for.
     pub groups: bool,
     /// It walks in a group.

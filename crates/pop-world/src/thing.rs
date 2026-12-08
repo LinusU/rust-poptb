@@ -473,6 +473,8 @@ pub mod effect {
     pub const GLOW: u8 = 79;
     /// Invisibility, making the people round it invisible.
     pub const INVISIBILITY: u8 = 13;
+    /// Shield, shielding the people round it.
+    pub const SHIELD: u8 = 82;
     /// Swamp, sinking whoever comes into it.
     pub const SWAMP: u8 = 18;
     /// Convert, and the halo over one it has just converted.
