@@ -254,6 +254,12 @@ impl World {
     /// Whether scenery fills a cell (flag 2 of the cell): a tree, a
     /// stone head or the like stands in it. What looks for scenery in
     /// cells often looks only in those. Kept here by what stands there.
+    ///
+    /// The original sets the flag again (`0x44fad0`) only as the level
+    /// is set up, and as a tree or a fire is made or scenery goes. A
+    /// stone of a site is made in play without that, so it fills no
+    /// cell here. (That something setting the flag again in its cell
+    /// would have it fill that cell is not modelled.)
     pub fn filled(&self, cx: i32, cz: i32) -> bool {
         self.things
             .in_cell(
@@ -264,6 +270,7 @@ impl World {
                 self.things.get(id).is_some_and(|thing| {
                     matches!(thing.class, ThingClass::Scenery(kind)
                         if kind.flags() & thing::scenery::FILLS != 0)
+                        && thing.stone.is_none()
                 })
             })
     }

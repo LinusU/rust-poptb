@@ -2677,7 +2677,12 @@ begun at the cell in the direction he is heading
 from the last to come. Only cells that scenery fills (cell flag 2, set
 by the scenery whose row has flag `0x80000`: the trees, but not the
 plants) are looked in, so a plant is found only where a tree stands
-too. The first found sends him to state 5 with it as
+too. (The flag is set again from the cell's scenery, `0x44fad0`, only
+as the level is set up, as a tree (`0x4a67d0`) or a fire (`0x4a6b20`)
+is made, and as scenery goes (`0x4a6e20`). The stones of a site, made
+in play, so leave their cells without it: in `cast-angel-long` the
+angel, pulling up on turn 761, finds room ahead over one.) The first
+found sends him to state 5 with it as
 the target. Otherwise, if the wait for water is over, he looks the same
 way for the nearest shore cell that is shallows and has places to stand;
 one draw picks which of its two, and he goes to state 6 with that as the
