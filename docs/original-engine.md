@@ -1727,6 +1727,13 @@ its balance file, `constant.dat`, in their place (`P3CONST_WOOD_HUT_1`
 and so on), and those are the ones given here. The same goes for the
 wood of trees and what a person carries, below.
 
+Each name of the balance file goes with the address it is written to
+(`0x5a7xxx`, the `i16` at `0x1a` of a row for the wood). `WOOD_BOAT_1`
+goes to the boat hut's row, but `WOOD_AIR_1` to the row after the
+balloon hut's (model 16), so the balloon hut (model 15) keeps the 1100
+built in: its shape shows a quarter more built at 300, 600 and 900 of
+wood, as the build-balloon run has it.
+
 ### May it stand there
 
 `0x4b9a20(cell, model, facing, tribe)` says whether a building may be

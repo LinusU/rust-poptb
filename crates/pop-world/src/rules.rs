@@ -103,7 +103,7 @@ impl Default for Rules {
             tree_wood: [400; 6],
             tree_growth: [2; 6],
             building_wood: [
-                0, 300, 300, 300, 500, 800, 800, 800, 800, 0, 0, 0, 0, 500, 0, 800,
+                0, 300, 300, 300, 500, 800, 800, 800, 800, 0, 0, 0, 0, 500, 0, 1100,
             ],
             sprog_time: [0, 600, 500, 400],
             sprog_bands: [0x100; 20],
@@ -188,7 +188,8 @@ impl Rules {
             (BuildingKind::WarriorTrainer, "WOOD_WARRIOR"),
             (BuildingKind::FirewarriorTrainer, "WOOD_SUPER"),
             (BuildingKind::BoatHut, "WOOD_BOAT_1"),
-            (BuildingKind::BalloonHut, "WOOD_AIR_1"),
+            // (`WOOD_AIR_1` goes to the row after the balloon hut's, model
+            // 16, so the balloon hut keeps its built-in 1100.)
         ] {
             if let (Some(wood), Some(row)) = (
                 constants.get(name),
