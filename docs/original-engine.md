@@ -4123,7 +4123,8 @@ begun by flag `0x40000000` of `0x0c`):
   building is gone or of its own tribe.
   * `0x1e`, to the yard: countdown `0x40`; it is sent to the yard by its
     way and turned to face it. There within `0x70` of the yard on both
-    axes, it goes on to `0x1f`.
+    axes, it goes on to `0x1f`. (Whether it is there, here and at `0x1f`
+    and `0x17`, is only looked at on the even turns of its age.)
   * `0x1f`, to the front (`0x439030`): countdown `0x40`; flag 4 of the
     order (going in). It finds its way there from `0x138` or more from
     the yard on either axis, and goes straight nearer. There within

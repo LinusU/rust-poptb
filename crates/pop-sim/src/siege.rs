@@ -408,8 +408,12 @@ fn arrived(world: &mut World, thing: &mut Thing) -> bool {
     near_goal(thing, THERE)
 }
 
-/// Whether one is within a reach of where it is going, along both axes.
+/// Whether one is within a reach of where it is going, along both axes:
+/// looked at only on its even turns.
 fn near_goal(thing: &Thing, reach: i32) -> bool {
+    if thing.age & 1 != 0 {
+        return false;
+    }
     let goal = thing.person.unwrap().goal;
     let apart = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs();
     apart(goal.x, thing.pos.x) < reach && apart(goal.z, thing.pos.z) < reach
