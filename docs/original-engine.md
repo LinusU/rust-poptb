@@ -5889,9 +5889,9 @@ it between 0 and the full amount. Taking some also clears the flag
 below and counts one off the byte at `0x31`. With 99 or less left the
 tree is gone (`0x4ef180`); a tree, but not a pile, then leaves a thing
 of type 5, model 17 in its place, set up with a time (from the row of
-its model; 4000 as the game comes, five eighths of that for a tribe
-with a human player, which is taken never to be) after which a new tree
-grows. Else its size (`0x68`) is set by how much is left, which is not
+its model; 4000 as the game comes, five eighths of that, 2500, when
+the tribe it is taken by is a computer player's, `0xc1f` 1) after which
+a new tree grows. Else its size (`0x68`) is set by how much is left, which is not
 ported.
 
 On its turn (scenery state 1, `0x4a6f40`) a tree at height 0 is taken

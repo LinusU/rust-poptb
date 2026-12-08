@@ -37,8 +37,8 @@ const REMEMBERS: u8 = 0x40;
 /// Every so many turns a tree grows.
 const GROWS_EVERY: u8 = 16;
 /// Turns from when a tree is cut down until a new one grows in its
-/// place, the same for all six kinds. (Five eighths of it if the one who
-/// cut it plays for a tribe with a human player; taken to be never.)
+/// place, the same for all six kinds; five eighths of it when one of a
+/// computer player's tribe cut it.
 const REGROWS_IN: i32 = 4000;
 
 /// What asking a search for wood can come to.
@@ -643,6 +643,11 @@ fn most(world: &World, class: ThingClass) -> i16 {
 /// Adds wood to a tree or a pile, or takes some from it. With less than
 /// a log left it is gone, and a tree leaves a stump behind.
 pub(crate) fn change(world: &mut World, wood: ThingId, by: i16) {
+    change_by(world, wood, by, None);
+}
+
+/// The same, by one of a tribe (`0x4a79f0`).
+fn change_by(world: &mut World, wood: ThingId, by: i16, tribe: Option<pop_world::Tribe>) {
     let Some(thing) = world.things.get(wood) else {
         return;
     };
@@ -663,7 +668,13 @@ pub(crate) fn change(world: &mut World, wood: ThingId, by: i16) {
     if timber.wood < A_LOG {
         if let ThingClass::Scenery(SceneryKind::Tree(species)) = class {
             let height = world.things.get(wood).map_or(0, |thing| thing.height);
-            leave_stump(world, species, at, height);
+            let computer = tribe.is_some_and(|tribe| world.tribes[tribe.index()].player == 1);
+            let regrows_in = if computer {
+                (REGROWS_IN >> 1) + (REGROWS_IN >> 3)
+            } else {
+                REGROWS_IN
+            };
+            leave_stump(world, species, at, height, regrows_in);
         }
         world.things.remove(wood);
     }
@@ -672,7 +683,7 @@ pub(crate) fn change(world: &mut World, wood: ThingId, by: i16) {
 /// Makes the stump of a tree that is cut down, before the tree goes,
 /// where the tree is, at its height (which is the ground's unless the
 /// land has moved under it).
-fn leave_stump(world: &mut World, species: u8, at: WorldPos, height: i16) {
+fn leave_stump(world: &mut World, species: u8, at: WorldPos, height: i16, regrows_in: i32) {
     let Some(stump) = world
         .things
         .make(ThingClass::Scenery(SceneryKind::Stump), None, at)
@@ -682,7 +693,7 @@ fn leave_stump(world: &mut World, species: u8, at: WorldPos, height: i16) {
     stump.height = height;
     stump.stump = Some(Stump {
         tree: species + 1,
-        left: REGROWS_IN,
+        left: regrows_in,
     });
 }
 
@@ -780,7 +791,8 @@ pub(crate) fn take(world: &mut World, thing: &mut Thing, from: ThingId) {
         return;
     }
     person.wood += taken;
-    change(world, from, -taken);
+    let tribe = thing.tribe;
+    change_by(world, from, -taken, tribe);
 }
 
 /// Has a person give the wood it carries to the building it is helping
