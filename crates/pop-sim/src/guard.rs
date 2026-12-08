@@ -4,7 +4,9 @@
 //! `docs/original-engine.md`.
 
 use pop_world::thing::unseen;
-use pop_world::{Aim, GuardPost, Order, State, Thing, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::{
+    Aim, BuildingKind, GuardPost, Order, State, Thing, ThingClass, ThingId, Tribe, World, WorldPos,
+};
 
 use crate::{fights, people};
 
@@ -283,8 +285,11 @@ fn face(thing: &mut Thing, angle: i32) {
     };
 }
 
-/// After the things' turns the guard posts look about them, and the rings
-/// of their guards are laid out (step 3 of a turn).
+/// After the things' turns the guard posts look about them and the vaults
+/// of knowledge take their turns (the list at `0x890360`: in the things'
+/// own pass a vault's turn, `0x403280`, ends at once while bit `0x40` of
+/// `0x89c669` is set), and the rings of the guards are laid out (step 3 of
+/// a turn).
 ///
 /// A post goes once nobody holds the order it is the post of any more
 /// (the order's record let go by its last holder, `0x4364d0`, takes the
@@ -301,6 +306,10 @@ pub fn after_things(world: &mut World) {
             } else {
                 world.things.remove(id);
             }
+        } else if world.things.get(id).is_some_and(|thing| {
+            thing.class == ThingClass::Building(BuildingKind::VaultOfKnowledge) && !thing.dormant
+        }) {
+            crate::huts::turn(world, id);
         }
     }
     turns(world);

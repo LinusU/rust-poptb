@@ -386,6 +386,9 @@ pub(crate) fn update(world: &mut World, id: ThingId) {
         ThingClass::Marker(11, _) => spells::update(world, id),
         ThingClass::Scenery(SceneryKind::ReincarnationPillar) => site::stone_turn(world, id),
         ThingClass::Shape => build::shape_turn(world, id),
+        // A vault of knowledge takes its turn after the others' (see
+        // `guard::after_things`).
+        ThingClass::Building(BuildingKind::VaultOfKnowledge) => {}
         ThingClass::Building(_) => huts::turn(world, id),
         ThingClass::Scenery(_) if fire::burning(thing) => fire::burn(world, id),
         ThingClass::Scenery(SceneryKind::StoneHead) => heads::sink_turn(world, id),

@@ -122,7 +122,11 @@ In order, as far as it has been read:
    through the pointer at 4 of each, and a new thing goes to its head: so
    the newest is updated first, and one made during the pass waits for
    the next turn.
-3. The list at `0x890360`, by type; `0x4ef7f0`; `0x4f0460`.
+3. The list at `0x890360`, by type (`0x4eca7e`: buildings `0x403280`,
+   effects `0x478ee0`, type 8 `0x4bbf30`, guard posts `0x5028b0`);
+   `0x4ef7f0`; `0x4f0460`. In step 2 bit `0x40` of `0x89c669` is set,
+   and a vault of knowledge's turn (`0x403280`) ends at once while it
+   is: the vaults take theirs here, after all the others'.
 4. The things that are only for show (list at `0x890330`), the same way.
 5. The things that are gone (list at `0x890328`): see "Things".
 6. A row of functions, the land's (`0x44df40`) among them, and the one
