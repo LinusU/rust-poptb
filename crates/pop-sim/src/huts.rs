@@ -5,8 +5,8 @@
 
 use pop_world::thing::effect;
 use pop_world::{
-    BuildingKind, Entering, Order, PersonKind, Quarter, State, Thing, ThingClass, ThingId, Tribe,
-    World, WorldPos,
+    Aim, BuildingKind, Entering, Order, PersonKind, Quarter, State, Thing, ThingClass, ThingId,
+    Tribe, World, WorldPos,
 };
 
 use crate::build::{
@@ -14,7 +14,7 @@ use crate::build::{
 };
 use crate::motion::{cosine, sine};
 use crate::people::{self, cell_middle, go_to};
-use crate::{build, census, effects, groups, routes, train, wood};
+use crate::{build, census, effects, groups, queue, routes, train, wood};
 
 /// A hut looks for braves to call in every this many turns of its own.
 const CALLS_EVERY: u8 = 16;
@@ -90,8 +90,23 @@ pub fn turn(world: &mut World, id: ThingId) {
         return;
     };
     let age = thing.age;
+    if let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+    {
+        record.next_in = record.next_in.saturating_sub(1);
+    }
     build::keep_ground(world, id);
     forget_the_coming(world, id);
+    // Those who no longer belong in the line at its door are taken out
+    // of it (bit 8 at `0x49` of the row).
+    if takes_one_at_a_time(kind)
+        && let Some(mut me) = world.things.get(id).cloned()
+        && queue::any_strayed(world, &me, id)
+    {
+        queue::tidy(world, &mut me, id);
+    }
     let Some(thing) = world.things.get(id) else {
         return;
     };
@@ -429,10 +444,24 @@ mod stage {
     pub const TOLD: u8 = 0;
     /// Walking to the building's yard.
     pub const TO_YARD: u8 = 1;
+    /// About to join the line at the door of a building that takes one
+    /// at a time.
+    pub const JOINING: u8 = 2;
+    /// Waiting in that line.
+    pub const IN_LINE: u8 = crate::queue::IN_LINE;
+    /// Let go in from the line, and about to go to the yard.
+    pub const LET_IN: u8 = 6;
+    /// Going to the yard from the line.
+    pub const FROM_LINE: u8 = 7;
     /// At the yard.
     pub const AT_YARD: u8 = 4;
     /// Walking straight to the door.
     pub const TO_DOOR: u8 = 5;
+    /// Turned away from a building that takes one at a time, and about
+    /// to go back to its yard.
+    pub const TURNED_AWAY: u8 = 8;
+    /// Going back to the yard, to begin again there.
+    pub const BACK_TO_YARD: u8 = 9;
     /// Just taken into a trainer.
     pub const TAKEN: u8 = 12;
     /// Standing in a trainer.
@@ -440,8 +469,200 @@ mod stage {
 }
 
 /// What the countdown of one going into a building is set to as it
-/// begins; nothing counts it down after.
+/// begins, and again as one in the line at a door sets off for its
+/// place; that one gives up its place if it has not got there when the
+/// countdown runs out.
 const TOLD_COUNTDOWN: i16 = 0x100;
+
+/// One walking to a building that takes one at a time joins the line at
+/// its door once it is this near where it is going, on both axes, and
+/// the building is busy.
+const LINE_REACH: i32 = 0x538;
+/// One in the line is at its place this near it, on both axes.
+const IN_PLACE: i32 = 0xc;
+/// How long after one is let in from the line the next may be.
+const LET_IN_EVERY: u8 = 16;
+
+/// The buildings that take one at a time, with a line at the door for
+/// the others (`0x800` at `0x48` of the row): the temple and the
+/// trainers.
+pub(crate) fn takes_one_at_a_time(kind: BuildingKind) -> bool {
+    kind.trains().is_some()
+}
+
+/// Where one stands in the line, as it has it.
+fn queue_place(world: &World, me: &Thing, id: ThingId) -> usize {
+    let person = if id == me.id {
+        me.person
+    } else {
+        world.things.get(id).and_then(|thing| thing.person)
+    };
+    person.map_or(0, |person| person.settling as usize)
+}
+
+/// Stops where it is (`0x4d4ee0`).
+fn stop(thing: &mut Thing) {
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.speed = 0;
+    }
+}
+
+/// One turned away at the door: done with its order, but at a building
+/// that takes one at a time it goes back to the yard to begin again.
+fn turned_away(thing: &mut Thing, lines_up: bool) -> bool {
+    if !lines_up {
+        return true;
+    }
+    thing.person.as_mut().unwrap().stage = stage::TURNED_AWAY;
+    false
+}
+
+/// A turn of waiting in the line at a building's door (stage 3).
+fn wait_in_line(world: &mut World, thing: &mut Thing, building: ThingId, kind: BuildingKind) {
+    let Some(record) = world
+        .things
+        .get(building)
+        .and_then(|target| target.building)
+    else {
+        return;
+    };
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.turns_at_once = true;
+    }
+    let speed = thing.motion.map_or(0, |motion| motion.speed);
+    let let_in = record.people_inside() < room(kind)
+        && record.next_in == 0
+        && record.line == Some(thing.id)
+        && speed == 0;
+    if let_in {
+        thing.person.as_mut().unwrap().stage = stage::LET_IN;
+        if let Some(record) = world
+            .things
+            .get_mut(building)
+            .and_then(|target| target.building.as_mut())
+        {
+            record.next_in = LET_IN_EVERY;
+        }
+    } else {
+        move_up(world, thing, building);
+        let goal = thing.person.map_or(thing.pos, |person| person.goal);
+        let speed = thing.motion.map_or(0, |motion| motion.speed);
+        if near(goal, thing.pos, IN_PLACE) {
+            if speed != 0 {
+                // In its place it faces the one ahead, or the door.
+                stop(thing);
+                let place = queue_place(world, thing, thing.id);
+                let ahead = match place {
+                    0 => building_front_and_yard(world, building).map(|(front, _)| front),
+                    _ => queue::spot(world, building, place - 1),
+                };
+                if let Some(ahead) = ahead {
+                    turn_to(thing, ahead);
+                    if let Some(motion) = thing.motion.as_mut() {
+                        motion.aim = Aim::Facing(motion.heading);
+                        motion.re_aim = true;
+                    }
+                }
+            }
+            let moving_up = thing.person.map_or(0, |person| person.moving_up);
+            if thing.age & 0xf == 0 && moving_up == 0 {
+                let_go_ahead(world, thing, building, kind);
+            }
+        } else if speed != 0 {
+            let person = thing.person.as_mut().unwrap();
+            person.countdown -= 1;
+            if person.countdown <= 0 {
+                person.stage = stage::TOLD;
+            }
+        } else {
+            set_off(world, thing);
+            thing.person.as_mut().unwrap().countdown = TOLD_COUNTDOWN;
+        }
+    }
+    if thing
+        .person
+        .is_some_and(|person| person.stage != stage::IN_LINE)
+    {
+        queue::tidy(world, thing, building);
+    }
+}
+
+/// One whose turn to move up has come goes to the place behind the one
+/// ahead of it, and the one behind it is to follow in two turns.
+fn move_up(world: &mut World, thing: &mut Thing, building: ThingId) {
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    if person.moving_up == 0 {
+        return;
+    }
+    person.moving_up -= 1;
+    if person.moving_up > 0 {
+        return;
+    }
+    let behind = person.behind;
+    if let Some(behind) = behind.filter(|&behind| world.things.get(behind).is_some()) {
+        queue::change(world, thing, behind, |person| person.moving_up = 2);
+    }
+    let place = queue::ahead_of(world, thing, building)
+        .map_or(0, |ahead| queue_place(world, thing, ahead) + 1);
+    thing.person.as_mut().unwrap().settling = place as u8;
+    if let Some(spot) = queue::spot(world, building, place) {
+        go_to(world, thing, spot);
+    }
+    set_off(world, thing);
+}
+
+/// One in the line who is already of the kind the building trains lets
+/// the one behind it go ahead if that one is not: they change places in
+/// the line, and each walks to the other's place.
+fn let_go_ahead(world: &mut World, thing: &mut Thing, building: ThingId, kind: BuildingKind) {
+    let Some(trains) = kind.trains() else {
+        return;
+    };
+    if thing.class != ThingClass::Person(trains) {
+        return;
+    }
+    let Some(behind) = thing.person.and_then(|person| person.behind) else {
+        return;
+    };
+    let Some(other) = world.things.get(behind).cloned() else {
+        return;
+    };
+    if other.class == ThingClass::Person(trains) {
+        return;
+    }
+    let mut other = other;
+    let me = thing.id;
+    match queue::ahead_of(world, thing, building) {
+        Some(ahead) => queue::change(world, thing, ahead, |person| person.behind = Some(behind)),
+        None => {
+            if let Some(record) = world
+                .things
+                .get_mut(building)
+                .and_then(|target| target.building.as_mut())
+            {
+                record.line = Some(behind);
+            }
+        }
+    }
+    let after = other.person.and_then(|person| person.behind);
+    thing.person.as_mut().unwrap().behind = after;
+    other.person.as_mut().unwrap().behind = Some(me);
+    let theirs = other.person.map_or(0, |person| person.settling as usize);
+    let mine = thing.person.map_or(0, |person| person.settling as usize);
+    if let Some(spot) = queue::spot(world, building, theirs) {
+        go_to(world, thing, spot);
+    }
+    set_off(world, thing);
+    if let Some(spot) = queue::spot(world, building, mine) {
+        go_to(world, &mut other, spot);
+    }
+    set_off(world, &mut other);
+    thing.person.as_mut().unwrap().moving_up = 1;
+    other.person.as_mut().unwrap().moving_up = 1;
+    world.things.put_back(other);
+}
 
 /// A turn of going into a building (order kind 8, `0x434610`): to its
 /// yard, then straight to its door, and in. Whether it is done with the
@@ -463,39 +684,155 @@ pub(crate) fn go_in(world: &mut World, thing: &mut Thing, building: ThingId) -> 
     if record.under_way {
         return true;
     }
+    let lines_up = takes_one_at_a_time(kind);
+    let room = room(kind);
+    // Some left the line: the one now where the first of them stood
+    // moves up, and those walking to the yard head for the line's end.
+    let mut to_the_end = false;
+    if record.line_broken {
+        to_the_end = true;
+        if let Some(record) = world
+            .things
+            .get_mut(building)
+            .and_then(|target| target.building.as_mut())
+        {
+            record.line_broken = false;
+        }
+        if let Some(moving) = queue::nth(world, thing, building, record.broken_at as usize) {
+            queue::change(world, thing, moving, |person| person.moving_up = 2);
+        }
+    }
     if person.stage == stage::TOLD {
         let person = thing.person.as_mut().unwrap();
         person.work = Some(building);
         person.countdown = TOLD_COUNTDOWN;
         person.stage = stage::TO_YARD;
-        let (cx, cz) = thing.pos.cell();
-        let here = world
-            .land
-            .built(cx as i32, cz as i32)
-            .map(|built| built.building);
-        if here == Some(building) {
-            // Already by it: straight on to the door.
-            person.stage = stage::AT_YARD;
-        } else if let Some(yard) = building_yard(world, building) {
-            go_to(world, thing, yard);
-            set_off(world, thing);
+        if person.in_line {
+            // Told again while in the line: it keeps its place.
+            person.settling = 0;
+            person.stage = stage::IN_LINE;
+            match queue::place_of(world, thing, building) {
+                Some(place) => {
+                    let goal = thing.person.map_or(thing.pos, |person| person.goal);
+                    let person = thing.person.as_mut().unwrap();
+                    person.settling = place as u8;
+                    if near(goal, thing.pos, IN_PLACE) {
+                        stop(thing);
+                    }
+                }
+                None => thing.person.as_mut().unwrap().moving_up = 1,
+            }
+            let place = thing.person.map_or(0, |person| person.settling as usize);
+            if let Some(spot) = queue::spot(world, building, place) {
+                go_to(world, thing, spot);
+            }
+        } else {
+            if lines_up {
+                to_the_end = true;
+            }
+            let (cx, cz) = thing.pos.cell();
+            let here = world
+                .land
+                .built(cx as i32, cz as i32)
+                .map(|built| built.building);
+            let way_in = !lines_up
+                || (record.line.is_none()
+                    && record.people_inside() < room
+                    && (record.coming as usize) < room);
+            if here == Some(building) && way_in {
+                // Already by it: straight on to the door.
+                thing.person.as_mut().unwrap().stage = stage::AT_YARD;
+            } else if let Some(yard) = building_yard(world, building) {
+                go_to(world, thing, yard);
+                set_off(world, thing);
+            }
         }
     }
-    let at = thing.person.map_or(stage::TOLD, |person| person.stage);
+    let mut at = thing.person.map_or(stage::TOLD, |person| person.stage);
     if at == stage::TO_YARD {
-        let person = thing.person.as_mut().unwrap();
-        person.groups = true;
-        if thing.age & 1 == 0 && near(person.goal, thing.pos, THERE) {
-            person.stage = stage::AT_YARD;
+        thing.person.as_mut().unwrap().groups = true;
+        if to_the_end && let Some(last) = queue::last(world, thing, building) {
+            let place = queue_place(world, thing, last);
+            if let Some(spot) = queue::spot(world, building, place) {
+                go_to(world, thing, spot);
+            }
+        }
+        if thing.age & 1 == 1 {
+            return false;
+        }
+        let goal = thing.person.map_or(thing.pos, |person| person.goal);
+        let busy = record.line.is_some()
+            || record.people_inside() >= room
+            || record.coming as usize >= room;
+        if lines_up && near(goal, thing.pos, LINE_REACH) && busy {
+            thing.person.as_mut().unwrap().stage = stage::JOINING;
+            return false;
+        }
+        if near(goal, thing.pos, THERE) {
+            thing.person.as_mut().unwrap().stage = stage::AT_YARD;
             // What wood it carries it lays down here (`0x4d58c0`).
             wood::lay_down(world, thing);
         }
         return false;
     }
+    if at == stage::JOINING {
+        let person = thing.person.as_mut().unwrap();
+        person.stage = stage::IN_LINE;
+        person.moving_up = 0;
+        person.settling = 0;
+        if let Some(last) = queue::last(world, thing, building) {
+            let place = queue_place(world, thing, last) + 1;
+            thing.person.as_mut().unwrap().settling = place as u8;
+        }
+        queue::join(world, thing, building);
+        let place = thing.person.map_or(0, |person| person.settling as usize);
+        if let Some(spot) = queue::spot(world, building, place) {
+            go_to(world, thing, spot);
+        }
+        set_off(world, thing);
+        at = stage::IN_LINE;
+    }
+    if at == stage::IN_LINE {
+        wait_in_line(world, thing, building, kind);
+        return false;
+    }
+    if at == stage::LET_IN {
+        thing.person.as_mut().unwrap().stage = stage::FROM_LINE;
+        set_off(world, thing);
+        if let Some(yard) = building_yard(world, building) {
+            go_to(world, thing, yard);
+        }
+        at = stage::FROM_LINE;
+    }
+    if at == stage::TURNED_AWAY {
+        if let Some(motion) = thing.motion.as_mut() {
+            motion.entering = Entering::No;
+        }
+        thing.person.as_mut().unwrap().stage = stage::BACK_TO_YARD;
+        set_off(world, thing);
+        if let Some(yard) = building_yard(world, building) {
+            go_to(world, thing, yard);
+        }
+        at = stage::BACK_TO_YARD;
+    }
+    if matches!(at, stage::FROM_LINE | stage::BACK_TO_YARD) {
+        let goal = thing.person.map_or(thing.pos, |person| person.goal);
+        if thing.age & 1 == 0 && near(goal, thing.pos, THERE) {
+            if at == stage::FROM_LINE {
+                thing.person.as_mut().unwrap().stage = stage::AT_YARD;
+                wood::lay_down(world, thing);
+            } else {
+                thing.person.as_mut().unwrap().stage = stage::TOLD;
+            }
+        }
+        return false;
+    }
     // With the building full it gives up, at the yard or on the way to
-    // the door.
-    if record.people_inside() >= room(kind) {
-        return matches!(at, stage::AT_YARD | stage::TO_DOOR);
+    // the door; at one that takes one at a time it goes back to the yard
+    // to begin again.
+    let full = record.people_inside() >= room;
+    if full && matches!(at, stage::AT_YARD | stage::TO_DOOR) {
+        return turned_away(thing, lines_up);
     }
     match at {
         stage::AT_YARD => {
@@ -516,15 +853,15 @@ pub(crate) fn go_in(world: &mut World, thing: &mut Thing, building: ThingId) -> 
             else {
                 return true;
             };
-            if record.coming as usize >= room(kind) {
-                return true;
+            if record.coming as usize >= room {
+                return turned_away(thing, lines_up);
             }
             if !record.crowded {
                 record.coming_for = 16;
                 if record.coming < 0x78 {
                     record.coming += 1;
                 }
-                if record.coming as usize > room(kind) {
+                if record.coming as usize > room {
                     record.crowded = true;
                 }
             }
@@ -603,6 +940,10 @@ pub(crate) fn leave_for_order(world: &mut World, thing: &mut Thing) {
     }
 }
 
+/// How long after one comes out of a building the next in the line at
+/// its door may go in.
+const NEXT_IN_AFTER_LEAVING: u8 = 12;
+
 /// A person comes out of a building (`0x407490`): it is back on the map
 /// where it stood, and is to rest beyond the building's yard, where the
 /// hut calls its braves in from, facing there.
@@ -624,6 +965,7 @@ pub(crate) fn leave(world: &mut World, thing: &mut Thing, building: ThingId) {
     *place = None;
     // A hut that is to grow looks for wood again.
     record.no_wood = false;
+    record.next_in = NEXT_IN_AFTER_LEAVING;
     if let Some(motion) = thing.motion.as_mut() {
         motion.held = false;
     }

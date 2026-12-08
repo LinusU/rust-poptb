@@ -654,6 +654,14 @@ pub struct Building {
     /// The smoke that shows the player how full it is (`0x92`), one of
     /// [`effect::SMOKE_FULL`] and [`effect::SMOKE`].
     pub smoke: Option<ThingId>,
+    /// The first in the line at its door (`0xa2`).
+    pub line: Option<ThingId>,
+    /// Turns until the next in the line may go in (`0xab`).
+    pub next_in: u8,
+    /// The line has lost some who left it (bit `0x2000` of `0x9c`), the
+    /// first of them from this place (`0xac`).
+    pub line_broken: bool,
+    pub broken_at: u8,
 }
 
 impl Building {

@@ -125,7 +125,8 @@ pub struct Person {
     pub fresh: bool,
     /// Turns of standing about before it counts as free for a new task.
     /// While it levels the ground for a building, which of the corners
-    /// it is at: the original keeps both in one place.
+    /// it is at, and while it waits in the line at a building's door,
+    /// its place in the line: the original keeps all three in one place.
     pub settling: u8,
     /// The wood it carries, a hundred to the log.
     pub wood: i16,
@@ -140,6 +141,13 @@ pub struct Person {
     /// How high above the ground it stands on watch in a guard tower
     /// (`0x1c`); 0 elsewhere.
     pub perch: i16,
+    /// It stands in the line at a building's door (bit `0x20` of `0x14`),
+    /// and who stands behind it (`0x85`).
+    pub in_line: bool,
+    pub behind: Option<ThingId>,
+    /// Turns until it moves up to its right place in the line, the one
+    /// ahead having gone (`0xa9`); 0 for none.
+    pub moving_up: u8,
 }
 
 /// How many orders a person's queue holds.

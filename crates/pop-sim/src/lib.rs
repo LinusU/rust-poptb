@@ -23,6 +23,7 @@ pub mod huts;
 pub mod mana;
 pub mod motion;
 pub mod people;
+pub mod queue;
 pub mod rings;
 pub mod routes;
 pub mod shots;
