@@ -78,13 +78,15 @@ fn bring(world: &mut World) {
         }
         // One inside a building (bit `0x80` of `0x0e`) or with something
         // to do (`0xa7`, the kind of order it is carrying out) is busy. An
-        // order given and not yet begun does not count. (A preacher's
-        // preaching, which makes him idle again, is not ported:
-        // `0x4df0e0`.)
-        let busy = thing
-            .person
-            .is_some_and(|person| person.inside || (person.order().is_some() && !person.new_order))
-            as usize;
+        // order given and not yet begun does not count. A preacher who
+        // preaches is idle, unless someone listens (`0x4df0e0`, bit
+        // `0x40` of `0x76`).
+        let idle_preaching = kind == PersonKind::Preacher
+            && crate::preach::preaching(thing)
+            && !thing.person.is_some_and(|person| person.preach.heard);
+        let busy = thing.person.is_some_and(|person| {
+            person.inside || (person.order().is_some() && !person.new_order && !idle_preaching)
+        }) as usize;
         brought[tribe.index()] += match kind {
             PersonKind::Brave => world.rules.brave_mana[busy],
             PersonKind::Warrior
