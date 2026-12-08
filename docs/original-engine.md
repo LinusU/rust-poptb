@@ -2445,7 +2445,8 @@ itself; a variable's value; or a game value:
 | `0x480` to `0x497` | The same for each tribe, 6 each |
 | `0x498` to `0x49f` | `u16`s from `0xa1f` of the tribes' records (not looked into) |
 | `0x4a0` to `0x4c9` | Numbers: 1 to 16 (`0x4a0`), `0x12`, 2 to 7 (`0x4b1`), 1 to 8 (`0x4b7`), 10, 11, 13 to 16 (`0x4c2`), 0, 0, 0, 999 |
-| `0x4ca`, `0x4d4`, `0x4d6` | Worked out by `0x4f2340`, `0x462750`, `0x4f3350` (not looked into) |
+| `0x4ca`, `0x4d6` | Worked out by `0x4f2340`, `0x4f3350` (not looked into) |
+| `0x4d4` | How many more tasks the player has room for: 10 less those in use (`0x462750`) |
 | `0x4cb` to `0x4d3` | `0xba7`, `0xbab` of the tribes' records (not looked into) |
 | `0x4d5` | A number from 0 to 99: the game's seed drawn, modulo 100 |
 | `0x4d7` to `0x4d9` | The human player's view: its angle, and `& 0xfe` of the high bytes of its x and z |

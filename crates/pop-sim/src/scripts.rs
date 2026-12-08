@@ -403,6 +403,17 @@ impl Run<'_> {
             0x4c2..=0x4c5 => which - 0x4b5,
             0x4c6..=0x4c8 => 0,
             0x4c9 => 999,
+            // How many more tasks the player has room for
+            // (`0x462750`).
+            0x4d4 => {
+                let busy = state
+                    .computer
+                    .tasks
+                    .iter()
+                    .filter(|task| task.in_use())
+                    .count();
+                (pop_world::computer::TASKS - busy) as i32
+            }
             // A number from 0 to 99, drawn from the game's seed.
             0x4d5 => (self.world.random.next() % 100) as i32,
             // Where the human player is looking, and which way.
@@ -414,8 +425,8 @@ impl Run<'_> {
             0x4dd => 0x15,
             0x4de => 0x14,
             // Not ported: the counts at `0x9608ac`, `0xa1f`, `0xba7` and
-            // `0xbab` of the tribes' records, and what `0x4f2340`,
-            // `0x462750` and `0x4f3350` work out.
+            // `0xbab` of the tribes' records, and what `0x4f2340` and
+            // `0x4f3350` work out.
             _ => 0,
         }
     }
