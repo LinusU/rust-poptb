@@ -1617,8 +1617,15 @@ gets its place in order at `0x80` and on, and has bit `0x100` of
   highest slot down and each pool gives out its highest free slot
   first. The walk of the things through the turn goes on from the one
   it was to go to next, along the new list.
-* A building's people are made at it, and the building goes (not
-  ported).
+* Through the slots from 1 below `0x280`, each building is made the
+  people its row gives (`0x40` of the row how many, `0x41` their kind:
+  one brave for a hut, a tower, a boat or balloon hut, one of those a
+  trainer trains, none for the others), of its tribe where it stands
+  (`0x4ed8a0`), and is removed (`0x4ef180`: for an under-way building
+  its shape too, as a shape goes, `0x4ba410`). (The loop's count is
+  taken over by the count of people, so it goes on from one after that
+  count; since buildings are removed as they are found the same ones
+  are found in the end.)
 * **The tribes are gathered** (`0x477890`). The most people of any tribe
   in play (`0x91d`) is taken, at least 1; over 120, each tribe's count of
   each kind (`0xa27` on) is cut to that by `0x78000 / most` in 4096ths,

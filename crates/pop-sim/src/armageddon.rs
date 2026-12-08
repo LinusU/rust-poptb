@@ -12,8 +12,8 @@
 use pop_world::person::State;
 use pop_world::thing::{effect, scenery};
 use pop_world::{
-    Aim, Armageddon, Effect, Order, PersonKind, SceneryKind, Thing, ThingClass, ThingId, Tribe,
-    World, WorldPos,
+    Aim, Armageddon, BuildingKind, Effect, Order, PersonKind, SceneryKind, Thing, ThingClass,
+    ThingId, Tribe, World, WorldPos,
 };
 
 use crate::{census, downfall, effects, heads, people};
@@ -58,6 +58,8 @@ const OUT_AWHILE: i32 = 0x60;
 /// * Wild men and angels are taken out with a light where they stood;
 ///   every other thing but the people, trees, fires, stones and the
 ///   kindling goes, and those in buildings come out.
+/// * Every building becomes one of its tribe's people where it stood
+///   (see [`becomes`]) and is gone.
 /// * Each tribe in play is gathered at its reincarnation site, its
 ///   people made anew there, held (see [`gather`]).
 /// * It begins at stage 0.
@@ -99,12 +101,56 @@ pub fn make(world: &mut World, tribe: Tribe, at: WorldPos, height: i16) {
         }
     }
     clear(world, id);
+    pull_down_all(world);
     gather(world, &mut armageddon);
     number(world);
     armageddon.fresh = true;
     if let Some(thing) = world.things.get_mut(id) {
         thing.effect = Some(Effect::Armageddon(armageddon));
     }
+}
+
+/// The slots buildings are looked for in.
+const BUILDING_SLOTS: u32 = 0x280;
+
+/// Every building, by its slot, is made one of its tribe's people where
+/// it stands and removed (after `0x477b90` in `0x477060`).
+fn pull_down_all(world: &mut World) {
+    let mut buildings: Vec<ThingId> = world
+        .things
+        .iter()
+        .filter(|thing| {
+            matches!(thing.class, ThingClass::Building(_)) && thing.id.0 < BUILDING_SLOTS
+        })
+        .map(|thing| thing.id)
+        .collect();
+    buildings.sort_by_key(|id| id.0);
+    for id in buildings {
+        let Some(thing) = world.things.get(id) else {
+            continue;
+        };
+        if let ThingClass::Building(kind) = thing.class
+            && let (Some(person), Some(tribe)) = (becomes(kind), thing.tribe)
+        {
+            let at = thing.pos;
+            people::make(world, person, tribe, at, 0);
+        }
+        downfall::remove(world, id);
+    }
+}
+
+/// The person a building becomes (`0x40` and `0x41` of its row): who it
+/// trains, or else a brave for a hut, a tower or a boat or balloon hut.
+fn becomes(kind: BuildingKind) -> Option<PersonKind> {
+    kind.trains().or(match kind {
+        BuildingKind::SmallHut
+        | BuildingKind::MediumHut
+        | BuildingKind::LargeHut
+        | BuildingKind::GuardTower
+        | BuildingKind::BoatHut
+        | BuildingKind::BalloonHut => Some(PersonKind::Brave),
+        _ => None,
+    })
 }
 
 /// Takes a person out of the world at once, with a light where it was
