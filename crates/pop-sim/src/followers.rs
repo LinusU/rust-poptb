@@ -269,7 +269,7 @@ pub(crate) fn leave_spot(world: &mut World, thing: &mut Thing, state: State) {
     let Some(person) = thing.person.as_mut() else {
         return;
     };
-    if alone || !person.has_spot || !matches!(state, State::UNDER_ORDERS | State::STROLLING) {
+    if alone || !person.has_spot || !state.leaves_spot() {
         return;
     }
     person.has_spot = false;

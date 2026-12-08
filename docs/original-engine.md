@@ -1519,8 +1519,10 @@ name a state to go into. Going into a state (`0x4d2740`):
   turns stood at ease (`0x87`) 0. The thing at work on is forgotten,
   but for the few states that keep it.
 * A person that has a spot in a cell (see "Followers") gives it up if
-  the state is 4 or 10, and those it shared the cell with close up,
-  except when it goes into state 10 with no order in its queue.
+  the state's row has flag 4 (`0x4d47d0`: states 2, 3, 4, 7, 10, 13,
+  18, 20, 23, 24, 25, 26, 27, 29, 43 and 44), and those it shared the
+  cell with close up, except when it goes into state 10 with no order
+  in its queue.
 * Then what the state itself wants, below.
 
 **Life.** A person's life is the `i16` at `0x6e`, and the most it can

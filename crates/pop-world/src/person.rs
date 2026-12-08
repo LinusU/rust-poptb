@@ -67,6 +67,15 @@ impl State {
         matches!(self.0, 1 | 13 | 17 | 18 | 19 | 21 | 30)
     }
 
+    /// Whether going into the state gives up a spot to stand on (flag 4
+    /// of the state's row at `0x5a6f79`).
+    pub fn leaves_spot(self) -> bool {
+        matches!(
+            self.0,
+            2 | 3 | 4 | 7 | 10 | 13 | 18 | 20 | 23 | 24 | 25 | 26 | 27 | 29 | 43 | 44
+        )
+    }
+
     /// Whether going into the state leaves [`Person::work`] as it was.
     pub fn keeps_work(self) -> bool {
         matches!(self.0, 11 | 12 | 14 | 25)
