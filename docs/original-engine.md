@@ -2554,11 +2554,18 @@ found by `0x462730`.
 
 On the player's turn, after its script, unless the turn plus the tribe's
 number plus `0xd`, or plus 1, is a multiple of 64 (turns for how far
-its land reaches, not ported, and for its ideas, `0x4625e0`), one task takes
+its land reaches, below, and for its ideas, `0x4625e0`), one task takes
 a step (`0x4623e0`): from `0x5b5`, which goes round 0 to 9, the first in
 use, by its kind (a jump table at `0x462568`: kind 0 is `0x4c6da0`, 3
 `0x4c81a0`, 8 `0x4c5f70`, 9 `0x4c5cf0`, `0x18` `0x4cedd0`); then `0x5b5`
 goes on one.
+
+How far its land reaches (at `0x4616a0`), with flag `0x5b4` set: of
+the tribe's buildings (`0x885`), the furthest from the half cell at
+`0x36a`, by the half cells between them along x and z the short way
+round (`0x461d40`), squared and added; its square root (`0x586000`)
+halved, and attribute `0xe` added, is the reach at `0x36c` if that is
+more than it was.
 
 One task at a time may gather people: flag `0x2` of `0x596`, with the
 task at `0x5b3` (10 for none). A task takes it if nobody has it
@@ -2735,7 +2742,7 @@ enemies on its land (`0x4e5b60`): if it wants a task of kind 9 (below),
 one is made, with flag `0x10` about the marker at `0x5b7` and as far as
 `0x5b8`, else 7 about `0x5a2`, the half cell its shaman was put in as
 the level was loaded (`0x485b9a`; with `0x5b4` set, about `0x36a` and as
-far as `0x36c`, which only what is not ported sets). Then, with a task
+far as `0x36c`, or 1 for 0). Then, with a task
 still free, it goes through its twelve ideas (`0x36e`, `0x14` bytes
 each: which at `0x00`, the function that tries it at `0x04`, how often
 tried at `0x08`, a number at `0x0c` and a group at `0x10`; set from

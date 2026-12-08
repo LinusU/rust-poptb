@@ -203,6 +203,9 @@ pub struct Computer {
     /// lay out (`0x36a`), x in the low byte. Before, where its shaman
     /// was put stands for it.
     pub middle: Option<u16>,
+    /// With a middle, how far, in cells, its land reaches from it
+    /// (`0x36c`): what its tasks of kind 9 watch.
+    pub reach: u8,
     /// Which side of the place it builds about its tasks of kind 0 lay
     /// buildings out on (`0x5b2`), as the script sets it: 0 any, and 1 to
     /// 8 a side (see `to_build` in `pop-sim`).
@@ -334,6 +337,7 @@ impl Default for Computer {
             ideas: [Idea::default(); IDEAS],
             shaman_start: 0,
             middle: None,
+            reach: 0,
             side: 0,
             defence: Defence::default(),
         }

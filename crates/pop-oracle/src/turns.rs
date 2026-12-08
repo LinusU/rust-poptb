@@ -1536,6 +1536,7 @@ impl Row {
             }
             computer.shaman_start = raw.u16_at(0x5a2);
             computer.middle = (raw.0[0x5b4] != 0).then(|| raw.u16_at(0x36a));
+            computer.reach = raw.0[0x36c];
             computer.side = raw.0[0x5b2];
             computer.defence = pop_world::computer::Defence {
                 stage: raw.0[0x474],

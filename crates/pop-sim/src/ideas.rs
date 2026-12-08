@@ -271,6 +271,8 @@ fn watch(world: &mut World, tribe: Tribe, slot: usize) -> bool {
             computer.watch_reach as u32,
             tasks::marker(world, computer.watch_marker as i16),
         )
+    } else if let Some(middle) = computer.middle {
+        (computer.reach.max(1) as u32, middle)
     } else {
         (WATCH_REACH, computer.shaman_start)
     };

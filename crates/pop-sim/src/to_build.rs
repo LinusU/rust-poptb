@@ -335,7 +335,9 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
                     .and_then(|shape| build::yard(world, shape))
             {
                 let middle = ((yard.z >> 8) & 0xfe) << 8 | ((yard.x >> 8) & 0xfe);
-                world.tribes[tribe.index()].computer.middle = Some(middle);
+                let computer = &mut world.tribes[tribe.index()].computer;
+                computer.middle = Some(middle);
+                computer.reach = 0;
             }
             let task = task_mut(world, tribe, index);
             task.stage = stage::WAITING;

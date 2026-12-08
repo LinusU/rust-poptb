@@ -68,11 +68,11 @@ pub fn turn(world: &mut World) {
         before(world, tribe);
         run(world, tribe);
         // Then a task takes a step, but on two turns in 64: on one the
-        // player has its ideas for new tasks, and on the other, with
-        // `0x5b4` set, it works out a reach from its people (not ported).
+        // player has its ideas for new tasks, and on the other, with a
+        // middle, it works out how far its land reaches.
         let turn = world.tick + tribe.index() as u64;
         if (turn + 0xd) & 0x3f == 0 {
-            // (Only with `0x5b4` set, which nothing ported sets.)
+            reach(world, tribe);
         } else if (turn + 1) & 0x3f == 0 {
             crate::ideas::think(world, tribe);
         } else {
@@ -83,6 +83,41 @@ pub fn turn(world: &mut World) {
         crate::territory::turn(world, tribe);
     }
 }
+
+/// How far a computer player's land reaches from its middle (at
+/// `0x4616a0`): the half cells to the furthest of its tribe's buildings,
+/// each way the short way round, as a distance in cells, and attribute
+/// `0xe` more. It only grows.
+fn reach(world: &mut World, tribe: Tribe) {
+    let Some(middle) = world.tribes[tribe.index()].computer.middle else {
+        return;
+    };
+    let apart = |a: u8, b: u8| {
+        let d = (a as i32 - b as i32).abs();
+        if d > 0x80 { 0x100 - d } else { d }
+    };
+    let furthest = world
+        .things()
+        .filter(|thing| {
+            thing.tribe == Some(tribe) && matches!(thing.class, pop_world::ThingClass::Building(_))
+        })
+        .map(|thing| {
+            let dx = apart(middle as u8, (thing.pos.x >> 8) as u8 & 0xfe);
+            let dz = apart((middle >> 8) as u8, (thing.pos.z >> 8) as u8 & 0xfe);
+            dx * dx + dz * dz
+        })
+        .max()
+        .unwrap_or(0);
+    let computer = &mut world.tribes[tribe.index()].computer;
+    let reach = (crate::fights::square_root(furthest as u32) >> 1) as i32
+        + computer.attributes[ATTRIBUTE_REACH] as i32;
+    if (computer.reach as i32) < reach {
+        computer.reach = reach as u8;
+    }
+}
+
+/// The attribute added to how far a player's land reaches.
+const ATTRIBUTE_REACH: usize = 0xe;
 
 /// What a computer player does before its script (`0x4615f0`): its wait
 /// goes down, and while it uses its buckets each comes due in turn.
