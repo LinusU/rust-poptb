@@ -1679,6 +1679,8 @@ bank names four footprints, one for each way it can face.
 | 2, 3 | The cell the building is placed by, in half cells from the footprint's first |
 | 4, 5 | The *front*: where its builders gather, before the door (`0x4ba130`) |
 | 6, 7 | The *yard*: where the wood for it is laid down (`0x4b9fc0`) |
+| 8 to 16 | Three places on the building, each across, up and along (`0x404540`; see "The guard tower") |
+| 17 to 25 | The three places a hut's add-on can stand in, each across, (unused) and along |
 | `0x2c` | Where its cells start |
 
 The front and the yard are in steps of 64 units from the corner of the
@@ -2855,6 +2857,27 @@ of `0x0c`. Those who went in, but any of the kind it trains already,
 come out (`0x407490`), lose their orders and are removed. Its price and
 what it was given go back to 0, bit 4 of `0x9d` is set and the game's
 turn written at `0x7e`.
+
+### The guard tower
+
+A guard tower calls nobody in, but one sent to it goes in as into a hut
+(`0x407150`), and it holds one. That one is not taken off its cell: as its
+orders are taken away (`0x4d80e0`), a person standing in a cell of a
+guard tower (`0x40a3f0` with model 4) is moved (`0x4ee580`) to the
+tower's second place, and the height of that place goes into its
+`0x1c`, while its own height stays the ground's.
+
+The three places on a building are worked out by `0x404540`: across,
+`0x7a` of the building less its footprint's placing cell times `0x100`,
+plus the place's first byte times 32; along, the same with `0x7c` and
+the third byte; and up, the second byte times 16. For places 0 to 2 the
+building's smoke offset is added, times 4 each way (`0x4047b0`). The
+offsets are read from `data/smoke.txt` (`0x404640`), lines of `SMOKE`,
+an index, a facing and x, y and z; the index of a building is looked up
+by its record (`0x404990`, for records `0x50` to `0x8e`), and only the
+other tribes' buildings have one. Blue's tower, on footprint 1 facing 0,
+has its second place at (26, 30, 24): in `tower-watch` brave 1775 goes
+in on turn 619, to (20288, 5888), 480 above the ground.
 
 ### What is not ported
 
