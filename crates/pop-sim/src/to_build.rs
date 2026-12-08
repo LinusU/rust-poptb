@@ -236,7 +236,7 @@ fn looking(world: &mut World, tribe: Tribe, index: usize) {
 }
 
 /// What stands on a half cell's cell.
-fn on(world: &World, at: u16) -> Option<ThingId> {
+pub(crate) fn on(world: &World, at: u16) -> Option<ThingId> {
     world
         .land
         .taken_by((at & 0xff) as i32 >> 1, (at >> 8) as i32 >> 1)
@@ -245,7 +245,7 @@ fn on(world: &World, at: u16) -> Option<ThingId> {
 
 /// The shape a building on the half cell's cell is built from, or the
 /// shape there.
-fn shape_on(world: &World, at: u16) -> Option<ThingId> {
+pub(crate) fn shape_on(world: &World, at: u16) -> Option<ThingId> {
     let id = on(world, at)?;
     let thing = world.things.get(id)?;
     match thing.building {
@@ -276,6 +276,8 @@ fn wait(world: &mut World, tribe: Tribe, index: usize) {
     if ideas::wants(world, tribe, 1) {
         let task = &mut world.tribes[tribe.index()].computer.tasks[free];
         tasks::begin(task, 1, [at, 0x30, 0x3fff], 0);
+        // The wood is for the building, not the middle of the land.
+        task.set_u8(0x0c, 0);
     }
 }
 

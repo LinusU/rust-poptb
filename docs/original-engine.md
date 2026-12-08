@@ -2664,7 +2664,61 @@ stage:
 
 `0x4f6320` adds the tasks under way (`0x462750`) to `0x06`; at `0xc9`
 it is 0 again and, with a task free that the player wants, one of kind
-1 is made with the half cell, `0x30` and `0x3fff`, at stage 0.
+1 is made with the half cell, `0x30` and `0x3fff`, at stage 0, its
+`0x0c` 0.
+
+**Kind 1, wood for a building** (`0x4c7a60`). With bit 2 of its flags
+it lets go and ends (`0x4f6840`). By stage (`0x42`), with `0x44` the
+stage to go on to once it has its people:
+
+* 0: `0x00`, `0x02` and `0x04` are the numbers it was made with, `0x0a`
+  is 40; stage 2, and on into it.
+* 2: it looks (`0x4f89d0`, below): having looked at all, stage 3; wood
+  found, `0x0b` 0, stage 4 and then 7; one carrying wood found, stage 4
+  and then 5.
+* 3: `0x4f6840`, and the task ends.
+* 4: `0x4f5c80` to the stage at `0x44`.
+* 5: the one at `0x06` (in use, of a type), else stage 3. Stage 6 and
+  then 9, `0x5b1` 20, and he goes into state 14 unless past saving.
+* 6: the stage at `0x44` (`0x4f5d10`).
+* 7: up to twice, while at stage 7: with 2 at `0x0b`, stage 6 and then
+  8, `0x5b1` 20. Otherwise a brave is picked about the half cell it was
+  made with (`0x4f7dc0`, below); if he has a way from his half cell to
+  the middle of the cell of `0x00` (`0x4f3a20`; without one bit
+  `0x10000000` of his `0x10` is cleared) he is counted at `0x0b` and
+  goes into state 14 unless past saving. With none picked, what stands
+  on the cell it was made with (its shape, for a building, `0x82`), if
+  it has 3 or more workers (`0x9a`), gives the first of its 20 workers
+  (`0x6a`) not in state 14 with such a way, so counted. With no such
+  worker either: with 1 or more at `0x0b`, stage 6 and then 8, `0x5b1`
+  20; else the flag is given up (`0x4f6440`) and stage 3. After the
+  two, with none at `0x0b`, the same.
+* 8 and 9: in 8, those in state 14 are given an order to fetch wood at
+  `0x00` (kind 7). Then with `0x0c` set the half cell it was made with
+  becomes the middle (`0x4f6020`); the yard of what stands on its cell
+  (`0x4b9fc0` for a shape, `0x4044b0` for a building), made even, takes
+  its place. They are given orders to walk there (kind 3) and to lay
+  their wood down there (kind 9), the flag is given up, they are let go
+  and stage 3.
+
+Looking (`0x4f89d0`): past the last cell (`0x04` below `0x02`) it has
+looked at all; with `0x0a` 0 nothing. Else `0x0a` cells of the square
+rings (`0x49c890`, unturned) about `0x00`, from `0x02` on, counting it
+up: in a cell that is land all over (bit 1 of its kind's row at
+`0x5aa328`), the first in its list that is scenery whose row at
+`0x5a79c4` has flag 4 (trees and piles), in a cell `0x518200` (as for
+the sea, `1`) passes, is wood; one of the tribe's people carrying wood
+(`0x78`) at ease and not held is the one at `0x06`. Either way the cell
+goes to `0x00`.
+
+Picking (`0x4f7dc0`, as this task asks: braves, nearest, flags `0x20`):
+of the busy classes 0, 1 and 6 in turn, the tribe's people (`0x881`)
+not ghosts (bit `0x800` of `0x10`), not in a vehicle (`0x4f7720`),
+without bit 4 or `0x800` of `0x76`, braves, not in a full boat or
+balloon hut (`0x4f61f0`), not building (order kind 6), and at ease and
+not held or kept (bit 1 of `0x14`); the first within `0x12` half cells
+each way, the short way round, of the half cell, or else the nearest by
+both added. Its bit 1 of `0x14` is cleared.
 
 **Kind 2, after wild men** (`0x4c7370`), made by the idea of `0x4e5900`
 with wild men about. Without a shaman (`0x89d`), or with her held

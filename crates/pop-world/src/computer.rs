@@ -91,6 +91,9 @@ pub struct Task {
     pub kind: u8,
     /// Which step it is at (`0x42`).
     pub stage: u16,
+    /// For some kinds, the step to go on to once it has its people
+    /// (`0x44`).
+    pub then: u16,
     /// Numbers it was made with (`0x32`).
     pub made_with: [u32; 3],
     /// The rest (`0x00` on), by the kind.
@@ -103,6 +106,7 @@ impl Default for Task {
             flags: 0,
             kind: 0,
             stage: 0,
+            then: 0,
             made_with: [0; 3],
             data: [0; TASK_DATA],
         }

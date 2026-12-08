@@ -1527,6 +1527,7 @@ impl Row {
                 task.flags = raw.u32_at(at + 0x3e);
                 task.kind = raw.0[at + 0x4f];
                 task.stage = raw.u16_at(at + 0x42);
+                task.then = raw.u16_at(at + 0x44);
                 task.data
                     .copy_from_slice(&raw.0[at..at + pop_world::computer::TASK_DATA]);
                 for (number, made_with) in task.made_with.iter_mut().enumerate() {

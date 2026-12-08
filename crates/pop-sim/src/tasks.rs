@@ -150,6 +150,7 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
         let index = computer.next_task as usize % TASKS;
         match computer.tasks[index].kind {
             0 => crate::to_build::step(world, tribe, index),
+            1 => crate::to_wood::step(world, tribe, index),
             2 => crate::to_wild::step(world, tribe, index),
             3 => crate::to_hut::step(world, tribe, index),
             9 => crate::watch::step(world, tribe, index),
@@ -346,6 +347,27 @@ fn guard(at: u16) -> Order {
 /// A place given as a half cell, as an order to walk there has it.
 pub(crate) fn place(at: u16) -> WorldPos {
     WorldPos::new((at & 0xff) << 8 | 0x80, (at & 0xff00) | 0x80)
+}
+
+/// The middle of a half cell's cell.
+pub(crate) fn middle_of(cell: u16) -> WorldPos {
+    WorldPos::new(((cell & 0xfe) + 1) << 8, ((cell >> 8 & 0xfe) + 1) << 8)
+}
+
+/// Whether one has a way from the half cell it stands in to the middle of
+/// a half cell's cell, leaving the route made (`0x4f3a20`, `0x4f3a70`);
+/// without one, it is not taken to have found there is none.
+pub(crate) fn way_to(world: &mut World, id: ThingId, cell: u16) -> bool {
+    let Some(mut thing) = world.things.get(id).cloned() else {
+        return false;
+    };
+    let from = WorldPos::new(thing.pos.x & 0xff00, thing.pos.z & 0xff00);
+    let found = crate::routes::try_way_from(world, &mut thing, from, middle_of(cell));
+    if !found && let Some(motion) = thing.motion.as_mut() {
+        motion.no_way = false;
+    }
+    world.things.put_back(thing);
+    found
 }
 
 /// How many of the tribe's people are already guarding about a half

@@ -10,9 +10,9 @@
 //! her reach; with none left there, or after a long while, she gives up.
 
 use pop_world::computer::flags;
-use pop_world::{Order, PersonKind, State, Thing, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::{Order, PersonKind, State, Thing, ThingClass, ThingId, Tribe, World};
 
-use crate::{census, guard, huts, ideas, people, routes, spells, tasks};
+use crate::{census, guard, huts, ideas, people, spells, tasks};
 
 mod stage {
     pub const BEGIN: u16 = 0;
@@ -91,7 +91,7 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
             };
             task_mut(world, tribe, index).set_i16(field::AT, cell as i16);
             // With boats or balloons a way there is not needed.
-            let next = if vehicles(world, tribe) != 0 || can_get_to(world, shaman, cell) {
+            let next = if vehicles(world, tribe) != 0 || tasks::way_to(world, shaman, cell) {
                 stage::WAITING
             } else {
                 stage::DONE
@@ -221,15 +221,10 @@ fn most_wild(world: &World, at: &mut u16, near: i32, far: i32) -> bool {
     true
 }
 
-/// The middle of a half cell's cell.
-fn middle_of(cell: u16) -> WorldPos {
-    WorldPos::new(((cell & 0xfe) + 1) << 8, ((cell >> 8 & 0xfe) + 1) << 8)
-}
-
 /// The half cell itself if its cell is free to rest in, or else the
 /// first of the 24 round it that is (`0x4f5d30`).
 fn free_near(world: &World, at: u16) -> Option<u16> {
-    if crate::followers::free_to_rest(world, middle_of(at)) {
+    if crate::followers::free_to_rest(world, tasks::middle_of(at)) {
         return Some(at);
     }
     (0..0x18).find_map(|index| {
@@ -237,7 +232,7 @@ fn free_near(world: &World, at: u16) -> Option<u16> {
         let x = (at as u8).wrapping_add((dx * 2) as u8);
         let z = ((at >> 8) as u8).wrapping_add((dz * 2) as u8);
         let cell = (z as u16) << 8 | x as u16;
-        crate::followers::free_to_rest(world, middle_of(cell)).then_some(cell)
+        crate::followers::free_to_rest(world, tasks::middle_of(cell)).then_some(cell)
     })
 }
 
@@ -248,22 +243,6 @@ fn vehicles(world: &World, tribe: Tribe) -> usize {
         .iter()
         .filter(|thing| matches!(thing.class, ThingClass::Vehicle(_)) && thing.tribe == Some(tribe))
         .count()
-}
-
-/// Whether she has a way from where she stands to the middle of a half
-/// cell's cell, leaving the route made (`0x4f3a70`); without one, she is
-/// not taken to have found there is none.
-fn can_get_to(world: &mut World, shaman: ThingId, cell: u16) -> bool {
-    let Some(mut thing) = world.things.get(shaman).cloned() else {
-        return false;
-    };
-    let from = WorldPos::new(thing.pos.x & 0xff00, thing.pos.z & 0xff00);
-    let found = routes::try_way_from(world, &mut thing, from, middle_of(cell));
-    if !found && let Some(motion) = thing.motion.as_mut() {
-        motion.no_way = false;
-    }
-    world.things.put_back(thing);
-    found
 }
 
 /// How many wild men there are in the cells round a half cell, as many

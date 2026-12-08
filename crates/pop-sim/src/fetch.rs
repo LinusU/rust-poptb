@@ -213,7 +213,7 @@ fn bring(world: &mut World, thing: &mut Thing, at: WorldPos) -> bool {
 
 /// Where wood for a building or shape is brought: its yard (`0x4044b0`,
 /// `0x4b9fc0`).
-fn point_of(world: &World, id: ThingId) -> Option<WorldPos> {
+pub(crate) fn point_of(world: &World, id: ThingId) -> Option<WorldPos> {
     let thing = world.things.get(id)?;
     match thing.shape.as_ref() {
         Some(shape) => yard(world, shape),
