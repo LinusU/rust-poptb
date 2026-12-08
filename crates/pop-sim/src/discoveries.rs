@@ -191,7 +191,6 @@ fn give(world: &mut World, tribe: Tribe, record: &pop_world::Discovery) {
         return;
     }
     let spell = record.which as usize;
-    let most = world.rules.spells.get(spell).map_or(0, |spell| spell.most);
     let state = &mut world.tribes[tribe.index()];
     if spell >= state.charges.len() {
         return;
@@ -199,13 +198,9 @@ fn give(world: &mut World, tribe: Tribe, record: &pop_world::Discovery) {
     if record.how != 3 {
         state.spells |= 1 << (spell & 0x1f);
     }
-    let charges = &mut state.charges[spell];
-    // A charge more, up to the most it holds.
-    let held = *charges & 0xf;
-    if most > held {
-        *charges = *charges & 0xf0 | (held + 1).min(0xf);
-    }
+    crate::mana::one_charge(world, tribe, spell);
     // One more use once.
+    let charges = &mut world.tribes[tribe.index()].charges[spell];
     if record.how == 3 {
         let once = (*charges >> 4) + 1;
         *charges = once.min(0xf) << 4 | *charges & 0xf;

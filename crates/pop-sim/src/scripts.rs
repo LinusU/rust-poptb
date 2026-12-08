@@ -544,6 +544,23 @@ impl Run<'_> {
                 self.at += 1;
                 self.world.tribes[tribe].computer.choice = choice as u8;
             }
+            // A charge more of a spell for a tribe, the player's or
+            // another's (`0x490150`).
+            0x57 => {
+                let spell = self.next_value();
+                let operand = self.next();
+                let whose = if (0x45e..=0x461).contains(&operand) {
+                    operand as i32 - 0x45e
+                } else {
+                    self.value(operand)
+                };
+                self.at += 1;
+                if let (Ok(spell), Some(whose)) =
+                    (usize::try_from(spell), Tribe::from_owner(whose as i8))
+                {
+                    crate::mana::one_charge(self.world, whose, spell);
+                }
+            }
             // Whether the shaman is to make the tribe a site of its own:
             // off, the cells about the site are nobody's.
             0x88 => {

@@ -2517,6 +2517,9 @@ And of those that do more:
 * `0x40` (`0x490440`): four entries or -1. A task is made that sends
   people to their markers, one entry after another (`0x4e6550`; see
   "Tasks"), held to it if flag `0x800` is set, which it clears.
+* `0x57` (`0x490150`): a spell and a tribe (`0x45e` to `0x461` as 0 to
+  3, else a value). The tribe has a charge more of the spell, up to the
+  most it holds (`0x4c2cd0`, as for a spell found).
 * `0x67` (`0x491c30`): a half cell (x, z) and a variable. Into the
   variable goes the count at `0x6b` of the first trigger (type 6,
   model 6) in the cell's list of things (`0x4f2900`), how many times
