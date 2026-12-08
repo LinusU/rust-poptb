@@ -230,6 +230,14 @@ pub struct World {
     pub tick: u64,
     /// The simulation's random numbers.
     pub random: Random,
+    /// The numbers the sounds draw from (`0x89bc72`), which a few things
+    /// of the game draw from too. Sounds draw as the game is heard, a few
+    /// dozen times a turn, so what the seed is is not the game's doing:
+    /// as each thing takes its turn it is what `sound_seeds` gives for
+    /// it, when something outside the game says, and otherwise it goes
+    /// on from the last draw.
+    pub sound: Random,
+    pub sound_seeds: Vec<(ThingId, u32)>,
     /// How many wild men there were at the last count, and when the level
     /// began (`0x89bc76`, `0x96aa7e`).
     pub wild_men: i32,
@@ -594,6 +602,8 @@ impl World {
             wood: WoodFinder::default(),
             tick: 0,
             random,
+            sound: Random::new(0),
+            sound_seeds: Vec::new(),
             wild_men: wild_men_at_start,
             wild_men_at_start,
             last_wild_man: None,

@@ -30,6 +30,8 @@ pub const GAME_TURN: u32 = 0x89d184;
 /// The simulation's random seed (`u32`). Each draw is
 /// `seed = (seed * 9377 + 9439).rotate_right(13)`.
 pub const RNG_SEED: u32 = 0x89d178;
+/// The seed the sounds draw from, which the game draws from too.
+pub const SOUND_SEED: u32 = 0x89bc72;
 
 /// Heads of the lists of free slots (the high pool, then the low) and of
 /// the slots whose things have gone but which are not free yet. A list

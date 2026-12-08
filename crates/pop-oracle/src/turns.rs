@@ -1173,7 +1173,9 @@ struct Row {
     things: BTreeMap<u32, Vec<u8>>,
     /// The orders in use, by their place in the original's table.
     orders: BTreeMap<usize, Vec<u8>>,
-    turns_taken: Vec<(u32, u32)>,
+    /// Each thing that took a turn, with the seed and the sound seed as
+    /// it did (the sound seed only in newer recordings).
+    turns_taken: Vec<(u32, u32, Option<u32>)>,
     /// The random seed before the turn.
     seed: u32,
     tribes: Vec<Vec<u8>>,
@@ -1211,7 +1213,11 @@ impl Row {
             .iter()
             .map(|entry| {
                 let entry = numbers(entry);
-                (entry[0] as u32, entry[1] as u32)
+                (
+                    entry[0] as u32,
+                    entry[1] as u32,
+                    entry.get(2).map(|&sound| sound as u32),
+                )
             })
             .collect();
         let tribes = row["tribes"]
@@ -1598,13 +1604,16 @@ pub fn turns(
         pop_sim::groups::turns(&mut world);
         pop_sim::wood::turn(&mut world);
         pop_sim::fights::turns(&mut world);
-        if let Some(&(_, seed)) = was.turns_taken.first() {
+        if let Some(&(_, seed, _)) = was.turns_taken.first() {
             seeds.0 += 1;
             seeds.1 += (seed != world.random.seed) as usize;
         }
         let mut took_turn = groups;
-        for (index, &(slot, seed)) in was.turns_taken.iter().enumerate() {
+        for (index, &(slot, seed, sound)) in was.turns_taken.iter().enumerate() {
             let id = ThingId(slot);
+            if let Some(sound) = sound {
+                world.sound.seed = sound;
+            }
             let Some(raw) = was.things.get(&slot) else {
                 // Made this turn before the things took theirs, as a melee
                 // is in the fights', or by what a player asked for, it
@@ -1655,7 +1664,7 @@ pub fn turns(
             }
             world.random.seed = seed;
             pop_sim::take_turn(&mut world, id);
-            let seed_after = was.turns_taken.get(index + 1).map(|&(_, seed)| seed);
+            let seed_after = was.turns_taken.get(index + 1).map(|&(_, seed, _)| seed);
             let seed_same = seed_after.is_none_or(|seed| seed == world.random.seed);
             tally.entry(key).or_default().seed_differs += !seed_same as usize;
             if !took_turn.iter().any(|&(taken, _)| taken == id) {

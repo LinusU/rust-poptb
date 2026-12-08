@@ -202,7 +202,7 @@ struct Session {
     turn: u32,
     /// The things that took their turn in the turn last run, in order:
     /// the slot, and the seed as it was when the thing's turn began.
-    turns_taken: Vec<(u32, u32)>,
+    turns_taken: Vec<(u32, u32, u32)>,
 }
 
 impl Session {
@@ -304,7 +304,8 @@ impl Session {
                     let thing = self.drydock.register("esi")?;
                     let slot = (thing - layout::THINGS) / layout::THING_SIZE as u32;
                     let seed = self.seed()?;
-                    self.turns_taken.push((slot, seed));
+                    let sound_seed = self.drydock.read_u32(layout::SOUND_SEED)?;
+                    self.turns_taken.push((slot, seed, sound_seed));
                     continue;
                 }
                 Stop::Breakpoint(_) => {}
@@ -553,10 +554,10 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
         let now: Vec<&Command> = commands.iter().filter(|c| c.turn == session.turn).collect();
         session.next_turn(&now)?;
         // What the turn that starts from this row then did.
-        let taken: Vec<[u32; 2]> = session
+        let taken: Vec<[u32; 3]> = session
             .turns_taken
             .iter()
-            .map(|&(slot, seed)| [slot, seed])
+            .map(|&(slot, seed, sound_seed)| [slot, seed, sound_seed])
             .collect();
         row["turns_taken"] = json!(taken);
         writeln!(out, "{row}")?;

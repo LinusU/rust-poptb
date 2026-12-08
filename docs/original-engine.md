@@ -3019,7 +3019,13 @@ the next splash; at 0 a draw sets it to 8 to 19. State 8 when the
 countdown is used up.
 
 None of the code that picks animations draws, and sounds draw from a
-generator of their own at `0x89bc72`.
+generator of their own at `0x89bc72`. A few things of the game draw from
+it too (how long a worshipper rests, below "The order to worship"; some
+effects). As the game is heard and drawn it goes on by some 40 draws a
+turn, so it cannot be followed: recordings keep it as each thing takes
+its turn (the third number of each of `turns_taken`), and `pop-oracle
+turns` and `play` give it to `pop-sim` (`World::sound_seeds`) as they
+do where the players look.
 
 ### Followers
 

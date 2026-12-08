@@ -304,6 +304,9 @@ pub fn step(world: &mut World, commands: &[Command]) {
             .copied()
             .filter(|&next| world.things.get(next).is_some());
         let relisted = world.things.relisted();
+        if let Some(&(_, seed)) = world.sound_seeds.iter().find(|(given, _)| *given == id) {
+            world.sound.seed = seed;
+        }
         take_turn(world, id);
         if let Some(next) = next
             && world.things.get(next).is_none()

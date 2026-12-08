@@ -175,6 +175,18 @@ pub fn play(
                 tribe.view_angle = word(0x32) as i16 as i32;
             }
         }
+        // Nor what the sounds have drawn by the time each thing takes its
+        // turn.
+        world.sound_seeds = row["turns_taken"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|entry| {
+                let slot = entry.get(0)?.as_u64()?;
+                let sound = entry.get(2)?.as_u64()?;
+                Some((ThingId(slot as u32), sound as u32))
+            })
+            .collect();
         pop_sim::step(&mut world, &now);
     }
     Ok(())
