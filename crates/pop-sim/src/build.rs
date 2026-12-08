@@ -62,6 +62,8 @@ mod cell {
     pub const CLEAR_OF_TREES: u8 = 4;
     /// The cell's first corner is brought level.
     pub const LEVELLED: u8 = 2;
+    /// The cell is at the water's edge, for a boat hut.
+    pub const SHORE: u8 = 8;
     /// The cell is under water, for a building that stands in it.
     pub const WATER: u8 = 0x80;
 }
@@ -485,6 +487,15 @@ fn cell_fit(
         return false;
     }
     if says & 0xf8 != 0 {
+        // A boat hut's cell at the water's edge (bit 8) has to be land
+        // with water no more than two cells off (`0x44ebe0`); refused,
+        // it says no reason.
+        if kind == BuildingKind::BoatHut && says & cell::SHORE != 0 {
+            let near_water = (-2..=2)
+                .flat_map(|dz| (-2..=2).map(move |dx| (dx, dz)))
+                .any(|(dx, dz)| !land.is_all_land(cx + dx, cz + dz));
+            return land.is_all_land(cx, cz) && near_water;
+        }
         return true;
     }
     round(1).all(|(x, z)| land.is_all_land(x, z))
