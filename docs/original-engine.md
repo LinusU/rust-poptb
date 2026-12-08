@@ -2860,12 +2860,17 @@ Every turn the count at `0x87` goes up. Then by stage:
 * **10, fidgeting**, plays a longer animation and ends with it, going
   back to stage 5. A brave always does; a warrior or a firewarrior only
   if it knows of nobody else in its cell; anyone else goes straight
-  back. The countdown is the frames of the animation, times how often
-  it is played, plus one: 13 for a brave, 15 for a warrior and 29 for a
-  firewarrior with the animations the game comes with (animations 712,
-  728 and 720 of the animation file, of 12, 14 and 14 frames, the last
-  played twice). `pop-sim` has those numbers and does not read them
-  from the file.
+  back. Its animation is set by its kind (`0x4d4040` with `0xa1`, `0xa2`
+  or `0xa3`: animations 712, 728 and 720 at `0x33`, rows 14, 15 and 18
+  of the table at `0x5a6af9` at `0x3a`). The countdown is the frames of
+  the animation (`0x59df44`, 6 bytes an animation, the count at 1),
+  times one more than the row's byte at 2, plus one (`0x4d7d88`). That
+  comes to 13 for a brave and 13 for a warrior, as `cast-volcano` shows,
+  though the rings of frames `VSTART-0.ANI` gives 712 and 728 have 12
+  and 14 (the table is built from them at `0x42c504`; why the warrior's
+  is 12 is not understood). For a firewarrior, 720's 14 frames played
+  twice would make 29, not seen. `pop-sim` has those numbers and does
+  not read them from the file.
 
 In stages 2 to 7, every fourth turn, a person whose cell's spots were
 numbered anew (bit 1 of `0x76`) goes to stage 1 to walk to where its

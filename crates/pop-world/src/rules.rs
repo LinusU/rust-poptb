@@ -23,7 +23,8 @@ pub struct Rules {
     /// How many turns each kind of person fidgets for when it does, by
     /// [`PersonKind`]; 0 for those that do not. (The original has the
     /// lengths of the animations it plays for it, which these are for
-    /// the animations the game comes with.)
+    /// the animations the game comes with, as it counts them: the
+    /// warrior's 12 is not what the file's frames give.)
     pub fidget: [i16; 8],
     /// How much wood each kind of person can carry, by [`PersonKind`],
     /// a hundred to the log.
@@ -215,7 +216,7 @@ impl Default for Rules {
         Self {
             pace: [40, 64, 48, 48, 64, 32, 56, 140],
             run: [56, 110, 110, 110, 110, 64, 100, 140],
-            fidget: [0, 12, 14, 0, 0, 28, 0, 0],
+            fidget: [0, 12, 12, 0, 0, 28, 0, 0],
             // (These are the balance file's as the game comes, not what
             // is built in, which has not all been read.)
             carries: [0, 100, 0, 0, 0, 0, 0, 0],

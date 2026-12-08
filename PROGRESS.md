@@ -309,7 +309,9 @@ Each step is checked against the oracle.
    Left besides: the queue of eight orders (a person keeps one); being
    thrown, drowning; an idle follower finding work (only its giving up
    is ported); reading the lengths of the fidgets from the animation
-   file (`Rules::fidget` has them for the stock files); the turns of
+   file (`Rules::fidget` has them as the original counts them for the
+   stock files, which for the warrior is not what the file's frames
+   give); the turns of
    scenery other than trees; what the levelling does besides the land
    (it turns wild men to the tribe and sets trees alight); a stone
    sinking away. (`pop-oracle steps` is the older check of the walking
@@ -490,8 +492,7 @@ Each step is checked against the oracle.
    halos, its sparkles, and the braves walking back);
    `turns`
    and `play` match on every turn, but for the original's query marker
-   under the mouse in `cast-erosion`, which is the interface's,
-   and a warrior's fidget on turn 135 of `cast-volcano`. Not
+   under the mouse in `cast-erosion`, which is the interface's. Not
    yet:
    what Whirlwind does to buildings, trees and other scenery, Swarm
    going after buildings, Earthquake shaking buildings, rocks
