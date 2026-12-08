@@ -40,7 +40,8 @@ pub struct Rules {
     /// [`BuildingKind::number`] (`0x3a` of the building's row).
     pub hut_room: [i16; 4],
     /// What each kind of person counts for in its tribe's numbers, by
-    /// [`PersonKind`] (`0x1b` of the people table's row).
+    /// [`PersonKind`] (`0x1b` of the people table's row). The balance
+    /// file makes it 1 for all but the shaman's (`CONV_BRAVE` and so on).
     pub head_count: [i16; 8],
     /// The mana a brave brings its tribe when the mana is counted, with
     /// nothing to do and with something (`0x5aa5bc`, `0x5aa5c4`).
@@ -217,6 +218,17 @@ impl Rules {
         {
             if let Some(mana) = constants.get(name) {
                 rules.special_mana[index] = mana as i32;
+            }
+        }
+        for (kind, name) in [
+            (PersonKind::Brave, "CONV_BRAVE"),
+            (PersonKind::Warrior, "CONV_WARR"),
+            (PersonKind::Preacher, "CONV_PREACH"),
+            (PersonKind::Spy, "CONV_SPY"),
+            (PersonKind::Firewarrior, "CONV_SWARR"),
+        ] {
+            if let Some(count) = constants.get(name) {
+                rules.head_count[kind as usize] = count as i16;
             }
         }
         if let Some(mana) = constants.get("MANA_F_SHAMEN") {
