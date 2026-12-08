@@ -867,6 +867,47 @@ The volcano itself, the cone, the mouth, the vent, the rocks, the shots
 and the flowing fire come out the same in `cast-volcano` until turn 216,
 where the people the shots hurt die otherwise.
 
+**Convert** (model 73, state 60; set up at `0x5122e0`, turn at
+`0x512350`) is made where the spell comes down with 18 turns (`0x6c`),
+22 for a computer player's tribe (`0xc1f` 1). Each turn:
+
+* The turns go down, if not 0.
+* On every eighth turn of its own (`0x2e & 7` 0), if its tribe has no
+  more than 199 people (`0x91d`), it looks through the cells within 2
+  of its own (3 for a computer player), a row along x at a time from
+  the lowest z, each cell's list from its head, at every wild man (type
+  1, model 1). One whose cell passes `0x518200` with anything but 4
+  (that is, a building stands in it, it has flag 4, or it is land all
+  over) is a candidate, and the nearest (`0x450450`, the first of
+  equals) is kept. One in a cell that gives 4 (not all land) is put in
+  state 8 if he is not in it already (the state he was in kept at
+  `0x7d`, without what entering it does), at stage 3 (`0x2d`), with
+  flag `0x40000000` of `0x0c`. With a candidate, the turns go back to 18
+  (22) and he is converted (`0x4d7fd0`): a brave of the tribe is made
+  where he stands (`0x4ed8a0`), facing his way (`0x26`); unless bit 2 of
+  his `0x7f` is set (not seen), the brave gets flag `0x40000` of `0x10`;
+  a halo (model 58, of no tribe) is made there, with the brave at
+  `0x72`; a record is noted for the interface; and he is removed
+  (`0x4d4b50`, which counts the wild men down). With bit `0x40` of the
+  tribe's `0x941` (not seen) the turns go to 0 instead.
+* With no turns left it is removed. Otherwise four sparkles (model 60,
+  state 47, of its tribe) are made, each `0x500` from the middle of its
+  cell a drawn way (`& 0x7ff`, `0x4e6a70`), `0x18` below the ground
+  there, for 4 to 7 turns (a second draw, `& 3`, only if one was made).
+
+So it lasts as long as it keeps finding wild men, and converts one at
+most every eighth turn.
+
+**The halo** (model 58, state 45; turn at `0x5138b0`) has 8 turns. Each
+turn, if they are not below 0, they go down, and at 0 it is removed.
+Otherwise, if the one at `0x72` is still there, it is put where that
+one is, on the ground, and off the air (flag `0x400` of `0x10`).
+
+A brave with flag `0x40000` of `0x10` walks back towards its tribe the
+first time it looks for something to do (see "Looking for something to
+do"). Convert comes out the same in `cast-convert`: the two wild men it
+converts, the halos and sparkles, and the braves walking back.
+
 **Whirlwind** (model 20, state 21; set up at `0x50f270`, turn at
 `0x50f490`) is made where the spell comes down, with the place it was
 cast from at `0x57`. As it is set up it draws how many turns before it

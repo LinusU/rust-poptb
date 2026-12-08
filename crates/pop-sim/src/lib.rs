@@ -15,6 +15,7 @@
 pub mod bridge;
 pub mod build;
 pub mod census;
+pub mod convert;
 pub mod effects;
 pub mod fetch;
 pub mod fights;

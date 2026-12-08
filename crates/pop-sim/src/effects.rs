@@ -306,6 +306,10 @@ pub fn spell_effect(
             crate::volcano::make(world, tribe, at, height);
             return;
         }
+        effect::CONVERT => {
+            crate::convert::make(world, tribe, at, height);
+            return;
+        }
         effect::EROSION => Effect::Eroding {
             turns: EROSION_TURNS,
         },
@@ -1226,6 +1230,8 @@ pub fn update(world: &mut World, id: ThingId) {
         Some(Effect::Quake { .. }) => crate::quake::turn(world, id),
         Some(Effect::Crack) => crate::quake::crack_turn(world, id),
         Some(Effect::Volcano { .. }) => crate::volcano::turn(world, id),
+        Some(Effect::Converting { .. }) => crate::convert::turn(world, id),
+        Some(Effect::Halo { .. }) => crate::convert::halo_turn(world, id),
         Some(Effect::Vent { .. }) => crate::quake::vent_turn(world, id),
         Some(Effect::Whirlwind { .. }) => crate::whirlwind::turn(world, id),
         Some(Effect::Swarm { .. }) => crate::swarm::turn(world, id),

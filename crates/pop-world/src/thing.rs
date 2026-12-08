@@ -471,6 +471,9 @@ pub mod effect {
     pub const FIRESTORM: u8 = 22;
     pub const IMPACT: u8 = 28;
     pub const GLOW: u8 = 79;
+    /// Convert, and the halo over one it has just converted.
+    pub const CONVERT: u8 = 73;
+    pub const HALO: u8 = 58;
     /// The mark a fire leaves on the ground.
     pub const MARK: u8 = 76;
     pub const SPARK: u8 = 60;
@@ -614,6 +617,18 @@ pub enum Effect {
     /// Goes along with a flying shot; once that has landed, it lies on
     /// the ground for so many turns (`0x6c`), and with none it stays.
     Glow { life: i16 },
+    /// Converts the wild men round it, while it keeps finding them.
+    Converting {
+        /// Turns left until it goes (`0x6c`).
+        turns: i16,
+    },
+    /// Goes along over one just converted for a few turns.
+    Halo {
+        /// Turns left (`0x6c`).
+        turns: i16,
+        /// Whom it is over (`0x72`).
+        over: Option<ThingId>,
+    },
     /// A whirlwind going about the land.
     Whirlwind {
         /// How many turns it has left before it dies down, and then

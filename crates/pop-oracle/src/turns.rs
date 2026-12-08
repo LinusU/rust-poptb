@@ -335,6 +335,13 @@ impl Raw<'_> {
             (7, effect::GLOW) => Some(Effect::Glow {
                 life: self.i16_at(0x6c),
             }),
+            (7, effect::CONVERT) => Some(Effect::Converting {
+                turns: self.i16_at(0x6c),
+            }),
+            (7, effect::HALO) => Some(Effect::Halo {
+                turns: self.i16_at(0x6c),
+                over: self.id_at(0x72),
+            }),
             (7, effect::EROSION) => Some(Effect::Eroding {
                 turns: self.i16_at(0x6c),
             }),
