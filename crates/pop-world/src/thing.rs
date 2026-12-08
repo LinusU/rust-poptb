@@ -398,6 +398,8 @@ pub mod effect {
     pub const MARK: u8 = 76;
     pub const SPARK: u8 = 60;
     pub const TRAIL: u8 = 61;
+    /// What digs a finished boat hut its way out to sea.
+    pub const CHANNEL: u8 = 83;
 }
 
 /// What an effect is in the middle of.
@@ -440,6 +442,14 @@ pub enum Effect {
     /// Something only to be seen, for so many turns: the burst where a
     /// stone comes out of the ground, the dust round its foot.
     Passing { life: i16 },
+    /// Digs the way out to sea from a finished boat hut, a little further
+    /// out every turn, until the way is clear.
+    Channel {
+        /// How far beyond its least reach it digs, in world units.
+        reach: i16,
+        /// How much further it will reach next turn.
+        widening: i16,
+    },
 }
 
 /// The models of the shots that the simulation knows how to run.

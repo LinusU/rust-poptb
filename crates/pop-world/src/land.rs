@@ -33,6 +33,8 @@ pub struct Land {
     /// The points whose height changed in this turn, to be set up again
     /// at its end (see [`Land::set_up_changed`]).
     changed: Vec<(i32, i32)>,
+    /// The next setting up lifts no point (bit `0x80` of `0x89c661`).
+    lifts_held: bool,
     revision: u64,
 }
 
@@ -176,6 +178,7 @@ impl Land {
             yards: vec![false; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
             changed: Vec::new(),
+            lifts_held: false,
             revision: 1,
         };
         for z in 0..MAP_SIZE as i32 {
@@ -202,6 +205,7 @@ impl Land {
             yards: vec![false; MAP_SIZE * MAP_SIZE],
             mistaken: vec![true; MISTAKEN],
             changed: Vec::new(),
+            lifts_held: false,
             revision: 1,
         }
     }
@@ -401,10 +405,22 @@ impl Land {
     /// any is lifted. It is done at the end of a turn, or at once for a
     /// corner that is dug.
     pub fn set_up_changed(&mut self) {
-        self.set_up(true);
+        self.set_up();
     }
 
-    fn set_up(&mut self, lift: bool) {
+    /// Sets the points within `reach` of a grid point up at once.
+    pub fn set_up_around(&mut self, x: i32, z: i32, reach: i32) {
+        self.set_up_later(x, z, reach);
+        self.set_up();
+    }
+
+    /// Has the next setting up, whenever that comes, lift no point.
+    pub fn hold_lifts(&mut self) {
+        self.lifts_held = true;
+    }
+
+    fn set_up(&mut self) {
+        let lift = !std::mem::take(&mut self.lifts_held);
         let mut queued = std::mem::take(&mut self.changed);
         queued.sort_unstable();
         queued.dedup();
@@ -433,10 +449,15 @@ impl Land {
     /// `step` at most, and the land within two set up at once. Whether it
     /// changed, and whether it reached the target (before any lift).
     pub fn dig(&mut self, x: i32, z: i32, target: i16, step: i16) -> (bool, bool) {
-        self.dig_and(x, z, target, step, Some(true))
+        self.dig_and(x, z, target, step, true)
     }
 
-    fn dig_and(&mut self, x: i32, z: i32, target: i16, step: i16, lift: Option<bool>) -> (bool, bool) {
+    /// The same dig with the land not set up at all.
+    pub fn dig_alone(&mut self, x: i32, z: i32, target: i16, step: i16) -> (bool, bool) {
+        self.dig_and(x, z, target, step, false)
+    }
+
+    fn dig_and(&mut self, x: i32, z: i32, target: i16, step: i16, set_up: bool) -> (bool, bool) {
         let now = self.height(x, z) as i16;
         if now == target {
             return (false, true);
@@ -455,9 +476,9 @@ impl Land {
             self.look_again(cx, cz);
         }
         self.revision += 1;
-        if let Some(lift) = lift {
+        if set_up {
             self.set_up_later(x, z, 2);
-            self.set_up(lift);
+            self.set_up();
         }
         (true, next == target)
     }

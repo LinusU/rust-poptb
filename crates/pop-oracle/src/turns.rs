@@ -254,6 +254,10 @@ impl Raw<'_> {
                 bearing: self.u16_at(0x57) as i32,
                 next: self.id_at(0x6e),
             }),
+            (7, effect::CHANNEL) => Some(Effect::Channel {
+                reach: self.i16_at(0x6c),
+                widening: self.i16_at(0x70),
+            }),
             (7, effect::BURST | effect::DUST | effect::MARK) => Some(Effect::Passing {
                 life: self.i16_at(0x6c),
             }),

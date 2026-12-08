@@ -1610,6 +1610,23 @@ fn finish(world: &mut World, id: ThingId) {
     record.under_way = false;
     record.progress = 4;
     let tribe = thing.tribe;
+    // A boat hut that does not stand open to the sea digs its way out.
+    let (kind, look, at, corner, angle) = (
+        thing.class,
+        thing.look,
+        thing.pos,
+        record.corner,
+        thing.angle,
+    );
+    if kind == ThingClass::Building(BuildingKind::BoatHut)
+        && let Some(hut) = shape_of(world, BuildingKind::BoatHut, tribe, look, corner, angle)
+        && !open_to_sea(world, &hut)
+    {
+        effects::channel(world, tribe, at);
+    }
+    let Some(record) = world.things.get(id).and_then(|thing| thing.building) else {
+        return;
+    };
     let Some(shape) = record
         .shape
         .and_then(|shape| world.things.get(shape))
@@ -1636,6 +1653,143 @@ fn finish(world: &mut World, id: ThingId) {
             .and_then(|thing| thing.building.as_mut())
     {
         record.wood_search = pop_world::wood::NO_SEARCH;
+    }
+}
+
+/// The way out to sea from a boat hut (`0x40b860`): from each cell of
+/// its footprint that is to stand in the water, that cell's corner and
+/// the next five out the way it faces, with the points either side of
+/// each, in that order.
+fn way_to_sea(world: &World, hut: &Shape) -> Vec<(i32, i32)> {
+    let step = |way: u8| [(0, 1), (1, 0), (0, -1), (-1, 0)][way as usize & 3];
+    let (out, left, right) = (
+        step(hut.facing),
+        step(hut.facing.wrapping_add(1)),
+        step(hut.facing.wrapping_sub(1)),
+    );
+    let mut points = Vec::new();
+    for (cx, cz, _) in cells(world, hut, cell::WATER) {
+        let (mut x, mut z) = (cx, cz);
+        for _ in 0..CHANNEL_LENGTH {
+            points.extend([(x, z), (x + left.0, z + left.1), (x + right.0, z + right.1)]);
+            (x, z) = (x + out.0, z + out.1);
+        }
+    }
+    points
+}
+
+/// How many points out from the hut the way to sea is looked at.
+const CHANNEL_LENGTH: usize = 6;
+/// A channel digs out to this far beyond its reach, behind the front of
+/// the hut, and lowers a point by this much a turn.
+const CHANNEL_BEHIND: i32 = 0x300;
+const CHANNEL_DIG: i16 = 8;
+/// How much further it reaches every turn than the turn before.
+const CHANNEL_GROWTH: i16 = 0x60;
+
+/// Whether nothing on the way out to sea from a boat hut is above sea
+/// level.
+fn open_to_sea(world: &World, hut: &Shape) -> bool {
+    way_to_sea(world, hut)
+        .iter()
+        .all(|&(x, z)| world.land.height(x, z) == 0)
+}
+
+/// A turn of the digging of a boat hut's way out to sea (`0x515710`).
+/// It works for the finished building whose cell it is in, and goes
+/// when there is none. Every turn the points on the way out that are
+/// within its reach of a place behind the front of the hut are dug a
+/// step nearer sea level, with none lifted for standing inland; and the
+/// reach grows, by more each turn. Once the way is open the land round
+/// its end is set up and the effect goes.
+pub(crate) fn dig_channel(world: &mut World, id: ThingId) {
+    let Some(channel) = world.things.get(id) else {
+        return;
+    };
+    let Some(pop_world::Effect::Channel { reach, .. }) = channel.effect else {
+        return;
+    };
+    let (cx, cz) = ((channel.pos.x >> 9) as i32, (channel.pos.z >> 9) as i32);
+    let hut = world
+        .land
+        .taken_by(cx, cz)
+        .and_then(|building| world.things.get(building))
+        .filter(|thing| {
+            matches!(thing.class, ThingClass::Building(_))
+                && thing.building.is_some_and(|building| !building.under_way)
+        });
+    let Some(hut) = hut else {
+        world.things.remove(id);
+        return;
+    };
+    let (own, angle, tribe, look) = (hut.id, hut.angle, hut.tribe, hut.look);
+    let ThingClass::Building(kind) = hut.class else {
+        return;
+    };
+    let Some(record) = hut.building else {
+        return;
+    };
+    let index = tribe.map_or(0, Tribe::index);
+    let Some((front, _)) =
+        world
+            .shapes
+            .front_and_yard(kind, index, look, record.corner, angle)
+    else {
+        return;
+    };
+    let middle = along(front, angle, -CHANNEL_BEHIND);
+    let Some(shape) = shape_of(world, kind, tribe, look, record.corner, angle) else {
+        return;
+    };
+    // Another building beside the way leaves the land as dug, not set up.
+    let step = |way: u8| [(0, 1), (1, 0), (0, -1), (-1, 0)][way as usize & 3];
+    let (left, right) = (
+        step(shape.facing.wrapping_add(1)),
+        step(shape.facing.wrapping_sub(1)),
+    );
+    let other = |x: i32, z: i32| world.land.taken_by(x, z).is_some_and(|by| by != own);
+    let crowded = cells(world, &shape, cell::WATER).iter().any(|&(x, z, _)| {
+        (1..=3).any(|n| other(x + n * left.0, z + n * left.1) || other(x + n * right.0, z + n * right.1))
+    });
+    let points = way_to_sea(world, &shape);
+    let reach = reach as i32 + CHANNEL_BEHIND;
+    for (x, z) in points {
+        let apart = |to: i32, from: u16| (to as u16).wrapping_sub(from) as i16 as i32;
+        let (dx, dz) = (apart(x << 9, middle.x), apart(z << 9, middle.z));
+        if dx * dx + dz * dz <= reach * reach {
+            world.land.hold_lifts();
+            let (changed, _) = if crowded {
+                world.land.dig_alone(x, z, 0, CHANNEL_DIG)
+            } else {
+                world.land.dig(x, z, 0, CHANNEL_DIG)
+            };
+            if changed && !crowded {
+                effects::shake(world, x, z);
+            }
+        }
+    }
+    if let Some(pop_world::Effect::Channel { reach, widening }) =
+        world.things.get_mut(id).and_then(|thing| thing.effect.as_mut())
+    {
+        *reach += *widening;
+        *widening += CHANNEL_GROWTH;
+    }
+    if open_to_sea(world, &shape) {
+        // About the cell the hut was placed by.
+        let (x, z) = ((record.corner.x >> 9) as i32, (record.corner.z >> 9) as i32);
+        let reach = world
+            .shapes
+            .footprints
+            .get(shape.footprint as usize)
+            .map_or(0, |print| print.width.max(print.depth) as i32)
+            + 1;
+        world.land.set_up_around(x, z, reach);
+        // (With another building beside the way, that building is told
+        // the land changed instead: not ported.)
+        if !crowded {
+            effects::shake_within(world, x, z, reach);
+        }
+        world.things.remove(id);
     }
 }
 

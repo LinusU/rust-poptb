@@ -118,6 +118,22 @@ pub fn puff(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16, 
     }
 }
 
+/// How much further a channel reaches on its second turn; it grows by
+/// as much again every turn.
+const CHANNEL_WIDENING: i16 = 0x40;
+
+/// Starts the digging of a finished boat hut's way out to sea (model 83,
+/// set up at `0x513620`).
+pub(crate) fn channel(world: &mut World, tribe: Option<Tribe>, at: WorldPos) {
+    let (things, land) = (&mut world.things, &world.land);
+    if let Some(channel) = make(things, land, effect::CHANNEL, tribe, at, 0) {
+        channel.effect = Some(Effect::Channel {
+            reach: 0,
+            widening: CHANNEL_WIDENING,
+        });
+    }
+}
+
 /// Raises dust round the foot of a stone coming out of the ground.
 pub fn dust(world: &mut World, tribe: Option<Tribe>, at: WorldPos) {
     let (things, land) = (&mut world.things, &world.land);
@@ -195,6 +211,7 @@ pub fn update(world: &mut World, id: ThingId) {
             }
         }
         Some(Effect::Particle { .. }) => drift(world, id),
+        Some(Effect::Channel { .. }) => crate::build::dig_channel(world, id),
         // One with no life set is there for good.
         Some(Effect::Passing { life }) if life >= 0 => {
             if life <= 1 {
@@ -420,24 +437,32 @@ fn level(world: &mut World, id: ThingId) {
 /// Tells everyone in the cells round a grid point that the ground there
 /// has changed.
 pub(crate) fn shake(world: &mut World, x: i32, z: i32) {
-    for (dx, dz) in rings::cells(0, 1) {
-        let (cx, cz) = (
-            (x + dx).rem_euclid(128) as usize,
-            (z + dz).rem_euclid(128) as usize,
-        );
-        let there: Vec<ThingId> = world.things.in_cell(cx, cz).collect();
-        for id in there {
-            let Some(thing) = world.things.get_mut(id) else {
-                continue;
-            };
-            if let Some(motion) = thing.motion.as_mut() {
-                motion.shaken = true;
-            }
-            if let Some(stone) = thing.stone.as_mut() {
-                stone.shaken = true;
-            }
-            if let Some(timber) = thing.timber.as_mut() {
-                timber.shaken = true;
+    shake_within(world, x, z, 1);
+}
+
+/// The same for the things in the cells within `reach` of a point's own
+/// (`0x44f2f0`).
+pub(crate) fn shake_within(world: &mut World, x: i32, z: i32, reach: i32) {
+    for dz in -reach..=reach {
+        for dx in -reach..=reach {
+            let (cx, cz) = (
+                (x + dx).rem_euclid(128) as usize,
+                (z + dz).rem_euclid(128) as usize,
+            );
+            let there: Vec<ThingId> = world.things.in_cell(cx, cz).collect();
+            for id in there {
+                let Some(thing) = world.things.get_mut(id) else {
+                    continue;
+                };
+                if let Some(motion) = thing.motion.as_mut() {
+                    motion.shaken = true;
+                }
+                if let Some(stone) = thing.stone.as_mut() {
+                    stone.shaken = true;
+                }
+                if let Some(timber) = thing.timber.as_mut() {
+                    timber.shaken = true;
+                }
             }
         }
     }
