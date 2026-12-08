@@ -9,7 +9,7 @@ use pop_world::{
 
 use crate::build::go_straight;
 use crate::fights::{anim, face_now, push, stop, walk};
-use crate::motion::bearing;
+use crate::motion::{bearing, cosine, sine};
 use crate::people::enter;
 use crate::queue::moved;
 use crate::routes;
@@ -119,9 +119,68 @@ pub(crate) fn start(world: &mut World, attacker: &mut Thing, defender: &mut Thin
     if let Some(melee) = world.things.get_mut(id) {
         melee.angle = angle;
     }
-    // (The original moves it out of a building's cell, or off a place
-    // another melee or the lie of the land leaves no room at, and tells
-    // the player; not ported.)
+    make_room(world, id, true);
+    // (The original also tells the player; not ported.)
+}
+
+/// How far about a melee there must be ground to stand on, in the four
+/// ways square to the way it faces; and how many rings of cells about
+/// it are looked through for room.
+const ROOM: i32 = 0xb4;
+const ROOM_RINGS: usize = 8;
+
+/// Moves a melee off a place it has no room at (`0x519d10`), when it is
+/// made and every 32 turns of its own after: to the middle of the nearest
+/// cell about it that has room, the rings looked through from the way it
+/// faces (rings 0 to 8, mode 2 of `0x49a2f0`). If none has, it stays.
+/// (One in a building's cell is first moved to the building; not
+/// ported.)
+fn make_room(world: &mut World, id: ThingId, made: bool) {
+    let Some(melee) = world.things.get(id) else {
+        return;
+    };
+    let (at, angle) = (melee.pos, melee.angle);
+    if (!made && melee.age & 0x1f != 0) || has_room(world, id, angle, at) {
+        return;
+    }
+    let (cx, cz) = at.cell();
+    let room = crate::rings::cells_from(angle, 0, ROOM_RINGS).find_map(|(dx, dz)| {
+        let x = (cx as i32 + dx).rem_euclid(128);
+        let z = (cz as i32 + dz).rem_euclid(128);
+        let middle = WorldPos::new(((x * 2 + 1) << 8) as u16, ((z * 2 + 1) << 8) as u16);
+        has_room(world, id, angle, middle).then_some(middle)
+    });
+    if let Some(room) = room {
+        let height = world.land.height_at(room);
+        world.things.move_to(id, room);
+        if let Some(melee) = world.things.get_mut(id) {
+            melee.height = height;
+        }
+    }
+}
+
+/// Whether a melee has room at a place (`0x51e4b0`): not in a cell a
+/// building stands on or that is not land all over, nor one another
+/// melee is in, and ground to stand on [`ROOM`] out in the way it faces
+/// and the other three square to it. (Cells that scenery fills, flag 2
+/// of a cell's, or with its flag 4, stop it too; not ported.)
+fn has_room(world: &World, id: ThingId, angle: i32, at: WorldPos) -> bool {
+    let (cx, cz) = at.cell();
+    let (cx, cz) = (cx as i32, cz as i32);
+    if world.land.built(cx, cz).is_some() || !world.land.is_all_land(cx, cz) {
+        return false;
+    }
+    let another = world
+        .things
+        .in_cell(cx as usize, cz as usize)
+        .any(|other| other != id && is_melee(world, other));
+    if another {
+        return false;
+    }
+    (0..4).all(|quarter| {
+        let way = (angle + quarter * 0x200) & 0x7ff;
+        open(world, at.offset((sine(way) * ROOM) >> 16, (cosine(way) * ROOM) >> 16))
+    })
 }
 
 /// The melees, in the order they take their turns.
@@ -331,6 +390,7 @@ fn turn(world: &mut World, id: ThingId) {
     }
     thing.melee = Some(melee);
     world.things.put_back(thing.clone());
+    make_room(world, id, false);
 
     let mut recentre = false;
     for at in 0..melee.count as usize {

@@ -2916,8 +2916,21 @@ stands. Its record: how many are in it (`0x68`), the two tribes
 one in the middle (`0x6c`), the six places (`0x70`), with the one set on
 in the first and the middle, the other in the second. Both go into
 state 25 (`0x5184e0`, as for state 29) with the melee at `0x9d`. It is
-turned `rand % 360`. (It is moved off a building's cell or a place with
-no room, `0x519d10`, and the player is told; not ported.)
+turned `rand % 360`. Then it is moved off a place with no room
+(`0x519d10`; the player is told too, not ported), as it is every 32 turns
+of its own after (`age & 0x1f` 0), right after its turning then:
+
+* A melee in a building's cell is first moved to the building (not
+  ported).
+* It has room (`0x51e4b0`) at a place whose cell no building stands on
+  (and that neither scenery fills nor has flag 4; not ported), that is
+  land all over (none of bits `0x3c` of its kind's row at `0x5aa328`),
+  that has no other melee in it, and with ground to stand on (`0x5178d0`)
+  `0xb4` out at its angle and at the other three quarters of a turn from
+  it.
+* Without room where it is, the cells of rings 0 to 8 round its own are
+  looked through from its angle (`0x49a2f0` mode 2), and it is moved to
+  the middle of the first with room, on the ground. With none it stays.
 
 The melees take their turns (`0x518fb0`, the list at `0x890358`, the
 oldest first as for the fights) after the fights, all those there were before the fights' turns: one made then
