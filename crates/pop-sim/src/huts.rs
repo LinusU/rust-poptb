@@ -1347,8 +1347,13 @@ pub(crate) fn begin_inside(world: &mut World, thing: &mut Thing) {
     }
 }
 
-/// A turn of being inside a building: it settles, and then stays.
-pub(crate) fn inside(thing: &mut Thing) {
+/// A turn of being inside a building: it settles, and then stays. One
+/// of a computer player's counts its turns inside where it kept the half
+/// cell it came from (`0x83`); after `0x400` and more (its slot's low
+/// byte), the count starts over, and but for the shaman it goes out to
+/// help build the first site of its tribe's with fewer than a quarter of
+/// the workers it can take (`0x4d9b50`).
+pub(crate) fn inside(world: &mut World, thing: &mut Thing) {
     let Some(person) = thing.person.as_mut() else {
         return;
     };
@@ -1359,4 +1364,40 @@ pub(crate) fn inside(thing: &mut Thing) {
             motion.speed = 0;
         }
     }
+    let Some(tribe) = thing.tribe else {
+        return;
+    };
+    if world.tribes[tribe.index()].player != COMPUTER {
+        return;
+    }
+    let person = thing.person.as_mut().unwrap();
+    person.came_from_cell = person.came_from_cell.wrapping_add(1);
+    if (person.came_from_cell as i16 as i32) < INSIDE_FOR + (thing.id.0 as i32 & 0xff) {
+        return;
+    }
+    person.came_from_cell = 0;
+    if thing.class == ThingClass::Person(PersonKind::Shaman) {
+        return;
+    }
+    let site = world.things.turn_order().into_iter().find(|&id| {
+        world.things.get(id).is_some_and(|site| {
+            site.tribe == Some(tribe)
+                && site
+                    .shape
+                    .is_some_and(|shape| shape.worker_count < shape.kind.plan().most_workers / 4)
+        })
+    });
+    if let Some(site) = site {
+        groups::leave(thing, &world.rules, &mut world.random);
+        let person = thing.person.as_mut().unwrap();
+        person.give(Order::Build(site));
+        person.new_order = true;
+    }
 }
+
+/// How long one of a computer player's people stays inside a building at
+/// least before it goes out to build.
+const INSIDE_FOR: i32 = 0x400;
+
+/// Who plays a tribe: the computer.
+const COMPUTER: u8 = 1;

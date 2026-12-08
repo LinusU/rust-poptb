@@ -5480,6 +5480,13 @@ is turned from there to state 21 at once (`0x4d6f90`), with another draw
 for each of the two states. Going into state 21 marks it as having a
 spot (bit 0 of `0x76`), though it stands on none. In state 21 it stands, `0x70` set to the
 length of its walking animation (6 for a brave) and counted down to 0.
+One of a computer player's counts its turns inside at `0x83`, from
+whatever is there (where it kept the half cell it was sent to fight
+from); once that comes to `0x400` and its slot's low byte, the count is
+0 again and, but for the shaman, it is sent (`0x43b3c0`) to build the
+first site of its tribe's (the list at `0x890324`) with fewer workers
+than a quarter of those it takes (`0x9a`; `0x14` of the row at
+`0x5a7228`) (`0x4d9b50`).
 
 A building's turn, finished or not, forgets those come to its door: if
 it is crowded, one every eighth turn of its own until none are left,

@@ -535,7 +535,7 @@ pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
         State::TO_CAST => crate::spells::going_to_cast(world, thing),
         State::CASTING => crate::spells::casting(world, thing),
         State::INSIDE => {
-            huts::inside(thing);
+            huts::inside(world, thing);
             None
         }
         _ => None,
