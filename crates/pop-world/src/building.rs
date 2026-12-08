@@ -39,8 +39,8 @@ impl BuildingKind {
     }
 
     /// A building of the player's smokes while people are in it (bit
-    /// `0x10` at `0x29` of its row), and from which of its places
-    /// ([`BuildingShapes::place_on`], `0x13` of its row).
+    /// `0x10` at `0x49` of its row), and from which of its places
+    /// ([`BuildingShapes::place_on`], `0x33` of its row).
     pub fn chimney(self) -> Option<usize> {
         match self {
             Self::SmallHut | Self::GuardTower => Some(0),

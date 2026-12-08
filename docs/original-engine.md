@@ -2887,16 +2887,16 @@ in on turn 619, to (20288, 5888), 480 above the ground.
 ### Smoke
 
 A building of the tribe played at this computer (`0x89c6f0`) smokes
-while anyone is in it, if its row has bit `0x10` at `0x29`: the three
+while anyone is in it, if its row has bit `0x10` at `0x49`: the three
 huts and the guard tower. `0x40c4e0` sees to it as one goes in
 (`0x407150`) or comes out (`0x407490`), and on every 32nd turn of the
 building's age. The smoke is an effect only shown, its slot kept at
 `0x92` of the building: model 74 when as many are in as the building
-holds (the byte at `0x00` of its row), model 75 when fewer. Smoke of the
+holds (the byte at `0x20` of its row), model 75 when fewer. Smoke of the
 wrong kind is taken away first, and 74 is wrong unless exactly as many
 are in; then, with none there and anyone in, the right one is made. It
 is set up in state 61 (`0x50c150`) at the place on the building that
-`0x13` of its row names (`0x404540`; 0 for the small hut and the tower,
+`0x33` of its row names (`0x404540`; 0 for the small hut and the tower,
 1 for the medium hut and 2 for the large), at that height above the
 ground. Nothing in it draws from the game's seed.
 
