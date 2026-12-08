@@ -5078,8 +5078,8 @@ heading (`& 0x7ff`), speed (`& 0xff`, plus `0x40`), rise (`& 0x7f`, plus
 `% 0xaa` plus `0x16`), pitched up `0x200`; it then takes its first turn
 at once (`0x502660`). Each turn it moves as the effects do
 (`0x4e7a80`, movement row 0) and turns by its spins; once it comes down
-it bounces: on the sea it splashes (model `0x41`, not ported) and is
-removed; on land it raises dust (model 3) and draws, and on an even draw
+it bounces: on the sea it is removed, and a splash (model `0x41`, of
+its tribe, there for 16 turns) is made where it came down; on land it raises dust (model 3) and draws, and on an even draw
 with a bounce of `0x20` or more it rises again at half that bounce; else
 it is removed.
 

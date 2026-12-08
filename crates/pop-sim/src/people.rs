@@ -337,9 +337,6 @@ fn looks_to_life(state: State) -> bool {
     !matches!(state.0, 2 | 3 | 22 | 24 | 27 | 28 | 37 | 40 | 42 | 44)
 }
 
-/// How long the splash where one goes under lasts.
-const SPLASH_FOR: i16 = 16;
-
 /// How far one drowning drifts in a turn.
 const DRIFTS: i32 = 0x28;
 /// How fast one drowning sinks, and how deep it sinks before it dies
@@ -414,15 +411,7 @@ fn live(world: &mut World, thing: &mut Thing) -> Option<State> {
             motion.speed = 0;
             motion.sinks = true;
         }
-        let place = (thing.pos, thing.height);
-        effects::passing(
-            world,
-            pop_world::thing::effect::SPLASH,
-            thing.tribe,
-            place,
-            SPLASH_FOR,
-            false,
-        );
+        effects::splash(world, thing.tribe, (thing.pos, thing.height));
     }
     if thing.motion.is_some_and(|motion| motion.lost_footing) {
         return None;

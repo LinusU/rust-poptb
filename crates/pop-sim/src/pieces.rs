@@ -149,7 +149,7 @@ fn make(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16, face
 }
 
 /// A turn of a piece (`0x502660`): it flies (`0x4e7a80`) and turns over.
-/// Come down on a cell of sea it is gone with a splash (not ported);
+/// Come down on a cell of sea it is gone, and a splash is made there;
 /// on land it raises debris and draws: on an even draw, if it would
 /// rise fast enough, it bounces at half that, and otherwise it is gone.
 pub fn turn(world: &mut World, id: ThingId) {
@@ -178,6 +178,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     }
     if on_sea {
         world.things.remove(id);
+        effects::splash(world, tribe, (at, height));
         return;
     }
     effects::landing_dust(world, tribe, at, height);

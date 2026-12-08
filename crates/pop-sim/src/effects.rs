@@ -1242,6 +1242,14 @@ pub(crate) fn passing(
     }
 }
 
+/// How long a splash lasts.
+const SPLASH_FOR: i16 = 16;
+
+/// A splash where something goes into the sea (type 7, model `0x41`).
+pub(crate) fn splash(world: &mut World, tribe: Option<Tribe>, place: (WorldPos, i16)) {
+    passing(world, effect::SPLASH, tribe, place, SPLASH_FOR, false);
+}
+
 /// Makes what sets alight what burns in a cell, on its next turn.
 pub(crate) fn kindling(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16) {
     let (things, land) = (&mut world.things, &world.land);
