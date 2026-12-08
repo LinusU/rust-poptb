@@ -1259,6 +1259,7 @@ pub fn start_levelling(
         reach: 0,
         orbit: 0,
         sparks: None,
+        hurts: false,
     });
     Some(id)
 }
@@ -1533,6 +1534,7 @@ fn level(world: &mut World, id: ThingId) {
         mut reach,
         mut orbit,
         mut sparks,
+        hurts,
     }) = thing.effect
     else {
         return;
@@ -1588,6 +1590,9 @@ fn level(world: &mut World, id: ThingId) {
         // until they are gone. (The original also sets them alight, and
         // turns wild men to the tribe; neither is in the simulation yet.)
         let (x, z) = (x.rem_euclid(128) as usize, z.rem_euclid(128) as usize);
+        if hurts {
+            hurt_in_cell(world, tribe, x, z);
+        }
         scenery |= world
             .things
             .in_cell(x, z)
@@ -1658,7 +1663,44 @@ fn level(world: &mut World, id: ThingId) {
             reach,
             orbit,
             sparks,
+            hurts,
         });
+    }
+}
+
+/// What a levelling for a shaman coming back does to other tribes'
+/// people in a cell in its reach: braves, warriors, preachers, spies and
+/// firewarriors not already stung are stung, unless past saving, and
+/// lose half the life their kind is made with (a shield keeps it off).
+fn hurt_in_cell(world: &mut World, tribe: Option<Tribe>, x: usize, z: usize) {
+    let there: Vec<ThingId> = world.things.in_cell(x, z).collect();
+    for other in there {
+        let Some(mut thing) = world.things.get(other).cloned() else {
+            continue;
+        };
+        let (ThingClass::Person(kind), Some(person)) = (thing.class, thing.person) else {
+            continue;
+        };
+        if thing.tribe.is_none()
+            || thing.tribe == tribe
+            || !matches!(
+                kind,
+                PersonKind::Brave
+                    | PersonKind::Warrior
+                    | PersonKind::Preacher
+                    | PersonKind::Spy
+                    | PersonKind::Firewarrior
+            )
+            || person.state == State::STUNG
+        {
+            continue;
+        }
+        if !people::past_saving(person.state) {
+            people::enter(world, &mut thing, State::STUNG);
+        }
+        let by_how_much = world.rules.life[kind as usize] >> 1;
+        melee::hurt(&world.rules, &mut thing, tribe, by_how_much, true);
+        world.things.put_back(thing);
     }
 }
 

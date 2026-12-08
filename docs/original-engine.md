@@ -448,8 +448,12 @@ record at `0x915`.
   "People" for what a person makes of it.
   Scenery in the cell that is not a fire, a pillar or a rock keeps the
   effect alive at the end, and trees, plants and wood are set alight
-  (effect model 5; not ported). A wild man there joins the tribe (not
-  ported).
+  (effect model 5; not ported). With flag 1 of `0x76`, a wild man there
+  joins the tribe (not ported). With flag 2 (`0x50c830`), as for a
+  shaman coming back, a person of another tribe there, model 2 to 6
+  and not in state 26, is put in state 26 (stung) unless past saving,
+  and loses half the life its kind is made with (`0x5a7070`, through
+  `0x4da080`, which a shield keeps off), to the levelling's tribe.
 * For its first 16 turns the reach and the sparks' circle (`0x74`) grow
   by 160, to 2560 and 2048 at most; they start at 160.
 * Then each spark leaves a trail (model 61, gone on its sixth turn) where
@@ -1350,8 +1354,9 @@ Then:
 
 Ported: all of it but its end. `cast-angel` matches on every turn; the
 angel hunts about at stage 5 from turn 230, finding nobody near. Its
-1250-turn run (`cast-angel-long`) matches too: from turn 699 it
-attacks, throws four, the red shaman among them, and hunts on. Not
+1460-turn run (`cast-angel-long`) matches too: from turn 699 it
+attacks, throws four, the red shaman among them, and hunts on; she
+comes back at her site on turn 1264. Not
 ported: stages 7, 8 and 10 to 16 (dying, and being struck), attacking
 another angel (`0x4e0830`), people in vehicles, alliances, the spy's
 disguise, flag `0x10000` of `0x0c`, the search passing over buildings
@@ -3453,8 +3458,8 @@ turns), it lies on the ground; 2 (3 turns), it fades, and in the sea
 makes a splash (type 7, model `0x41`; not ported here). Then it rises as a
 wild man's does. What the person carried is dropped as piles of wood once
 the soul is `0x200` above the ground (not ported). Done waiting, a
-shaman's comes back (not ported); any other's goes when there is no room
-for a wild man to come back in its place.
+shaman's comes back at her tribe's site (see below); any other's goes
+when there is no room for a wild man to come back in its place.
 
 Checked with `pop-oracle turns` on `fight-braves`: a warrior of the
 blue tribe set upon by red braves near their huts, the melee, joiners,
@@ -4319,15 +4324,25 @@ it is made.
 * Stage 3: as it begins, a countdown of `0x20`. It rises 40 a turn;
   at 0 it goes to stage 4. A wild man's soul also turns by `0x5b`.
 * Stage 4: as it begins, a countdown of 300; below 1 it goes to stage
-  5.
-* Stage 5, for a wild man: if there is room for him to come back
+  5. A shaman's soul (`0x75` is 7, and `0x68` her tribe; any other's
+  `0x75` is 1, a wild man), when the countdown is at 5 before it is
+  counted down, starts a levelling at her tribe's site (`0x911`, at
+  `0x915`) with flag 2 (see "Levelling"), if the tribe has no shaman
+  (`0x89d`) and has people (`0x91d`).
+* Stage 5, for a shaman: unless her tribe has a shaman by then, when
+  the soul waits on, she is made again at the site (`0x4da0f0`, which
+  makes the person and a burst, effect 9, there), facing 0 (`0x5d`),
+  and the soul is removed. (For the local tribe a sound is played.)
+* Stage 5, for any other: if there is room for a wild man to come back
   (`0x4da9e0`: the wild men and everyone in all the tribes in the game
   are fewer than the wild men at the start and the room `0x921` of each
-  of those tribes), he is made again; that is not ported. Otherwise the
-  soul is removed.
+  of those tribes), one is made near the soul (`0x5022d0`) as above;
+  that is not ported. Otherwise the soul is removed.
 
 In the long hut run the first brave is made on turn 665, and the first
-wild man dies with it.
+wild man dies with it. In the long angel run red's shaman's soul starts
+the levelling on turn 1259 and she comes back on turn 1264; no other
+tribe's people are in its reach.
 
 ### Finding wood
 

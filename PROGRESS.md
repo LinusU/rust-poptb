@@ -437,8 +437,9 @@ Each step is checked against the oracle.
    healing and dying, and the soul of one who fell. `turns` and `play`
    match on every turn. Left: fights at buildings and in vehicles, the
    firewarrior's, preacher's and shaman's own ways of fighting and
-   watching, a preacher's converting, the shaman dying and coming back at
-   her site, and a wild man coming back from a soul.
+   watching, a preacher's converting, and a wild man coming back from a
+   soul. (The shaman's coming back at her site is under spells: Angel of
+   death.)
    `scenarios/spawn-blast.jsonl` shows how to make a person of any kind
    out of nothing with a packet, which saves training one to get a
    scenario.
@@ -481,8 +482,9 @@ Each step is checked against the oracle.
    running out), Angel of death
    (`scenarios/cast-angel.jsonl`: its beacon, the angel rising, flying
    to show itself to the player and breathing fire, picking whom to
-   hunt, hunting about there, and, over 1250 turns, swooping on its
-   victims, carrying them off and throwing them), Armageddon (`scenarios/cast-armageddon.jsonl`, its effect
+   hunt, hunting about there, and, over 1460 turns, swooping on its
+   victims, carrying them off and throwing them, and the shaman it threw
+   coming back at her site), Armageddon (`scenarios/cast-armageddon.jsonl`, its effect
    made by the debug packet: the world cleared, the tribes gathered at
    their sites, their stones and the stone head sinking, the arena
    raised, everyone brought into it, the fight there, the shamans
@@ -500,7 +502,7 @@ Each step is checked against the oracle.
    bouncing off buildings,
    buildings and vehicles in a wave, what else a ghost or a hypnotised
    person does differently, the Angel of death attacking another angel
-   and its death, a shaman coming back after she dies,
+   and its death,
    and the other spells. The site's
    levelling in `effects.rs` and its shots in `shots.rs` are effects and
    shots of the same machinery, and the pattern to follow.

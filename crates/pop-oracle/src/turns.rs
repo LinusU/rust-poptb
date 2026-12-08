@@ -348,6 +348,7 @@ impl Raw<'_> {
                 reach: self.i16_at(0x72),
                 orbit: self.i16_at(0x74),
                 sparks: self.id_at(0x6e),
+                hurts: self.0[0x76] & 2 != 0,
             }),
             (7, effect::TRAIL) => Some(Effect::Trail {
                 life: self.i16_at(0x6c),

@@ -4,9 +4,9 @@
 //! See "Making braves" under "Building" in `docs/original-engine.md`.
 
 use pop_world::thing::unseen;
-use pop_world::{PersonKind, Soul, Thing, ThingClass, ThingId, World};
+use pop_world::{Effect, PersonKind, Soul, Thing, ThingClass, ThingId, Tribe, World};
 
-use crate::census;
+use crate::{census, effects, people, spells};
 
 /// The stages of a soul (`0x2d`).
 mod stage {
@@ -35,6 +35,9 @@ const RISE: i16 = 40;
 const SPIN: i32 = 0x5b;
 /// How many turns it waits before it may be made again.
 const WAITING_FOR: i16 = 300;
+/// How many turns before a shaman comes back the land of her tribe's
+/// site is levelled.
+const LEVELLED_BEFORE: i16 = 5;
 
 /// A person's soul rises where it fell: a wild man's, or that of one who
 /// drowned (`0x4eeff0`), there and then; one of a tribe's people who fell
@@ -78,6 +81,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     };
     let was = soul.stage;
     let pos = thing.pos;
+    let mut levels = false;
     match soul.stage {
         stage::FALLING | stage::LYING | stage::FADING => {
             if soul.stage == stage::LYING {
@@ -118,6 +122,7 @@ pub fn turn(world: &mut World, id: ThingId) {
                 soul.begun = false;
                 soul.countdown = WAITING_FOR;
             }
+            levels = soul.countdown == LEVELLED_BEFORE && soul.of == PersonKind::Shaman;
             soul.countdown -= 1;
             if soul.countdown < 1 {
                 soul.stage = stage::DONE;
@@ -128,10 +133,58 @@ pub fn turn(world: &mut World, id: ThingId) {
     }
     let done = was == stage::DONE;
     thing.soul = Some(soul);
-    // A soul goes if there is no room for a wild man to come back in
-    // its place. (Coming back is not ported: it waits on. Neither is a
-    // shaman's coming back.)
-    if done && soul.of != PersonKind::Shaman && !room {
+    let tribe = thing.tribe;
+    if levels && let Some(tribe) = tribe {
+        level_for(world, tribe);
+    }
+    if !done {
+        return;
+    }
+    if soul.of == PersonKind::Shaman {
+        if let Some(tribe) = tribe {
+            come_back(world, id, tribe);
+        }
+    } else if !room {
+        // A soul goes if there is no room for a wild man to come back in
+        // its place. (Coming back as a wild man near where it is, with
+        // `0x5022d0`, is not ported: it waits on.)
         world.things.remove(id);
     }
+}
+
+/// Five turns before a shaman comes back, the land of her tribe's site
+/// is levelled, if it has no shaman and has people: and the levelling
+/// stings and hurts other tribes' people in its reach.
+fn level_for(world: &mut World, tribe: Tribe) {
+    if spells::shaman(world, tribe).is_some() || census::everyone(world, tribe) == 0 {
+        return;
+    }
+    let state = &world.tribes[tribe.index()];
+    let (site, height) = (state.site, state.site_height);
+    let Some(levelling) = effects::start_levelling(world, tribe, site, height) else {
+        return;
+    };
+    if let Some(Effect::Levelling { hurts, .. }) = world
+        .things
+        .get_mut(levelling)
+        .and_then(|thing| thing.effect.as_mut())
+    {
+        *hurts = true;
+    }
+}
+
+/// A shaman comes back at her tribe's site (`0x4da0f0`), facing north,
+/// with a burst, and her soul goes: unless her tribe has a shaman, when
+/// it waits on.
+fn come_back(world: &mut World, id: ThingId, tribe: Tribe) {
+    if spells::shaman(world, tribe).is_some() {
+        return;
+    }
+    let state = &world.tribes[tribe.index()];
+    let (site, height) = (state.site, state.site_height);
+    if people::make(world, PersonKind::Shaman, tribe, site, 0).is_none() {
+        return;
+    }
+    effects::burst(world, Some(tribe), site, height);
+    world.things.remove(id);
 }
