@@ -67,6 +67,22 @@ fn make<'a>(
     Some(thing)
 }
 
+/// Puts up the smoke of a building (state 61, set up at `0x50c150`).
+/// Nothing in it draws from the game's seed.
+pub(crate) fn smoke(
+    world: &mut World,
+    model: u8,
+    tribe: Tribe,
+    at: WorldPos,
+    height: i16,
+) -> Option<ThingId> {
+    let thing = world
+        .things
+        .make_shown(ThingClass::Marker(7, model), Some(tribe), at)?;
+    thing.height = height;
+    Some(thing.id)
+}
+
 /// A spark that shows for a moment at a place, as at the yard of a hut
 /// that makes a brave (model 60, state 47).
 pub fn sparkle(world: &mut World, tribe: Tribe, at: WorldPos) {

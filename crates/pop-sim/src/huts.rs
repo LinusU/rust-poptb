@@ -3,6 +3,7 @@
 //! (`0x4055f0`), and making more (`0x404c80`).
 //! See "The finished hut" under "Building" in `docs/original-engine.md`.
 
+use pop_world::thing::effect;
 use pop_world::{
     BuildingKind, Entering, Order, PersonKind, Quarter, State, Thing, ThingClass, ThingId, Tribe,
     World, WorldPos,
@@ -96,16 +97,16 @@ pub fn turn(world: &mut World, id: ThingId) {
     }
     if kind.trains().is_some() {
         train::turn(world, id, kind);
-        return;
+    } else if kind.is_hut() {
+        if age % CALLS_EVERY == 0 {
+            call_in(world, id, kind);
+        }
+        grow(world, id, kind);
+        sprog(world, id, kind);
     }
-    if !kind.is_hut() {
-        return;
+    if age % SMOKES_EVERY == 0 {
+        smoke(world, id);
     }
-    if age % CALLS_EVERY == 0 {
-        call_in(world, id, kind);
-    }
-    grow(world, id, kind);
-    sprog(world, id, kind);
 }
 
 /// Every sixteenth turn of its own a hut that can grow comes 8 nearer to
@@ -640,6 +641,7 @@ pub(crate) fn leave(world: &mut World, thing: &mut Thing, building: ThingId) {
     }
     // It faces the place itself, not the middle of its cell.
     turn_to(thing, beyond);
+    smoke(world, building);
 }
 
 /// A person goes into a building (`0x407150`): it takes the first free
@@ -674,6 +676,7 @@ fn take_in(world: &mut World, thing: &mut Thing, building: ThingId) {
     } else {
         world.things.leave_cell(thing.id);
     }
+    smoke(world, building);
 }
 
 /// Where one on watch in a building stands, and how high above the
@@ -690,6 +693,71 @@ fn perch(world: &World, building: ThingId) -> Option<(WorldPos, i16)> {
         .place_on(kind, tribe.index(), target.look, corner, target.angle, 1)
 }
 
+/// How often a building looks whether its smoke is right, besides as
+/// one goes in or comes out.
+const SMOKES_EVERY: u8 = 32;
+
+/// Puts up, changes or takes away the smoke of a building of the
+/// player's (`0x40c4e0`): [`effect::SMOKE_FULL`] when it is full, and
+/// [`effect::SMOKE`] when it has people in but room for more, at the
+/// place on it its row says. The original smokes for the tribe played
+/// at this computer; here that is the tribe a human plays.
+pub(crate) fn smoke(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let (ThingClass::Building(kind), Some(tribe), Some(record)) =
+        (thing.class, thing.tribe, thing.building)
+    else {
+        return;
+    };
+    let Some(place) = kind.chimney() else {
+        return;
+    };
+    if world.tribes[tribe.index()].player != train::HUMAN {
+        return;
+    }
+    let (look, angle) = (thing.look, thing.angle);
+    let room = room(kind);
+    let count = record.people_inside();
+    let mut smoke = record.smoke;
+    if let Some(shown) = smoke {
+        let wrong = match world.things.get(shown).map(|shown| shown.class) {
+            Some(ThingClass::Marker(7, effect::SMOKE_FULL)) => count != room,
+            Some(ThingClass::Marker(7, effect::SMOKE)) => count >= room || count == 0,
+            Some(_) => true,
+            None => {
+                smoke = None;
+                false
+            }
+        };
+        if wrong {
+            world.things.remove(shown);
+            smoke = None;
+        }
+    }
+    if smoke.is_none() && count > 0 {
+        let model = if count >= room {
+            effect::SMOKE_FULL
+        } else {
+            effect::SMOKE
+        };
+        smoke = world
+            .shapes
+            .place_on(kind, tribe.index(), look, record.corner, angle, place)
+            .and_then(|(at, height)| {
+                let height = world.land.height_at(at) + height;
+                effects::smoke(world, model, tribe, at, height)
+            });
+    }
+    if let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.building.as_mut())
+    {
+        record.smoke = smoke;
+    }
+}
 
 /// How long one inside a building stands before it stands still: the
 /// length of its walking animation (`0x4d3250`), six turns for a brave.

@@ -38,6 +38,18 @@ impl BuildingKind {
         matches!(self, Self::SmallHut | Self::MediumHut | Self::LargeHut)
     }
 
+    /// A building of the player's smokes while people are in it (bit
+    /// `0x10` at `0x29` of its row), and from which of its places
+    /// ([`BuildingShapes::place_on`], `0x13` of its row).
+    pub fn chimney(self) -> Option<usize> {
+        match self {
+            Self::SmallHut | Self::GuardTower => Some(0),
+            Self::MediumHut => Some(1),
+            Self::LargeHut => Some(2),
+            _ => None,
+        }
+    }
+
     /// The kind of person a building trains those who go into it to be
     /// (`0x31` of its row, for the rows with bit 1 at `0x48`).
     pub fn trains(self) -> Option<PersonKind> {
@@ -236,7 +248,8 @@ impl BuildingShapes {
     /// above the ground it is: where it is given in the footprint, moved
     /// by the building's offset in [`SmokeOffsets`] if it has one
     /// (`0x4047b0`); blue's buildings have none. The one on watch in a
-    /// guard tower stands at the second.
+    /// guard tower stands at the second, and [`BuildingKind::chimney`]
+    /// says which one smoke rises from.
     pub fn place_on(
         &self,
         kind: BuildingKind,

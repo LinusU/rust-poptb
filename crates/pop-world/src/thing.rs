@@ -400,6 +400,11 @@ pub mod effect {
     pub const TRAIL: u8 = 61;
     /// What digs a finished boat hut its way out to sea.
     pub const CHANNEL: u8 = 83;
+    /// The smoke that shows the player one of their buildings is full,
+    /// rising in puffs, and the one puff that shows it has people in but
+    /// room for more (set up at `0x50c150`).
+    pub const SMOKE_FULL: u8 = 74;
+    pub const SMOKE: u8 = 75;
 }
 
 /// What an effect is in the middle of.
@@ -646,6 +651,9 @@ pub struct Building {
     /// A trainer's last share of mana was no more than 32 and less than
     /// it still wanted (bit `0x1000` of `0x14`).
     pub nearly_paid: bool,
+    /// The smoke that shows the player how full it is (`0x92`), one of
+    /// [`effect::SMOKE_FULL`] and [`effect::SMOKE`].
+    pub smoke: Option<ThingId>,
 }
 
 impl Building {

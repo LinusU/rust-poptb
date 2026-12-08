@@ -359,6 +359,7 @@ impl Raw<'_> {
             price: if trainer { self.u16_at(0x96) } else { 0 },
             paid: if trainer { self.u16_at(0x98) } else { 0 },
             nearly_paid: trainer && self.u32_at(0x14) & 0x1000 != 0,
+            smoke: self.id_at(0x92),
         });
         let timber = matches!(
             class,

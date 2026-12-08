@@ -1555,6 +1555,7 @@ fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
         price: 0,
         paid: 0,
         nearly_paid: false,
+        smoke: None,
     });
     let id = building.id;
     // From now on the cells are the building's, and only those who may
@@ -3117,6 +3118,7 @@ pub(crate) fn grow_hut(world: &mut World, id: ThingId, next: BuildingKind) {
         price: 0,
         paid: 0,
         nearly_paid: false,
+        smoke: None,
     });
     let new = building.id;
     world.things.move_to(new, pos);

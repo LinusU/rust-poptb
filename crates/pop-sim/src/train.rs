@@ -58,7 +58,7 @@ fn price(world: &World, tribe: Tribe, kind: PersonKind, count: i32) -> u16 {
 }
 
 /// Who plays a tribe that is a human (`0xc1f`).
-const HUMAN: u8 = 2;
+pub(crate) const HUMAN: u8 = 2;
 
 /// Works out anew whether a trainer is training and what it asks for
 /// (from `0x407150` and `0x407490`, as one goes in or comes out).
