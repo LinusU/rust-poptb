@@ -417,8 +417,15 @@ Each step is checked against the oracle.
    temple and the trainers take one at a time, and those sent in
    meanwhile line up along the wall and go in one by one.
 
-   Left (the list with addresses is "What is not ported" under
-   "Building" in the doc): the vehicles the boat and balloon huts make.
+   The boat hut's workers too (`boat-work`, 1440 turns,
+   `pop-sim::vehicles`): braves sent into a boat hut stay on the map,
+   walk round the hull and hammer, and go out by turns to fetch wood
+   for the boat; with wood in, the boat being made shows. A cell is
+   shallows by what the land was when it was last set up.
+
+   The boat or balloon made once the hut has the wood is left for step
+   8; the list with addresses is "What is not ported" under "Building"
+   in the doc.
 6. Combat and conversion. Nothing read yet. Training is done (step 5),
    so a scenario can train its fighters. Then: a person's life and the states of
    fighting, braves becoming warriors, firewarriors, preachers and
@@ -433,7 +440,11 @@ Each step is checked against the oracle.
    shots of the same machinery, and the pattern to follow.
 8. Vehicles, towers, stone heads, vaults, triggers. Triggers come first:
    the things a trigger is linked to are left out of the world at load
-   until something can set a trigger off.
+   until something can set a trigger off. Vehicles begin with the one a
+   boat or balloon hut makes once it has the wood (`0x406600`, the rest
+   of it): `boat-work.jsonl` recorded for 2300 turns has the boat made
+   on turn 1444, its driver at the helm, and the boat setting off on
+   turn 1448.
 9. The computer players' script interpreter (`cpscr`/`cpatr`). Nothing
    read yet, and the files are not parsed. Every campaign level leans on
    it: without it the other tribes stand still. Map 84 has no script,

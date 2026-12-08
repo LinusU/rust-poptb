@@ -3147,6 +3147,15 @@ come out the same in `turns`; `play` keeps every thing in its place,
 but has one thing fewer than the original while a puff of the full
 tower's smoke is up.
 
+`scenarios/boat-work.jsonl` builds a boat hut as `build-boat` does,
+and on turn 805 sends four braves into it. They go in on turns 807 to
+815, walk to the hull and hammer, and two at a time are sent out for
+wood, the first on turn 815. With the first 100 wood in, on turn 1022,
+the boat being made shows; on turn 1443 the hut has the 400 it takes.
+All 1440 turns come out the same in `turns`, and `play` keeps every
+thing in its place. (The boat is made on turn 1444; that is left for
+the vehicles.)
+
 ## Loading a level
 
 Checked by `pop-oracle check` on every level that starts. Of those 38
