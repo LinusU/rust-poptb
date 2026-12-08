@@ -179,7 +179,10 @@ fn has_room(world: &World, id: ThingId, angle: i32, at: WorldPos) -> bool {
     }
     (0..4).all(|quarter| {
         let way = (angle + quarter * 0x200) & 0x7ff;
-        open(world, at.offset((sine(way) * ROOM) >> 16, (cosine(way) * ROOM) >> 16))
+        open(
+            world,
+            at.offset((sine(way) * ROOM) >> 16, (cosine(way) * ROOM) >> 16),
+        )
     })
 }
 
