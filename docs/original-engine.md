@@ -2880,7 +2880,9 @@ once), keeping which building they may go into, with the fight at
 (stage 5). The fight then takes its first turn.
 
 The fights take their turns (`0x518630`, the list at `0x89035c`) after
-the groups' and before the things'. A fight is over when either is gone,
+the groups' and before the things', the oldest first: a new one is put at
+the end of the list (`cast-armageddon`, where four fights are begun in
+two turns). A fight is over when either is gone,
 not in it, of the other's tribe, or not in state 29 at its turn; both
 are let go and it is removed. The one who set on the other takes its
 turn first, then the other:
@@ -2917,8 +2919,8 @@ state 25 (`0x5184e0`, as for state 29) with the melee at `0x9d`. It is
 turned `rand % 360`. (It is moved off a building's cell or a place with
 no room, `0x519d10`, and the player is told; not ported.)
 
-The melees take their turns (`0x518fb0`, the list at `0x890358`) after
-the fights, all those there were before the fights' turns: one made then
+The melees take their turns (`0x518fb0`, the list at `0x890358`, the
+oldest first as for the fights) after the fights, all those there were before the fights' turns: one made then
 waits for the next turn. Each turn:
 
 * Who is in it (`0x519a70`): a place is kept by one whose `0x9d` is the

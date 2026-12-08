@@ -130,6 +130,7 @@ pub(crate) fn all(world: &World) -> Vec<ThingId> {
         .things
         .turn_order()
         .into_iter()
+        .rev()
         .filter(|&id| is_melee(world, id))
         .collect()
 }

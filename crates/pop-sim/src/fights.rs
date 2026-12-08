@@ -1122,12 +1122,14 @@ pub(crate) fn in_fight(world: &World, thing: &Thing) -> Option<State> {
 }
 
 /// Takes the fights' turns (`0x518630` for each in the list at
-/// `0x89035c`), after the groups' and before the things'.
+/// `0x89035c`), after the groups' and before the things': the oldest
+/// first.
 pub fn turns(world: &mut World) {
     let fights: Vec<ThingId> = world
         .things
         .turn_order()
         .into_iter()
+        .rev()
         .filter(|&id| is_fight(world, id))
         .collect();
     // A melee a fight comes to waits for the next turn to take its own.
