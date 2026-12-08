@@ -54,14 +54,20 @@ const AROUND: [(i32, i32); 9] = [
     (0, 0),
 ];
 
-/// How many people a hut holds (the byte at `0x20` of the building's row,
-/// `0x5a7228`).
-fn room(kind: BuildingKind) -> usize {
+/// How many people a building holds (the byte at `0x20` of the
+/// building's row, `0x5a7228`).
+pub(crate) fn room(kind: BuildingKind) -> usize {
     match kind {
         BuildingKind::SmallHut => 3,
-        BuildingKind::MediumHut => 4,
-        BuildingKind::LargeHut => 5,
-        _ => 0,
+        BuildingKind::MediumHut | BuildingKind::BoatHut => 4,
+        BuildingKind::LargeHut
+        | BuildingKind::Temple
+        | BuildingKind::SpyTrainer
+        | BuildingKind::WarriorTrainer
+        | BuildingKind::FirewarriorTrainer => 5,
+        BuildingKind::GuardTower | BuildingKind::Prison => 1,
+        BuildingKind::BalloonHut => 6,
+        BuildingKind::VaultOfKnowledge => 0,
     }
 }
 
