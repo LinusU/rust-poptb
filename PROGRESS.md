@@ -594,7 +594,7 @@ Each step is checked against the oracle.
    A level's own buildings are set up as it loads. On level 1 `turns`
    and `play` match the original on all 1000 turns, and on level 3, with
    two computer players, `turns` has the tribes, the seed and the routes
-   the same on all 2000 turns recorded (four people differ for a turn
+   the same on all 4000 turns recorded (four people differ for a turn
    now and then, without it spreading). Not ported: the steps of the
    other 15 kinds of task (kind 8, sending people after an enemy found,
    is the next), the other commands that act (attacking, messages), and the rest of the player's turn (`0x4c6a20`,
