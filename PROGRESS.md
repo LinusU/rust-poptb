@@ -379,8 +379,10 @@ Each step is checked against the oracle.
 
    `build-hut` run on for 2000 turns (`target/oracle/build-hut-long.jsonl`,
    see `scenarios/README.md`) comes out the same in `turns` and `play`
-   to the end, but for the hut's smoke, which is not simulated (`play`
-   loses its way from turn 681, where the first puff is made). Run on for 5000 (`build-hut-grow`), in which the hut
+   to the end, but for the puffs of the hut's smoke once it is full,
+   which draw from the sounds' seed: from turn 736 `play` has one thing
+   fewer than the original while a puff is up, and every thing of ours
+   stays in its place. Run on for 5000 (`build-hut-grow`), in which the hut
    grows and a stump grows into a tree again, `turns` comes out the
    same to the end. (Recordings used to stop at
    turn 1443, where a hint paused the game; the oracle now marks every
@@ -396,8 +398,7 @@ Each step is checked against the oracle.
    `build-firewarrior`, `build-balloon`): a new building sets its
    ground as it is set up, and the balloon hut takes the 1100 wood the
    executable has, as the balance file's number goes to another row.
-   What they do once finished (training, the tower's watchman, the
-   balloon) is not ported and none of these runs shows any of it.
+   None of these runs shows what they do once finished.
    The boat hut too (`build-boat`, 1500 turns): it is laid out at the
    shore, its cells at the water's edge set a little lower, and once
    finished its way out to sea is dug; its ground is then kept level
@@ -408,9 +409,13 @@ Each step is checked against the oracle.
    sent into a trainer waits there while the trainer is given the mana
    it asks for, then comes out a warrior.
 
+   The guard tower's watchman too (`tower-watch`, 1000 turns): a brave
+   sent into the tower stands on watch at its top, and the player's
+   huts and towers smoke while people are in them.
+
    Left (the list with addresses is "What is not ported" under
-   "Building" in the doc): the guard tower's watchman, the vehicles the
-   boat and balloon huts make, and the queue at a full trainer's door.
+   "Building" in the doc): the vehicles the boat and balloon huts make,
+   and the queue at a full trainer's door.
 6. Combat and conversion. Nothing read yet. Training is done (step 5),
    so a scenario can train its fighters. Then: a person's life and the states of
    fighting, braves becoming warriors, firewarriors, preachers and

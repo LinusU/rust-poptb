@@ -2999,6 +2999,13 @@ has been given its 3500 mana; the warrior walks out beyond the yard and
 rests. All 1700 turns come out the same in `turns`, and `play` keeps
 every thing in its place, but for the panel above.
 
+`scenarios/tower-watch.jsonl` builds a guard tower as `build-tower`
+does, and on turn 602 sends one brave into it. It goes in on turn 619
+and stands on watch at the top, and the tower smokes. All 1000 turns
+come out the same in `turns`; `play` keeps every thing in its place,
+but has one thing fewer than the original while a puff of the full
+tower's smoke is up.
+
 ## Loading a level
 
 Checked by `pop-oracle check` on every level that starts. Of those 38
