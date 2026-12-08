@@ -24,6 +24,11 @@ pub struct Footprint {
     pub front: (u8, u8),
     /// Where the wood for it is laid down, in the same steps.
     pub yard: (u8, u8),
+    /// Three places (x, height, z) on the building, x and z in steps of 32
+    /// units from the footprint's first cell and the height in steps of
+    /// 16 (`0x404540`). The one on watch in a guard tower stands at the
+    /// second.
+    pub places: [(u8, u8, u8); 3],
     /// The three places (x, z) a hut's add-on can stand in, in steps of 32
     /// units from the footprint's first cell.
     pub add_ons: [(u8, u8); 3],
@@ -56,7 +61,10 @@ impl Footprints {
             let origin = (r.u8(), r.u8());
             let front = (r.u8(), r.u8());
             let yard = (r.u8(), r.u8());
-            r.skip(9);
+            let mut places = [(0, 0, 0); 3];
+            for place in &mut places {
+                *place = (r.u8(), r.u8(), r.u8());
+            }
             let mut add_ons = [(0, 0); 3];
             for place in &mut add_ons {
                 let x = r.u8();
@@ -75,6 +83,7 @@ impl Footprints {
                 origin,
                 front,
                 yard,
+                places,
                 add_ons,
                 cells: cells[start..end].to_vec(),
             });

@@ -16,6 +16,7 @@ pub mod object3d;
 pub mod object_texture;
 pub mod palette;
 mod reader;
+pub mod smoke;
 pub mod sprite;
 
 pub use constants::Constants;

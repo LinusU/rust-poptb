@@ -7,6 +7,7 @@
 use pop_assets::GameDir;
 use pop_assets::footprint::Footprints;
 use pop_assets::object3d::ModelBank;
+use pop_assets::smoke::SmokeOffsets;
 
 use crate::{BuildingKind, CELL_UNITS, FULL_TURN, PersonKind, WorldPos};
 
@@ -128,6 +129,7 @@ impl BuildingKind {
 pub struct BuildingShapes {
     pub models: ModelBank,
     pub footprints: Footprints,
+    pub smoke: SmokeOffsets,
 }
 
 impl BuildingShapes {
@@ -137,6 +139,7 @@ impl BuildingShapes {
         Ok(Self {
             models: ModelBank::load(game, 2)?,
             footprints: Footprints::load(game)?,
+            smoke: SmokeOffsets::load(game)?,
         })
     }
 
@@ -226,6 +229,56 @@ impl BuildingShapes {
             z as i32 * 32 - footprint.origin.1 as i32 * half_cell,
         ))
     }
+}
+
+impl BuildingShapes {
+    /// One of the three places on a building (`0x404540`), and how high
+    /// above the ground it is: where it is given in the footprint, moved
+    /// by the building's offset in [`SmokeOffsets`] if it has one
+    /// (`0x4047b0`); blue's buildings have none. The one on watch in a
+    /// guard tower stands at the second.
+    pub fn place_on(
+        &self,
+        kind: BuildingKind,
+        tribe: usize,
+        look: u8,
+        at: WorldPos,
+        angle: i32,
+        place: usize,
+    ) -> Option<(WorldPos, i16)> {
+        let model = self.models.game_model(kind.model(tribe, look))?;
+        let quarter = (angle.rem_euclid(FULL_TURN) / (FULL_TURN / 4)) as usize;
+        let footprint = self.footprints.get(model.footprints[quarter] as usize)?;
+        let (x, height, z) = footprint.places[place];
+        let half_cell = CELL_UNITS as i32 / 2;
+        let place = cell_corner(at).offset(
+            x as i32 * 32 - footprint.origin.0 as i32 * half_cell,
+            z as i32 * 32 - footprint.origin.1 as i32 * half_cell,
+        );
+        let mut height = height as i16 * 16;
+        let offset = smoke_index(kind.placing_model(tribe, look))
+            .and_then(|index| self.smoke.get(index, quarter as u8));
+        let place = match offset {
+            Some((x, y, z)) => {
+                height += y * 4;
+                place.offset(x as i32 * 4, z as i32 * 4)
+            }
+            None => place,
+        };
+        Some((place, height))
+    }
+}
+
+/// Which line of [`SmokeOffsets`] a building's model record has
+/// (`0x404990`, for the records from `0x50` on).
+fn smoke_index(record: usize) -> Option<u8> {
+    const INDEX: [u8; 63] = [
+        0, 1, 2, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30,
+        30, 30, 30, 30, 30, 30, 30, 3, 4, 5, 6, 7, 8, 9, 10, 11, 30, 30, 30, 12, 13, 14, 15, 16,
+        17, 18, 19, 20, 30, 30, 30, 21, 22, 23, 24, 25, 26, 27, 28, 29,
+    ];
+    let index = *INDEX.get(record.checked_sub(0x50)?)?;
+    (index < 30).then_some(index)
 }
 
 fn cell_corner(at: WorldPos) -> WorldPos {
