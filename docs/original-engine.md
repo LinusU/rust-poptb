@@ -1258,7 +1258,12 @@ Then:
   each axis and 256 up or down, makes for the height it made for before
   this turn's flight set another, keeps 100 above what stands under it,
   and tilts and rolls the figure as it speeds up and turns. The figure
-  swoops after counting 5 turns, and back.
+  swoops after counting 5 turns, and back. Thrown (`0x4e9530`), it moves
+  as it was thrown, no more than 80 along each axis and 16 up or down
+  (row 19 of the table at `0x5a7b98`), falls 32 faster, and is no longer
+  thrown. Off its feet it does not steer: nothing up or down, it slows
+  by 8 along each axis (`0x4e9650`) and moves so, until it stops, when
+  it is on its feet.
 * With breath it breathes fire (`0x4dd4ae`): a piece of debris from the
   figure's mouth, point 6 of the model of its first wing beat (70
   flying, 63 swooping) at scale 160, turned by the figure's tilt about

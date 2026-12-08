@@ -74,6 +74,13 @@ const SWOOP_TURNS_BY: i32 = 0x70;
 /// of the table at `0x5a7b98`).
 const MOST_ALONG: i32 = 192;
 const MOST_UP: i32 = 256;
+/// Thrown or off its feet, the most it moves each turn along the ground
+/// and up or down, and how much faster it falls each turn thrown (the
+/// same row); and how much slower it drifts off its feet each turn.
+const THROWN_ALONG: i32 = 80;
+const THROWN_UP: i32 = 16;
+const FALLS: i32 = 32;
+const DRIFT_SLOWS: i32 = 8;
 /// How far it keeps above the ground, or what stands on it, and how fast
 /// it climbs to keep there.
 const CLEARS: i16 = 100;
@@ -1261,8 +1268,13 @@ fn apart(a: i32, b: i32) -> i32 {
 /// from where it heads it rolls a third of that (at most `0x155`) the way
 /// it faces, and otherwise it rolls back, by `0x38` a turn.
 ///
-/// Not ported: being thrown or falling (flags `0x2000` and `0x80000` of
-/// `0x0c`), and the cells it shows the player of its own tribe.
+/// Thrown (flag `0x2000` of `0x0c`, `0x4e9530`), it first moves as it
+/// was thrown, no more than 80 along each axis and 16 up or down, and
+/// falls 32 faster. Off its feet (`0x80000`) it does not steer: it slows
+/// by 8 along each axis and moves so, nothing up or down, until it
+/// stops, when it is on its feet again.
+///
+/// Not ported: the cells it shows the player of its own tribe.
 fn fly(world: &mut World, thing: &mut Thing, figure: ThingId) {
     let (Some(person), Some(mut motion)) = (thing.person, thing.motion) else {
         return;
@@ -1343,7 +1355,48 @@ fn fly(world: &mut World, thing: &mut Thing, figure: ThingId) {
         }
         let (mut x, mut z, mut height) =
             (thing.pos.x as i32, thing.pos.z as i32, thing.height as i32);
-        if motion.speed != 0 {
+        if motion.thrown {
+            // Thrown, it goes as it was thrown, and falls (`0x4e9530`).
+            motion.thrown = false;
+            let [vx, vy, vz] = &mut motion.velocity;
+            *vx = (*vx).clamp(-THROWN_ALONG, THROWN_ALONG);
+            *vz = (*vz).clamp(-THROWN_ALONG, THROWN_ALONG);
+            *vy = (*vy).clamp(-THROWN_UP, THROWN_UP);
+            x += *vx;
+            z += *vz;
+            height += *vy;
+            *vy -= FALLS;
+            let at = WorldPos::new(x as u16, z as u16);
+            height = height.max(world.land.height_at(at) as i32);
+        }
+        if motion.lost_footing {
+            // Off its feet it drifts on, slowing, until it stops.
+            let [vx, vy, vz] = &mut motion.velocity;
+            *vy = 0;
+            let slow = |v: i32| {
+                if v.abs() < DRIFT_SLOWS {
+                    0
+                } else {
+                    v - DRIFT_SLOWS * v.signum()
+                }
+            };
+            *vx = slow(*vx);
+            *vz = slow(*vz);
+            let (along, up) = if wings.mode == mode::SPINNING {
+                (MOST_ALONG, MOST_UP)
+            } else {
+                (THROWN_ALONG, THROWN_UP)
+            };
+            *vx = (*vx).clamp(-along, along);
+            *vz = (*vz).clamp(-along, along);
+            *vy = (*vy).clamp(-up, up);
+            if *vx != 0 || *vz != 0 {
+                x += *vx;
+                z += *vz;
+            } else {
+                motion.lost_footing = false;
+            }
+        } else if motion.speed != 0 {
             let heading = match motion.aim {
                 Aim::Facing(heading) => heading,
                 Aim::Point(to) => {
