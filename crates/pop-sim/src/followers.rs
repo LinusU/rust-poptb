@@ -483,7 +483,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
 
 /// Whether the cell a place is in is free to rest in (`0x518200`): on
 /// land, none of its four quarters too steep, with no building.
-fn free_to_rest(world: &World, at: WorldPos) -> bool {
+pub(crate) fn free_to_rest(world: &World, at: WorldPos) -> bool {
     let (cx, cz) = at.cell();
     let corner = WorldPos::new(at.x & 0xfe00, at.z & 0xfe00);
     world.land.is_all_land(cx as i32, cz as i32)

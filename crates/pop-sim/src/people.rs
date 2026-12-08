@@ -243,11 +243,21 @@ pub fn make(
     at: WorldPos,
     angle: i32,
 ) -> Option<ThingId> {
+    make_for(world, kind, Some(tribe), at, angle)
+}
+
+/// Makes a person as [`make`] does, of a tribe's or, for a wild man, of
+/// nobody's.
+pub fn make_for(
+    world: &mut World,
+    kind: PersonKind,
+    tribe: Option<Tribe>,
+    at: WorldPos,
+    angle: i32,
+) -> Option<ThingId> {
     let rest = cell_middle(huts::rest_at(world, at));
     let height = world.land.height_at(at);
-    let thing = world
-        .things
-        .make(ThingClass::Person(kind), Some(tribe), at)?;
+    let thing = world.things.make(ThingClass::Person(kind), tribe, at)?;
     let id = thing.id;
     thing.angle = angle;
     thing.height = height;
@@ -268,9 +278,19 @@ pub fn make(
     });
     let mut thing = thing.clone();
     enter(world, &mut thing, default_state(world, kind));
+    // A wild man draws how long until he makes for a tree, and for water
+    // (`0x4d23d0`).
+    if kind == PersonKind::Wild
+        && let Some(person) = thing.person.as_mut()
+    {
+        person.until_tree =
+            pop_world::person::wait(&mut world.random, pop_world::person::TREE_WAIT);
+        person.until_water =
+            pop_world::person::wait(&mut world.random, pop_world::person::WATER_WAIT);
+    }
     if kind == PersonKind::AngelOfDeath {
         crate::angel::set_up(world, &mut thing);
-    } else {
+    } else if let Some(tribe) = tribe {
         census::born(world, tribe, kind);
     }
     world.things.put_back(thing);

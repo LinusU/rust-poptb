@@ -4341,15 +4341,28 @@ it is made.
   makes the person and a burst, effect 9, there), facing 0 (`0x5d`),
   and the soul is removed. (For the local tribe a sound is played.)
 * Stage 5, for any other: if there is room for a wild man to come back
-  (`0x4da9e0`: the wild men and everyone in all the tribes in the game
-  are fewer than the wild men at the start and the room `0x921` of each
-  of those tribes), one is made near the soul (`0x5022d0`) as above;
-  that is not ported. Otherwise the soul is removed.
+  (`0x4da9e0`: the wild men and everyone, `0x91d`, in all the tribes in
+  the game are fewer than the wild men at the start and the room
+  `0x921` of each of those tribes), one is made as above (`0x4da0f0`,
+  with the soul's `0x68`, 0, for the tribe: the wild man is nobody's,
+  but the burst is blue's), at height 0, and the soul is removed;
+  otherwise the soul is removed. Where he comes back (`0x5022d0`): two
+  draws, the first giving a cell (its low byte x, the next z, in half
+  cells), the second `& 3` a way to step, (0, 2), (2, 2), (2, 0) or
+  (2, -2) half cells; from that cell it steps up to `0x80` times that
+  way, round the world, for the first cell free to rest in
+  (`0x518200`), and failing that tries the next way, from the same
+  cell. He is in the middle of that cell; with none, where the soul is.
+  A wild man made (`0x4d23d0`) draws his way to face and a speed, as
+  one does, and then his waits for a tree (`0x7b`) and for water
+  (`0x7c`), as the level's are drawn.
 
 In the long hut run the first brave is made on turn 665, and the first
 wild man dies with it. In the long angel run red's shaman's soul starts
 the levelling on turn 1259 and she comes back on turn 1264; no other
-tribe's people are in its reach.
+tribe's people are in its reach. A red brave's soul brings a wild man
+back on turn 1599, while blue's angel lives (left out of everyone, it
+leaves room), and another on turn 2092.
 
 ### Finding wood
 

@@ -4,7 +4,7 @@
 //! See "Making braves" under "Building" in `docs/original-engine.md`.
 
 use pop_world::thing::unseen;
-use pop_world::{Effect, PersonKind, Soul, Thing, ThingClass, ThingId, Tribe, World};
+use pop_world::{Effect, PersonKind, Soul, Thing, ThingClass, ThingId, Tribe, World, WorldPos};
 
 use crate::{census, effects, people, spells};
 
@@ -144,12 +144,44 @@ pub fn turn(world: &mut World, id: ThingId) {
         if let Some(tribe) = tribe {
             come_back(world, id, tribe);
         }
-    } else if !room {
-        // A soul goes if there is no room for a wild man to come back in
-        // its place. (Coming back as a wild man near where it is, with
-        // `0x5022d0`, is not ported: it waits on.)
+    } else if room {
+        let place = place_to_come_back(world, pos);
+        if people::make_for(world, PersonKind::Wild, None, place, 0).is_some() {
+            effects::burst(world, Some(Tribe::Blue), place, 0);
+        }
+        world.things.remove(id);
+    } else {
         world.things.remove(id);
     }
+}
+
+/// How a place for a wild man to come back to is looked for, in half
+/// cells: four ways to step, and how many steps each way.
+const STEPS: [(u8, u8); 4] = [(0, 2), (2, 2), (2, 0), (2, 0xfe)];
+const STEPS_EACH_WAY: usize = 0x80;
+
+/// Where a wild man comes back (`0x5022d0`): from a cell drawn (the low
+/// bytes of a draw), it steps one of four ways, starting at one drawn,
+/// cell by cell round the world, for the first cell it may rest in
+/// (`0x518200`), and failing that tries the next way from the same cell;
+/// in the middle of that cell. With none, it is where the soul is.
+fn place_to_come_back(world: &mut World, soul: WorldPos) -> WorldPos {
+    let start = world.random.next();
+    let mut way = (world.random.next() & 3) as usize;
+    for _ in 0..STEPS.len() {
+        let (dx, dz) = STEPS[way % STEPS.len()];
+        let (mut x, mut z) = (start as u8, (start >> 8) as u8);
+        for _ in 0..STEPS_EACH_WAY {
+            let place = WorldPos::new(((x & 0xfe) as u16 + 1) << 8, ((z & 0xfe) as u16 + 1) << 8);
+            if crate::followers::free_to_rest(world, place) {
+                return place;
+            }
+            x = x.wrapping_add(dx);
+            z = z.wrapping_add(dz);
+        }
+        way += 1;
+    }
+    soul
 }
 
 /// Five turns before a shaman comes back, the land of her tribe's site
