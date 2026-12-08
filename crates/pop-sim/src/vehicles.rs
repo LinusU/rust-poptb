@@ -395,15 +395,15 @@ fn launch(world: &mut World, hut: ThingId, kind: VehicleKind, driver: ThingId, a
     board(world, &mut person, id);
     if let Some(record) = person.person.as_mut() {
         record.fidgeting = 0;
+        // Its work at the hut is over (the bit stays in the original,
+        // but means nothing out of the hut).
+        record.anew = false;
     }
     world.things.put_back(person);
     seat(world, id);
     let Some(mut person) = world.things.get(driver).cloned() else {
         return;
     };
-    if let Some(motion) = person.motion.as_mut() {
-        motion.velocity = [0; 3];
-    }
     let to = match place_for(world, id, kind, at, Some(&mut person)) {
         Ok(to) => to,
         Err(_) => {
