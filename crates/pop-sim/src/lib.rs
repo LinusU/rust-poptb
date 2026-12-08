@@ -217,6 +217,13 @@ fn make(world: &mut World, tribe: Tribe, class: ThingClass, at: WorldPos) {
         people::make(world, kind, tribe, at, 0);
         return;
     }
+    // An effect is set up as a spell's is where it comes down, on the
+    // ground, and aimed there.
+    if let ThingClass::Marker(7, model) = class {
+        let height = world.land.height_at(at);
+        effects::spell_effect(world, model, tribe, at, height, (at, height));
+        return;
+    }
     // A pile of wood is laid down as a person lays one (`0x4a6cc0`).
     if class == ThingClass::Scenery(SceneryKind::WoodPile) {
         wood::pile(world, at);
