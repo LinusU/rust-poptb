@@ -144,6 +144,13 @@ fn pull_down(world: &mut World, id: ThingId) {
     let Some(record) = world.things.get(id).and_then(|thing| thing.building) else {
         return;
     };
+    // A shape goes as a shape does (`0x4ba410`): its search for wood
+    // ends, and its cells are free.
+    if let Some(shape) = record.shape
+        && let Some(site) = world.things.get(shape).and_then(|thing| thing.shape)
+    {
+        build::take_away(world, shape, &site);
+    }
     for thing in [record.shape, record.hull, record.smoke, record.add_on]
         .into_iter()
         .flatten()
