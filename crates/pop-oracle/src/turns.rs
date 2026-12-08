@@ -1433,6 +1433,7 @@ impl Row {
             state.site = WorldPos::new(raw.u16_at(0x911), raw.u16_at(0x913));
             state.site_height = raw.i16_at(0x915);
             state.site_made = raw.u32_at(0x93d) & 2 != 0;
+            state.no_site = raw.u32_at(0x93d) & 0x10000 != 0;
             state.lie_of_land = raw.i16_at(0xa0b);
             for (index, stone) in state.stones.iter_mut().enumerate() {
                 *stone = raw.id_at(0xa0d + 2 * index);

@@ -144,9 +144,20 @@ pub(crate) fn make(world: &mut World, thing: &mut Thing, place: WorldPos) -> boo
                         .roll_speed_for(kind, person.bloodlust != 0, &mut world.random);
                 go_to(world, thing, place);
             }
-            if within(thing.pos, place, AT_THE_PLACE)
-                && let Some(person) = thing.person.as_mut()
-            {
+            if !within(thing.pos, place, AT_THE_PLACE) {
+                return false;
+            }
+            // A tribe that is not to have a site of its own has it made
+            // there and then.
+            let state = &mut world.tribes[tribe.index()];
+            if state.no_site {
+                state.site_made = true;
+                if let Some(motion) = thing.motion.as_mut() {
+                    motion.held = false;
+                }
+                return true;
+            }
+            if let Some(person) = thing.person.as_mut() {
                 person.stage = stage::GATHERING;
                 person.entered = true;
             }

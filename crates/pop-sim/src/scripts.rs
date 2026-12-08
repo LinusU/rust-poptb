@@ -509,6 +509,22 @@ impl Run<'_> {
                 self.at += 1;
                 self.world.tribes[tribe].computer.choice = choice as u8;
             }
+            // Whether the shaman is to make the tribe a site of its own:
+            // off, the cells about the site are nobody's.
+            0x88 => {
+                let on = self.next();
+                self.at += 1;
+                let state = &mut self.world.tribes[tribe];
+                match on {
+                    ON => state.no_site = false,
+                    OFF => {
+                        state.no_site = true;
+                        let site = state.site;
+                        crate::site::mark(&mut self.world.land, site, None);
+                    }
+                    _ => {}
+                }
+            }
             // Use the buckets or not.
             0x90 => {
                 let on = self.next();

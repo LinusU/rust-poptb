@@ -129,6 +129,9 @@ pub struct TribeState {
     pub site_height: i16,
     /// Its shaman has made the site.
     pub site_made: bool,
+    /// Its shaman is not to make a site of her own (bit `0x10000` of
+    /// `0x93d`): a computer player's script says so.
+    pub no_site: bool,
     /// How high the land lies round where the site is being made: what
     /// the shaman made of it before levelling.
     pub lie_of_land: i16,

@@ -2442,6 +2442,10 @@ token. Those ported, which only set what the player keeps:
   set `0x800`, `0x2000`, `0x4000`; `0x6c` sets `0x10000`. Command `0x40`
   clears `0x800` (the rest of it not ported).
 * `0x86`: `0x5ba`, a token `0x45e` to `0x461` as 0 to 3, else a value.
+* `0x88`: off sets bit `0x10000` of the tribe's flags (`0x93d`), so that
+  its shaman makes no site of her own (see "The reincarnation site"),
+  and makes the cells about its site nobody's (`0x44ff80(site, -1, 0)`);
+  on clears it.
 * `0x90`: flag `0x40000` (the buckets) on or off; `0x91`: a spell's
   bucket length (`0x53f + 4 × spell`); `0xa8`: `0x5be`.
 
@@ -2454,8 +2458,8 @@ On level 1 (`script-level-1` in `crates/pop-oracle/scenarios/README.md`) red's
 script sets its attributes and variables on turn 0, and its buckets on
 turn 133; with what is ported they come out the same as the original's
 on every turn of 1000. What differs is the rest of the player: its flag
-`0x2`, set and cleared every few turns (`0x4f5cda` and on), its people
-put to work, and the reincarnation site, made at once.
+`0x2`, set and cleared every few turns (`0x4f5cda` and on), and its
+people put to work.
 
 ## The land
 
@@ -4252,9 +4256,10 @@ A shaman's opening order (kind 18; `0x433a10`) makes her tribe's site
 where she stands. Its stages, by the same byte and flag as a state's:
 
 * **0.** Just begun: she is no longer held, draws a speed, and is sent to
-  the order's place. Once within 120 of it on both axes, stage 1. (If
-  bit `0x10000` of the tribe's flags is set the order is done here
-  instead; what sets it is not known.)
+  the order's place. Once within 120 of it on both axes, stage 1; but
+  if bit `0x10000` of the tribe's flags (`0x93d`) is set the order is
+  done there and then, the site made where it was. A computer player's
+  script sets that bit (command `0x88`, below "The scripts").
 * **1.** Just begun: speed 0 and 12 on the countdown. At its end,
   stage 2.
 * **2.** Just begun: 10 on the countdown, and she is held still (flag
