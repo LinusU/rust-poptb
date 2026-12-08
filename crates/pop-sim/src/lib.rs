@@ -19,6 +19,7 @@ pub mod build;
 pub mod census;
 pub mod charms;
 pub mod convert;
+pub mod defeat;
 pub mod effects;
 pub mod fetch;
 pub mod fights;
@@ -266,6 +267,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     // The original counts at the end of every turn; the count at the start
     // is for the first.
     census::count(world);
+    defeat::check(world);
     routes::begin_turn(&mut world.routes);
     followers::cancel_orders(world);
     groups::turns(world);

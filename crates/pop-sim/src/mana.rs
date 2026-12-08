@@ -34,13 +34,14 @@ pub fn start(world: &mut World) {
 
 /// At the end of a turn, after the tribes are counted: the people bring
 /// their mana if it is time, and every tribe in the game shares out what
-/// it has come by (`0x41a550`).
+/// it has come by (`0x41a550`), unless it is out.
 pub fn end_turn(world: &mut World) {
     if (world.tick + 1).is_multiple_of(EVERY) {
         bring(world);
     }
     for tribe in Tribe::ALL {
-        if world.tribes[tribe.index()].in_play {
+        let state = &world.tribes[tribe.index()];
+        if state.in_play && state.out == 0 {
             take_owed(&mut world.tribes[tribe.index()]);
             if world.tribes[tribe.index()].mana_in != 0 {
                 crate::train::share_mana(world, tribe);

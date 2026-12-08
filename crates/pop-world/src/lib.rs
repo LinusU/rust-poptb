@@ -148,6 +148,9 @@ pub struct TribeState {
     /// It takes part in the game (`0xc20`): it had people when the level
     /// began.
     pub in_play: bool,
+    /// It is out of the game, beaten (`0x949`): 1 when it was, then 16
+    /// more every 16 turns, up to `0x6f`.
+    pub out: i32,
     /// Who plays it (`0xc1f`): 0 nobody, 1 the computer, 2 a human.
     pub player: u8,
     /// Mana come in that is yet to be shared out among its spells

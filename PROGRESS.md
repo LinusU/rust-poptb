@@ -515,7 +515,13 @@ Each step is checked against the oracle.
    it: without it the other tribes stand still. Map 84 has no script,
    which is why the scenarios use it; this step needs scenarios on
    campaign levels (`pop-oracle record --level N` starts 38 of them).
-10. Win conditions, level progression, saves.
+10. Win conditions, level progression, saves. A tribe left with nobody
+   is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
+   nobody's, its ghosts and its shaman's soul go), and a shaman's death
+   costs her tribe a quarter of its mana, owed to her killer; seen in
+   `cast-armageddon`. Not yet: the player winning (its people
+   celebrate, state 41), the game ending, a beaten tribe's buildings
+   falling, and games of several human players.
 
 ### The front end
 

@@ -1354,7 +1354,9 @@ pay and her as what it is cast at, of the caster's tribe, Blast (2) if
 flag `0x20000` says she is shielded, else Lightning (3). Its set-up puts
 the caster's shaman in state 22 there and then, as a cast she went to
 would. In `cast-armageddon` the first such Blast is sent back by the
-shield of the shaman it comes down on (see "Casting").
+shield of the shaman it comes down on (see "Casting"); later, with blue
+down to its shaman, a Lightning strikes her down, and blue is beaten
+(see "Beaten" under "Tribes").
 
 While Armageddon is on nobody looks for a way (see "Being sent
 somewhere"), a preacher sees everyone as an enemy and a firewarrior no
@@ -1679,6 +1681,7 @@ command packets, in the order blue, red, yellow, green. Found by recording
 | `0x911` | 2 × 2 | The reincarnation site: where the shaman stands, to begin with |
 | `0x915` | 2 | The height the site stands at: the ground's to begin with |
 | `0x93d` | 4 | Flags: 1 a levelling is going on, 2 the shaman has made the site |
+| `0x949` | 4 | Out of the game, beaten (see "Beaten"): 1, then 16 more every 16 turns to `0x6f` |
 | `0x94d` | 4 | A computer player's mana (see "Mana") |
 | `0x955` | 4 | Mana come in, yet to be shared out (see "Mana") |
 | `0x959` | 4 | Mana: what its spells have stored between them |
@@ -1793,6 +1796,42 @@ A person's killer is set by `0x4da0d0` (unless it or the tribe is
 at. `pop-sim` notes it only for Lightning so far, and the oracle reads
 it but leaves it out of its comparisons: those the level loads have 0
 there, and shamans `0xff`.
+
+### Beaten
+
+Every 16th turn after the 16th (`0x418e30`, from `0x4ec6f0` before the
+things take their turns, unless bit 2 of `0x89c666` or `0x20` of
+`0x89d17c`), the tribes are looked at:
+
+* Each tribe in play (`0xc20`) whose `0x949` is not 0 nor more than
+  `0x5f` has 16 added to it.
+* If the player's tribe (`0x89c6f0`) is out (`0x949` not 0), nothing
+  more.
+* If it has people (`0x91d`), each other tribe of the level (from 1 up
+  to the number of players, `0x96eac0`) not out with nobody is beaten:
+  `0x949` 1 and `0x41b8b0`. If none is left (or the player's `0x93f`
+  has bit 4), the player has won: its people but angels, unless past
+  saving, go into state 41, and the game is over (not ported).
+* If it has nobody (or its `0x93f` has bit 2, when its people are
+  first unshielded), it is beaten: `0x949` goes up by 1, the game is
+  lost, and `0x41b8b0`.
+
+(With bit 8 of `0x89c661`, a game of several human players, it goes
+otherwise: not ported.)
+
+A tribe beaten (`0x41b8b0`), unless a computer player's (bit 1 of
+`0x93f`), has an effect of model 77 made that sinks its stones as
+Armageddon's does (see "Armageddon"), and the cells about its site are
+made nobody's (`0x44ff80(site, -1, 0)`). Then, through the things in
+use, newest first, those of its tribe: a building falls (bit `0x40` of
+`0x9c`, not ported); a ghost (flag `0x800` of `0x10`) is removed; an
+angel of death is left with 2 life; and the soul of its shaman (type
+10, model 12, of kind 7) is removed.
+
+A tribe out is passed over when mana is shared out, and Armageddon
+(`0x419480`) sees it in play only while its `0x949` is `0x60` or less.
+In `cast-armageddon` blue is beaten on turn 831, its shaman struck
+down and nobody left.
 
 ## The land
 

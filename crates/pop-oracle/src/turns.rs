@@ -1229,6 +1229,7 @@ impl Row {
             }
             state.room = raw.u32_at(0x921) as i32;
             state.in_play = raw.0[0xc20] != 0;
+            state.out = raw.u32_at(0x949) as i32;
             state.player = raw.0[0xc1f];
             state.mana_pool = raw.u32_at(0x94d) as i32;
             state.mana_owed = raw.u32_at(0x951) as i32;
@@ -1436,6 +1437,8 @@ pub fn turns(
             }
         }
         pop_sim::spells::count_down(&mut world);
+        // What a tribe being beaten makes takes its turn with the things.
+        pop_sim::defeat::check(&mut world);
 
         let mut all_ported = true;
         let made_before: Vec<ThingId> = world.things().map(|thing| thing.id).collect();

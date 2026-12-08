@@ -42,8 +42,13 @@ const STONES: i16 = 7;
 
 /// Whether a tribe is in play as Armageddon sees it (`0x419480`).
 fn in_play(world: &World, tribe: Tribe) -> bool {
-    world.tribes[tribe.index()].in_play
+    let state = &world.tribes[tribe.index()];
+    state.in_play && state.out <= OUT_AWHILE
 }
+
+/// How long a beaten tribe is still in play as Armageddon sees it: until
+/// its count of being out has gone past this (see `defeat`).
+const OUT_AWHILE: i32 = 0x60;
 
 /// Makes Armageddon (`0x477060`). Unless two tribes or more are in play,
 /// it is made but does nothing. Otherwise it goes to the middle of its
@@ -608,20 +613,7 @@ fn sink_stones(world: &mut World) {
         if !in_play(world, tribe) {
             continue;
         }
-        let (things, land) = (&mut world.things, &world.land);
-        if let Some(sinking) = effects::make(
-            things,
-            land,
-            effect::SINKING,
-            Some(tribe),
-            WorldPos::new(0, 0),
-            0,
-        ) {
-            sinking.effect = Some(Effect::Sinking {
-                tribe,
-                next: STONES,
-            });
-        }
+        sink(world, tribe);
         if world.tribes[tribe.index()].ghosts != 0 {
             let ghosts: Vec<ThingId> = world
                 .things
@@ -635,6 +627,25 @@ fn sink_stones(world: &mut World) {
                 world.things.remove(ghost);
             }
         }
+    }
+}
+
+/// Has a tribe's stones sink, the last first: an effect of model 77 at
+/// 0, 0 (state 63) that sees to it.
+pub(crate) fn sink(world: &mut World, tribe: Tribe) {
+    let (things, land) = (&mut world.things, &world.land);
+    if let Some(sinking) = effects::make(
+        things,
+        land,
+        effect::SINKING,
+        Some(tribe),
+        WorldPos::new(0, 0),
+        0,
+    ) {
+        sinking.effect = Some(Effect::Sinking {
+            tribe,
+            next: STONES,
+        });
     }
 }
 
