@@ -166,6 +166,8 @@ pub struct Burning {
 pub struct Flame {
     /// Turns left until it goes out (`0x7c`).
     pub left: i16,
+    /// The ground under it has just changed (flag 4 at `0x0c`).
+    pub shaken: bool,
     /// It leaves a mark on the ground as it goes out (bit `0x10` of
     /// `0x90`).
     pub marks: bool,

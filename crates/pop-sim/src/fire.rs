@@ -34,6 +34,8 @@ const SMOKE_SPREAD: u32 = 0x3f;
 const SMOKE_HEIGHT: i16 = 0x6e;
 /// How long a puff of smoke rises for before it fades.
 const SMOKE_LIFE: i16 = 4;
+/// How many turns a fire has left once the land under it is gone.
+const OUT_AT_SEA: i16 = 10;
 /// How long the mark is there, at the least and less one more than
 /// what may be added by a draw.
 const MARK_LIFE: i16 = 0x60;
@@ -124,6 +126,7 @@ fn light(world: &mut World, at: pop_world::WorldPos) {
         fire.height = height;
         fire.flame = Some(Flame {
             left: BURNS_FOR,
+            shaken: false,
             marks: true,
             smokes: true,
         });
@@ -141,6 +144,7 @@ pub(crate) fn start(world: &mut World, at: pop_world::WorldPos, burns_for: i16, 
         fire.height = height;
         fire.flame = Some(Flame {
             left: burns_for,
+            shaken: false,
             marks: false,
             smokes,
         });
@@ -151,18 +155,26 @@ pub(crate) fn start(world: &mut World, at: pop_world::WorldPos, burns_for: i16, 
 /// going out, sends up smoke and, near its end, leaves its mark. Three
 /// draws a turn, for the smoke, and one for the mark.
 ///
-/// (How big it is, `0x68`, grows and then shrinks, which is only seen.
-/// Ground that changes under it puts it back on the ground, and the
-/// original would have one no longer on land go out sooner; that is not
-/// ported.)
+/// Ground that changes under it puts it back on the ground first, and
+/// one no longer on land then has 10 turns left. (How big it is, `0x68`,
+/// grows and then shrinks, which is only seen.)
 pub(crate) fn flame_turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
     };
-    let (at, height, tribe, age) = (thing.pos, thing.height, thing.tribe, thing.age);
+    let (at, mut height, tribe, age) = (thing.pos, thing.height, thing.tribe, thing.age);
     let Some(mut flame) = thing.flame else {
         return;
     };
+    if std::mem::take(&mut flame.shaken) {
+        height = world.land.height_at(at);
+        if let Some(thing) = world.things.get_mut(id) {
+            thing.height = height;
+        }
+        if !world.land.is_ground(at) {
+            flame.left = OUT_AT_SEA;
+        }
+    }
     if age.is_multiple_of(TURNS_EVERY) {
         let player = build::the_player(world, Tribe::Blue);
         let (dx, dz) = at.delta_to(player);

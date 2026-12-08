@@ -579,6 +579,7 @@ impl Raw<'_> {
         });
         let flame = (class == ThingClass::Scenery(SceneryKind::Fire)).then(|| Flame {
             left: self.i16_at(0x7c),
+            shaken: has(flag::SHAKEN),
             marks: self.0[0x90] & 0x10 != 0,
             smokes: self.0[0x90] & 1 == 0,
         });

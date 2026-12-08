@@ -3640,7 +3640,9 @@ and `0x82`, and its size (`0x68`) starts at 1. The fourth sets bit
 Its turn (`0x4a7170`):
 
 * A jolted fire is put back on the ground, and one that is then not on
-  land gets 10 on its count (not ported).
+  land gets 10 on its count. (The jolt's flag is cleared here, so a
+  fire that is jolted every turn, as by a vent's hot ground, shows it
+  set after every turn.)
 * On every 8th turn of its age it turns to the player at this machine:
   its angle (`0x26`) is the bearing (`0x4eebc0`) from it to the place
   `0x4000` behind what that player looks at, as for state 35 (see
