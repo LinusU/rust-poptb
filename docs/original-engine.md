@@ -2806,7 +2806,12 @@ And of those that do more:
   firewarriors and preachers, each held to 0 to 100. The entry is not
   checked: one past the tenth writes into the spells at `0x4c6` that
   follow, as level 11's script does with entry 10, which leaves spell
-  entry 0 with no spell but bytes in its `0x00` to `0x05`.
+  entry 0 with no spell but bytes in its `0x00` to `0x05`. Level 18's
+  yellow writes entry 11, which puts 37 in spell entry 0's spell: the
+  original then reads that spell's cost and range from past the end of
+  its table of 22 spells (into the boat seats that follow), and works
+  out a reach for it (97). `pop-sim` takes such a spell never to be
+  afforded, so its shaman looks about with a reach of 0 there.
 * `0x50` (`0x4902e0`): an entry and five values. The entry (`0xc` bytes
   at `0x4c6 + 0xc × entry`, eight of them) of the spells the shaman
   casts where she finds enemies (see "Its shaman's spells") gets the

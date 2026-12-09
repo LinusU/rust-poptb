@@ -71,7 +71,11 @@ pub(crate) fn half_cell(thing: &Thing) -> u16 {
 }
 
 fn cost(world: &World, spell: u8) -> i32 {
-    world.rules.spells[spell as usize].cost
+    world
+        .rules
+        .spells
+        .get(spell as usize)
+        .map_or(i32::MAX / 2, |spell| spell.cost)
 }
 
 /// Whether a tribe has a spell to cast (`0x4c29a0`): a charge of it, or
