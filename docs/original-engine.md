@@ -6717,7 +6717,7 @@ stage:
   into state 6. The firewarrior then waits (`0xb2`) before it shoots
   again: `SW_FIRE_RATE` turns (`0x5aa46c`, 25 in the balance file as
   the game comes), `0x5aa474` in a guard tower (36; the file's
-  `SW_BLAST_RATE_TOWER` is not its name), shifted down by `0x5aa5b4`
+  `SW_BLAST_RATE_TOWER` is not its name: it is `SW_FIRE_RATE_TOWER`), shifted down by `0x5aa5b4`
   (2) in a bloodlust (bit 8 of `0x16`). At the start of each of its
   turns (`0x4d42a0`, for kinds with flag `0x40` of `0x5a7090`: only
   the firewarrior) the wait goes down by one; from 1 it goes to 0 only
@@ -6739,8 +6739,10 @@ stage:
   sound and is gone; at a thing it is put at its head first and
   `0x514410` does what it does to it: a building of the shot's cell
   that is the thing takes `SW_BLAST_DAMAGE` (`0x5aa470`, 100 as the game
-  comes; `0x5aa478` from a guard tower) by `0x409200`, as the
-  shooter's tribe's doing; a computer player's tribe notices it first
+  comes; `SW_BLAST_DAMAGE_TOWER`, `0x5aa478`, 400, from a shooter in a
+  guard tower's cells, `0x40a3f0`, as in `tower-fire`) by `0x409200`, as
+  the shooter's tribe's doing; but for a shot from a guard tower, a
+  computer player's tribe notices it first
   (`0x4f1d00`): its shaman hit sets flag `0x1000` of `0x596`, and
   anything hit on its land (the tribe's bit of the cell's `0x0f`) with
   `0x80000` not yet set sets it and keeps the half cells, made even, of

@@ -572,7 +572,11 @@ pub(crate) fn fire(
         let id = thing.id;
         world.things.move_to(id, from);
         second = Some(id);
-        let mut wait = world.rules.fire_rate;
+        let mut wait = if crate::fights::in_a_tower(world, shooter) {
+            world.rules.fire_rate_tower
+        } else {
+            world.rules.fire_rate
+        };
         if let Some(person) = shooter.person.as_mut() {
             if person.bloodlust != 0 {
                 wait >>= BLOODLUST_FIRE;
@@ -670,7 +674,14 @@ fn hit(world: &mut World, id: ThingId, tribe: Option<Tribe>, target: ThingId) {
             target_here = true;
         }
     }
-    let damage = world.rules.fire_damage;
+    let from_tower = shooter
+        .and_then(|by| world.things.get(by))
+        .is_some_and(|thing| crate::fights::in_a_tower(world, thing));
+    let damage = if from_tower {
+        world.rules.fire_damage_tower
+    } else {
+        world.rules.fire_damage
+    };
     match world.things.get(target).map(|thing| thing.class) {
         Some(ThingClass::Person(kind)) if target_here => {
             let Some(mut them) = world.things.get(target).cloned() else {
@@ -696,7 +707,10 @@ fn hit(world: &mut World, id: ThingId, tribe: Option<Tribe>, target: ThingId) {
                 .built(cx as i32, cz as i32)
                 .is_some_and(|built| built.building == target) =>
         {
-            if let Some(owner) = world.things.get(target).and_then(|thing| thing.tribe) {
+            // Shot from a guard tower, its player does not notice.
+            if !from_tower
+                && let Some(owner) = world.things.get(target).and_then(|thing| thing.tribe)
+            {
                 noticed(world, owner, target, at);
             }
             if let Some(building) = world

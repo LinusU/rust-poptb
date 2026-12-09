@@ -171,9 +171,14 @@ pub struct Rules {
     pub reach_by_height: [i32; 8],
     /// The turns a firewarrior waits after shooting before it shoots
     /// again (`SW_FIRE_RATE`, `0x5aa46c`), and how much its shot takes
-    /// from a building it hits (`SW_BLAST_DAMAGE`, `0x5aa470`).
+    /// from a building it hits (`SW_BLAST_DAMAGE`, `0x5aa470`); and the
+    /// same from a guard tower (`SW_FIRE_RATE_TOWER`, `0x5aa474`, which
+    /// the file as the game comes does not name, and
+    /// `SW_BLAST_DAMAGE_TOWER`, `0x5aa478`).
     pub fire_rate: u8,
     pub fire_damage: i32,
+    pub fire_rate_tower: u8,
+    pub fire_damage_tower: i32,
     /// How much further a firewarrior shoots and watches from each 128
     /// units of height, up to 7 of them, in 256ths (`0x5aa558`,
     /// `ALT_BAND_n_SUPER_INCR`, a percentage in the file).
@@ -338,6 +343,8 @@ impl Default for Rules {
             reach_by_height: [0x100; 8],
             fire_rate: 36,
             fire_damage: 400,
+            fire_rate_tower: 36,
+            fire_damage_tower: 400,
             fire_reach_by_height: [0x100; 8],
         }
     }
@@ -679,6 +686,12 @@ impl Rules {
         }
         if let Some(damage) = constants.get("SW_BLAST_DAMAGE") {
             rules.fire_damage = damage as i32;
+        }
+        if let Some(rate) = constants.get("SW_FIRE_RATE_TOWER") {
+            rules.fire_rate_tower = rate as u8;
+        }
+        if let Some(damage) = constants.get("SW_BLAST_DAMAGE_TOWER") {
+            rules.fire_damage_tower = damage as i32;
         }
         for (band, reach) in rules.fire_reach_by_height.iter_mut().enumerate() {
             if let Some(percent) = constants.get(&format!("ALT_BAND_{band}_SUPER_INCR")) {
