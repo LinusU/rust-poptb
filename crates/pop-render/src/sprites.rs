@@ -47,6 +47,17 @@ const ANIM_FOLLOWER_CARRY: usize = 72;
 const ANIM_FOLLOWER_WORK: usize = 88;
 /// Crouched, digging at a corner of the ground to level it.
 const ANIM_FOLLOWER_DIG: usize = 96;
+/// Kneeling to a stone head or at a vault (group 3, as `0x43bcc0` sets).
+const ANIM_FOLLOWER_WORSHIP: usize = 64;
+/// Hand to hand with another (group 11, as a fight's turn `0x518630`
+/// sets).
+const ANIM_FOLLOWER_FIGHT: usize = 128;
+/// Listening to a preacher (group 13, state 23, `0x4d83b0`).
+const ANIM_FOLLOWER_LISTEN: usize = 144;
+/// Celebrating (group 25, state 41, `0x4e0af0`).
+const ANIM_FOLLOWER_CELEBRATE: usize = 416;
+/// Struggling in an angel's claws (group 12, state 40, `0x4e0760`).
+const ANIM_FOLLOWER_CARRIED: usize = 152;
 /// Followed by the same for the red, yellow and green shamans.
 const ANIM_SHAMAN_STAND: usize = 648;
 /// As with standing, the blue shaman's, then the others'.
@@ -119,11 +130,24 @@ impl Figure {
                     Action::Carry => ANIM_FOLLOWER_CARRY,
                     Action::Work => ANIM_FOLLOWER_WORK,
                     Action::Dig => ANIM_FOLLOWER_DIG,
+                    Action::Worship => ANIM_FOLLOWER_WORSHIP,
+                    Action::Fight => ANIM_FOLLOWER_FIGHT,
+                    Action::Listen => ANIM_FOLLOWER_LISTEN,
+                    Action::Celebrate => ANIM_FOLLOWER_CELEBRATE,
+                    Action::Carried => ANIM_FOLLOWER_CARRIED,
                 },
                 tribe,
                 outfit,
             ),
             (_, Action::Hold | Action::Carry | Action::Work | Action::Dig) => return None,
+            (
+                _,
+                Action::Worship
+                | Action::Fight
+                | Action::Listen
+                | Action::Celebrate
+                | Action::Carried,
+            ) => return None,
             (Figure::Shaman { tribe }, Action::Stand) => {
                 (ANIM_SHAMAN_STAND + 8 * tribe as usize, 0, None)
             }
@@ -144,16 +168,26 @@ pub enum Action {
     Carry,
     Work,
     Dig,
+    Worship,
+    Fight,
+    Listen,
+    Celebrate,
+    Carried,
 }
 
 impl Action {
-    const ALL: [Action; 6] = [
+    const ALL: [Action; 11] = [
         Action::Stand,
         Action::Walk,
         Action::Hold,
         Action::Carry,
         Action::Work,
         Action::Dig,
+        Action::Worship,
+        Action::Fight,
+        Action::Listen,
+        Action::Celebrate,
+        Action::Carried,
     ];
 
     /// At work on a building, as the original shows it, or else walking
@@ -168,6 +202,21 @@ impl Action {
             return work;
         }
         let walking = thing.motion.is_some_and(|motion| motion.speed > 0);
+        if let Some(person) = thing.person.as_ref() {
+            match person.state {
+                State::MELEE => return Action::Fight,
+                State::CELEBRATING => return Action::Celebrate,
+                State::CARRIED => return Action::Carried,
+                State(23) => return Action::Listen,
+                _ => {}
+            }
+            if !walking
+                && person.state == State::UNDER_ORDERS
+                && matches!(person.order(), Some(Order::Worship(_) | Order::Pray(_)))
+            {
+                return Action::Worship;
+            }
+        }
         let wood = thing.person.as_ref().is_some_and(|person| person.wood > 0);
         match (walking, wood) {
             (true, false) => Action::Walk,

@@ -715,11 +715,13 @@ when it plays them, are not ported. Left:
   burning buildings are drawn with the effects bank's sprites
   (`pop-render::effects`), but each kind with the run of frames that
   looks most like it, not yet the original's own animation for it;
-* of working animations, braves carry wood in
-  their arms, swing at a tree or a building under way and crouch to dig
-  as the original shows them (`pop-render::sprites`), but the rest of
-  what people do (fighting, preaching, praying, celebrating) is drawn
-  as standing.
+* followers carry wood in their arms, swing at a tree or a building
+  under way, crouch to dig, kneel to a head or at a vault, fight hand
+  to hand, listen to a preacher, celebrate and struggle in an angel's
+  claws as the original's animation groups have them
+  (`pop-render::sprites`); a preacher preaching, a shaman casting and
+  the wild doing anything but standing and walking are drawn as
+  standing.
 
 ## Viewer: next
 
