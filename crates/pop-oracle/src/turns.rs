@@ -1692,9 +1692,11 @@ impl Row {
 /// their own. A shaman casting keeps the spell there instead, the angel
 /// of death keeps its flight there, one celebrating what it does, one
 /// in a fight between two how it fights at a building, one listening
-/// to a preacher its place about him and how long it cheers, and one
-/// that found no way its tries at finding one.
+/// to a preacher its place about him and how long it cheers, one that
+/// found no way its tries at finding one, and a firewarrior where it is
+/// in shooting, which it keeps into what it does next.
 fn but_for_show(mut thing: Thing) -> Thing {
+    let firewarrior = thing.class == ThingClass::Person(pop_world::PersonKind::Firewarrior);
     if let Some(person) = thing.person.as_mut()
         && !matches!(
             person.state,
@@ -1702,7 +1704,7 @@ fn but_for_show(mut thing: Thing) -> Thing {
         )
         && person.wings.is_none()
     {
-        if !matches!(person.state, State::TO_CAST | State::CASTING) {
+        if !matches!(person.state, State::TO_CAST | State::CASTING) && !firewarrior {
             person.activity = 0;
         }
         person.fresh = false;
