@@ -846,22 +846,22 @@ fn give_up_boarding(world: &World, thing: &mut Thing, kind: VehicleKind) {
 /// it is off the ground and held there, and the vehicle is its tribe's.
 /// It is shown getting in for a few turns. (Flags `0x80` of `0x76`,
 /// `0x2000000` of `0x10` for a balloon, and taking up the driver's route
-/// for one not in the first seat, are not ported.)
-fn board(world: &mut World, person: &mut Thing, id: ThingId) {
+/// for one not in the first seat, are not ported.) Whether it got in.
+pub(crate) fn board(world: &mut World, person: &mut Thing, id: ThingId) -> bool {
     let Some(vehicle) = world.things.get_mut(id) else {
-        return;
+        return false;
     };
     let ThingClass::Vehicle(kind) = vehicle.class else {
-        return;
+        return false;
     };
     let Some(record) = vehicle.vehicle.as_mut() else {
-        return;
+        return false;
     };
     let Some(seat) = record.aboard[..vehicle::seats(kind)]
         .iter()
         .position(Option::is_none)
     else {
-        return;
+        return false;
     };
     record.flags &= !flag::SENT;
     record.aboard[seat] = Some(person.id);
@@ -886,6 +886,7 @@ fn board(world: &mut World, person: &mut Thing, id: ThingId) {
     if seat != 0 {
         take_up_drivers_route(world, person, id);
     }
+    true
 }
 
 /// How far out towards where it is sent one getting out lands.

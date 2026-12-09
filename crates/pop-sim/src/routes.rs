@@ -24,6 +24,9 @@ use crate::{build, people};
 /// Within this of a place on its route on both axes, a walker goes on to
 /// the next.
 const NEAR_ENOUGH: i32 = 0xe0;
+/// How near the place of a boat on its route one on foot comes to get
+/// in.
+const NEAR_BOAT: i32 = 0x240;
 /// A search gives up after this many steps.
 const MOST_STEPS: u32 = 1500;
 /// And when the way it is putting together has this many turns in it.
@@ -259,23 +262,8 @@ impl Search<'_> {
     /// The boat in a cell one on the land may get into (`0x4663c0`): the
     /// first in it, not full, at rest by the shore, empty or with one of
     /// one's own tribe driving, and not held to a computer player's task.
-    fn boat_to_board(&self, (cx, cz): (i32, i32)) -> Option<ThingId> {
-        let things = &self.world.things;
-        let boat = things.in_cell(cx as usize, cz as usize).find(|&id| {
-            things
-                .get(id)
-                .is_some_and(|thing| thing.class == ThingClass::Vehicle(VehicleKind::Boat))
-        })?;
-        let record = things.get(boat)?.vehicle?;
-        let driver_tribe = record.aboard[0]
-            .and_then(|driver| things.get(driver))
-            .and_then(|driver| driver.tribe);
-        (record.flags & 0x1_0000 == 0
-            && record.task == 0
-            && (record.got_in as usize) < pop_world::vehicle::seats(VehicleKind::Boat)
-            && crate::drive::at_rest(self.world, boat)
-            && (record.got_in == 0 || driver_tribe == self.pass.tribe))
-            .then_some(boat)
+    fn boat_to_board(&self, cell: (i32, i32)) -> Option<ThingId> {
+        boat_to_board(self.world, self.pass.tribe, cell)
     }
 
     /// What one step from a spot comes to (`0x422020`). The ground there
@@ -689,6 +677,34 @@ fn ways_round(from: Spot, to: Spot) -> Vec<Spot> {
         ways.push(shifted(near_x, far_z));
     }
     ways
+}
+
+/// The boat in a cell one of a tribe on the land may get into
+/// (`0x4663c0`, `0x4664c0`): the first in it, not full, at rest by the
+/// shore, empty or with one of the tribe driving, and not held to a
+/// computer player's task. (Held to a person's tribe's task, as never
+/// happens, it would do.)
+pub(crate) fn boat_to_board(
+    world: &World,
+    tribe: Option<pop_world::Tribe>,
+    (cx, cz): (i32, i32),
+) -> Option<ThingId> {
+    let things = &world.things;
+    let boat = things.in_cell(cx as usize, cz as usize).find(|&id| {
+        things
+            .get(id)
+            .is_some_and(|thing| thing.class == ThingClass::Vehicle(VehicleKind::Boat))
+    })?;
+    let record = things.get(boat)?.vehicle?;
+    let driver_tribe = record.aboard[0]
+        .and_then(|driver| things.get(driver))
+        .and_then(|driver| driver.tribe);
+    (record.flags & 0x1_0000 == 0
+        && record.task == 0
+        && (record.got_in as usize) < pop_world::vehicle::seats(VehicleKind::Boat)
+        && crate::drive::at_rest(world, boat)
+        && (record.got_in == 0 || driver_tribe == tribe))
+        .then_some(boat)
 }
 
 /// Looks for a way between two quarters of cells (`0x420840`): over
@@ -1216,22 +1232,68 @@ pub(crate) fn send(world: &mut World, thing: &mut Thing, to: WorldPos) {
 /// before. After the last comes the place it is going to itself, and the
 /// route is given up. But a route may end short of there, a long way
 /// being found a stretch at a time: then the person asks for another.
+///
+/// With the next place over the water (or this one), it goes for that
+/// one, and within [`NEAR_BOAT`] of it gets into the boat there
+/// (`0x4664c0`, `0x4657d0`) and goes on to the place after it; with no
+/// boat to get into it asks the way again. (A route to a boat, flag 2,
+/// is not ported.)
 pub(crate) fn follow(world: &mut World, thing: &mut Thing) {
-    let (Some(person), Some(motion)) = (thing.person, thing.motion.as_mut()) else {
+    let (Some(person), Some(motion)) = (thing.person, thing.motion) else {
         return;
     };
-    if motion.route == 0 || motion.lost_footing {
+    // One in a vehicle goes on as the vehicle does (see
+    // [`crate::drive`]).
+    if motion.route == 0 || motion.lost_footing || person.vehicle.is_some() {
         return;
     }
     let Some(route) = world.routes.get(motion.route) else {
         return;
     };
     let at = motion.route_at as usize;
+    let afloat = |at: usize| at < route.places.len() && route.afloat >> at & 1 != 0;
+    let skip = usize::from(!afloat(at) && afloat(at + 1));
+    if afloat(at) || skip != 0 {
+        let place = waypoint(route, at + skip);
+        let (dx, dz) = thing.pos.delta_to(place);
+        if dx.abs() > NEAR_BOAT || dz.abs() > NEAR_BOAT {
+            return;
+        }
+        let last = at + skip + 1 >= route.places.len();
+        let next = waypoint(route, at + skip + 1);
+        let (cx, cz) = place.cell();
+        let boat = boat_to_board(world, thing.tribe, (cx as i32, cz as i32));
+        let boarded = boat.is_some_and(|boat| crate::vehicles::board(world, thing, boat));
+        let Some(motion) = thing.motion.as_mut() else {
+            return;
+        };
+        if !boarded {
+            motion.asks_again = true;
+            return;
+        }
+        if !last {
+            motion.route_at += 1 + skip as u8;
+            motion.waypoint = next;
+            motion.aim = Aim::Point(next);
+            motion.re_aim = true;
+        } else if !Quarter::of(person.goal).shares_cell(Quarter::of(place)) {
+            motion.asks_again = true;
+        } else {
+            world.routes.leave(motion.route);
+            motion.route = 0;
+            motion.route_at = 0;
+            motion.waypoint = person.goal;
+        }
+        return;
+    }
     let place = waypoint(route, at);
     let (dx, dz) = thing.pos.delta_to(place);
     if dx.abs() > NEAR_ENOUGH || dz.abs() > NEAR_ENOUGH {
         return;
     }
+    let Some(motion) = thing.motion.as_mut() else {
+        return;
+    };
     if at + 1 < route.places.len() {
         motion.route_at += 1;
         motion.waypoint = waypoint(route, at + 1);

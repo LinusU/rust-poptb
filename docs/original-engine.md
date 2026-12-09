@@ -4618,6 +4618,15 @@ The same flag is set by the mover when a walk is blocked (see "One
 step"), so that one who had to go round something gets a fresh route
 from where that left it.
 
+On foot, with the place it is at over the water, or the next one (it
+then makes for that one), it must come within `0x240`; there it gets
+into the boat in that cell (`0x4664c0`: as a search's `0x4663c0`, and
+for a computer player not one held to a task) at its first free seat
+(`0x4657d0`) and goes on to the place after, or after the last gives
+up the route as on the land; with no boat to get into, or no seat, it
+asks the way again (flag `0x80000000`). (A route made to a boat, flag 2
+at `0x02`, whose last place is the boat's: not ported.)
+
 ### One for whom no way was found
 
 A search that finds none, or is not made because it is remembered,
