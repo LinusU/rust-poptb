@@ -18,6 +18,7 @@ pub mod object_texture;
 pub mod palette;
 mod reader;
 pub mod smoke;
+pub mod sound;
 pub mod sprite;
 
 pub use constants::Constants;
