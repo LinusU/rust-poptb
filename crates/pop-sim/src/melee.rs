@@ -550,15 +550,15 @@ fn set_stage(thing: &mut Thing, stage: u8) {
     }
 }
 
-/// Shows a person doing something (`0x4d3ff0`), or fallen if it has
-/// lost its footing.
+/// Shows a person doing something (`0x4d3ff0`), or off its feet so
+/// ([`crate::fights::off_its_feet`]).
 pub(crate) fn show(thing: &mut Thing, look: u16) {
-    let fallen = thing.motion.is_some_and(|motion| motion.lost_footing);
-    if fallen && let Some(motion) = thing.motion.as_mut() {
-        motion.faces_backwards = false;
-    }
+    let ThingClass::Person(kind) = thing.class else {
+        return;
+    };
+    let off = crate::fights::off_its_feet(thing, kind);
     if let Some(person) = thing.person.as_mut() {
-        person.anim = if fallen { anim::FALLEN } else { look };
+        person.anim = off.unwrap_or(look);
     }
 }
 

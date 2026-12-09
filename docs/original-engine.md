@@ -6083,8 +6083,10 @@ turn first, then the other:
   command `0xb0` sets with OFF and clears with ON; level 1's red player
   turns it on), either brings them hand to hand within `0x13a`, standing
   or not.
-* **6**, swinging: newly begun, frame `0x78` for 6 turns, speed 0,
-  facing the other, its route given up. When 2 turns are left the other
+* **6**, swinging: newly begun, shown swinging (group 10, `0x4d3ff0`:
+  frame `0x78`, or off its feet as below) for as many turns as it has
+  frames (6; 4 lying fallen), speed 0, facing the other, its route
+  given up. When 2 turns are left the other
   is knocked back (stage 7); at the end it closes.
 * **7**, knocked back: newly begun, 2 turns, frame `0x80`, thrown, off
   its feet and knocked (flags `0x2000` of `0x10`); it faces the other and
@@ -6332,6 +6334,14 @@ makes no difference. Forgetting what it knew of going round things
 (`0x4e9b40`), as it does then and on many other changes, also takes off
 flag `0x20000000`: it is no longer getting out from among a building's
 cells.
+
+One off its feet (flag `0x80000` of `0x0c`) is shown, wherever its
+drawing is chosen by group (`0x4d3ea0`, `0x4d3ff0`, `0x4d4ee0`,
+`0x4d4f40`, `0x4d5010`), flying through the air (group 12 of
+`0x5a6d50`: frame `0x98`, `0xf8` for a wild man and `0x1e8` for the
+shaman) while airborne (`0x400` of `0x10`), and otherwise fallen (group
+2: `0x128`, `0xf8` and `0x248`), no longer back to front (flag `0x8000`
+cleared).
 
 A person fidgeting (`0x7e`, the frames of the idle it shows times one
 more than the byte at `0x5a6afb` of its drawing's speed row: 8, 9 and 7

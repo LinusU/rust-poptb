@@ -810,9 +810,15 @@ pub(crate) mod anim {
     pub const FIDGET_TURNS: [u8; 3] = [8, 9, 7];
     pub const SWING: u16 = 0x78;
     pub const KNOCKED: u16 = 0x80;
-    pub const FALLEN: u16 = 0x128;
-    /// How many turns a swing takes: its frames, each shown once.
+    /// Off its feet, by kind: in the air, and fallen on the ground. (The
+    /// angel of death has none; it is shown as the others are.)
+    pub const FLYING: [u16; 8] = [0xf8, 0x98, 0x98, 0x98, 0x98, 0x98, 0x1e8, 0x98];
+    pub const FALLEN: [u16; 8] = [0xf8, 0x128, 0x128, 0x128, 0x128, 0x128, 0x248, 0x128];
+    /// How many turns a swing takes: its frames, each shown once; and
+    /// lying fallen, which one off its feet swings as. (How many frames
+    /// flying through the air has is not known; taken as as many.)
     pub const SWING_TURNS: i16 = 6;
+    pub const FALLEN_TURNS: i16 = 4;
 }
 
 /// How near the place it goes for must be to the one set on, and to it,
@@ -881,45 +887,59 @@ fn in_area(world: &World, thing: &Thing, kind: PersonKind, cell: (u8, u8), reach
 
 /// How a person is shown as it goes into a state (`0x4d3ea0`): in a
 /// fight standing, otherwise walking or standing as it moves or not.
-/// One off its feet on the ground is shown fallen, and no longer back to
-/// front. (Some states have poses of their own; not ported, as only a
-/// fight goes by what it is shown doing.)
+/// One off its feet is shown so ([`off_its_feet`]). (Some states have
+/// poses of their own; not ported, as only a fight goes by what it is
+/// shown doing.)
 pub(crate) fn pose(thing: &mut Thing) {
-    if let Some(motion) = thing.motion.as_mut()
-        && motion.lost_footing
-        && !motion.airborne
-    {
-        motion.faces_backwards = false;
+    let ThingClass::Person(kind) = thing.class else {
+        return;
+    };
+    if let Some(off) = off_its_feet(thing, kind) {
+        if let Some(person) = thing.person.as_mut() {
+            person.anim = off;
+        }
+        return;
     }
     let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion) else {
         return;
     };
-    person.anim = if motion.lost_footing {
-        anim::FALLEN
-    } else if matches!(person.state, State::MELEE | State::FIGHTING) || motion.speed == 0 {
+    person.anim = if matches!(person.state, State::MELEE | State::FIGHTING) || motion.speed == 0 {
         anim::STAND
     } else {
         anim::WALK
     };
 }
 
-/// Stops a person where it stands (`0x4d4ee0`).
+/// Stops a person where it stands (`0x4d4ee0`), shown standing, or off
+/// its feet so ([`off_its_feet`]).
 pub(crate) fn stop(thing: &mut Thing) {
     if let Some(motion) = thing.motion.as_mut() {
         motion.speed = 0;
     }
+    let ThingClass::Person(kind) = thing.class else {
+        return;
+    };
+    let off = off_its_feet(thing, kind);
     if let Some(person) = thing.person.as_mut() {
-        person.anim = if thing.motion.is_some_and(|motion| motion.lost_footing) {
-            anim::FALLEN
-        } else {
-            anim::STAND
-        };
+        person.anim = off.unwrap_or(anim::STAND);
     }
-    if let Some(motion) = thing.motion.as_mut()
-        && motion.lost_footing
-    {
+}
+
+/// How one off its feet is shown (`0x4d3ff0`, `0x4d4ee0` and the like): flying
+/// through the air (group 12 of `0x5a6d50`), or on the ground fallen
+/// (group 2), and then no longer back to front. `None` for one on its
+/// feet.
+pub(crate) fn off_its_feet(thing: &mut Thing, kind: PersonKind) -> Option<u16> {
+    let motion = thing.motion.as_mut()?;
+    if !motion.lost_footing {
+        return None;
+    }
+    Some(if motion.airborne {
+        anim::FLYING[kind as usize]
+    } else {
         motion.faces_backwards = false;
-    }
+        anim::FALLEN[kind as usize]
+    })
 }
 
 /// Sets a person walking at a newly drawn speed (`0x4d4f40`).
@@ -932,9 +952,18 @@ pub(crate) fn walk(world: &mut World, thing: &mut Thing) {
         thing.person.is_some_and(|person| person.bloodlust != 0),
         &mut world.random,
     );
+    set_going(thing, kind, speed);
+}
+
+/// Sets a person going at a speed, shown walking or running; or off its
+/// feet, shown flying through the air (group 12 of `0x5a6d50`), or on
+/// the ground fallen (group 2), no longer back to front (`0x4d4f40`,
+/// `0x4d5010`).
+fn set_going(thing: &mut Thing, kind: PersonKind, speed: i32) {
+    let off = off_its_feet(thing, kind);
     if let (Some(motion), Some(person)) = (thing.motion.as_mut(), thing.person.as_mut()) {
         motion.speed = speed;
-        person.anim = anim::WALK;
+        person.anim = off.unwrap_or(anim::WALK);
     }
 }
 
@@ -944,10 +973,7 @@ fn run(world: &mut World, thing: &mut Thing) {
         return;
     };
     let speed = world.rules.roll_run(kind, &mut world.random);
-    if let (Some(motion), Some(person)) = (thing.motion.as_mut(), thing.person.as_mut()) {
-        motion.speed = speed;
-        person.anim = anim::WALK;
-    }
+    set_going(thing, kind, speed);
 }
 
 /// Has one standing about fidget now and then (`0x4d4da0`): one in
@@ -2241,8 +2267,16 @@ fn take_turns(
                 if person.entered {
                     let person = one.person.as_mut().unwrap();
                     person.entered = false;
-                    person.anim = anim::SWING;
-                    person.countdown = shown_for(one.class, anim::SWING_TURNS);
+                    // Shown swinging, or off its feet, for as many
+                    // frames as what it is shown doing has.
+                    crate::melee::show(one, anim::SWING);
+                    let frames = if one.person.unwrap().anim == anim::SWING {
+                        anim::SWING_TURNS
+                    } else {
+                        anim::FALLEN_TURNS
+                    };
+                    let person = one.person.as_mut().unwrap();
+                    person.countdown = shown_for(one.class, frames);
                     one.motion.as_mut().unwrap().speed = 0;
                     let (dx, dz) = one.pos.delta_to(other_pos);
                     face_now(one, bearing(dx, dz) & 0x7ff);
