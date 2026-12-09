@@ -2221,7 +2221,8 @@ byte has do. Most levels have each tribe allied only with itself;
 level 14 has tribes 1, 2 and 3 allied together, and level 19 tribes 0
 and 2. Many places read the bytes themselves; ported are the computer
 player's watch over its land (`0x4f8e10`), its shaman's spells at
-enemies (`0x4d0860`, `0x4f45c0`, `0x4f4680`), and the people who look
+enemies (`0x4d0860`, `0x4f45c0`, `0x4f4680`), the tribe its idea for a
+raid picks (`0x4f6040`), and the people who look
 about them for enemies (`0x51ee10`, `0x51f470`) and the preachers who
 look for someone to preach to (`0x51f030`).
 

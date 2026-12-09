@@ -665,7 +665,6 @@ fn idle(world: &mut World, tribe: Tribe, slot: usize) -> bool {
 /// A raid on another tribe's building (`0x4e5c40`): with spies, one of
 /// the tribes not allied, by the seed (`0x4f6040`), and one of its
 /// buildings by the seed again, not a vault of knowledge (`0x4f6100`).
-/// (Alliances are not ported: every other tribe is an enemy.)
 fn raid(world: &mut World, tribe: Tribe, slot: usize) -> bool {
     if !wants(world, tribe, kind::RAID) {
         return false;
@@ -680,7 +679,7 @@ fn raid(world: &mut World, tribe: Tribe, slot: usize) -> bool {
         if left == u32::MAX {
             break;
         }
-        if other != tribe {
+        if !world.allied(tribe, Some(other)) {
             enemy = Some(other);
         }
         left = left.wrapping_sub(1);
