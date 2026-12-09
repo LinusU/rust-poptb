@@ -112,11 +112,11 @@ pub fn mark(land: &mut Land, site: WorldPos, tribe: Option<Tribe>) {
 
 /// Marks the cells about every tribe's site that has been made, as they
 /// would be: for a world put together from parts, where the land does not
-/// know.
+/// know. A tribe that is to have no site of its own has none marked.
 pub fn mark_all(world: &mut World) {
     for tribe in Tribe::ALL {
         let state = &world.tribes[tribe.index()];
-        if state.site_made {
+        if state.site_made && !state.no_site {
             let site = state.site;
             mark(&mut world.land, site, Some(tribe));
         }
