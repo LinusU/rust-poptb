@@ -125,6 +125,7 @@ fn main() {
     .add_plugins(saves::SavesPlugin)
     .add_plugins(spells::SpellsPlugin)
     .insert_resource(hud::HudVisible(args.screenshot.is_none()))
+    .insert_resource(pop_render::effects::ShowMarkers(args.markers))
     .insert_resource(GameFiles(game))
     .insert_resource(GameWorld(world))
     .insert_resource(script)

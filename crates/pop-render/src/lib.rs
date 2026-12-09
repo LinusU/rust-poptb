@@ -82,6 +82,7 @@ impl Plugin for PopRenderPlugin {
         .insert_resource(layers)
         .insert_resource(shared)
         .init_resource::<ViewFocus>()
+        .init_resource::<effects::ShowMarkers>()
         .add_systems(Update, setup_level.run_if(level_changed))
         // Everything that follows the camera or the world runs late, in
         // one place, so that all of it sees the same state each frame.

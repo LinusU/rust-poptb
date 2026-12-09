@@ -736,8 +736,9 @@ when it plays them, are not ported. Left:
    more by a volcano or a crack, as the original's glowing `cliff0` rows
    go by steepness over four) chars the terrain and glows through
    crawling cracks as it cools (`pop-render/src/terrain.rs`).
-4. Remaining things: wood piles, discoveries, triggers (as editor
-   markers), creatures. Plants are drawn with sprites of `hfx0-0` (see
+4. Remaining things: wood piles, creatures. Triggers and discoveries,
+   unseen in the game, are marked with the editor's flag and "i" (F3,
+   or `--markers`). Plants are drawn with sprites of `hfx0-0` (see
    "How a thing looks" in `docs/original-engine.md`), one frame of their
    kind's chosen per plant; piles' sprites are not found yet. Fires and
    working animations are drawn.

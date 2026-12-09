@@ -26,9 +26,11 @@ Options:
                        with the mouse; may be given more than once
   --drag FRAME:X,Y:X,Y drag a box with the left button on a frame, from one
                        pixel to another; may be given more than once
+  --markers            mark triggers and discoveries, as F3 does
 
 Controls: WASD/arrows move, Q/E or right-drag rotate, wheel zooms,
-R/F tilt, PageUp/PageDown switch level, F5 saves to
+R/F tilt, PageUp/PageDown switch level, F3 marks triggers (a flag)
+and discoveries (an \"i\") as an editor would, F5 saves to
 saves/quicksave.jsonl and F9 loads it again (which --commands takes
 too). A while after a level is won the next opens; a while after
 the blue tribe is beaten the level begins again. Click one of the blue tribe's
@@ -59,6 +61,7 @@ pub struct Args {
     pub screenshot: Option<PathBuf>,
     pub frames: u32,
     pub clicks: Vec<Click>,
+    pub markers: bool,
 }
 
 impl Args {
@@ -77,6 +80,7 @@ impl Args {
             screenshot: None,
             frames: 90,
             clicks: Vec::new(),
+            markers: false,
         };
         let mut it = std::env::args().skip(1);
         while let Some(arg) = it.next() {
@@ -121,6 +125,7 @@ impl Args {
                     let (from, to) = (pixel()?, pixel()?);
                     args.clicks.push((frame, from, to));
                 }
+                "--markers" => args.markers = true,
                 other if other.starts_with('-') => return Err(format!("unknown option {other}")),
                 other => args.game = other.into(),
             }

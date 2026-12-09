@@ -78,11 +78,31 @@ const TWISTER: Look = look(280, 15, 1.5, false);
 /// original shows for which plant is not known; each plant is given one.
 const PLANT_TALL: Look = solid(537, 7);
 const PLANT_SMALL: Look = solid(544, 5);
+/// What the editor shows for a trigger (a flag) and a discovery (an
+/// "i"), when markers are shown.
+const TRIGGER_MARK: Look = Look {
+    scale: 2.0,
+    ..solid(175, 1)
+};
+const DISCOVERY_MARK: Look = Look {
+    scale: 2.0,
+    ..solid(174, 1)
+};
+/// How far above the ground a marker is drawn, in cells.
+const MARK_ABOVE: f32 = 2.6;
+
 /// The sprites of `hfx0-0` that are drawn in the world.
-const SOLID_SPRITES: std::ops::Range<usize> = 537..549;
+fn solid_sprite(index: usize) -> bool {
+    (537..549).contains(&index) || (174..176).contains(&index)
+}
+
+/// Whether triggers and discoveries, unseen in the game, are marked as
+/// an editor would.
+#[derive(Resource, Default)]
+pub struct ShowMarkers(pub bool);
 
 /// How a thing is drawn from the sprite banks, if it is.
-fn look_of(thing: &Thing) -> Option<Look> {
+fn look_of(thing: &Thing, markers: bool) -> Option<Look> {
     if thing
         .building
         .is_some_and(|building| building.burning.is_some())
@@ -93,6 +113,8 @@ fn look_of(thing: &Thing) -> Option<Look> {
         ThingClass::Scenery(SceneryKind::Fire) => FLAMES,
         ThingClass::Scenery(SceneryKind::Plant(0)) => PLANT_TALL,
         ThingClass::Scenery(SceneryKind::Plant(_)) => PLANT_SMALL,
+        ThingClass::Marker(6, 6) if markers => TRIGGER_MARK,
+        ThingClass::Marker(6, 2) if markers => DISCOVERY_MARK,
         ThingClass::Marker(8, model) => match model {
             shot::BLAST | shot::BOMB => FIREBALL,
             shot::CINDER => SMALL_FLAME,
@@ -224,7 +246,7 @@ impl EffectAtlas {
         let solid = Sheet::build(
             &world,
             &palette,
-            |index| SOLID_SPRITES.contains(&index),
+            solid_sprite,
             StandardMaterial {
                 alpha_mode: AlphaMode::Mask(0.5),
                 perceptual_roughness: 1.0,
@@ -277,6 +299,7 @@ pub fn update_effects(
     focus: Res<ViewFocus>,
     land: Res<RenderLand>,
     atlas: Option<Res<EffectAtlas>>,
+    markers: Res<ShowMarkers>,
     time: Res<Time>,
     camera: Query<&Transform, With<Camera3d>>,
     batches: Query<(&Mesh3d, &EffectBatch)>,
@@ -289,7 +312,7 @@ pub fn update_effects(
     let mut solid = Quads::default();
 
     for thing in world.0.things().filter(|thing| !thing.dormant) {
-        let Some(look) = look_of(thing) else {
+        let Some(look) = look_of(thing, markers.0) else {
             continue;
         };
         let (sheet, quads) = if look.solid {
@@ -309,6 +332,13 @@ pub fn update_effects(
         let ground = land.height_at(cells).max(0.0);
         // What flies is drawn where it is in the air.
         let height = (thing.height as f32 / HEIGHT_UNITS_PER_CELL).max(ground);
+        // A marker stands above whatever is on it: a trigger is often
+        // under a stone head.
+        let height = if matches!(thing.class, ThingClass::Marker(6, 2 | 6)) {
+            height + MARK_ABOVE
+        } else {
+            height
+        };
         let (point, upright) = focus.place(cells, height);
         let up = upright * Vec3::Y;
         let to_camera = (camera.translation - point).normalize_or_zero();

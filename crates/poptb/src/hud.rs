@@ -18,6 +18,7 @@ impl Plugin for HudPlugin {
             Update,
             (
                 toggle_hud,
+                toggle_markers,
                 describe_level.run_if(resource_changed::<GameWorld>),
             ),
         );
@@ -65,6 +66,16 @@ fn describe_level(world: Res<GameWorld>, mut text: Query<&mut Text, With<HudText
             char::from_digit(info.land_style as u32, 36).unwrap_or('?'),
             info.num_players,
         );
+    }
+}
+
+/// F3 marks triggers and discoveries, or stops marking them.
+fn toggle_markers(
+    keys: Res<ButtonInput<KeyCode>>,
+    mut markers: ResMut<pop_render::effects::ShowMarkers>,
+) {
+    if keys.just_pressed(KeyCode::F3) {
+        markers.0 = !markers.0;
     }
 }
 
