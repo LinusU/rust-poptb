@@ -1027,7 +1027,13 @@ pub(crate) fn follow_with(world: &mut World, driver: &mut Thing, id: ThingId) {
         .get(at + 1)
         .map(|quarter| quarter.cell_middle());
     let route_slot = motion.route;
-    if !afloat(at) {
+    // (A balloon, whose driver in the original has no route, is not
+    // ported: it does not land on the way.)
+    let boat = world
+        .things
+        .get(id)
+        .is_some_and(|thing| thing.class == ThingClass::Vehicle(VehicleKind::Boat));
+    if boat && !afloat(at) {
         if let Some(vehicle) = world.things.get_mut(id)
             && let Some(record) = vehicle.vehicle.as_mut()
         {
@@ -1053,7 +1059,7 @@ pub(crate) fn follow_with(world: &mut World, driver: &mut Thing, id: ThingId) {
         return;
     }
     // Coming in to land, near the last place over the water.
-    let landing = last || next_on_land;
+    let landing = last || boat && next_on_land;
     let Some(vehicle) = world.things.get_mut(id) else {
         return;
     };
