@@ -6,7 +6,7 @@
 //! checked; see "Vehicles" in the doc for what is not ported.
 
 use pop_world::vehicle::{self, flag};
-use pop_world::{ThingClass, ThingId, VehicleKind, World, WorldPos};
+use pop_world::{Thing, ThingClass, ThingId, VehicleKind, World, WorldPos};
 
 use crate::motion::bearing;
 use crate::vehicles::{lands_fit, seat};
@@ -926,7 +926,18 @@ fn drift(world: &mut World, id: ThingId) {
 /// the last, the vehicle comes in to land at its middle, once it is a
 /// cell it may land in (`0x4650d0`); there the route is done with.
 fn follow(world: &mut World, driver: ThingId, id: ThingId) {
-    let Some(motion) = world.things.get(driver).and_then(|thing| thing.motion) else {
+    let Some(mut thing) = world.things.get(driver).cloned() else {
+        return;
+    };
+    follow_with(world, &mut thing, id);
+    world.things.put_back(thing);
+}
+
+/// As [`follow`], for the driver taken out of the world: given a route,
+/// the driver has it followed at once (`0x4e9e80`), so the vehicle is no
+/// longer coming in to land where the last one ended.
+pub(crate) fn follow_with(world: &mut World, driver: &mut Thing, id: ThingId) {
+    let Some(motion) = driver.motion else {
         return;
     };
     if motion.route == 0 {
@@ -965,18 +976,15 @@ fn follow(world: &mut World, driver: ThingId, id: ThingId) {
         // Asking the way again to somewhere else it may land is not
         // checked.
         if last && age & 3 == 0 && !lands(world) {
-            ask_again(world, id);
+            ask_again(world, id, driver);
         }
         return;
     }
     if last && !lands(world) {
-        ask_again(world, id);
+        ask_again(world, id, driver);
         return;
     }
-    let Some(thing) = world.things.get_mut(driver) else {
-        return;
-    };
-    let (Some(motion), Some(person)) = (thing.motion.as_mut(), thing.person.as_mut()) else {
+    let (Some(motion), Some(person)) = (driver.motion.as_mut(), driver.person.as_mut()) else {
         return;
     };
     match next {
@@ -996,8 +1004,12 @@ fn follow(world: &mut World, driver: ThingId, id: ThingId) {
     motion.re_aim = true;
 }
 
-/// Everyone aboard asks the way again.
-fn ask_again(world: &mut World, id: ThingId) {
+/// Everyone aboard asks the way again, the driver taken out of the
+/// world too.
+fn ask_again(world: &mut World, id: ThingId, driver: &mut Thing) {
+    if let Some(motion) = driver.motion.as_mut() {
+        motion.asks_again = true;
+    }
     let aboard = world
         .things
         .get(id)

@@ -8208,7 +8208,10 @@ ported).
 ### The driver's route
 
 A person in a vehicle is held, and does not walk; the vehicle takes its
-route on for it (`0x4eadc0`). Each place of a route says whether it is
+route on for it (`0x4eadc0`). So does finding the driver a route (`0x4e9e80`, with
+`0x9f` set and bit 2 of `0x13`): the route is followed at once, as by
+the vehicle, which so stops coming in to land where the last route
+ended before its own turn steers it. Each place of a route says whether it is
 over water; with the vehicle within `0xe0` (on both axes) of a place
 over water whose next is too, the driver goes on to the next. Before
 the last, and while it is within `0x280`, the vehicle comes in to land
