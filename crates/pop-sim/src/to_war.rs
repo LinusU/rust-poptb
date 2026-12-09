@@ -215,8 +215,8 @@ pub(crate) fn place_of(world: &World, id: ThingId) -> Option<u16> {
 /// (`0x4e5fd0`). The place is a marker's, or with `what` 1 that of the
 /// first of the tribe's buildings of the kind (if one is named), else of
 /// one by the seed, else of one of its people by the seed; with `what`
-/// 2 its shaman's, or failing her as for a building. (A place set by
-/// the script beforehand, `0x5b0`, is not ported.)
+/// 2 its shaman's, or failing her as for a building; but a place the
+/// script kept for it (command `0x5e`) goes first, and is used up.
 pub(crate) fn make(world: &mut World, tribe: Tribe, orders: Orders) {
     let number = world.tribes[tribe.index()].computer.number;
     if !crate::ideas::wants(world, tribe, KIND) {
@@ -227,7 +227,10 @@ pub(crate) fn make(world: &mut World, tribe: Tribe, orders: Orders) {
         tell(world, tribe, number, told::NO_TASK);
         return;
     };
-    let (at, target) = if orders.what == 0 {
+    let kept = world.tribes[tribe.index()].computer.target.take();
+    let (at, target) = if let Some((at, thing)) = kept {
+        (at, (thing != 0).then_some(ThingId(thing as u32)))
+    } else if orders.what == 0 {
         (tasks::marker(world, orders.which as i16), None)
     } else {
         let Some(found) = find(world, orders.tribe, orders.what, orders.which) else {
