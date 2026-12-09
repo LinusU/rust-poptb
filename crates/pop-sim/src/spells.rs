@@ -422,6 +422,10 @@ fn make(
             }
         }
     }
+    // Its count of casts of the spell goes up.
+    if let Some(casts) = world.tribes[tribe.index()].casts.get_mut(spell as usize) {
+        *casts = casts.wrapping_add(1);
+    }
     people::enter(world, me, State::CASTING);
     let (dx, dz) = me.pos.delta_to(at);
     let angle = bearing(dx, dz) & 0x7ff;

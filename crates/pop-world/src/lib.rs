@@ -119,6 +119,9 @@ pub struct LevelInfo {
     pub markers: Vec<u16>,
 }
 
+/// How many spells' casts a tribe counts, by model from 0.
+pub const CASTS_COUNTED: usize = 0x16;
+
 /// What a tribe has that is not a thing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TribeState {
@@ -187,6 +190,9 @@ pub struct TribeState {
     /// What each spell has stored towards its next charge, by model
     /// (`0x969` and on).
     pub spell_mana: [i32; rules::SPELLS],
+    /// How many times its shaman has cast each spell, by model, for
+    /// models below `0x16` (`0xc26` and on); a script may read it.
+    pub casts: [u8; CASTS_COUNTED],
     /// The spells it has, by model, a bit each (not in its record but at
     /// `0x96070a`, `0x38` bytes a tribe, laid out as the start of the
     /// level header).

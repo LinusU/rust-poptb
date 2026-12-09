@@ -1496,6 +1496,9 @@ impl Row {
                 *stone = raw.id_at(0xa0d + 2 * index);
             }
             state.laid_out = raw.0[0xc5c];
+            state
+                .casts
+                .copy_from_slice(&raw.0[0xc26..0xc26 + pop_world::CASTS_COUNTED]);
             state.view = WorldPos::new(raw.u16_at(0x24), raw.u16_at(0x26));
             state.view_angle = raw.i16_at(0x32) as i32;
             for (kind, people) in state.people.iter_mut().enumerate() {
