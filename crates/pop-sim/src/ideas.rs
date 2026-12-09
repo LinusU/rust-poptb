@@ -293,12 +293,11 @@ fn try_idea(world: &mut World, tribe: Tribe, which: u8, slot: usize) -> bool {
         4 => crew(world, tribe, slot),
         5 => idle(world, tribe, slot),
         6 => fetch(world, tribe, slot),
+        7 => take(world, tribe, slot),
         8 => sail(world, tribe, slot),
         9 => raid(world, tribe, slot),
         0xa => go_back(world, tribe, slot),
         0xb => wood(world, tribe, slot),
-        // Kind `0x12` (`0x4e5f30`, `0x4f9180`) is not ported: it makes
-        // nothing.
         _ => false,
     }
 }
@@ -323,6 +322,17 @@ fn fetch(world: &mut World, tribe: Tribe, slot: usize) -> bool {
         return false;
     };
     begin(world, tribe, slot, 0x11, [id.0, 0, 0]);
+    true
+}
+
+/// A vehicle lying idle away from the tribe's land, a task to take it
+/// (`0x4e5f30`, see [`crate::to_take::to_take`]), made with nothing.
+fn take(world: &mut World, tribe: Tribe, slot: usize) -> bool {
+    if !wants(world, tribe, crate::to_take::KIND) || crate::to_take::to_take(world, tribe).is_none()
+    {
+        return false;
+    }
+    begin(world, tribe, slot, crate::to_take::KIND, [0; 3]);
     true
 }
 

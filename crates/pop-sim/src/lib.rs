@@ -76,6 +76,7 @@ mod to_home;
 mod to_hut;
 mod to_preach;
 mod to_sail;
+mod to_take;
 mod to_tower;
 mod to_train;
 mod to_war;

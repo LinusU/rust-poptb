@@ -648,8 +648,11 @@ Each step is checked against the oracle.
    the same on all 4000 turns recorded (four people differ for a turn
    now and then, without it spreading). Level 10's green has its shaman
    cast at a marker (kind `0xe`, `pop-sim::to_cast`) and reads how many
-   times she has cast. Not ported: the steps of the
-   other 3 kinds of task (4, `0xd`, `0x12`; none of the levels'
+   times she has cast. A player takes boats and balloons lying idle
+   (kind `0x12`, `pop-sim::to_take`), ported but never checked: only
+   levels 14 and 15 switch it on, and neither recording makes one. Not
+   ported: the steps of the
+   other 2 kinds of task (4, `0xd`; none of the levels'
    recordings reaches them), of an
    attack (`0x14`, `pop-sim::to_war`) its spells, its preachers, its
    spies going after buildings, what a spy's

@@ -222,6 +222,7 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
             0xf => crate::to_guard::step(world, tribe, index),
             0x10 => crate::to_crew::step(world, tribe, index),
             0x11 => crate::to_fetch::step(world, tribe, index),
+            crate::to_take::KIND => crate::to_take::step(world, tribe, index),
             0x13 => crate::to_sail::step(world, tribe, index),
             crate::to_war::KIND => crate::to_war::step(world, tribe, index),
             crate::to_worship::KIND => crate::to_worship::step(world, tribe, index),

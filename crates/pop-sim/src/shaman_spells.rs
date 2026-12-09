@@ -138,7 +138,7 @@ fn cell_of(at: u16) -> (i32, i32) {
 }
 
 /// A half cell of the square rings about another (`0x49c890`).
-fn ring(about: u16, index: u32) -> u16 {
+pub(crate) fn ring(about: u16, index: u32) -> u16 {
     let (dx, dz) = crate::rings::square(index);
     let x = (about as u8).wrapping_add((dx * 2) as u8);
     let z = ((about >> 8) as u8).wrapping_add((dz * 2) as u8);

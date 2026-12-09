@@ -21,7 +21,7 @@ mod stage {
     pub const DONE: u16 = 0xb;
 }
 
-mod field {
+pub(crate) mod field {
     /// The reincarnation site, about which vehicles are looked for.
     pub const SITE: usize = 0x00;
     /// The half cell of the vehicle found.
@@ -63,14 +63,14 @@ fn task_mut(world: &mut World, tribe: Tribe, index: usize) -> &mut Task {
 }
 
 /// A thing by its number, if it is still there.
-fn thing_at(world: &World, id: i16) -> Option<ThingId> {
+pub(crate) fn thing_at(world: &World, id: i16) -> Option<ThingId> {
     (id != 0)
         .then_some(ThingId(id as u16 as u32))
         .filter(|&id| world.things.get(id).is_some())
 }
 
 /// The half cell a place is in, made even.
-fn half_cell(pos: WorldPos) -> u16 {
+pub(crate) fn half_cell(pos: WorldPos) -> u16 {
     ((pos.z & 0xff00) | pos.x >> 8) & 0xfefe
 }
 
@@ -82,7 +82,7 @@ fn model(kind: VehicleKind) -> u8 {
 }
 
 /// The half cell of the tribe's reincarnation site (`0x911`).
-fn site(world: &World, tribe: Tribe) -> u16 {
+pub(crate) fn site(world: &World, tribe: Tribe) -> u16 {
     half_cell(world.tribes[tribe.index()].site)
 }
 
@@ -173,21 +173,25 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
         stage::SENDING => send(world, tribe, index, person),
         stage::GOING => going(world, tribe, index, person),
         stage::DONE => {
-            // The tribe's vehicles held by it are let go (`0x4f24d0`).
-            let held = index as u8 + 1;
-            for vehicle in world.things.turn_order() {
-                if let Some(thing) = world.things.get_mut(vehicle)
-                    && thing.tribe == Some(tribe)
-                    && let Some(record) = thing.vehicle.as_mut()
-                    && record.task == held
-                {
-                    record.task = 0;
-                }
-            }
+            let_go_vehicles(world, tribe, index);
             tasks::let_go_task(world, tribe, index);
             tasks::end(task_mut(world, tribe, index));
         }
         _ => {}
+    }
+}
+
+/// The tribe's vehicles held by a task are let go (`0x4f24d0`).
+pub(crate) fn let_go_vehicles(world: &mut World, tribe: Tribe, index: usize) {
+    let held = index as u8 + 1;
+    for vehicle in world.things.turn_order() {
+        if let Some(thing) = world.things.get_mut(vehicle)
+            && thing.tribe == Some(tribe)
+            && let Some(record) = thing.vehicle.as_mut()
+            && record.task == held
+        {
+            record.task = 0;
+        }
     }
 }
 
@@ -231,7 +235,7 @@ fn look(world: &mut World, tribe: Tribe, index: usize, person: ThingId) {
 }
 
 /// Where vehicles are looked for, and how.
-fn look_about(task: &mut Task, site: u16, reach: i16, tribe: Tribe) {
+pub(crate) fn look_about(task: &mut Task, site: u16, reach: i16, tribe: Tribe) {
     task.set_i16(field::SITE, site as i16);
     task.set_i32(field::TIME, 2000);
     task.set_i16(field::REACH, reach);
@@ -259,13 +263,12 @@ fn ask_for(world: &mut World, tribe: Tribe, index: usize, model: u8, or_model: u
     task.stage = stage::FIND;
 }
 
-/// Stage 5 (`0x4f9050`): by the list of vehicles, the first of the
-/// models with someone aboard, held by no task, whose driver is of the
-/// tribe, at ease and not held, with a seat free. Found, it is held,
-/// stage 6. None: balloons asked for, with water between and boats,
-/// boats are asked for instead; else it is over. Nor one still kept
-/// (`0xa3`).
-fn find(world: &mut World, tribe: Tribe, index: usize, person: ThingId) {
+/// A vehicle to carry one for a task (`0x4f9050`): by the list of
+/// vehicles, the first of the models the task asks for (`0xff` any)
+/// with someone aboard, held by no task, nor kept (`0xa3`), whose driver
+/// is of the tribe, at ease and not held, with a seat free. Found, the
+/// task keeps it and its half cell.
+pub(crate) fn ferry(world: &mut World, tribe: Tribe, index: usize) -> Option<ThingId> {
     let task = world.tribes[tribe.index()].computer.tasks[index];
     let (wanted, or_wanted) = (task.u8_at(field::MODEL), task.u8_at(field::OR_MODEL));
     let found = world.things.turn_order().into_iter().find(|&id| {
@@ -289,8 +292,25 @@ fn find(world: &mut World, tribe: Tribe, index: usize, person: ThingId) {
             && crate::ideas::at_ease(driver)
             && driver.person.is_some_and(|person| person.held == 0)
             && (record.got_in as usize) < pop_world::vehicle::seats(kind)
-    });
-    let Some(found) = found else {
+    })?;
+    let at = world
+        .things
+        .get(found)
+        .map(|thing| half_cell(thing.pos))
+        .unwrap_or(0);
+    let task = task_mut(world, tribe, index);
+    task.set_i16(field::FOUND_AT, at as i16);
+    task.set_i16(field::FOUND, found.0 as i16);
+    Some(found)
+}
+
+/// Stage 5: a vehicle to carry the person ([`ferry`]). Found, it is
+/// held, stage 6. None: balloons asked for, with water between and
+/// boats, boats are asked for instead; else it is over.
+fn find(world: &mut World, tribe: Tribe, index: usize, person: ThingId) {
+    let task = world.tribes[tribe.index()].computer.tasks[index];
+    let wanted = task.u8_at(field::MODEL);
+    let Some(found) = ferry(world, tribe, index) else {
         if wanted == BALLOON && task.u8_at(field::BETWEEN) == 1 && vehicles(world, tribe, BOAT) != 0
         {
             let site = site(world, tribe);
@@ -303,11 +323,7 @@ fn find(world: &mut World, tribe: Tribe, index: usize, person: ThingId) {
         task_mut(world, tribe, index).stage = stage::DONE;
         return;
     };
-    let at = world
-        .things
-        .get(found)
-        .map(|thing| half_cell(thing.pos))
-        .unwrap_or(0);
+    let at = task_mut(world, tribe, index).i16_at(field::FOUND_AT) as u16;
     if let Some(record) = world
         .things
         .get_mut(found)
@@ -316,8 +332,6 @@ fn find(world: &mut World, tribe: Tribe, index: usize, person: ThingId) {
         record.task = index as u8 + 1;
     }
     let task = task_mut(world, tribe, index);
-    task.set_i16(field::FOUND_AT, at as i16);
-    task.set_i16(field::FOUND, found.0 as i16);
     task.set_i16(field::VEHICLE, found.0 as i16);
     task.set_i16(field::VEHICLE_AT, at as i16);
     task.stage = stage::WAITING;

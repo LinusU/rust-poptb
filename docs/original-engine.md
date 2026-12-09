@@ -2510,6 +2510,52 @@ lets go of the tribe's vehicles held by it (`0x4f24d0`) and ends the
 task. On level 14 yellow fetches a brave stranded on blue's island
 after its attack by boat, as the original does.
 
+**Kind `0x12`, a vehicle taken** (`0x4ca320`, `pop-sim::to_take`).
+Made with nothing; the vehicle to take is kept at `0x32` (`0x68`). With
+it set and gone, or the task flagged 2, it ends (`0x4f6840`,
+`0x462770`). Stage 0 is 3. Stage 3: `0x16` and `0x18` 0, and a vehicle
+to take (`0x4f9180`, below); none, stage 10. Found, its flag `0x200` of
+`0x92` is cleared, it is kept at `0x32`, and the fields kind `0x11`
+looks for a vehicle by are set: `0x00` the half cell of the
+reincarnation site, `0x04` 2000, `0x0a` `0x1e`, `0x0c` 4, `0x0d` the
+tribe, `0x0e` `0xff` (any model); stage 4. Stage 4 (`0x4f9050`, as
+kind `0x11`'s stage 5): none, `0x16` 0 and stage 10; found, its driver
+(`0x4f2440`) and it (`0x4f24c0`) are held, it is kept at `0x16` and its
+half cell at `0x1a`, stage 5. Stage 5 gathers (`0x4f5c80`, stage 6).
+Stage 6: one picked near the site (`0x4f7dc0` with 1, any kind) is
+kept at `0x18` and waits (state 14), stage 2, `0x5b1` 20; none, stage
+10. Stage 2: with that one gone, the task lets go (`0x4f6840`), stage
+3. Else its half cell is kept at `0x10`, and of the half cells of rings
+8 to `0x17` about the vehicle's (`0x49c890`), the first whose cell's
+middle is free to rest in (`0x518200` 0), or the vehicle's, at `0x12`;
+`0x421da0` looks along the line from it there: nothing, `0x16` 0 and
+stage 7; something and `0x16` 0, the task lets go, stage 3 and the
+vehicle gets the tribe's bit `1 << (tribe + 10)` of `0x92` (tried);
+else stage 7. Stage 7 is 8 (`0x4f5d10`). Stage 8: told into the
+vehicle at `0x16` (order `0x16`, its half cell `0x1a`), if any; to
+walk to the first cell of the sea within two cells of the vehicle to
+take (`0x4f2d40`), if any; and into that vehicle (order `0x16`); those
+waiting let go (`0x4f6440`, `0x4359b0`, `0x418ce0` `0xe`), stage 9,
+`0x1c` 0. Stage 9: with the person gone, the vehicles held are let go
+(`0x4f24d0`), stage 3, the vehicle tried. Else `0x1c` goes up by the
+tasks in use (`0x462750`); past 600, unless the person drives the
+vehicle it is in, it lets go of its orders (`0x436ca0`), forgets going
+round things (`0x4e9b40`), is in its default state and rests where it
+stands (`0x405090`), and stage 3, the vehicle tried; then (either way)
+once it is at ease the vehicles held are let go, stage 3, the vehicle
+tried. Stage 10 lets go of the vehicles held (`0x4f24d0`) and the
+people (`0x4f2520`), clears the tribe's tried bit on every vehicle
+(`0x4f76a0`), and ends the task.
+
+A vehicle to take (`0x4f9180`), by the list of vehicles (`0x890324`):
+one never got into (flag 2 of `0x92` clear), or a boat (models 1 and 2)
+while fewer boats than attribute `0x25` have someone aboard driven by
+one of the tribe's people at ease (`0x4f7870`), or a balloon (3 and 4)
+likewise with attribute `0x26`; held by no task (`0xa2`), nobody aboard
+(`0x9e`), its `0xa1` the tribe or one not allied with it (`0x4f6800`),
+not tried, at rest (`0x465650`), not at rest by the tribe's own land
+(`0x4f3b20`), and no task of the kind made with it (`0x4f76e0`).
+
 **Its shaman blasting enemies into the sea** (`0x4c6a20`). On turns
 when the tribe's index, the turn (`0x89d188`) and 7 make a multiple of
 32, with a shaman (`0x89d`) and mana (`0x94d`) more than Blast's cost
@@ -3895,7 +3941,8 @@ only if it wants one:
 * 6 (`0x4e5ee0`), kind `0x11`: the first of its people (`0x881`) in
   state 33 at stage 3, or 2 with `0xa8` 5 or more, that no task of the
   kind is made with (`0x4f7960`). Made with the person.
-* 7 (`0x4e5f30`), kind `0x12`; not ported.
+* 7 (`0x4e5f30`), kind `0x12`: a vehicle to take (`0x4f9180`, see kind
+  `0x12`). Made with nothing.
 * 8 (`0x4e5f80`), kind `0x13`: one of its vehicles to send home
   (`0x4f92b0`). Made with nothing.
 * 9 (`0x4e5c40`), kind `0xd`: a tribe not allied, by the seed
