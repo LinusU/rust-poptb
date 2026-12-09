@@ -206,17 +206,18 @@ fn level_for(world: &mut World, tribe: Tribe) {
 }
 
 /// A shaman comes back at her tribe's site (`0x4da0f0`), facing north,
-/// with a burst, and her soul goes: unless her tribe has a shaman, when
-/// it waits on.
+/// with a burst, and her soul goes, she her tribe's shaman again: unless
+/// her tribe has a shaman, when it waits on.
 fn come_back(world: &mut World, id: ThingId, tribe: Tribe) {
     if spells::shaman(world, tribe).is_some() {
         return;
     }
     let state = &world.tribes[tribe.index()];
     let (site, height) = (state.site, state.site_height);
-    if people::make(world, PersonKind::Shaman, tribe, site, 0).is_none() {
+    let Some(shaman) = people::make(world, PersonKind::Shaman, tribe, site, 0) else {
         return;
-    }
+    };
+    world.tribes[tribe.index()].shaman = Some(shaman);
     effects::burst(world, Some(tribe), site, height);
     world.things.remove(id);
 }

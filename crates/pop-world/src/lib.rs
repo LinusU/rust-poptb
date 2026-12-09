@@ -172,6 +172,9 @@ pub struct TribeState {
     pub out: i32,
     /// Who plays it (`0xc1f`): 0 nobody, 1 the computer, 2 a human.
     pub player: u8,
+    /// Its shaman (`0x89da65`): the one the level puts down, not any
+    /// made later.
+    pub shaman: Option<ThingId>,
     /// Mana come in that is yet to be shared out among its spells
     /// (`0x955`).
     pub mana_in: i32,
@@ -715,6 +718,7 @@ impl World {
             {
                 let (x, z) = ((thing.pos.x >> 8) & 0xfe, (thing.pos.z >> 8) & 0xfe);
                 tribes[tribe.index()].computer.shaman_start = z << 8 | x;
+                tribes[tribe.index()].shaman = Some(thing.id);
             }
         }
         let mut tribe_starts = [WorldPos::default(); 4];

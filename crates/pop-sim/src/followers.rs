@@ -1028,15 +1028,10 @@ fn at_ease(world: &mut World, thing: &mut Thing) -> Option<State> {
             }
         }
         stage::WATCHING => {
-            let tribe = thing.tribe;
-            let shaman = world
-                .things
-                .iter()
-                .find(|other| {
-                    other.tribe == tribe
-                        && other.class == ThingClass::Person(PersonKind::Shaman)
-                        && !other.dormant
-                })
+            let shaman = thing
+                .tribe
+                .and_then(|tribe| crate::spells::shaman(world, tribe))
+                .and_then(|id| world.things.get(id))
                 .map(|shaman| shaman.pos);
             let pos = thing.pos;
             let (person, motion) = (thing.person.as_mut()?, thing.motion.as_mut()?);

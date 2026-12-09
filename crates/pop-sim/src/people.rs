@@ -524,6 +524,7 @@ fn die(world: &mut World, thing: &mut Thing) -> bool {
         crate::mana::shaman_died(world, tribe, thing.person.and_then(|it| it.killer));
     }
     crate::guard::let_go(world, thing);
+    forget_shaman(world, thing);
     world.things.remove(thing.id);
     true
 }
@@ -542,7 +543,18 @@ pub(crate) fn remove(world: &mut World, id: ThingId) {
         world.routes.leave(motion.route);
     }
     crate::guard::let_go(world, &thing);
+    forget_shaman(world, &thing);
     world.things.remove(id);
+}
+
+/// A shaman removed leaves her tribe without one (`0x4d4cde`), whoever
+/// its shaman was.
+fn forget_shaman(world: &mut World, thing: &Thing) {
+    if thing.class == ThingClass::Person(PersonKind::Shaman)
+        && let Some(tribe) = thing.tribe
+    {
+        world.tribes[tribe.index()].shaman = None;
+    }
 }
 
 /// Gives a person an order from its player. It drops what it was doing

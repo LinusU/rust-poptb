@@ -1579,6 +1579,7 @@ impl Row {
             state.in_play = raw.0[0xc20] != 0;
             state.out = raw.u32_at(0x949) as i32;
             state.player = raw.0[0xc1f];
+            state.shaman = raw.pointer_at(0x89d);
             state.mana_pool = raw.u32_at(0x94d) as i32;
             state.mana_owed = raw.u32_at(0x951) as i32;
             state.mana_in = raw.u32_at(0x955) as i32;

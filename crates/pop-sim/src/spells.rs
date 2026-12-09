@@ -60,16 +60,25 @@ pub(crate) mod stage {
 /// How long a spell waits before it sends its shot.
 const BEFORE_SENDING: i16 = 6;
 
-/// A tribe's shaman (the tribe's `0x89d`), if she is in the world.
+/// A tribe's shaman (the tribe's `0x89d`), if she is in the world: the
+/// one the level put down or the last come back, or else the first of
+/// them. (That there is none once she is gone, even with another about,
+/// is not ported.)
 pub(crate) fn shaman(world: &World, tribe: Tribe) -> Option<ThingId> {
+    let hers = |thing: &Thing| {
+        thing.class == ThingClass::Person(PersonKind::Shaman)
+            && thing.tribe == Some(tribe)
+            && !thing.dormant
+    };
+    if let Some(id) = world.tribes[tribe.index()].shaman
+        && world.things.get(id).is_some_and(hers)
+    {
+        return Some(id);
+    }
     world
         .things
         .iter()
-        .find(|thing| {
-            thing.class == ThingClass::Person(PersonKind::Shaman)
-                && thing.tribe == Some(tribe)
-                && !thing.dormant
-        })
+        .find(|thing| hers(thing))
         .map(|thing| thing.id)
 }
 
