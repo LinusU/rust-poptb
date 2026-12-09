@@ -9190,8 +9190,8 @@ over the 400 turns.
 
 Checked by `pop-oracle check` on every level that starts. Of those 38
 levels, 35 come out of our loader with the original's things in the
-original's places and with its seed; levels 5 and 22 differ by a boat
-each and level 10 by its sunken island:
+original's places and with its seed; level 10 differs by its sunken
+island:
 
 * People, scenery, creatures, triggers and discoveries start exactly where
   the level file puts them, with the file's type, model and owner. The
@@ -9201,7 +9201,11 @@ each and level 10 by its sunken island:
   mark (`General` model 10) on the same spot, owned by nobody.
 * Level 10's `Effect` 89 ("Atlantis set") sinks its island before turn 0
   and the 40 things standing on it are gone.
-* Boats placed in the file (levels 5 and 22) are not where the file says.
+* A vehicle in the file (a boat on levels 5 and 22) is set up as one
+  made is (`0x4631b0`, `0x463ba0`): it goes to the nearest place for it
+  (`0x464ae0`, with nobody to take it there), a boat off the middle of
+  its cell out over the water, on the ground, facing out to sea.
+  (Ours does so as the game begins, `pop_sim::begin`.)
 
 ### The seed
 

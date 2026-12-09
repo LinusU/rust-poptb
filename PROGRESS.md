@@ -264,10 +264,12 @@ Each step is checked against the oracle.
    turn 0 is the original's, and it makes the huts' add-ons and the marks
    on discoveries. `pop-oracle check` compares all of it on the 38 levels
    the oracle can start. Things a trigger is linked to are kept out of the
-   world until it goes off. Left: keep what the draws
-   decide (life, facing, timers) in the things; boats
-   (levels 5 and 22); "Atlantis set" (level 10); stones of a site that
-   are in a level file (the original raises them as it loads).
+   world until it goes off. A follower starts out shown standing, the
+   shaman walking, and a level's boats are set up where the original
+   puts them (levels 5 and 22). Left: keep what the draws
+   decide (life, facing, timers) in the things; on level 22 the two
+   shamans' speeds differ; "Atlantis set" (level 10); stones of a site
+   that are in a level file (the original raises them as it loads).
 4. Things table and movement. Done:
    * the land as the original sets it up (how each cell is folded, exact
      ground height, the shore, and which quarters of cells can be
