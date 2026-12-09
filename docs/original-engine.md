@@ -5923,8 +5923,8 @@ kind 21 is not. Its stages (`0x2d`, newly begun by flag
   chooses again.
 * **3**, going for a building (`0x438f20` on, by `0xa8` through the
   table at `0x51bebd`). Newly begun, `0xa8` is `0x1e` (`0x34` for a
-  prison, which has its own way; not ported). It gives up when the
-  building is gone or of its own tribe.
+  prison, see below). It gives up when the building is gone or of its
+  own tribe.
   * `0x1e`, to the yard: countdown `0x40`; it is sent to the yard by its
     way and turned to face it. There within `0x70` of the yard on both
     axes, it goes on to `0x1f`. (Whether it is there, here and at `0x1f`
@@ -5957,6 +5957,18 @@ kind 21 is not. Its stages (`0x2d`, newly begun by flag
     person's row at `0x5a7076` over 4 (`0x409140`), with `0xaf` set to
     the beater's tribe, and is marked as fought at. (It shakes,
     `0x407810`; not ported.) At 0 it goes to another spot, `0x17`.
+  * `0x34`, to a prison: newly begun it goes (`0x4e9d80`, finding its
+    way) to a place `0x5a77ee` (360) from the middle of the prison's
+    cell, the way of an angle drawn, and on by `0x20` at a time while
+    that is a cell a building has taken (`0x8a03ec`); it rests
+    (`0x68`) at the middle of the prison's cell and has no spot
+    (`0x82` cleared). There within `0x70` (`0x439480`), `0x35`.
+  * `0x35`, at the prison: newly begun, speed 0, shown standing to
+    fight, its route given up and turned to face the prison. Every turn
+    the prison is marked as fought at and, unless it is a ghost, beaten
+    at as at `0x2e`, and a spy looks like one of its own tribe again
+    (`0x4de7f0`). It stays so. In `fight-prison` three red warriors
+    beat at a blue prison so from turns 103 to 121 on.
   * Under `0x1f`, `0x25`, `0x17` and `0x2e` the building is marked as
     fought at (bit `0x10` of `0x9c`, `0x40bae0`) every turn. Every fourth
     turn of its own, the building clears the mark unless an enemy

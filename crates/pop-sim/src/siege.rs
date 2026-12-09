@@ -22,9 +22,17 @@ pub(crate) mod step {
     pub const AT_DOOR: u8 = 0x25;
     /// Beating at it.
     pub const BEATING: u8 = 0x2e;
-    /// Going to a prison (model 19), its own way; not ported.
+    /// Going to a place about a prison (model 19).
     pub const TO_PRISON: u8 = 0x34;
+    /// Beating at the prison from there.
+    pub const AT_PRISON: u8 = 0x35;
 }
+
+/// How far from the middle of a prison's cell one goes to beat at it
+/// (`0x5a77ee`), and how much further at a time while that is a cell a
+/// building has taken.
+const ABOUT_PRISON: i32 = 360;
+const FURTHER: i32 = 0x20;
 
 /// How many turns one has to get to the yard, and on to the front.
 const GOING_FOR: i16 = 0x40;
@@ -330,10 +338,60 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> Siege {
                 set(thing, step::TO_SPOT);
             }
         }
-        // A prison is gone for its own way; not ported.
+        step::TO_PRISON => {
+            if fresh {
+                to_prison(world, thing, &building);
+            }
+            if arrived(world, thing) {
+                set(thing, step::AT_PRISON);
+            }
+        }
+        step::AT_PRISON => {
+            if fresh {
+                thing.person.as_mut().unwrap().fresh = false;
+                stand(thing);
+                let (dx, dz) = thing.pos.delta_to(building.pos);
+                let angle = crate::motion::bearing(dx, dz) & 0x7ff;
+                crate::routes::give_up(&mut world.routes, thing);
+                if let Some(motion) = thing.motion.as_mut() {
+                    motion.aim = pop_world::Aim::Facing(angle);
+                    motion.re_aim = true;
+                }
+            }
+            mark(world, building.id);
+            if !thing.person.unwrap().ghost {
+                beat(world, building.id, thing);
+            }
+            if thing.class == ThingClass::Person(PersonKind::Spy) {
+                crate::sabotage::own_looks(thing);
+            }
+        }
         _ => {}
     }
     Siege::Going
+}
+
+/// Sets off for a place about a prison (step `0x34` of `0x51a2a0`): from
+/// the middle of its cell, [`ABOUT_PRISON`] a way drawn, and on by
+/// [`FURTHER`] while that is a cell a building has taken. It rests at
+/// the middle of the prison's cell and has no spot.
+fn to_prison(world: &mut World, thing: &mut Thing, building: &Thing) {
+    let middle = |at: u16| (at & 0xfe00) + 0x100;
+    let centre = pop_world::WorldPos::new(middle(building.pos.x), middle(building.pos.z));
+    let angle = (world.random.next() & 0x7ff) as i32;
+    let mut to = moved(centre, angle, ABOUT_PRISON);
+    while {
+        let (cx, cz) = to.cell();
+        world.land.built(cx as i32, cz as i32).is_some()
+    } {
+        to = moved(to, angle, FURTHER);
+    }
+    people::go_to(world, thing, to);
+    if let Some(person) = thing.person.as_mut() {
+        person.rest = centre;
+        person.spot_slot = 0;
+        person.spot_sharers = 0;
+    }
 }
 
 /// Moves on to a step, newly begun.

@@ -217,7 +217,7 @@ fn seen(world: &World, thing: &Thing) -> bool {
 }
 
 /// It looks like one of its own tribe again (`0x4de7f0`).
-fn own_looks(thing: &mut Thing) {
+pub(crate) fn own_looks(thing: &mut Thing) {
     let own = thing.tribe.map_or(0, Tribe::index) as u8;
     if let Some(person) = thing.person.as_mut() {
         person.disguise = own << 6;
