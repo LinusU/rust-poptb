@@ -3888,8 +3888,9 @@ only if it wants one:
   at ease and not held,
   outside, without bit `0x800` of `0x76`, not its shaman; or else one
   inside a hut that is large or has one inside. Made with the person.
-* 6 (`0x4e5ee0`), kind `0x11`: one of its people in state 33 (not
-  ported).
+* 6 (`0x4e5ee0`), kind `0x11`: the first of its people (`0x881`) in
+  state 33 at stage 3, or 2 with `0xa8` 5 or more, that no task of the
+  kind is made with (`0x4f7960`). Made with the person.
 * 7 (`0x4e5f30`), kind `0x12`; not ported.
 * 8 (`0x4e5f80`), kind `0x13`: one of its vehicles to send home
   (`0x4f92b0`). Made with nothing.

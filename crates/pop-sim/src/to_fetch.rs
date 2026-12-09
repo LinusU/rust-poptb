@@ -128,7 +128,7 @@ pub(crate) fn now_and_then(world: &mut World, tribe: Tribe) {
 }
 
 /// Whether a task of this kind is made with one (`0x4f7920`).
-fn fetching(world: &World, tribe: Tribe, id: ThingId) -> bool {
+pub(crate) fn fetching(world: &World, tribe: Tribe, id: ThingId) -> bool {
     world.tribes[tribe.index()]
         .computer
         .tasks

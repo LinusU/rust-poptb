@@ -292,15 +292,38 @@ fn try_idea(world: &mut World, tribe: Tribe, which: u8, slot: usize) -> bool {
         3 => train(world, tribe, slot),
         4 => crew(world, tribe, slot),
         5 => idle(world, tribe, slot),
+        6 => fetch(world, tribe, slot),
         8 => sail(world, tribe, slot),
         9 => raid(world, tribe, slot),
         0xa => go_back(world, tribe, slot),
         0xb => wood(world, tribe, slot),
-        // Kind `0x11` (`0x4e5ee0`: people in state 33, which is not
-        // ported) and `0x12` (`0x4e5f30`, `0x4f9180`) are not ported:
-        // they make nothing.
+        // Kind `0x12` (`0x4e5f30`, `0x4f9180`) is not ported: it makes
+        // nothing.
         _ => false,
     }
+}
+
+/// The first of its people done looking for a way and not yet being
+/// fetched, a task to fetch it over the water (`0x4e5ee0`, `0x4f7960`).
+fn fetch(world: &mut World, tribe: Tribe, slot: usize) -> bool {
+    if !wants(world, tribe, 0x11) {
+        return false;
+    }
+    let stranded = crate::tasks::people_of(world, tribe)
+        .into_iter()
+        .find(|&id| {
+            world
+                .things
+                .get(id)
+                .and_then(|thing| thing.person)
+                .is_some_and(|person| crate::to_attack::done_fighting(&person))
+                && !crate::to_fetch::fetching(world, tribe, id)
+        });
+    let Some(id) = stranded else {
+        return false;
+    };
+    begin(world, tribe, slot, 0x11, [id.0, 0, 0]);
+    true
 }
 
 /// With wild men about, a task to go after them (`0x4e5900`).
