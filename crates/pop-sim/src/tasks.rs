@@ -607,11 +607,10 @@ fn inside(world: &World, thing: &pop_world::Thing, building: ThingId) -> bool {
         && world.land.taken_by(x as i32, z as i32) == Some(building)
 }
 
-/// Under an order to guard (`0x4df1c0`: kind 11, or 25, which is not
-/// ported).
+/// Under an order to guard or to patrol (`0x4df1c0`: kind 11 or 25).
 fn guarding(person: pop_world::Person) -> bool {
     matches!(person.state, State::UNDER_ORDERS | State(33))
-        && matches!(person.order(), Some(Order::Guard { .. }))
+        && matches!(person.order(), Some(Order::Guard { .. } | Order::Patrol(_)))
         && !person.order_cancelled()
 }
 
@@ -714,9 +713,7 @@ pub(crate) fn pick_one(
             {
                 continue;
             }
-            let guarding = matches!(person.state, State::UNDER_ORDERS | State(33))
-                && matches!(person.order(), Some(Order::Guard { .. }))
-                && !person.order_cancelled();
+            let guarding = guarding(person);
             let preaching = crate::preach::preaching(thing)
                 && person.held == 0
                 && near_the_middle(world, tribe, thing);
