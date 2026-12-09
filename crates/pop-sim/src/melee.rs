@@ -166,7 +166,10 @@ fn make_room(world: &mut World, id: ThingId, made: bool) {
 fn has_room(world: &World, id: ThingId, angle: i32, at: WorldPos) -> bool {
     let (cx, cz) = at.cell();
     let (cx, cz) = (cx as i32, cz as i32);
-    if world.land.built(cx, cz).is_some() || !world.land.is_all_land(cx, cz) {
+    // Not where a building stands or scenery fills the cell (flags
+    // `0x200` and 2), nor on the shore.
+    if world.land.built(cx, cz).is_some() || world.filled(cx, cz) || !world.land.is_all_land(cx, cz)
+    {
         return false;
     }
     let another = world
@@ -178,10 +181,11 @@ fn has_room(world: &World, id: ThingId, angle: i32, at: WorldPos) -> bool {
     }
     (0..4).all(|quarter| {
         let way = (angle + quarter * 0x200) & 0x7ff;
-        open(
-            world,
-            at.offset((sine(way) * ROOM) >> 16, (cosine(way) * ROOM) >> 16),
-        )
+        let spot = at.offset((sine(way) * ROOM) >> 16, (cosine(way) * ROOM) >> 16);
+        // Each place is tried as the melee would step there (`0x5178d0`):
+        // not where a building stands.
+        let (sx, sz) = spot.cell();
+        world.land.built(sx as i32, sz as i32).is_none() && open(world, spot)
     })
 }
 
