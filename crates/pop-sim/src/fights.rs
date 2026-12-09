@@ -667,6 +667,8 @@ pub(crate) fn shoot_back(world: &mut World, thing: &mut Thing) -> Option<State> 
     };
     match person.stage {
         0 => {
+            // It is at shooting from the first.
+            thing.person.as_mut()?.shooting = true;
             let (dx, dz) = thing.pos.delta_to(at.pos);
             let way = bearing(dx, dz) & 0x7ff;
             if let Some(motion) = thing.motion.as_mut() {
@@ -1174,9 +1176,11 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
     let gives_up_order = kind == PersonKind::Firewarrior && !matches!(order, Order::Attack { .. });
     let motion = thing.motion.as_mut().unwrap();
     motion.finds_way = true;
-    // Newly at a stage, it goes into no building.
+    // Newly at a stage, it goes into no building, and is not at
+    // shooting.
     if person.entered {
         motion.entering = Entering::No;
+        thing.person.as_mut().unwrap().shooting = false;
     }
     if person.stage == order_stage::BEGIN {
         let mut look = thing.age & 3 == 0;
@@ -1249,9 +1253,11 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
     ) {
         let target = person.work;
         if target.is_none_or(|target| shoot(world, thing, target, person.stage)) {
+            // Begun anew, it is no longer at shooting.
             let person = thing.person.as_mut().unwrap();
             person.stage = order_stage::BEGIN;
             person.entered = true;
+            person.shooting = false;
             return gives_up_order;
         }
         return done;
@@ -1392,9 +1398,11 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
         }
     }
     if give_up {
+        // Begun anew, it is no longer at shooting.
         let person = thing.person.as_mut().unwrap();
         person.stage = order_stage::BEGIN;
         person.entered = true;
+        person.shooting = false;
         return done || gives_up_order;
     }
     if let Some(defender) = set_on {
@@ -1703,6 +1711,7 @@ fn shoot(world: &mut World, thing: &mut Thing, target: ThingId, stage: u8) -> bo
     let person = thing.person.unwrap();
     match person.activity {
         shooting::FIRE => {
+            thing.person.as_mut().unwrap().shooting = true;
             if person.fresh {
                 thing.person.as_mut().unwrap().fresh = false;
                 melee::show(thing, SHOOTING);
@@ -1781,12 +1790,30 @@ fn keep_shot(world: &World, thing: &mut Thing) {
     }
 }
 
-/// A firewarrior done shooting (`0x518390`) stops and fidgets.
+/// A firewarrior done shooting (`0x518390`) stops and fidgets. Aboard
+/// a vehicle it is no longer at shooting, and stands, to be seated
+/// again ([`GOT_IN`]).
 ///
-/// (In a guard tower or a vehicle it is shown otherwise: not ported.)
+/// [`GOT_IN`]: pop_world::vehicle::flag::GOT_IN
+///
+/// (In a guard tower it is shown otherwise: not ported.)
 fn lower(world: &mut World, thing: &mut Thing) {
     if let Some(motion) = thing.motion.as_mut() {
         motion.speed = 0;
+    }
+    if let Some(vehicle) = thing.person.and_then(|person| person.vehicle) {
+        if let Some(record) = world
+            .things
+            .get_mut(vehicle)
+            .and_then(|vehicle| vehicle.vehicle.as_mut())
+        {
+            record.flags |= pop_world::vehicle::flag::GOT_IN;
+        }
+        if let Some(person) = thing.person.as_mut() {
+            person.shooting = false;
+        }
+        stop(thing);
+        return;
     }
     fidget(world, thing, 8);
 }

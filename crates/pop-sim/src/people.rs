@@ -662,6 +662,8 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     }
     // Whatever group it walked in will find that it has gone.
     person.in_group = false;
+    // Nor is it at shooting (`0x4d2740`).
+    person.shooting = false;
     motion.facing_held = false;
     motion.slows_to_stop = false;
     motion.turns_at_once = false;

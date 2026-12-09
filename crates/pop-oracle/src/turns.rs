@@ -349,6 +349,7 @@ impl Raw<'_> {
             groups: self.0[0x76] & 8 != 0,
             in_group: self.0[0x76] & 0x20 != 0,
             in_training: self.0[0x76] & 4 != 0,
+            shooting: self.0[0x77] & 2 != 0,
             until_group: self.0[0xab],
             activity: self.0[0xa8],
             fresh: self.0[0x76] & 0x10 != 0,

@@ -215,6 +215,10 @@ pub struct Person {
     /// It is being trained, inside a trainer of its tribe that trains
     /// (bit 4 of `0x76`): it does not watch for enemies.
     pub in_training: bool,
+    /// A firewarrior is at shooting (bit `0x200` of `0x76`), from when
+    /// its shots go until it lowers its arms: seated in a vehicle, it is
+    /// not turned the vehicle's way.
+    pub shooting: bool,
     /// Turns until it next looks for others to walk with.
     pub until_group: u8,
     /// Which part of its task it is at, by the original's number. The
