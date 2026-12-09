@@ -1299,6 +1299,8 @@ pub(crate) fn leave(world: &mut World, thing: &mut Thing, building: ThingId) {
     }
     thing.height = world.land.height_at(thing.pos);
     world.things.enter_cell(thing.id);
+    // A trainer works out anew whether it is training.
+    train::reckon(world, building);
     let Some(yard) = building_yard(world, building) else {
         return;
     };

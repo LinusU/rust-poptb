@@ -63,7 +63,7 @@ const COMPUTER: u8 = 1;
 
 /// Works out anew whether a trainer is training and what it asks for
 /// (from `0x407150` and `0x407490`, as one goes in or comes out).
-fn reckon(world: &mut World, id: ThingId) {
+pub(crate) fn reckon(world: &mut World, id: ThingId) {
     let worth = worth(world, id);
     let Some(thing) = world.things.get(id) else {
         return;
