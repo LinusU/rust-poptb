@@ -32,13 +32,25 @@ impl Plugin for LayingPlugin {
     }
 }
 
-/// The buildings a tribe may build, in the original's order.
+/// The buildings a tribe may build, in the original's order. Medium and
+/// large huts are left out, as small ones grow into them, and so are a
+/// vault of knowledge and a prison, which a level may allow but nobody
+/// builds.
 fn may_build(world: &World) -> Vec<BuildingKind> {
     let state = &world.tribes[PLAYER.index()];
     let allowed = state.buildings | state.buildings_once;
     (1..32)
         .filter(|number| allowed & (1 << number) != 0)
         .filter_map(BuildingKind::from_number)
+        .filter(|kind| {
+            !matches!(
+                kind,
+                BuildingKind::MediumHut
+                    | BuildingKind::LargeHut
+                    | BuildingKind::VaultOfKnowledge
+                    | BuildingKind::Prison
+            )
+        })
         .collect()
 }
 
