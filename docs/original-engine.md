@@ -5213,7 +5213,9 @@ rounded down to the cell's first quarter, `& 0xfefe`), and no building (flag `0x
 steepness is the ground's, whatever stands on it). Its middle is the new resting place and the person is
 sent there. If it is already in that cell it goes to state 19 in the
 same breath, which draws a second speed. In the state it goes to 19 on
-coming into the cell. Jolted, or every 16th turn while it is going
+coming into the cell, once it is not fidgeting (`0x7e` 0, `0x4d3dd0`
+skipped otherwise; in `fight-fire` a brave that fidgeted as its order
+ended walks on into the middle of the cell). Jolted, or every 16th turn while it is going
 round something, it looks whether the resting place can still be rested
 in, and if not gets flag `0x10`, which has the housekeeping at the start
 of its next turn put it in its default state again.

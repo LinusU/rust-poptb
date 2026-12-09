@@ -616,7 +616,8 @@ pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
             {
                 thing.person.as_mut()?.new_order = true;
             }
-            same_cell(thing.pos, person.goal).then_some(State::AT_EASE)
+            // Not while it is still shown fidgeting.
+            (person.fidgeting == 0 && same_cell(thing.pos, person.goal)).then_some(State::AT_EASE)
         }
         State::AT_EASE => at_ease(world, thing),
         State::MELEE | State::FIGHTING => fights::in_fight(world, thing),
