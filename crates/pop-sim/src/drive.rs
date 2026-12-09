@@ -62,9 +62,43 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
         ADRIFT => drift(world, id),
         _ => {}
     }
+    bob(world, id);
     look_round(world, id, moved);
     if let Some(record) = record_of(world, id) {
         record.thrown = false;
+    }
+}
+
+/// How far down it bobs on each turn after someone lands in it or
+/// leaves it, from the second.
+const BOBS: [i16; 3] = [0x10, 8, 4];
+
+/// Someone landed in it or left it: it bobs down a little more each
+/// turn, set on the water again on its next (`0x466be0`), and on the
+/// fourth turn a boat on the water splashes (type 7, model `0x41`).
+fn bob(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    let boat = thing.class == ThingClass::Vehicle(VehicleKind::Boat);
+    let Some(record) = thing.vehicle.as_mut() else {
+        return;
+    };
+    if record.bob == 0 {
+        return;
+    }
+    record.flags |= flag::NEW;
+    record.bob = record.bob.wrapping_add(1);
+    let bob = record.bob;
+    if bob == 5 {
+        record.bob = 0;
+    }
+    if let Some(down) = BOBS.get((bob as usize).wrapping_sub(2)) {
+        thing.height -= down;
+    }
+    let (at, height) = (thing.pos, thing.height);
+    if bob == 4 && boat && height <= 0 {
+        crate::effects::splash(world, None, (at, height));
     }
 }
 

@@ -8239,7 +8239,15 @@ The vehicle's turn (`0x463780`):
    it moves 12 a turn towards the middle of the nearest such cell,
    within 16 rings (`0x466fc0`, `0x4651b0`). Everyone aboard is put in
    their seat.
-4. Every turn (`0x463cb0`) its life counts down, but is the model's
+4. As someone lands in it or leaves it, it bobs (`0x466be0`): while
+   `0xa0` is not 0 it gets flag `0x8000` (so it is set on the water
+   again on its next turn) and `0xa0` goes up by one; at 2, 3 and 4 its
+   height goes down by `0x10`, 8 and 4, and at 5 `0xa0` is 0 again. At
+   4 a boat (bit 1 of the byte at `0x0d` of its row at `0x5a7940` clear)
+   no higher than 0 makes a splash there (type 7, model `0x41`, owned
+   by nobody). `0xa0` is set to 1 as one getting in lands in its seat
+   (below) and to 2 as one gets out (`0x4659d0`).
+5. Every turn (`0x463cb0`) its life counts down, but is the model's
    again while it moves or has someone aboard; at none a boat goes into
    state 5, sinking (a balloon 6; not ported further). Otherwise, unless
    flag `0x2_0000`, it gets flag `0x4000` every 64th turn of its own and
@@ -8249,7 +8257,7 @@ The vehicle's turn (`0x463780`):
    goes into state 7. A boat on land all over goes into state 8, looked
    at every 16th turn and any turn it has flown or been thrown (state 8
    is not ported further).
-5. Flags 4 and `0x2000` of `0x0c` are cleared.
+6. Flags 4 and `0x2000` of `0x0c` are cleared.
 
 Going into state 1 (`0x463370`) the speed and `0x9f` go to 0, flags 1
 and `0x100` are cleared and `0x4000` set; into state 3, `0x9c` goes to

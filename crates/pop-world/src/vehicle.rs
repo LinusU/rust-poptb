@@ -22,6 +22,9 @@ pub struct Vehicle {
     pub life: i16,
     /// Turns left before it sets off once someone has got in (`0x9a`).
     pub until_off: i16,
+    /// How far it has bobbed as someone landed in it or left it
+    /// (`0xa0`), from 1, or 0.
+    pub bob: u8,
     /// The task of a computer player's that holds it (`0xa2`), its index
     /// and 1, or 0.
     pub task: u8,
@@ -85,7 +88,8 @@ pub mod flag {
     /// Set as it stands still (`0x463370`), and every 64 turns after
     /// (`0x463cb0`): it looks whether it is beached or deserted.
     pub const LOOK_ROUND: u32 = 0x4000;
-    /// Set by the hut that makes it.
+    /// Set by the hut that makes it, and as it bobs: it is to be set
+    /// on the water again.
     pub const NEW: u32 = 0x8000;
     /// Thrown too low to leave the ground: it slides downhill.
     pub const THROWN_LOW: u32 = 0x4_0000;
