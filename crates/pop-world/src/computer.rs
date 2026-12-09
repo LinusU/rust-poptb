@@ -258,12 +258,14 @@ pub mod flags {
     pub const MARKER: u32 = 0x40;
     /// [`super::Computer::defend_at`] is set.
     pub const DEFEND: u32 = 0x100;
-    /// Set by commands `0x51`, `0x59`, `0x5f` and `0x61` (and the first
-    /// cleared by `0x52`); what reads them is not looked into.
+    /// Set by commands `0x51`, `0x59`, `0x5f`, `0x61` and `0x63` (and
+    /// cleared by `0x52`, `0x60`, `0x62` and `0x64`); what reads them is
+    /// not looked into.
     pub const BY_51: u32 = 0x400;
     pub const BY_59: u32 = 0x800;
     pub const BY_5F: u32 = 0x2000;
     pub const BY_61: u32 = 0x4000;
+    pub const BY_63: u32 = 0x8000;
     /// The next count of buildings the script asks for is of those that
     /// are there at all, not only those finished; asking clears it.
     pub const COUNT_ALL: u32 = 0x10000;

@@ -554,17 +554,18 @@ impl Run<'_> {
                 self.at += 1;
                 self.world.tribes[tribe].computer.number = number as u16;
             }
-            0x51 | 0x52 | 0x59 | 0x5f | 0x61 | 0x6c => {
+            0x51 | 0x52 | 0x59 | 0x5f..=0x64 | 0x6c => {
                 self.at += 1;
                 let flag = match command {
                     0x51 | 0x52 => flags::BY_51,
                     0x59 => flags::BY_59,
-                    0x5f => flags::BY_5F,
-                    0x61 => flags::BY_61,
+                    0x5f | 0x60 => flags::BY_5F,
+                    0x61 | 0x62 => flags::BY_61,
+                    0x63 | 0x64 => flags::BY_63,
                     _ => flags::COUNT_ALL,
                 };
                 let computer = &mut self.world.tribes[tribe].computer;
-                if command == 0x52 {
+                if matches!(command, 0x52 | 0x60 | 0x62 | 0x64) {
                     computer.flags &= !flag;
                 } else {
                     computer.flags |= flag;
