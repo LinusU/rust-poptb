@@ -146,8 +146,8 @@ fn dump_textures(game: &GameDir, out: &Path) -> AnyResult<()> {
 /// Contact sheets of the main sprite bank.
 fn dump_sprites(game: &GameDir, out: &Path) -> AnyResult<()> {
     let pal = Palette::parse(&game.read("data/pal0-0.dat")?)?;
-    for bank_name in ["hspr0-0", "hfx20-0"] {
-        let bank = if bank_name.starts_with("hfx") {
+    for bank_name in ["hspr0-0", "hfx20-0", "hfx0-0"] {
+        let bank = if bank_name == "hfx20-0" {
             SpriteBank::load_with_table(
                 game,
                 &format!("data/{bank_name}.dat"),
