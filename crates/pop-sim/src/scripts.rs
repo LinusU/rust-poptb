@@ -549,9 +549,11 @@ impl Run<'_> {
             0x4dc => 0x11,
             0x4dd => 0x15,
             0x4de => 0x14,
+            // How many of its vehicles are ready to be used (`0x4f2340`).
+            0x4ca => crate::to_sail::ready(world, self.tribe),
             // Not ported: the counts at `0x9608ac`, `0xa1f`, `0xba7` and
-            // `0xbab` of the tribes' records, and what `0x4f2340` and
-            // `0x4f3350` work out.
+            // `0xbab` of the tribes' records, and what `0x4f3350` works
+            // out.
             _ => 0,
         }
     }

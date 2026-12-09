@@ -134,6 +134,35 @@ pub(crate) fn to_send(world: &World, tribe: Tribe) -> Option<ThingId> {
     })
 }
 
+/// How many of the tribe's vehicles are ready to be used (`0x4f2340`):
+/// sent home and at rest, or at rest by its own land, and either not got
+/// into or driven by one of its people at ease and not held to a task.
+/// (Nor with `0xa2` or `0xa3` set; not kept.)
+pub(crate) fn ready(world: &World, tribe: Tribe) -> i32 {
+    world
+        .things
+        .iter()
+        .filter(|thing| matches!(thing.class, ThingClass::Vehicle(_)) && thing.tribe == Some(tribe))
+        .filter(|thing| {
+            let Some(record) = thing.vehicle else {
+                return false;
+            };
+            let placed = (record.flags & SENT != 0 && crate::drive::at_rest(world, thing.id))
+                || home(world, tribe, thing.id);
+            placed
+                && (record.got_in == 0
+                    || driver(world, thing.id).is_some_and(|driver| {
+                        at_ease(world, driver)
+                            && world
+                                .things
+                                .get(driver)
+                                .and_then(|thing| thing.person)
+                                .is_some_and(|person| person.held == 0)
+                    }))
+        })
+        .count() as i32
+}
+
 /// Every 16 turns (when twice the tribe's index, the turn and 3 make a
 /// multiple of 16, in `0x4615f0`), with a task of this kind wanted and
 /// one free, one is made at once for the first boat to send, at the stage
