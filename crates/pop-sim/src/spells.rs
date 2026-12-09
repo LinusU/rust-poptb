@@ -3,7 +3,9 @@
 //! thing sends a shot from her to there. See "Spells" in
 //! `docs/original-engine.md`.
 
-use pop_world::{Aim, Cast, PersonKind, State, Thing, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::{
+    Aim, BuildingKind, Cast, PersonKind, State, Thing, ThingClass, ThingId, Tribe, World, WorldPos,
+};
 
 use crate::build::go_straight;
 use crate::effects;
@@ -183,7 +185,8 @@ pub(crate) fn computer_cast(world: &mut World, tribe: Tribe, spell: u8, cell: u1
 const WAIT_ATTRIBUTE: usize = 0x2b;
 
 /// How far a shaman can cast a spell (`0x4c2e30`): its reach, more the
-/// higher she stands. (A third more from a guard tower: not ported.)
+/// higher she stands, and a third more inside a guard tower that is
+/// finished (the building her cell is taken by).
 fn reach(world: &World, spell: u8, me: &Thing) -> i32 {
     let range = world.rules.spells[spell as usize].range;
     let bands = &world.rules.reach_by_height;
@@ -194,7 +197,18 @@ fn reach(world: &World, spell: u8, me: &Thing) -> i32 {
         let into = ((me.height as i32 - band as i32 * 0x80) * 0x100) / 0x80;
         bands[band] + (into * (bands[band + 1] - bands[band])) / 0x100
     };
-    (by_height * range) >> 8
+    let reach = (by_height * range) / 0x100;
+    let (cx, cz) = me.pos.cell();
+    let in_tower = me.person.is_some_and(|person| person.inside)
+        && world
+            .land
+            .taken_by(cx as i32, cz as i32)
+            .and_then(|id| world.things.get(id))
+            .is_some_and(|tower| {
+                tower.class == ThingClass::Building(BuildingKind::GuardTower)
+                    && tower.building.is_some_and(|record| record.finished())
+            });
+    if in_tower { reach + reach / 3 } else { reach }
 }
 
 /// A turn of a shaman going to cast (state 38, `0x4df670`).
