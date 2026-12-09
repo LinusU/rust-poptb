@@ -436,7 +436,13 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 | Order::Worship(shape)
                 | Order::Pray(shape) => thing.person.as_mut()?.target = Some(shape),
                 Order::Guard { .. } => crate::guard::begin(world, thing, order),
-                Order::MakeSite(_) | Order::Fight { .. } | Order::Attack { .. } => {}
+                // Sent to attack, it makes for the corner of the order's
+                // cell (flag `0x800` of the order's kind, `0x432df0`).
+                Order::Attack { cell: (x, z), .. } => {
+                    let corner = WorldPos::new(((x & 0xfe) as u16) << 8, ((z & 0xfe) as u16) << 8);
+                    go_to(world, thing, corner);
+                }
+                Order::MakeSite(_) | Order::Fight { .. } => {}
             }
             huts::leave_for_order(world, thing);
             None
