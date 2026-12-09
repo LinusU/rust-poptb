@@ -4757,9 +4757,9 @@ how far they are (`0x4503f0`, a stable bubble sort) and put in bands of
 `0x200` from the nearest. A melee it could join (`0x51dcc0`, below) goes
 in one list, one it could not in another, the people in a third. When
 flag 2 of the order says to, enemy buildings go in a fourth: those whose
-cells are in the square (flag `0x200` of the cell), each once, and the
-shapes of enemy buildings as watching sees them (flag `0x400`, but not
-those of a vault for a computer's people) in a fifth. (A sixth,
+cells are in the square (flag `0x200` of the cell), each once (but for
+a computer's people not one of model 10; not ported), and the shapes of
+enemy buildings as watching sees them (flag `0x400`) in a fifth. (A sixth,
 creatures, is not ported.) From the nearest band out, the first of the
 joinable melees, else of the people, else of the buildings, else of the
 shapes, that is not beset; failing any, the same again beset or not. With neither joinable melees nor people, the
