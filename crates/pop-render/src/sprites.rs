@@ -19,7 +19,7 @@ use pop_assets::GameDir;
 use pop_assets::anim::{Animations, Frame, Outfit};
 use pop_assets::palette::Palette;
 use pop_assets::sprite::{SpriteBank, SpriteImage};
-use pop_world::{FULL_TURN, PersonKind, Thing, ThingClass};
+use pop_world::{FULL_TURN, Order, Person, PersonKind, State, Thing, ThingClass, World};
 
 use crate::GameWorld;
 use crate::globe::{MODEL_UNITS_PER_CELL, ViewFocus, cells_of};
@@ -34,12 +34,19 @@ const ATLAS_WIDTH: usize = 1024;
 const PADDING: usize = 2;
 
 // First sequence of the eight (one per view direction) of each animation.
+// The followers' are the same for every kind, as the original's table of
+// animations by kind has it; the outfit is layered over them.
 const ANIM_WILD_STAND: usize = 8;
 const ANIM_WILD_WALK: usize = 0;
-const ANIM_FOLLOWER_STAND: usize = 80;
-/// The same for every kind of follower, as the original's table of
-/// animations by kind has it; the outfit is layered over it.
+const ANIM_FOLLOWER_STAND: usize = 48;
 const ANIM_FOLLOWER_WALK: usize = 40;
+/// Standing and walking with wood in its arms.
+const ANIM_FOLLOWER_HOLD: usize = 80;
+const ANIM_FOLLOWER_CARRY: usize = 72;
+/// Swinging at a building under way or a tree.
+const ANIM_FOLLOWER_WORK: usize = 88;
+/// Crouched, digging at a corner of the ground to level it.
+const ANIM_FOLLOWER_DIG: usize = 96;
 /// Followed by the same for the red, yellow and green shamans.
 const ANIM_SHAMAN_STAND: usize = 648;
 /// As with standing, the blue shaman's, then the others'.
@@ -104,12 +111,19 @@ impl Figure {
         Some(match (self, action) {
             (Figure::Wild, Action::Stand) => (ANIM_WILD_STAND, 0, None),
             (Figure::Wild, Action::Walk) => (ANIM_WILD_WALK, 0, None),
-            (Figure::Follower { tribe, outfit }, Action::Stand) => {
-                (ANIM_FOLLOWER_STAND, tribe, outfit)
-            }
-            (Figure::Follower { tribe, outfit }, Action::Walk) => {
-                (ANIM_FOLLOWER_WALK, tribe, outfit)
-            }
+            (Figure::Follower { tribe, outfit }, action) => (
+                match action {
+                    Action::Stand => ANIM_FOLLOWER_STAND,
+                    Action::Walk => ANIM_FOLLOWER_WALK,
+                    Action::Hold => ANIM_FOLLOWER_HOLD,
+                    Action::Carry => ANIM_FOLLOWER_CARRY,
+                    Action::Work => ANIM_FOLLOWER_WORK,
+                    Action::Dig => ANIM_FOLLOWER_DIG,
+                },
+                tribe,
+                outfit,
+            ),
+            (_, Action::Hold | Action::Carry | Action::Work | Action::Dig) => return None,
             (Figure::Shaman { tribe }, Action::Stand) => {
                 (ANIM_SHAMAN_STAND + 8 * tribe as usize, 0, None)
             }
@@ -125,18 +139,69 @@ impl Figure {
 pub enum Action {
     Stand,
     Walk,
+    /// Standing and walking with wood.
+    Hold,
+    Carry,
+    Work,
+    Dig,
 }
 
 impl Action {
-    const ALL: [Action; 2] = [Action::Stand, Action::Walk];
+    const ALL: [Action; 6] = [
+        Action::Stand,
+        Action::Walk,
+        Action::Hold,
+        Action::Carry,
+        Action::Work,
+        Action::Dig,
+    ];
 
-    /// Walking while it moves under its own steam, else standing.
-    fn of(thing: &Thing) -> Self {
-        if thing.motion.is_some_and(|motion| motion.speed > 0) {
-            Action::Walk
-        } else {
-            Action::Stand
+    /// At work on a building, as the original shows it, or else walking
+    /// while it moves under its own steam and standing otherwise, with
+    /// wood in its arms if it carries any.
+    fn of(world: &World, thing: &Thing) -> Self {
+        if let Some(work) = thing
+            .person
+            .as_ref()
+            .and_then(|person| working(world, person))
+        {
+            return work;
         }
+        let walking = thing.motion.is_some_and(|motion| motion.speed > 0);
+        let wood = thing.person.as_ref().is_some_and(|person| person.wood > 0);
+        match (walking, wood) {
+            (true, false) => Action::Walk,
+            (false, false) => Action::Stand,
+            (true, true) => Action::Carry,
+            (false, true) => Action::Hold,
+        }
+    }
+}
+
+/// How one under an order to build is shown at work, by the stage and
+/// activity of the order: digging at a corner as it levels the ground
+/// (stage 8, activity 28), cutting a tree for wood (stage 7, activity
+/// 4) or waiting by a building under way (stage 2, activity 4), which
+/// the original shows swinging at it.
+fn working(world: &World, person: &Person) -> Option<Action> {
+    let Some(Order::Build(shape)) = person.order() else {
+        return None;
+    };
+    if person.state != State::UNDER_ORDERS {
+        return None;
+    }
+    let begun = || {
+        world
+            .things
+            .get(shape)
+            .and_then(|shape| shape.shape.as_ref())
+            .is_some_and(|shape| shape.building.is_some())
+    };
+    match (person.stage, person.activity) {
+        (8, 28) => Some(Action::Dig),
+        (7, 4) if person.wood == 0 => Some(Action::Work),
+        (2, 4) if begun() => Some(Action::Work),
+        _ => None,
     }
 }
 
@@ -393,7 +458,7 @@ pub fn update_sprites(
         };
         let Some(directions) = atlas
             .frames
-            .get(&(figure, Action::of(thing)))
+            .get(&(figure, Action::of(&world.0, thing)))
             .or_else(|| atlas.frames.get(&(figure, Action::Stand)))
         else {
             continue;

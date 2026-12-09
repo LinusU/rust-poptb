@@ -704,8 +704,11 @@ would cover shown green where it may stand (`poptb/src/laying.rs`). Left:
 * effects and shots are not drawn, a shape (a building laid out and not yet
   begun) is only outlined on its cells in its tribe's colour, and a
   building under way is drawn only squashed to how far it has come;
-* working animations (people walk, but stand while they work), the
-  spell panel, sounds.
+* the spell panel, sounds; of working animations, braves carry wood in
+  their arms, swing at a tree or a building under way and crouch to dig
+  as the original shows them (`pop-render::sprites`), but the rest of
+  what people do (fighting, preaching, praying, celebrating) is drawn
+  as standing.
 
 ## Viewer: next
 
