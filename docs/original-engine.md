@@ -3271,10 +3271,10 @@ it works out, each checked against the original's memory on map 84:
   again for it.
 * **The shore.** Call a point "near land" if it or any of the eight around
   it is above the sea. A cell with all four corners near land is land, one
-  with none is sea, and so is one with just two opposite corners. Any
-  other is shore, and only part of it can be stood on: a strip a quarter
-  of the cell wide along each side with both ends near land, or the
-  quarter-by-quarter corner if only one corner is. The original keeps
+  with none is sea. Any other is shore, and only part of it can be stood
+  on: a strip a quarter of the cell wide along each side with both ends
+  near land, or the quarter-by-quarter corner of each corner that is
+  near land if no side is. The original keeps
   this as sixteen kinds of cell in a table at `0x5aa328` (14 bytes each,
   the kind in the low four bits of the cell's `0x0c`): what sort it is
   (land, sea, land along one side, at one corner, at three, at two
@@ -3284,9 +3284,11 @@ it works out, each checked against the original's memory on map 84:
   of a cell in the low three bits and z in the rest, and several have a
   z of 28 to 30 eighths: three and a half cells away. It looks like a
   small step back that is read as a large step forward, and it is what
-  the game does. (By the table a cell with land at two opposite corners
-  has ground at both; our rule calls it all sea. No such cell is on
-  map 84.) The kind is worked out only as the cell is set up, so where a
+  the game does. A cell with land at two opposite corners has no places
+  to stand in the water, and of the two such kinds one (15, land at the
+  corners towards +z and towards +x) has ground along all of its high x
+  but the last quarter, as its bits say. On level 8 a wild man walks
+  through such a cell, one of kind 14, at sea level. The kind is worked out only as the cell is set up, so where a
   height is written straight in (as Earthquake sinks the land) it is
   the land's of before until the end of the turn: a person looking for a
   cell to rest in that turn may take a cell that is about to be sea.

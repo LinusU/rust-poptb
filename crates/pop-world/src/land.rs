@@ -1007,15 +1007,12 @@ impl Land {
     }
 
     /// Whether a cell is part land and part sea: some of its corners are
-    /// near land and some are not, other than just two opposite ones.
+    /// near land and some are not (flags `0x3c` of its kind's row at
+    /// `0x5aa328`), two opposite ones among them.
     pub fn is_shore(&self, cx: i32, cz: i32) -> bool {
         let near = self.corners_near_land(cx, cz);
         let count = near.iter().filter(|&&near| near).count();
-        match count {
-            0 | 4 => false,
-            2 => near[0] != near[2],
-            _ => true,
-        }
+        !matches!(count, 0 | 4)
     }
 
     /// How the water lies in a shore cell: which way it is from the land
@@ -1096,6 +1093,11 @@ impl Land {
             [false, true, false, false] => low_x && high_z,
             [false, false, true, false] => high_x && high_z,
             [false, false, false, true] => high_x && low_z,
+            // Land at two opposite corners (kinds 14 and 15 of the
+            // table at `0x5aa328`). The second is ground along all of
+            // its high x but the last quarter.
+            [true, false, true, false] => (low_x && low_z) || (high_x && high_z),
+            [false, true, false, true] => (low_x && high_z) || (high_x && !high_z),
             [own, far_z, opposite, far_x] => {
                 (own && far_z && low_x)
                     || (far_z && opposite && high_z)
