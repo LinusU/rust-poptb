@@ -399,6 +399,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
     match state {
         State::UNDER_ORDERS => {
             let order = thing.person?.order()?;
+            thing.person.as_mut()?.unbegun = false;
             // It has not yet found there is no way (`0x432260`).
             thing.motion.as_mut()?.no_way = false;
             let speed = world.rules.roll_speed_for(

@@ -228,6 +228,13 @@ pub struct Person {
     /// It watches for enemies at the end of this turn, whatever its age
     /// (bit `0x800` of `0x14`): set as it leaves some states.
     pub watch_now: bool,
+    /// It was given an order it has not begun, and the bit that says so
+    /// was taken off by a firewarrior's shot that struck it (which marks
+    /// with that bit, and takes it off everyone in the cell): it goes on
+    /// as it was, and counts as having nothing to do until it begins the
+    /// order (`0xa7` still 0). The original keeps no such flag; it is
+    /// what its `0xa7` tells apart.
+    pub unbegun: bool,
     /// Held to a task of its player's (`0xaf`, 99 when it is sent on
     /// one): while it is not 0 the person never counts as free.
     pub held: u8,

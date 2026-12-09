@@ -629,7 +629,7 @@ fn hit(world: &mut World, id: ThingId, tribe: Option<Tribe>, target: ThingId) {
         1
     };
     let shooter = shot.by.filter(|&by| world.things.get(by).is_some());
-    let mut struck = Vec::new();
+    let mut marked = Vec::new();
     let mut target_here = false;
     let here: Vec<ThingId> = world.things.in_cell(cx as usize, cz as usize).collect();
     for other_id in here {
@@ -645,6 +645,13 @@ fn hit(world: &mut World, id: ThingId, tribe: Option<Tribe>, target: ThingId) {
                     continue;
                 }
                 crate::melee::hurt(&world.rules, &mut other, tribe, SHOT_HURT * times, false);
+                // Marked with the bit that also says it has a new order.
+                if let Some(person) = other.person.as_mut()
+                    && !person.new_order
+                {
+                    person.new_order = true;
+                    marked.push(other_id);
+                }
                 let (owner, dead) = (
                     other.tribe,
                     other.person.is_some_and(|person| person.life <= 0),
@@ -653,7 +660,6 @@ fn hit(world: &mut World, id: ThingId, tribe: Option<Tribe>, target: ThingId) {
                 if let Some(owner) = owner {
                     noticed(world, owner, other_id, at);
                 }
-                struck.push(other_id);
                 if dead {
                     killed_by(world, shooter, other_id);
                 }
@@ -730,14 +736,35 @@ fn hit(world: &mut World, id: ThingId, tribe: Option<Tribe>, target: ThingId) {
         .and_then(|by| world.things.get(by))
         .map_or(at, |thing| thing.pos);
     let here: Vec<ThingId> = world.things.in_cell(cx as usize, cz as usize).collect();
-    for other_id in here.into_iter().filter(|id| struck.contains(id)) {
+    for other_id in here {
         let Some(mut other) = world.things.get(other_id).cloned() else {
             continue;
         };
-        let stands = matches!(
-            other.class,
-            ThingClass::Person(PersonKind::Warrior | PersonKind::Shaman)
-        ) && other.person.is_some_and(|person| person.life >= 1);
+        // Everyone in the cell so marked, struck or with a new order, has
+        // the mark taken off; and one that may be pushed is thrown.
+        let Some(person) = other.person.as_mut().filter(|person| person.new_order) else {
+            continue;
+        };
+        person.new_order = false;
+        // One given an order not yet begun no longer knows it is new.
+        if !marked.contains(&other_id) && person.over.is_some() {
+            person.unbegun = true;
+        }
+        let (alive, aboard, inside) = (person.life >= 1, person.vehicle.is_some(), person.inside);
+        // (Only one inside a building may not be pushed, bit `0x100` of
+        // `0x10` clear.)
+        if inside || other.motion.is_none() {
+            world.things.put_back(other);
+            continue;
+        }
+        // (A vehicle one is aboard is marked as shaken, `0xa0`: not
+        // ported.)
+        let stands = alive
+            && (aboard
+                || matches!(
+                    other.class,
+                    ThingClass::Person(PersonKind::Warrior | PersonKind::Shaman)
+                ));
         if stands {
             if let Some(motion) = other.motion.as_mut() {
                 motion.velocity[1] = SHOT_LIFT_STANDING;

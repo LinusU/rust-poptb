@@ -357,6 +357,11 @@ impl Raw<'_> {
             busy: (self.u16_at(0x76) >> 12) as u8 & 7,
             kept: self.u32_at(0x14) & 1 != 0,
             watch_now: self.u32_at(0x14) & 0x800 != 0,
+            // Not kept by the original, which has instead the kind of
+            // order it carries out (`0xa7`): an order before its queue
+            // with that 0 and no new order is not begun. See
+            // `but_for_unbegun`.
+            unbegun: self.0[0xa7] == 0 && self.u16_at(0x9b) != 0 && !has(flag::NEW_ORDER),
             held: self.0[0xaf],
             until_tree: self.0[0x7b],
             until_water: self.0[0x7c],
@@ -1714,6 +1719,16 @@ fn but_for_show(mut thing: Thing) -> Thing {
     thing
 }
 
+/// Whether an order is not begun is told by the original from its `0xa7`
+/// and kept by ours as a flag of its own, for counting the people with
+/// nothing to do: the count is compared, not the flag.
+fn but_for_unbegun(mut thing: Thing) -> Thing {
+    if let Some(person) = thing.person.as_mut() {
+        person.unbegun = false;
+    }
+    thing
+}
+
 /// The same for one in the default state with no order to carry out (as
 /// one is that has stopped to look up and is done): it goes to rest on
 /// its next turn, and taking up an order sets them afresh, so what it
@@ -2049,7 +2064,8 @@ pub fn turns(
                 .map(but_for_leftovers)
                 .map(but_for_peace)
                 .map(but_for_arena)
-                .map(but_for_kills);
+                .map(but_for_kills)
+                .map(but_for_unbegun);
             let ours = world
                 .things
                 .get(id)
@@ -2058,7 +2074,8 @@ pub fn turns(
                 .map(but_for_leftovers)
                 .map(but_for_peace)
                 .map(but_for_arena)
-                .map(but_for_kills);
+                .map(but_for_kills)
+                .map(but_for_unbegun);
             let entry = tally.entry(key).or_default();
             if ours == theirs {
                 entry.same += 1;

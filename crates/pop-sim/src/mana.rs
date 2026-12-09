@@ -86,7 +86,7 @@ fn bring(world: &mut World) {
             && crate::preach::preaching(thing)
             && !thing.person.is_some_and(|person| person.preach.heard);
         let busy = thing.person.is_some_and(|person| {
-            let carrying = if !person.new_order {
+            let carrying = if !(person.new_order || person.unbegun) {
                 person.order().is_some()
             } else {
                 person.over.is_some()
