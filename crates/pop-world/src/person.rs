@@ -574,6 +574,10 @@ pub enum Order {
     /// him to listen. He is given it as he comes to rest, and keeps at
     /// it until given another.
     Preach(WorldPos),
+    /// A preacher's in a guard tower (kind 31): preach from it, at a
+    /// place on the tower. He is given it as he goes in, and it is
+    /// carried out as an order to preach is, but further.
+    PreachFrom(WorldPos),
     /// A preacher's, given by himself as he sees enemies about him where
     /// he is not preaching (kind 32): preach where he stands. It is
     /// carried out as an order to preach is, but he first looks whether
@@ -598,6 +602,7 @@ impl Order {
             | Self::Guard { .. }
             | Self::Attack { .. }
             | Self::Preach(_)
+            | Self::PreachFrom(_)
             | Self::PreachHere(_) => None,
         }
     }
@@ -621,6 +626,7 @@ impl Order {
             | Self::Guard { .. }
             | Self::Patrol(_)
             | Self::Preach(_)
+            | Self::PreachFrom(_)
             | Self::PreachHere(_) => 1,
             Self::Worship(_) | Self::Pray(_) => 3,
         }

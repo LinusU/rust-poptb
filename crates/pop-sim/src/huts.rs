@@ -1091,7 +1091,9 @@ pub(crate) fn rest_at(world: &World, at: WorldPos) -> WorldPos {
 }
 
 /// One inside a building that begins an order comes out of it, unless
-/// the order is to go into that building (`0x43d510`).
+/// the order is to go into that building, or to preach from it
+/// (`0x43d510`). (Kinds 21 and 28, a firewarrior's in a guard tower,
+/// are not ported.)
 pub(crate) fn leave_for_order(world: &mut World, thing: &mut Thing) {
     let Some(person) = thing.person else {
         return;
@@ -1111,7 +1113,9 @@ pub(crate) fn leave_for_order(world: &mut World, thing: &mut Thing) {
     let Some(building) = building else {
         return;
     };
-    if person.order() == Some(Order::Enter(building)) {
+    if matches!(person.order(), Some(Order::PreachFrom(_)))
+        || person.order() == Some(Order::Enter(building))
+    {
         return;
     }
     leave(world, thing, building);
@@ -1336,8 +1340,11 @@ pub(crate) fn smoke(world: &mut World, id: ThingId) {
 pub(crate) const SETTLING_IN: i16 = 6;
 
 /// Going into state 21, of being inside a building. It is marked as
-/// having a spot, though it stands on none.
-pub(crate) fn begin_inside(world: &mut World, thing: &mut Thing) {
+/// having a spot, though it stands on none. A preacher in a guard tower
+/// is told at once to preach from it, at its front (`0x4deff0`, kind
+/// 31), his other orders taken away, kept to it unless held for a task,
+/// and goes to his default state.
+pub(crate) fn begin_inside(world: &mut World, thing: &mut Thing) -> Option<State> {
     routes::give_up(&mut world.routes, thing);
     if let Some(motion) = thing.motion.as_mut() {
         motion.speed = 0;
@@ -1346,6 +1353,30 @@ pub(crate) fn begin_inside(world: &mut World, thing: &mut Thing) {
         person.countdown = SETTLING_IN;
         person.has_spot = true;
     }
+    if thing.class != ThingClass::Person(PersonKind::Preacher) {
+        return None;
+    }
+    let tower = in_building(world, thing).filter(|&id| {
+        world
+            .things
+            .get(id)
+            .is_some_and(|it| it.class == ThingClass::Building(BuildingKind::GuardTower))
+    })?;
+    let (front, _) = building_front_and_yard(world, tower)?;
+    let person = thing.person.as_mut()?;
+    person.give(Order::PreachFrom(front));
+    person.kept = person.held == 0;
+    people::settle(thing.motion.as_mut()?);
+    Some(people::default_state(world, PersonKind::Preacher))
+}
+
+/// The building whose cells one inside it stands in (`0x40a3f0`).
+pub(crate) fn in_building(world: &World, thing: &Thing) -> Option<ThingId> {
+    let (cx, cz) = thing.pos.cell();
+    world
+        .land
+        .built(cx as i32, cz as i32)
+        .map(|built| built.building)
 }
 
 /// A turn of being inside a building: it settles, and then stays. One

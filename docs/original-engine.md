@@ -272,6 +272,7 @@ which people may be given each and what its parameters mean. Seen so far:
 | 9 | Lay down the wood carried at a position: begun as a walk (flags `0x420039`, walked in groups, resting in the cell of the place); on an even turn (`0x2e`), within `0x70` of where the person is going (`0x4f`, `0x51`) on both axes, it lays the wood down (`0x4d58c0`) and is done (case 6 of `0x432590`) |
 | 18 (`0x12`) | Shaman only: make the tribe's reincarnation site at a position. Each shaman starts a level with one, for where she stands; see "The reincarnation site" |
 | 25 (`0x19`) | Patrol: walk to a position, as kind 3 does, watching as a guard does (the byte before its row 1); there (case `0x16` of `0x432590`) the first thing of type 10, model 16, in the cell has its `0x70` cleared (none such is ported), and it rests as after a walk. Flag `0x8000` (bit `0x80` at 7 of its row): done, it is not let go, and the person goes on to the next order of the same kind in its queue (below) |
+| 31 (`0x1f`) | A preacher's in a guard tower: preach from it; see "The order to preach" |
 
 The flags of a kind (four bytes at 6 of its row) say among other things
 where a person rests when the order is done: with `0x20` in the cell of
@@ -4497,12 +4498,14 @@ alone (the row's mask is `0x10`). Its stage is `0x2d`, the person's age
 
 * Begun (stage 0): stage 1 (5 for kind `0x20`, not ported), bit 2 of
   `0xb2` cleared, `0xa9` (how far about him he preaches, in cells each
-  way) 3, and flag `0x200000` (he turns at once). In a building, he
-  preaches further: not ported.
+  way) 3, and flag `0x200000` (he turns at once). Inside a building
+  (flag `0x800000` of `0x0c`) he is done going in (`0x10` & `0xfffefff8`,
+  then 2), preaches 2 cells further, and the building is kept at `0x89`.
 * 1, to a spot, on even turns only. Every fourth, within `0x537` of `0x4f`
   on both axes, he looks whether it may still be preached at
   (`0x43a310`: one may stand in it, `0x5178d0`, or it is a guard
-  tower's with room, not ported; and no other preacher who preaches,
+  tower's with room, `0x518070`, not ported; and no other preacher who
+  preaches,
   `0x4df0e0`, makes for the same cell). Within `0xc`, if it may, stage
   2. When it may not, the rings 0 to 16 about the order's place are
   gone through for the first cell whose middle may be, and he is sent
@@ -4527,6 +4530,25 @@ alone (the row's mask is `0x10`). Its stage is `0x2d`, the person's age
   again (stage 2).
 * 5 (for kind `0x20`): where he stands may be preached at, stage 2,
   else 1.
+
+For one done going into a building (flag 2 of `0x10`), a place in the
+building's cells is one he may stand in (`0x5178d0`, `0x517f10`) when
+that building is the one at his `0x89` and is not under way.
+
+A preacher who goes into a guard tower is given kind `0x1f` there and
+then: going into state 21 (`0x4d2740`), one of model 4 standing in a
+guard tower's cells (`0x40a3f0` with 4) is given (`0x4deff0`) an order
+of kind `0x1f` at the tower's front (`0x404420`; kind `0x11` at `0x68`
+otherwise), kept unless held for a task (bit 1 of `0x14`), his other
+orders taken away (`0x436ca0`, `0x436d00`), and goes to his default
+state. Kind `0x1f` (flags `0x800081`) is carried out by `0x43a4d0` as
+kind `0x11` is; as it begins (`0x432df0`, case 10 of the table at
+`0x43346a`) he is put at that front at once, as high as he was, and
+the tribe's record counts it (`0x89dae3` 1, `0x89dadf` up by one; not
+ported). Beginning it, he stays in the tower (`0x43d510`: the table at
+`0x43d668` keeps one in for kinds 8 into that building, `0x1f`, and
+for a firewarrior in a tower 21 and `0x1c`). On level 5 red's preacher
+sent into its tower on turn 190 so preaches from its top.
 
 On even turns while kneeling or preaching the enemies about him are
 drawn to listen (`0x43abf0`; not for a ghost): in the cells within

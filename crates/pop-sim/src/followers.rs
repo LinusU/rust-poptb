@@ -436,6 +436,19 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 | Order::Enter(shape)
                 | Order::Worship(shape)
                 | Order::Pray(shape) => thing.person.as_mut()?.target = Some(shape),
+                // Told to preach from a building, he is put at its front
+                // there and then, as high as he was (`0x432df0`). (The
+                // tribe's record counts it, `0x89dadf`: not ported.)
+                Order::PreachFrom(to) => {
+                    if let Some(building) = huts::in_building(world, thing) {
+                        if let Some((front, _)) =
+                            crate::build::building_front_and_yard(world, building)
+                        {
+                            thing.pos = front;
+                        }
+                    }
+                    go_to(world, thing, to);
+                }
                 Order::Guard { .. } => crate::guard::begin(world, thing, order),
                 // Sent to attack, it makes for the corner of the order's
                 // cell (flag `0x800` of the order's kind, `0x432df0`).
@@ -485,8 +498,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 return Some(State::INSIDE);
             }
             // A preacher is told to preach where he rests, his other
-            // orders taken away, kept to it unless held for a task. (One
-            // in a building would preach from it, kind 31: not ported.)
+            // orders taken away, kept to it unless held for a task.
             if kind == PersonKind::Preacher {
                 let person = thing.person.as_mut()?;
                 person.give(Order::Preach(person.rest));
@@ -497,10 +509,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             // Already in the cell it is going to, it is at ease at once.
             same_cell(thing.pos, thing.person?.goal).then_some(State::AT_EASE)
         }
-        State::INSIDE => {
-            huts::begin_inside(world, thing);
-            None
-        }
+        State::INSIDE => huts::begin_inside(world, thing),
         State::IN_VEHICLE => {
             thing.person.as_mut()?.has_spot = true;
             thing.motion.as_mut()?.speed = 0;
@@ -636,7 +645,7 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         Order::Pray(_) => (None, crate::vaults::pray(world, thing)),
         // Done, he rests where he stands, or by the building he stands
         // in.
-        Order::Preach(at) | Order::PreachHere(at) => {
+        Order::Preach(at) | Order::PreachFrom(at) | Order::PreachHere(at) => {
             let here = matches!(order, Order::PreachHere(_));
             let done = crate::preach::preach(world, thing, at, here);
             (done.then(|| huts::rest_after(world, thing)), done)

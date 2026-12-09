@@ -19,6 +19,8 @@ mod stage {
 /// How far about him he preaches, in cells along each axis from his own
 /// (`0xa9`).
 const REACH: u8 = 3;
+/// How much further he preaches from a building.
+const FROM_A_BUILDING: u8 = 2;
 /// Within this of the spot he makes for (along x and z), he looks every
 /// fourth turn whether it is still free; nearer than the second, he is
 /// there.
@@ -69,7 +71,7 @@ pub(crate) fn preaching(thing: &Thing) -> bool {
         matches!(person.state, State::UNDER_ORDERS | State(33))
             && matches!(
                 person.order(),
-                Some(Order::Preach(_) | Order::PreachHere(_))
+                Some(Order::Preach(_) | Order::PreachFrom(_) | Order::PreachHere(_))
             )
             && !person.order_cancelled()
     })
@@ -87,12 +89,31 @@ pub(crate) fn kneels_or_preaches(thing: &Thing) -> bool {
 
 /// Whether a preacher may preach at a place (`0x43a310`): one may stand
 /// there, and no other preacher who preaches makes for the same cell
-/// (looked at only if `others`). (One may preach in a cell of a guard
-/// tower, in some cases: not ported.)
+/// (looked at only if `others`). Where a building stands only one done
+/// going into it may, if it is the building he is at (`0x89`) and it is
+/// not under way (`0x5178d0`, `0x517f10`). (Others may in a cell of a
+/// guard tower, in some cases, `0x518070`: not ported.)
 fn free(world: &World, thing: &Thing, at: WorldPos, others: bool) -> bool {
     let (cx, cz) = at.cell();
-    if world.land.built(cx as i32, cz as i32).is_some() || !crate::melee::open(world, at) {
-        return false;
+    match world.land.built(cx as i32, cz as i32) {
+        Some(built) => {
+            let in_it = thing
+                .motion
+                .is_some_and(|motion| motion.entering == pop_world::Entering::Finished)
+                && thing
+                    .person
+                    .is_some_and(|person| person.work == Some(built.building))
+                && world
+                    .things
+                    .get(built.building)
+                    .and_then(|building| building.building)
+                    .is_some_and(|record| !record.under_way);
+            if !in_it {
+                return false;
+            }
+        }
+        None if !crate::melee::open(world, at) => return false,
+        None => {}
     }
     !others
         || !world.things.in_cell(cx, cz).any(|id| {
@@ -161,7 +182,6 @@ pub(crate) fn preach(world: &mut World, thing: &mut Thing, at: WorldPos, here: b
         return true;
     };
     if person.stage == stage::BEGIN {
-        // (One in a building preaches further: not ported.)
         if let Some(person) = thing.person.as_mut() {
             person.stage = if here { stage::HERE } else { stage::TO_A_SPOT };
             person.preach.few = false;
@@ -169,6 +189,21 @@ pub(crate) fn preach(world: &mut World, thing: &mut Thing, at: WorldPos, here: b
         }
         if let Some(motion) = thing.motion.as_mut() {
             motion.turns_at_once = true;
+        }
+        // One in a building preaches from it, further, and is done
+        // going in.
+        let building = person
+            .inside
+            .then(|| crate::huts::in_building(world, thing))
+            .flatten();
+        if let Some(building) = building {
+            if let Some(motion) = thing.motion.as_mut() {
+                motion.entering = pop_world::Entering::Finished;
+            }
+            if let Some(person) = thing.person.as_mut() {
+                person.moving_up += FROM_A_BUILDING;
+                person.work = Some(building);
+            }
         }
     }
     let Some(person) = thing.person else {
