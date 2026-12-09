@@ -39,8 +39,11 @@ impl Constants {
             let Some(name) = name.trim().strip_prefix(PREFIX) else {
                 continue;
             };
+            // A name given twice (`CONV_SPY`) is the first's: the game
+            // looks for each of its names in the file and stops at the
+            // first line that has it (`0x49c1a0`).
             if let Ok(value) = value.trim().parse() {
-                values.insert(name.to_string(), value);
+                values.entry(name.to_string()).or_insert(value);
             }
         }
         Self { values }

@@ -3905,7 +3905,13 @@ own numbers in the game's tables: brave 70, warrior 59, preacher 58, spy
 man and the angel are not in it). The file is text, `P3CONST_NAME =
 number # remark`, with every bit of every byte flipped but one: bit
 `(place + 5) & 7`, by the byte's place in the file. `pop-assets` reads it
-and `pop-world::Rules` holds what is used of it.
+and `pop-world::Rules` holds what is used of it. The game goes through
+its own table of names (`0x5aa5f0`, `0x1f` bytes each) and gives each
+the number of the first line that names it, so a name given twice keeps
+the first: the file has `CONV_SPY` 1 among the head counts and again
+4000 further down, with names the game does not know (`CONV_TEMPLE`,
+`CONV_WARRIOR`, `CONV_SUPER`), and a spy counts 1. Level 14 trains a
+spy from one brave at turn 1849.
 
 Each time someone sets out, the speed is drawn anew: the table's plus the
 random number modulo a quarter of it (70 to 86 for a brave). The rest of
