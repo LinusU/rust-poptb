@@ -511,6 +511,8 @@ const FIRE_NEAR: i32 = 0x407;
 /// (The light and sound of the second, the sound of each, and the wait
 /// in a guard tower, `0x5aa474`, are not ported.)
 ///
+/// One shooting from a vehicle has it bob ([`crate::drive`]).
+///
 /// [`Rules::fire_rate`]: pop_world::Rules::fire_rate
 pub(crate) fn fire(
     world: &mut World,
@@ -583,6 +585,16 @@ pub(crate) fn fire(
             }
             person.reload = wait;
         }
+    }
+    // Shot from a vehicle, the vehicle bobs.
+    if second.is_some()
+        && let Some(record) = shooter
+            .person
+            .and_then(|person| person.vehicle)
+            .and_then(|vehicle| world.things.get_mut(vehicle))
+            .and_then(|vehicle| vehicle.vehicle.as_mut())
+    {
+        record.bob = 1;
     }
     second
 }
