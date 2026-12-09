@@ -458,7 +458,10 @@ Each step is checked against the oracle.
    shore, told to fight out to sea from a shore cell, the boat coming
    in to land and bobbing with each shot; nobody goes for those aboard
    (`fight-boat`, 600 turns, `turns` and `play` matching on every
-   turn). Left: the shaman's own way of fighting and watching. A firewarrior fights from afar
+   turn). The shaman watches for enemy preachers and shamans only under
+   an order to attack (kind 19, the others not ported), and is shown
+   fighting as herself (`shaman-attack`, 400 turns, `turns` and `play`
+   matching on every turn). A firewarrior fights from afar
    (`pop-sim::fights`, `fire-hut`): it watches for what it may shoot at
    as far as its height lets it, stops where it may, and shoots, the
    others in its cell taking turns, choosing what to shoot at its own

@@ -174,7 +174,7 @@ injecting the packet and watching the result:
 | `0x11` | `b` = cell, in half cells | Give up the shape of a building laid out on that cell; see "Giving a shape up". |
 | `0x1e` | | Deselect everyone. Sent by a right click. |
 | `0x48` | `a` = 0 | Select all people but the shaman. |
-| `0x57` | `a` = order kind, its thing in the high half; `b` = cell, flags from bit 16 up | Give the selected people one order, replacing what they were doing. A click on the ground sends kind 3 with `b` = `0x30000 \| cell`: walk there. The target is the middle of the 256-unit square, `byte << 8 \| 0x80`. Kind 8 with a building's slot sends them into it. Without flag `0x20000` in `b` nobody is selected afterwards. |
+| `0x57` | `a` = order kind, its thing in the high half; `b` = cell, flags from bit 16 up | Give the selected people one order, replacing what they were doing. A click on the ground sends kind 3 with `b` = `0x30000 \| cell`: walk there. The target is the middle of the 256-unit square, `byte << 8 \| 0x80`. Kind 8 with a building's slot sends them into it. Kind 19 with a half cell as for a walk sends them to fight about it, with reach 0. Without flag `0x20000` in `b` nobody is selected afterwards. |
 | `0x6e` | `a` = spell model + `0x80`, `b` = point | Cast a spell. Seen from a click with Blast (`a` = `0x82`), and injected: the shaman walks into range (state 38), then a `Spell` thing appears on the target's cell centre, followed by its effects. Nothing happens while the spell has no charge. See "Casting". |
 | `0x44` | | Cheat: every spell. Each spell whose sort (`0x0e` of its row of `0x3e` bytes from `0x5a8100`) is 1 is given to the player's tribe (`0x4c2c40`: its bit in the tribe's spells at `0x96070a`). Level 84 has not every spell, so the scenarios that need one it lacks send this first. |
 | `0x76` | | Cheat: every spell fully charged (`0x41aeb0`). Each spell the tribe has (sort not 0, its bit in the tribe's spells) has its stored mana (`0x969 + 4 × model`) set to 0 and its charges to the most it can have (`0x4c2d50`, capped at 15 by `0x4c2b60`); the tribe's mana (`0x959`) is then the sum of what its spells store, so 0. A computer player's tribe (`0xc1f` = 1) instead has its mana (`0x94d`) set to the most there can be (`0x5aa408`). |
@@ -5472,7 +5472,29 @@ after the one the person is at, that one last, so one sent into a hut
 when it saw the enemy takes that up again (`l1-intruder`). Walks,
 buildings and goings in are taken for the player's. Firewarriors and
 the shaman watch in their own ways (`0x51e9a0`, and `0x51e7b0` for a
-shaman under some orders); not ported.
+shaman under orders of kind 4, 19 or 28; see below).
+
+The shaman watches only under one of those orders, and then only as
+the preacher's first look below: for an enemy preacher or shaman, so
+that she and those like her in her cell are told to fight about her
+half cell. Her reach (1 under kind 19, made even: 0) keeps it to her
+own cell; a preacher, seeing further, comes for her first. Of the
+three kinds only 19 (go and fight about a cell, packet `0x57` with the
+half cell as for a walk) is ported.
+
+She is shown as herself, not as a follower is (groups of `0x5a6d50`,
+column 7): standing, being struck and being knocked back from `0x1a8`;
+walking from `0x268`; a swing and a thrust from `0x1c8`, four frames;
+a blow from `0x228`, five frames (as `shaman-attack` shows; the
+frames in `VSTART-0.ANI` are not used).
+
+A tribe's shaman (`0x89da65`, the tribe's `0x89d`) is the one the
+level puts down, none once she is removed (`0x4d4cde`), and she again
+when she comes back. Making one (`0x4d23d0` for model 7) sets it to
+her, yet one made with packet `0x86` is not the tribe's on the next
+turn, only for the rest of the turn she is made in (her people turning
+to her then): what puts it back is not found, and in ours she never is
+the tribe's. With none, ours takes the first shaman of the tribe.
 
 A preacher preaching (state 10 or 33 under an order of kind 17, 31 or
 32 not cancelled) whom someone listens to (bit `0x40` of `0x76`) does
