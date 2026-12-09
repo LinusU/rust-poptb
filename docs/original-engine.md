@@ -2738,6 +2738,11 @@ token. Those ported, which only set what the player keeps:
   `0x4f2ab0`; level 8's red sets it on its first turn); `0x6c` sets
   `0x10000`.
 * `0x86`: `0x5ba`, a token `0x45e` to `0x461` as 0 to 3, else a value.
+* `0x24` (`0x492b40`, `0x4f6a10`): a spell, a marker and a number not
+  read. Unless the tribe has a charge of the spell (`0x4c29a0` gives 3)
+  or its mana (`0x94d`) is at least the spell's cost, or it already has
+  a task of kind `0xe`, one is made in the first free slot with the
+  three. Level 10's green asks for spell 10 at marker 0 on turn 133.
 * `0x30` (`0x492790`): an owner (a token `0x45e` to `0x461`, else a
   value), a spell and a variable. Into the variable goes how many times
   that tribe's shaman has cast the spell (`0xc26 + model`, a byte each
@@ -3035,6 +3040,33 @@ For the first of the rest, every fourth step, the place may move as in
 
 Let go of its orders (`0x436ca0`), one's queue and the order over it
 are emptied, from the first place.
+
+**Kind `0xe`, a spell at a marker** (`0x4c9580`), made by command
+`0x24` with the spell (`0x32`), a marker (`0x36`) and a number not read.
+With no shaman (`0x4f25a0`, the tribe's `0x89d`), or given up, it is
+ended. Then, unless the tribe has a charge of the spell or the mana for
+it, it goes to stage 7 at once. By stage:
+
+* 0: if the shaman can cast at the marker from where she stands
+  (`0x4f3040`) and the player may cast it again (`0x4f2100`), she casts
+  it (`0x4f4de0`), and stage 7. Else, if she is not held to a task
+  (`0xaf`), she is held to this one (`0x4f2440` with its slot and 1),
+  and stage 2; else stage 7.
+* 2: the flag to gather (`0x4f5c80`), then stage 3.
+* 3: she goes into state 14, stage 4, and `0x5b1` is 20.
+* 4: stage 5.
+* 5: she is sent to walk to the marker (`0x435730` with kind 3), the
+  flag is given up and those gathered let go; stage 6.
+* 6: once she may cast (`0x4c2d80`): if she stands with nothing to do
+  (flag 8 of her state's row) in another half cell than the marker's,
+  she is told to walk to its corner (`0x43b2a0`); else, with the
+  marker in reach and the spell allowed, she casts it, is told to walk
+  to the corner of the middle of the tribe's land (`0x4f6020`), is let
+  go of (`0x4f2440` with 0), and stage 7.
+* 7: those it still gathered are let go (`0x4f6840`), the task ends and
+  she is let go of.
+
+Level 10's green casts at once: her marker is in reach.
 
 **Kind `0x1a`, to worship a stone head** (`0x4cf4c0`), made by command
 `0x44` with a count (`0x32`) and a marker (`0x36`). By stage:

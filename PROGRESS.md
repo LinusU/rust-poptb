@@ -633,8 +633,10 @@ Each step is checked against the oracle.
    and `play` match the original on all 1000 turns, and on level 3, with
    two computer players, `turns` has the tribes, the seed and the routes
    the same on all 4000 turns recorded (four people differ for a turn
-   now and then, without it spreading). Not ported: the steps of the
-   other 5 kinds of task (4, `0xd`, `0xe`, `0x11`, `0x12`; none of the
+   now and then, without it spreading). Level 10's green has its shaman
+   cast at a marker (kind `0xe`, `pop-sim::to_cast`) and reads how many
+   times she has cast. Not ported: the steps of the
+   other 4 kinds of task (4, `0xd`, `0x11`, `0x12`; none of the
    levels' recordings reaches them but `0x11`, on level 14 after the
    balloon), of an
    attack (`0x14`, `pop-sim::to_war`) its spells, its preachers, its

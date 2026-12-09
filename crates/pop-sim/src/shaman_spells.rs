@@ -66,7 +66,7 @@ mod flag {
 }
 
 /// The half cell a thing stands in, x in the low byte.
-fn half_cell(thing: &Thing) -> u16 {
+pub(crate) fn half_cell(thing: &Thing) -> u16 {
     (thing.pos.z & 0xfe00) | ((thing.pos.x >> 8) & 0xfe)
 }
 
@@ -78,7 +78,7 @@ fn cost(world: &World, spell: u8) -> i32 {
 /// the spell itself. (Only with a charge, or with bit 8 of the tribe's
 /// `0x93d`, not ported, is it had for nothing; a tribe with the spell and
 /// no charge must have the mana.)
-fn has(world: &World, tribe: Tribe, spell: u8) -> Has {
+pub(crate) fn has(world: &World, tribe: Tribe, spell: u8) -> Has {
     let state = &world.tribes[tribe.index()];
     if state.charges[spell as usize] & 0xf != 0 {
         Has::Charged
@@ -90,7 +90,7 @@ fn has(world: &World, tribe: Tribe, spell: u8) -> Has {
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Has {
+pub(crate) enum Has {
     Not,
     ForMana,
     Charged,
@@ -99,7 +99,7 @@ enum Has {
 /// Whether a place is near enough to her to cast a spell at
 /// (`0x4f3040`): the square of how many cells away she can cast it, and
 /// 2 more, as [`crate::to_hut::apart`] has it.
-fn in_reach(world: &World, me: &Thing, at: u16, spell: u8) -> bool {
+pub(crate) fn in_reach(world: &World, me: &Thing, at: u16, spell: u8) -> bool {
     let reach = spells::reach_in_cells(world, spell, me);
     crate::to_hut::apart(at, half_cell(me)) <= reach * reach + 2
 }

@@ -79,7 +79,7 @@ pub(crate) fn room(kind: BuildingKind) -> usize {
 
 /// The states a person may be called in from: those of having nothing
 /// to do (flag 8 of the state's row, `0x5a6f79`).
-fn free(state: State) -> bool {
+pub(crate) fn free(state: State) -> bool {
     matches!(state.0, 1 | 13 | 17 | 18 | 19 | 21 | 30)
 }
 

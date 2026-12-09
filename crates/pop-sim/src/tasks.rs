@@ -144,6 +144,7 @@ pub(crate) fn end(task: &mut Task) {
 /// one asked for by `made_with[0]` is gone at number 0 too.
 pub(crate) fn mark_gone(world: &mut World, tribe: Tribe) {
     let there = |id: u32| id & 0xffff != 0 && world.things.get(ThingId(id & 0xffff)).is_some();
+    let no_shaman = crate::spells::shaman(world, tribe).is_none();
     let mut tasks = world.tribes[tribe.index()].computer.tasks;
     for task in tasks.iter_mut().filter(|task| task.in_use()) {
         // A field naming a thing: gone, if it names one at all.
@@ -168,7 +169,8 @@ pub(crate) fn mark_gone(world: &mut World, tribe: Tribe) {
                 let id = task.i32_at(0x00) as u32;
                 (id != 0 && !there(id)) || first_gone(task)
             }
-            // (Kind `0xe` asks `0x4f25a0`; not ported.)
+            // Kind `0xe`: with no shaman (`0x4f25a0`).
+            crate::to_cast::KIND => no_shaman,
             0xf => task.stage >= 5 && first_gone(task),
             0x11 => gone_at(task, 0x18) || gone_at(task, 0x16) || first_gone(task),
             0x12 => {
@@ -216,6 +218,7 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
             8 => crate::to_attack::step(world, tribe, index),
             9 => crate::watch::step(world, tribe, index),
             0xb => crate::to_preach::step(world, tribe, index),
+            crate::to_cast::KIND => crate::to_cast::step(world, tribe, index),
             0xf => crate::to_guard::step(world, tribe, index),
             0x10 => crate::to_crew::step(world, tribe, index),
             0x13 => crate::to_sail::step(world, tribe, index),

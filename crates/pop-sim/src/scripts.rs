@@ -566,6 +566,16 @@ impl Run<'_> {
                     computer.flags &= !flags::DEFEND;
                 }
             }
+            // The shaman is to cast a spell at a marker (`0x492b40`,
+            // `0x4f6a10`): a task of kind `0xe`, made with the spell, the
+            // marker and a number not read.
+            0x24 => {
+                let spell = self.next_value();
+                let marker = self.next_value();
+                let unread = self.next_value();
+                self.at += 1;
+                crate::to_cast::ask(self.world, self.tribe, spell, marker, unread);
+            }
             // How many times a tribe's shaman has cast a spell, into a
             // variable (`0x492790`).
             0x30 => {
