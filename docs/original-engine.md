@@ -6582,7 +6582,44 @@ stage:
     cheering 4 (`0x5d4858`), and it takes the least (sorted from step
     0 up, a later one only if less). The step is fresh. A firewarrior
     then goes to stage 2 on a draw `& 3` of 0.
-* 2, a firewarrior shooting into the air (`0x51fbf0`): not ported.
+* 2, a firewarrior shooting into the air. As it begins, step 1,
+  fresh. Step 1, fresh: speed 0, its drawing set (`0x4d4040`, row 15
+  of its group; 12 or 2 sliding, as in stage 1), `0x70` the turns the
+  drawing takes (its frames, `0x5a6afb` + 1, times a byte of the table
+  at `0x59df44`), and it shoots (`0x51fbf0`) at the place `0x500` the
+  way it heads (`0x5d`) and `0xc00` above it. `0x70` goes down; at 0,
+  step 2, fresh. Step 2, fresh: its drawing set again, `0x70` is
+  `0x10`; at 0 it goes to stage 1.
+
+  A firewarrior's shot (`0x51fbf0`): a spy is seen again
+  (`0x4da170`), then twice, for either hand, a shot of model 6 is made
+  where it stands and set up (`0x4bbcf0`, handed the hand, the
+  firewarrior, a thing to shoot at and a place): it faces the way the
+  firewarrior heads, has a speed (`0x5f`) of `0x200`, and goes to the
+  place (`0x76`, its height `0x7a`; a thing's place and its `0x1c` and
+  `0x10` more, or a building's front on the ground). It is moved `0x60`
+  a quarter turn to that hand's side, put no lower than the ground
+  there and its `0x1c` and `0x10` higher, which is where it sets off
+  from (`0x70`). The second has a light (`0x4010b0`) and `0x7c` says
+  what it goes for (1 a thing, 2 a place); each plays a sound and goes
+  into state 6. The firewarrior then waits (`0xb2`, `0x5aa46c`, or
+  `0x5aa474` in a guard tower, less in a bloodlust) before it shoots
+  again; that wait is not ported.
+
+  Its turn (state 6, `0x4bbf30`): it follows the thing it goes for if
+  that is still there; else the place is raised to the ground. Within
+  `0x407` of the place along x, z and in height and nearer than its
+  speed, it arrives, at a sixteenth short of how far it is. It leaves a
+  piece of debris (model 3) where it is, and goes its speed straight at
+  the place (`0x4e6ac0`), no lower than the ground. Those of its tribe
+  in the nine cells about it that are fighters (flag `0x80` of `0x5a7090`
+  for the kind), not celebrating, not inside or held and not moving get
+  flag `0x400000` of `0x10` (not ported). Arrived, at a place it plays a
+  sound and is gone; at a thing it is put at its head first and
+  `0x514410` does what it does to it (not ported). In `celebrate-fire` every turn
+  of every shot comes out the same, but the two pieces of debris a
+  pair of shots leaves in a turn are given each other's slots: the
+  first to move takes the second slot (not understood).
 * 3, a ring. As it begins, a count of a draw `& 0x1f` and 40, a way
   `0x70` of a draw `& 0x7ff`, and a speed drawn. Each turn those of its
   tribe celebrating in its cell in stages 3 and 4, it too, are spread

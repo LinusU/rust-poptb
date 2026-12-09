@@ -5,7 +5,9 @@
 //! trailing puffs, and does what it was sent to do where it lands.
 
 use pop_world::thing::{TRAIL, effect, shot};
-use pop_world::{Brings, Drift, Effect, Flight, Shot, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::{
+    Brings, Drift, Effect, Flight, Shot, Thing, ThingClass, ThingId, Tribe, World, WorldPos,
+};
 
 use crate::fights::square_root;
 use crate::motion::{bearing, cosine, sine};
@@ -378,6 +380,10 @@ pub fn update(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
     };
+    if thing.class == ThingClass::Marker(8, shot::FIRE) {
+        fire_turn(world, id);
+        return;
+    }
     if let Some(Effect::Lobbed { .. }) = thing.effect {
         crate::volcano::lob_turn(world, id);
         return;
@@ -454,5 +460,128 @@ fn land(world: &mut World, tribe: Option<Tribe>, shot: Shot) {
             site::raise_stone(world, tribe, index as usize, at, shot.to);
         }
         _ => {}
+    }
+}
+
+/// How far a firewarrior's shot goes in a turn (`0x5f`), how far to its
+/// side it sets off, and how far above its head.
+const FIRE_SPEED: i16 = 0x200;
+const FIRE_ASIDE: i32 = 0x60;
+const FIRE_ABOVE: i16 = 0x10;
+/// Within this of where it is going, along x, along z and in height, a
+/// firewarrior's shot may arrive.
+const FIRE_NEAR: i32 = 0x407;
+
+/// A firewarrior shoots at a place (`0x51fbf0`, by way of a hidden spy
+/// being seen again, `0x4da170`, which a firewarrior never is): two
+/// shots (model 6, set up at `0x4bbcf0`), from a quarter turn to either
+/// side of the way it heads, `0x60` out, as high as the ground there or
+/// it, whichever is higher, and its head and `0x10` above that. Each
+/// faces the way it heads.
+///
+/// (The light and sound of the second, the sound of each, and the
+/// firewarrior's wait before it shoots again, `0xb2`, are not ported.)
+pub(crate) fn fire(world: &mut World, shooter: &Thing, to: WorldPos, to_height: i16) {
+    let Some(heading) = shooter.motion.map(|motion| motion.heading) else {
+        return;
+    };
+    let perch = shooter.person.map_or(0, |person| person.perch);
+    for hand in 0..2 {
+        let way = if hand == 0 {
+            heading - 0x200
+        } else {
+            heading + 0x200
+        };
+        let from = crate::angel::along(shooter.pos, way & 0x7ff, FIRE_ASIDE);
+        let height = world
+            .land
+            .height_at(shooter.pos)
+            .max(world.land.height_at(from))
+            .wrapping_add(perch)
+            .wrapping_add(FIRE_ABOVE);
+        let Some(thing) = world.things.make(
+            ThingClass::Marker(8, shot::FIRE),
+            shooter.tribe,
+            shooter.pos,
+        ) else {
+            continue;
+        };
+        thing.angle = heading & 0x7ff;
+        thing.height = height;
+        thing.shot = Some(Shot {
+            from,
+            from_height: height,
+            to,
+            to_height,
+            flying: true,
+            trail_life: 0,
+            brings: None,
+            target: None,
+            follows: false,
+            flight: Some(Flight {
+                speed: FIRE_SPEED,
+                arrived: false,
+                trail: [None; TRAIL],
+                trailing: 0,
+                spacing: 0,
+                debris: false,
+                glows: false,
+                glow: None,
+            }),
+        });
+        let id = thing.id;
+        world.things.move_to(id, from);
+    }
+}
+
+/// A turn of a firewarrior's shot at a place (state 6, `0x4bbf30`). The
+/// place is raised to the ground if it lies below it. Within reach of
+/// it, nearer than its speed, the shot arrives, its speed a sixteenth
+/// short of how far it is. It leaves debris where it is and goes its
+/// speed straight at the place, no lower than the ground. Arrived, it is
+/// gone.
+///
+/// (Those of its tribe it passes near are marked, flag `0x400000` of
+/// `0x10`, which is not ported; nor is the sound as it arrives.)
+fn fire_turn(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let (tribe, mut at, mut height) = (thing.tribe, thing.pos, thing.height);
+    let Some(mut shot) = thing.shot else {
+        return;
+    };
+    let Some(flight) = shot.flight else {
+        return;
+    };
+    shot.to_height = shot.to_height.max(world.land.height_at(shot.to));
+    let mut speed = flight.speed as i32;
+    let apart = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs();
+    let mut arrived = false;
+    if apart(shot.to.x, at.x) <= FIRE_NEAR
+        && apart(shot.to_height as u16, height as u16) <= FIRE_NEAR
+        && apart(shot.to.z, at.z) <= FIRE_NEAR
+    {
+        let far = distance(shot.to, shot.to_height, at, height) as i32;
+        if far < speed {
+            arrived = true;
+            speed = far * 15 / 16;
+        }
+    }
+    effects::landing_dust(world, tribe, at, height);
+    let (dx, dz) = at.delta_to(shot.to);
+    let rise = shot.to_height as i32 - height as i32;
+    let yaw = bearing(dx, dz) & 0x7ff;
+    let pitch = bearing(dx.abs().max(dz.abs()), 2 * rise) & 0x7ff;
+    (at, height) = stepped(at, height, yaw, pitch, speed);
+    height = height.max(world.land.height_at(at));
+    if arrived {
+        world.things.remove(id);
+        return;
+    }
+    world.things.move_to(id, at);
+    if let Some(thing) = world.things.get_mut(id) {
+        thing.height = height;
+        thing.shot = Some(shot);
     }
 }

@@ -107,8 +107,8 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) {
         stage::LEAD => lead(world, thing),
         stage::FOLLOW => follow(world, thing),
         stage::SHAMAN => shaman(world, thing),
-        // Stage 2, a firewarrior shooting into the air, and 7, one in a
-        // vehicle: not ported.
+        stage::SHOOT => shoot(world, thing),
+        // Stage 7, one in a vehicle: not ported.
         _ => {}
     }
 }
@@ -763,6 +763,74 @@ fn follow(world: &mut World, thing: &mut Thing) {
 
 /// Stage 8, the shaman: she stands, and every 32 to 63 turns turns to a
 /// way drawn.
+/// The steps of shooting into the air.
+mod shooting {
+    pub const AIM: u8 = 1;
+    pub const LOWER: u8 = 2;
+}
+
+/// How long a firewarrior shooting into the air takes over the shot,
+/// observed: the original works it out from the drawing (`0x5a6afb` and
+/// the table at `0x59df44`).
+const SHOOTING_TURNS: i16 = 5;
+/// How long it then stands before it mills about again.
+const SHOT_LINGERS: i16 = 0x10;
+/// How far ahead of it, and how far above it, it shoots.
+const SHOOTS_AHEAD: i32 = 0x500;
+const SHOOTS_UP: i16 = 0xc00;
+
+/// Stage 2, a firewarrior shooting into the air (`0x4e0af0`, case 2). It
+/// begins at step 1. Step 1, fresh: it stops, and shoots (`0x51fbf0`) at
+/// the place [`SHOOTS_AHEAD`] the way it heads, [`SHOOTS_UP`] above it;
+/// once the shot is over, step 2, fresh: it stands [`SHOT_LINGERS`] turns,
+/// and then mills about again (stage 1).
+fn shoot(world: &mut World, thing: &mut Thing) {
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    if std::mem::take(&mut person.entered) {
+        person.activity = shooting::AIM;
+        person.fresh = true;
+    }
+    match person.activity {
+        shooting::AIM => {
+            if std::mem::take(&mut person.fresh) {
+                person.countdown = SHOOTING_TURNS;
+                if let Some(motion) = thing.motion.as_mut() {
+                    motion.speed = 0;
+                }
+                show_footing(thing);
+                let heading = thing.motion.map_or(0, |motion| motion.heading);
+                let to = crate::angel::along(thing.pos, heading, SHOOTS_AHEAD);
+                let to_height = thing.height.wrapping_add(SHOOTS_UP);
+                crate::shots::fire(world, thing, to, to_height);
+            }
+            let Some(person) = thing.person.as_mut() else {
+                return;
+            };
+            person.countdown -= 1;
+            if person.countdown == 0 {
+                person.activity = shooting::LOWER;
+                person.fresh = true;
+            }
+        }
+        shooting::LOWER => {
+            if std::mem::take(&mut person.fresh) {
+                person.countdown = SHOT_LINGERS;
+                show_footing(thing);
+            }
+            let Some(person) = thing.person.as_mut() else {
+                return;
+            };
+            person.countdown -= 1;
+            if person.countdown == 0 {
+                to_stage(thing, stage::MILL);
+            }
+        }
+        _ => {}
+    }
+}
+
 fn shaman(world: &mut World, thing: &mut Thing) {
     if thing.person.is_some_and(|person| person.entered) {
         stop(thing);

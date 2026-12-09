@@ -675,7 +675,8 @@ Each step is checked against the oracle.
    costs her tribe a quarter of its mana, owed to her killer; seen in
    `cast-armageddon`. When every other tribe is beaten the player has
    won and its people celebrate (state 41, `pop-sim/src/celebrate.rs`),
-   seen in the long `cast-angel`; not yet two of its stages (2 and 7).
+   seen in the long `cast-angel`, and its firewarriors shooting into
+   the air in `celebrate-fire`; not yet one in a vehicle (stage 7).
    A game is saved as the level, the turn and every order given until
    then, the original's packets one to a line (`poptb/src/saves.rs`, F5
    and F9); loading plays the level again from its start. Ten seconds
