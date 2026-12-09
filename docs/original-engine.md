@@ -4122,7 +4122,8 @@ with, set by the script's command `0xa8`), 11 for any other tribe.
 Every tribe in the game not out does this on its turn (`0x4f6c20`, from
 the players' turn, see above), when its number times 8 plus the turn
 plus `0x11` is a multiple of 128: for each of its buildings (its list
-at `0x885`). (It also counts a byte at `0x5d56b0` round from 1 to `0xff`,
+at `0x885`, which vaults of knowledge and prisons are never put in,
+`0x4ecf28`). (It also counts a byte at `0x5d56b0` round from 1 to `0xff`,
 clearing the `0x4000` bytes at `0xa64e88` as it starts over; not looked
 into.) A building pulled down (`0x403860`) unmarks the land it reached,
 even what another of its tribe's buildings reaches, until they next

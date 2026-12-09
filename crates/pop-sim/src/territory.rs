@@ -4,6 +4,7 @@
 //! reach; a building pulled down unmarks it, whatever else of the
 //! tribe's still reaches it, until they next mark it.
 
+use pop_world::thing::BuildingKind;
 use pop_world::{Thing, ThingClass, Tribe, World};
 
 /// What [`pop_world::TribeState::player`] is for a computer player.
@@ -59,7 +60,9 @@ fn mark(world: &mut World, building: &Thing, reach: u8, may: bool) {
 }
 
 /// A tribe's turn at its land (`0x4f6c20`): every 128 turns, at a turn
-/// of its own, each of its buildings marks what it reaches.
+/// of its own, each of its buildings marks what it reaches. Vaults of
+/// knowledge and prisons are not among its buildings (`0x4ecf28`), so
+/// mark nothing.
 pub(crate) fn turn(world: &mut World, tribe: Tribe) {
     if (tribe.index() as u64 * 8 + world.tick + 0x11) & 0x7f != 0 {
         return;
@@ -67,7 +70,12 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
     let reach = reach(world, tribe);
     let buildings: Vec<Thing> = world
         .things()
-        .filter(|thing| matches!(thing.class, ThingClass::Building(_)))
+        .filter(|thing| match thing.class {
+            ThingClass::Building(kind) => {
+                !matches!(kind, BuildingKind::VaultOfKnowledge | BuildingKind::Prison)
+            }
+            _ => false,
+        })
         .filter(|thing| thing.tribe == Some(tribe))
         .cloned()
         .collect();
