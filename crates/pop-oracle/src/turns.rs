@@ -1646,13 +1646,14 @@ impl Row {
 /// into what it does goes by how it is drawn, and by random numbers of
 /// their own. A shaman casting keeps the spell there instead, the angel
 /// of death keeps its flight there, one celebrating what it does, one
-/// in a fight between two how it fights at a building, and one
-/// listening to a preacher its place about him and how long it cheers.
+/// in a fight between two how it fights at a building, one listening
+/// to a preacher its place about him and how long it cheers, and one
+/// that found no way its tries at finding one.
 fn but_for_show(mut thing: Thing) -> Thing {
     if let Some(person) = thing.person.as_mut()
         && !matches!(
             person.state,
-            State::UNDER_ORDERS | State::CELEBRATING | State::FIGHTING | State(23)
+            State::UNDER_ORDERS | State::CELEBRATING | State::FIGHTING | State(23) | State(33)
         )
         && person.wings.is_none()
     {

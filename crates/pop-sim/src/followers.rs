@@ -591,6 +591,7 @@ pub(crate) fn free_to_rest_on(world: &World, at: WorldPos, shore: bool) -> bool 
 pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
     match thing.person?.state {
         State::UNDER_ORDERS => under_orders(world, thing),
+        crate::stuck::STUCK => crate::stuck::turn(world, thing),
         State::TO_REST => {
             let (person, motion) = (thing.person?, thing.motion?);
             // Jolted, or held up on the way, it looks whether it can
@@ -653,6 +654,24 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         return Some(State::TO_REST);
     };
     let cancelled = thing.person?.order_cancelled();
+    // One that found no way where the order sends it stops trying for
+    // now (bit `0x10` of `0x13`): it is to rest as with the order
+    // cancelled, but keeps the order, and with its route given up looks
+    // for a way now and then (state 33, `0x4d9580`), unless past saving.
+    if !cancelled && thing.motion?.no_way {
+        let rest = (!matches!(order, Order::Build(_))).then(|| huts::rest_after(world, thing));
+        if let Some(rest) = rest {
+            let person = thing.person.as_mut()?;
+            person.rest = cell_middle(rest);
+            person.spot_slot = 0;
+            person.spot_sharers = 0;
+        }
+        if crate::people::past_saving(thing.person?.state) {
+            return None;
+        }
+        routes::give_up(&mut world.routes, thing);
+        return Some(crate::stuck::STUCK);
+    }
     let (place, done) = match order {
         // A cancelled one is done with. A builder rests where it was to
         // anyway (flag `0x100` of the kind); one sent into a building

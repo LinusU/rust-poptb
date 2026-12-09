@@ -4575,6 +4575,48 @@ The same flag is set by the mover when a walk is blocked (see "One
 step"), so that one who had to go round something gets a fresh route
 from where that left it.
 
+### One for whom no way was found
+
+A search that finds none, or is not made because it is remembered,
+sets flag `0x10000000` of `0x10` (bit `0x10` of `0x13`). On its next
+turn under orders (`0x432590`), with its order not cancelled, the
+person stops trying: it is to rest as with the order cancelled (by
+the order's kind: a builder where it was to; others where they stand,
+or by the yard of the building there), keeps its order, and unless
+past saving
+goes into state 33 (`0x4d9580`): speed and `0x70` 0, its route given
+up (`0x4ea460`); for the person playing, in the game's first turns, a
+sound and a message.
+
+State 33 (`0x4d9650`), `sim::stuck`: every eighth turn (`0x2e & 7`) it
+grows hungrier, `0x70` up by 7, and once that is `0x360` or more
+(`0x160` for a person's tribe, `0x20` with bit `0x40` of the tribe's
+`0x941`) it loses `0x38` of its life instead. By stage (`0x2d`):
+
+* 0: where it stands is no place to stand (the map of where one may
+  walk; by the height there for a model of movement with flag 8 at
+  `0x5a7ba8`): it has lost its footing (flag `0x80000` of `0x0c`), in
+  its default state. Among a building's cells (`0x40a3f0`): going round
+  (`0x800`, `0x20000000`, `0x61` 0), in its default state. Else 1.
+* 1: `0xaa` 0 and `0xa8` 4 to begin with; while `0xaa` is above 0 it
+  counts down; then `0xa8` does: at 0, stage 2; else `0xaa` 8 and it
+  looks again for a way from where it stands to where it is going
+  (`0x4ea920` with `0xa8`, how long one afloat waits to go onto the
+  land), its asking again cleared. Found, it takes the route
+  (`0x4ea460`, `0x4ec680` forgetting the search that found none between
+  its cells, `0x4ea400`) and goes into its default state.
+* 2: `0xaa` 0 and `0xa8` 1 to begin with; with its aim a direction
+  (`0x80` of `0x0c`), or of a tribe without bit `0x20` of `0x93d` (a
+  computer player's has it; a person's as the game's options say, not
+  kept), at once stage 3. Else `0xaa` counts down, and at 0 or less it
+  looks again with `0xa8`; found, as in 1; else `0xaa` 8, `0xa8` up,
+  and at 9, stage 3.
+* 3: every 128 turns (`0x2e & 0x7f`) it looks again with 0; found, as
+  in 1.
+
+A computer player's in state 33 at stage 3, or 2 with `0xa8` 5 or
+more, is done (`0x4f39f0`).
+
 ### What is not ported
 
 Buildings: their cells stop the search unless the searcher may go
@@ -4583,7 +4625,7 @@ at its door, and nothing is searched between two cells of the same
 building. (Only the cells of a building begun during the game stop the
 search in `pop-sim`; those of the buildings a level comes with do not
 yet.) Boats, and with them everything about water in a route. The
-state of one for whom no way was found. The check every sixteenth turn
+check every sixteenth turn
 that a route is still good (`0x4ebab0`), which only ever fails for
 routes over water.
 

@@ -60,6 +60,7 @@ mod siege;
 pub mod site;
 pub mod souls;
 pub mod spells;
+mod stuck;
 pub mod swamp;
 pub mod swarm;
 mod tasks;

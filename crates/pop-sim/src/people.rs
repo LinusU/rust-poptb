@@ -700,6 +700,8 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
             person.target = None;
         }
         State::STRUCK => motion.speed = 0,
+        // Having found no way (`0x4d9580`), it stops.
+        crate::stuck::STUCK => motion.speed = 0,
         // Caught up in a whirlwind (`0x4d2740`): it stops, is off the
         // ground and kept where the whirlwind puts it, and is a little way
         // round in it already.

@@ -1261,3 +1261,43 @@ pub fn end_turn(routes: &mut Routes) {
         dead_end.turns_left = dead_end.turns_left.saturating_sub(1);
     }
 }
+
+/// Looks again for a way from where a person stands to where it is going
+/// (`0x4ea920`), its asking again forgotten; found, it gives up the route
+/// it had and takes the new one, from its first place, and the search
+/// that found none between the same cells is forgotten (`0x4ea460`,
+/// `0x4ec680`, `0x4ea400`). Whether a way was found.
+pub(crate) fn look_again(world: &mut World, thing: &mut Thing) -> bool {
+    let Some(goal) = thing.person.map(|person| person.goal) else {
+        return false;
+    };
+    let from = WorldPos::new(thing.pos.x & 0xff00, thing.pos.z & 0xff00);
+    let to = WorldPos::new(goal.x & 0xff00, goal.z & 0xff00);
+    let found = try_way_from(world, thing, from, to);
+    // With none it is still taken to have found there is none.
+    // (Unless there was no slot free for a route: not kept.)
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.asks_again = false;
+        motion.no_way = !found;
+    }
+    let slot = world.routes.last_made;
+    if !found {
+        return false;
+    }
+    give_up(&mut world.routes, thing);
+    if let Some(route) = world.routes.get(slot) {
+        let cells = |at: Quarter| Quarter::new(at.x & 0xfe, at.z & 0xfe);
+        let (from, to) = (cells(route.from), cells(route.to));
+        for dead_end in &mut world.routes.dead_ends {
+            if dead_end.turns_left != 0 && dead_end.from == from && dead_end.to == to {
+                dead_end.turns_left = 0;
+            }
+        }
+    }
+    world.routes.join(slot);
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.route = slot;
+        motion.route_at = 0;
+    }
+    true
+}
