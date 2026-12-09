@@ -5,7 +5,7 @@
 //! `docs/original-engine.md`.
 
 use pop_world::computer::{BEGIN, END, END_OF_SCRIPT, flags};
-use pop_world::{Tribe, World};
+use pop_world::{ThingClass, Tribe, World};
 
 use crate::census;
 
@@ -679,6 +679,28 @@ impl Run<'_> {
                 self.at += 1;
                 self.world.tribes[tribe].computer.limit = limit as u8;
             }
+            // How many people of a tribe (or wild men) stand in a square
+            // of cells about a marker, `reach` cells each way, into a
+            // variable (`0x492680`, `0x4f54f0`).
+            0x28 => {
+                let operand = self.next();
+                let owner = match operand {
+                    0x422 => -1,
+                    0x45e..=0x461 => operand as i32 - 0x45e,
+                    _ => self.value(operand),
+                };
+                let marker = self.next_value();
+                let reach = self.next_value();
+                let to = self.next();
+                self.at += 1;
+                let at = crate::tasks::marker(self.world, marker as i16);
+                let count = people_about(self.world, at, reach, owner);
+                let (_, which) = self.entry(to);
+                let computer = &mut self.world.tribes[tribe].computer;
+                if let Some(variable) = computer.variables.get_mut(which as usize) {
+                    *variable = count;
+                }
+            }
             // How many times more the trigger on a cell, given in half
             // cells, may go off, into a variable (`0x491c30`, `0x4f2900`;
             // 0 with no trigger there).
@@ -758,6 +780,33 @@ impl Run<'_> {
             _ => {}
         }
     }
+}
+
+/// How many people of an owner (-1 for wild men) are in the cells of a
+/// square about a half cell, `reach` cells each way (`0x4f54f0`).
+fn people_about(world: &World, at: u16, reach: i32, owner: i32) -> i32 {
+    let side = reach * 2 + 1;
+    let (x0, z0) = (
+        (at as u8).wrapping_sub((reach * 2) as u8),
+        ((at >> 8) as u8).wrapping_sub((reach * 2) as u8),
+    );
+    let mut count = 0;
+    for dz in 0..side {
+        for dx in 0..side {
+            let x = x0.wrapping_add((dx * 2) as u8) >> 1;
+            let z = z0.wrapping_add((dz * 2) as u8) >> 1;
+            count += world
+                .things
+                .in_cell(x as usize, z as usize)
+                .filter_map(|id| world.things.get(id))
+                .filter(|thing| {
+                    matches!(thing.class, ThingClass::Person(_))
+                        && thing.tribe.map_or(-1, |tribe| tribe.index() as i32) == owner
+                })
+                .count() as i32;
+        }
+    }
+    count
 }
 
 /// How many operands each command takes, as the scripts that come with

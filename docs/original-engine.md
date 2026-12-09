@@ -2505,6 +2505,13 @@ token. Those ported, which only set what the player keeps:
 * `0x51` and `0x52` set and clear flag `0x400`; `0x59`, `0x5f`, `0x61`
   set `0x800`, `0x2000`, `0x4000`; `0x6c` sets `0x10000`.
 * `0x86`: `0x5ba`, a token `0x45e` to `0x461` as 0 to 3, else a value.
+* `0x28` (`0x492680`): an owner (a token `0x45e` to `0x461` as tribes 0
+  to 3, `0x422` as -1, wild men; else a value), a marker, a reach in
+  cells and a variable. Into the variable goes how many people (type 1)
+  of that owner are in the cells of the square about the marker's half
+  cell, `reach` cells each way, the half cells wrapping round the map
+  (`0x4f54f0`). Level 3's yellow counts blue's people about its marker
+  7, 8 cells each way, into its variable 9.
 * `0x88`: off sets bit `0x10000` of the tribe's flags (`0x93d`), so that
   its shaman makes no site of her own (see "The reincarnation site"),
   and makes the cells about its site nobody's (`0x44ff80(site, -1, 0)`);
