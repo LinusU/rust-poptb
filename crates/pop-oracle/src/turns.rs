@@ -1578,6 +1578,22 @@ impl Row {
                 found: raw.u16_at(0x470),
                 tower: raw.u16_at(0x472),
             };
+            for (index, entry) in computer.spells.iter_mut().enumerate() {
+                let at = 0x4c6 + 0xc * index;
+                *entry = pop_world::computer::SpellEntry {
+                    keep: raw.u32_at(at) as i32,
+                    unread: raw.u16_at(at + 4),
+                    spell: raw.0[at + 8],
+                    reach: raw.0[at + 9],
+                    least: raw.0[at + 0xa],
+                    at_home: raw.0[at + 0xb],
+                };
+            }
+            computer.look_at = raw.u16_at(0x52e);
+            computer.look_to = raw.u16_at(0x530);
+            for (index, found) in computer.found.iter_mut().enumerate() {
+                *found = raw.u16_at(0x532 + 2 * index);
+            }
         }
         // (The first tribe's script is never run, and what was recorded as
         // its variables is other things of the game's.)

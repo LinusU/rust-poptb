@@ -2608,6 +2608,13 @@ And of those that do more:
   (8 bytes at `0x476 + 8 × entry`, ten of them, set to markers -1 as the
   level begins) gets the markers and the counts of braves, warriors,
   firewarriors and preachers, each held to 0 to 100.
+* `0x50` (`0x4902e0`): an entry and five values. The entry (`0xc` bytes
+  at `0x4c6 + 0xc × entry`, eight of them) of the spells the shaman
+  casts where she finds enemies (see "Its shaman's spells") gets the
+  spell (`0x08`), mana to keep over its cost (`0x00`, an `i32`), a
+  number not read (`0x04`), how many enemies there must be at the least
+  (`0x0a`), and whether it is for the tribe's own land (`0x0b`). On
+  level 12 each computer player sets one or two.
 * `0x40` (`0x490440`): four entries or -1. A task is made that sends
   people to their markers, one entry after another (`0x4e6550`; see
   "Tasks"), held to it if flag `0x800` is set, which it clears.

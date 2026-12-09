@@ -76,6 +76,33 @@ pub struct MarkerEntry {
     pub people: [u8; 4],
 }
 
+/// How many spells a computer player's shaman keeps in her list.
+pub const SPELL_ENTRIES: usize = 8;
+
+/// A spell a computer player's shaman may cast where she has found
+/// enemies, as the script sets it (`0x4c6`, `0xc` bytes each).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SpellEntry {
+    /// Mana the tribe is to keep over the spell's cost (`0x00`).
+    pub keep: i32,
+    /// Set by the script, and not read (`0x04`).
+    pub unread: u16,
+    /// The spell, by model, or 0 for none (`0x08`).
+    pub spell: u8,
+    /// How many cells away she can cast it, worked out every turn: 0
+    /// while the tribe has not the mana for it (`0x09`).
+    pub reach: u8,
+    /// How many enemies must be about the place at the least (`0x0a`).
+    pub least: u8,
+    /// Whether it is for the tribe's own land, else for another's
+    /// (`0x0b`).
+    pub at_home: u8,
+}
+
+/// How many places a computer player's shaman keeps where she found
+/// enemies.
+pub const FOUND: usize = 4;
+
 /// How many bytes of a task's record mean something of their own for
 /// each kind of task (`0x00` to `0x32`).
 pub const TASK_DATA: usize = 0x32;
@@ -217,6 +244,15 @@ pub struct Computer {
     /// How its shaman goes to defend where it is to (see `defend` in
     /// `pop-sim`).
     pub defence: Defence,
+    /// The spells its shaman may cast where she finds enemies.
+    pub spells: [SpellEntry; SPELL_ENTRIES],
+    /// Where in the square rings round its shaman she looks for enemies
+    /// next (`0x52e`), and the last ring's end (`0x530`).
+    pub look_at: u16,
+    pub look_to: u16,
+    /// The half cells she found enemies in (`0x532`), 0 for none; the
+    /// half cell 0 is kept as 1.
+    pub found: [u16; FOUND],
 }
 
 /// How a computer player's shaman goes to defend (`0x45e` to `0x474`):
@@ -346,6 +382,10 @@ impl Default for Computer {
             reach: 0,
             side: 0,
             defence: Defence::default(),
+            spells: [SpellEntry::default(); SPELL_ENTRIES],
+            look_at: 0,
+            look_to: 0,
+            found: [0; FOUND],
         }
     }
 }

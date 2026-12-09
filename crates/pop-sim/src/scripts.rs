@@ -585,6 +585,27 @@ impl Run<'_> {
                 self.at += 1;
                 self.world.tribes[tribe].computer.choice = choice as u8;
             }
+            // An entry of the spells its shaman may cast where she finds
+            // enemies (`0x4902e0`): the spell, the mana to keep over its
+            // cost, a number not read, how many enemies there must be at
+            // the least, and whether it is for the tribe's own land.
+            0x50 => {
+                let index = self.next_value();
+                let spell = self.next_value();
+                let keep = self.next_value();
+                let unread = self.next_value();
+                let least = self.next_value();
+                let at_home = self.next_value();
+                self.at += 1;
+                let spells = &mut self.world.tribes[tribe].computer.spells;
+                if let Some(entry) = usize::try_from(index).ok().and_then(|i| spells.get_mut(i)) {
+                    entry.spell = spell as u8;
+                    entry.keep = keep;
+                    entry.unread = unread as u16;
+                    entry.least = least as u8;
+                    entry.at_home = at_home as u8;
+                }
+            }
             // A charge more of a spell for a tribe, the player's or
             // another's (`0x490150`).
             0x57 => {
