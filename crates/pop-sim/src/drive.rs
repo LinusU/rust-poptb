@@ -987,10 +987,14 @@ fn drift(world: &mut World, id: ThingId) {
 }
 
 /// The driver goes on along its route as the vehicle comes near each
-/// place (`0x4eadc0`, for one in a vehicle). A place on land is gone to
-/// as one over water: getting in and out on the way is not ported. Near
-/// the last, the vehicle comes in to land at its middle, once it is a
-/// cell it may land in (`0x4650d0`); there the route is done with.
+/// place (`0x4eadc0`, for one in a vehicle). Near the last over the
+/// water before the land, or the last of all, the vehicle comes in to
+/// land at its middle; at the last, once it is a cell it may land in
+/// (`0x4650d0`), the route is done with. Near a place on land, those
+/// aboard get out, towards the next place if that is on land too, else
+/// that one (or the place by the vehicle, where they may not rest
+/// there), on their way along the route. (A route with no places is
+/// taken to be over the water.)
 fn follow(world: &mut World, driver: ThingId, id: ThingId) {
     let Some(mut thing) = world.things.get(driver).cloned() else {
         return;
@@ -1013,12 +1017,43 @@ pub(crate) fn follow_with(world: &mut World, driver: &mut Thing, id: ThingId) {
         return;
     };
     let at = motion.route_at as usize;
-    let last = at + 1 >= route.places.len();
+    let count = route.places.len();
+    let last = at + 1 >= count;
+    let afloat = |at: usize| at >= count || route.afloat >> at & 1 != 0;
+    let next_on_land = !last && !afloat(at + 1);
     let place = route.places.get(at).unwrap_or(&route.from).cell_middle();
     let next = route
         .places
         .get(at + 1)
         .map(|quarter| quarter.cell_middle());
+    let route_slot = motion.route;
+    if !afloat(at) {
+        if let Some(vehicle) = world.things.get_mut(id)
+            && let Some(record) = vehicle.vehicle.as_mut()
+        {
+            record.flags &= !(flag::LANDING | flag::IN_LANDING_CELL);
+        }
+        let Some(vehicle) = world.things.get(id) else {
+            return;
+        };
+        let (dx, dz) = vehicle.pos.delta_to(place);
+        if dx.abs() > NEAR_LAST || dz.abs() > NEAR_LAST {
+            return;
+        }
+        let out = match next.filter(|_| next_on_land) {
+            Some(next) => next,
+            None => place,
+        };
+        let out = if crate::followers::free_to_rest(world, out) {
+            out
+        } else {
+            crate::vehicles::place_by(world, id).0
+        };
+        get_out_on_the_way(world, driver, id, route_slot, out);
+        return;
+    }
+    // Coming in to land, near the last place over the water.
+    let landing = last || next_on_land;
     let Some(vehicle) = world.things.get_mut(id) else {
         return;
     };
@@ -1028,20 +1063,20 @@ pub(crate) fn follow_with(world: &mut World, driver: &mut Thing, id: ThingId) {
     };
     record.flags &= !(flag::LANDING | flag::IN_LANDING_CELL);
     let (dx, dz) = from.delta_to(place);
-    if last && dx.abs() <= LANDING_NEAR && dz.abs() <= LANDING_NEAR {
+    if landing && dx.abs() <= LANDING_NEAR && dz.abs() <= LANDING_NEAR {
         record.landing = place;
         record.flags |= flag::LANDING;
         if (from.x ^ place.x) & 0xfe00 == 0 && (from.z ^ place.z) & 0xfe00 == 0 {
             record.flags |= flag::IN_LANDING_CELL;
         }
     }
-    let near = if last { NEAR_LAST } else { NEAR_PLACE };
+    let near = if landing { NEAR_LAST } else { NEAR_PLACE };
     let (cx, cz) = place.cell();
     let lands = |world: &World| lands_at(world, id, cx as i32, cz as i32);
     if dx.abs() > near || dz.abs() > near {
         // Asking the way again to somewhere else it may land is not
         // checked.
-        if last && age & 3 == 0 && !lands(world) {
+        if landing && age & 3 == 0 && !lands(world) {
             ask_again(world, id, driver);
         }
         return;
@@ -1068,6 +1103,76 @@ pub(crate) fn follow_with(world: &mut World, driver: &mut Thing, id: ThingId) {
     }
     motion.aim = pop_world::thing::Aim::Point(motion.waypoint);
     motion.re_aim = true;
+}
+
+/// Those aboard get out on their way along a route, the driver taken
+/// out of the world: each goes on to the next place, steering for where
+/// they get out, and gets out towards it; one on another route asks the
+/// way again. (Those aboard flagged `0x8000000` of `0x0c`, let go
+/// instead, are not ported.)
+fn get_out_on_the_way(
+    world: &mut World,
+    driver: &mut Thing,
+    id: ThingId,
+    route: u16,
+    out: WorldPos,
+) {
+    let on_the_way = |motion: &mut pop_world::thing::Motion| {
+        motion.route_at += 1;
+        motion.waypoint = out;
+        motion.aim = pop_world::thing::Aim::Point(out);
+        motion.re_aim = true;
+    };
+    if let Some(motion) = driver.motion.as_mut() {
+        on_the_way(motion);
+    }
+    let route_at = driver.motion.map_or(0, |motion| motion.route_at);
+    let aboard = |world: &World| {
+        world
+            .things
+            .get(id)
+            .and_then(|thing| thing.vehicle)
+            .map_or([None; vehicle::MOST_SEATS], |record| record.aboard)
+    };
+    for person in aboard(world).into_iter().flatten() {
+        if person == driver.id {
+            continue;
+        }
+        if let Some(motion) = world
+            .things
+            .get_mut(person)
+            .and_then(|thing| thing.motion.as_mut())
+            .filter(|motion| motion.route == route)
+        {
+            on_the_way(motion);
+            motion.route_at = route_at;
+        }
+    }
+    loop {
+        let mut got_out = false;
+        for person in aboard(world).into_iter().flatten() {
+            if person == driver.id {
+                if driver.motion.is_some_and(|motion| motion.route == route) {
+                    got_out |= crate::vehicles::get_out(world, driver, id, out);
+                } else if let Some(motion) = driver.motion.as_mut() {
+                    motion.asks_again = true;
+                }
+                continue;
+            }
+            let Some(mut thing) = world.things.get(person).cloned() else {
+                continue;
+            };
+            if thing.motion.is_some_and(|motion| motion.route == route) {
+                got_out |= crate::vehicles::get_out(world, &mut thing, id, out);
+            } else if let Some(motion) = thing.motion.as_mut() {
+                motion.asks_again = true;
+            }
+            world.things.put_back(thing);
+        }
+        if !got_out {
+            break;
+        }
+    }
 }
 
 /// Everyone aboard asks the way again, the driver taken out of the

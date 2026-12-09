@@ -8592,16 +8592,24 @@ the vehicle, which so stops coming in to land where the last route
 ended before its own turn steers it. Each place of a route says whether it is
 over water; with the vehicle within `0xe0` (on both axes) of a place
 over water whose next is too, the driver goes on to the next. Before
-the last, and while it is within `0x280`, the vehicle comes in to land
-at the middle of its cell (`0x57`, flag 1, and `0x100` once in that
-cell). Within `0x240` of it, if it may land there (`0x4650d0`: no
+the last over water, whose next is on land or that is the last of all,
+and while it is within `0x280`, the vehicle comes in to land at the
+middle of its cell (`0x57`, flag 1, and `0x100` once in that cell).
+Within `0x240` of one followed by land, the driver goes on to the next.
+Within `0x240` of the last, if it may land there (`0x4650d0`: no
 building, no other vehicle, and sea all over or shallows with one or
 two corners near land) the route is done with and the driver's goal is
-that place; if not (looked at every fourth turn on the way too) another
-is looked for and everyone aboard asks the way again. Getting in and
-out on the way, at places over land (where the vehicle lands and those
-aboard get out), is not ported: the vehicle heads for a place on land
-as for one over the water.
+that place; if not (looked at every fourth turn on the way too, for
+either) another is looked for and everyone aboard asks the way again.
+Within `0x240` of a place on land, it goes on to the next, and those
+aboard get out: towards the middle of the next place's cell if that is
+on land too, else of this one's, or, where one may not rest there
+(`0x518200`), the place by the vehicle (`0x466190`). Those aboard on
+the same route go on with it, steering for that (`0x53`, `0x57`); then
+over and over, until none does, each on it gets out (`0x4659d0`) and
+any other asks the way again. (With flag `0x8000000` of `0x0c`, those
+aboard so flagged are let go of their orders instead: not ported.) A
+route with no places is taken to be over the water.
 
 Aboard a vehicle, an order to walk (kind 3, `0x4336c0`) is looked at
 every fourth turn as ever, but is done with the vehicle within `0x160`
@@ -8657,8 +8665,7 @@ down.
 * Being beached (state 8), sinking and rising (5, 6), going to pieces;
   the dust or spray where a thrown vehicle scrapes along the ground.
 * A balloon going anywhere.
-* Waiting for others walking to get in (`0x465c50`); getting in and
-  out on the way.
+* Waiting for others walking to get in (`0x465c50`).
 * Those aboard shown as they go (`0x4d3ea0`) and bobbing (`0xa0`).
 * A second boat from the same hut, with the first still lying off the
   shore: the original sends it to the cell beside where ours does, by a
