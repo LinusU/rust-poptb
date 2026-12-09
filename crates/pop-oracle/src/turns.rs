@@ -126,6 +126,7 @@ impl Raw<'_> {
                 3 => Some(Order::Walk(place)),
                 25 => Some(Order::Patrol(place)),
                 17 => Some(Order::Preach(place)),
+                16 => Some(Order::Disguise(record[6])),
                 31 => Some(Order::PreachFrom(place)),
                 32 => Some(Order::PreachHere(place)),
                 9 => Some(Order::LayWood(place)),
@@ -244,6 +245,8 @@ impl Raw<'_> {
             held: has(flag::HELD),
             sinks: has(flag::SINKS),
         });
+        let preacher = class == ThingClass::Person(pop_world::PersonKind::Preacher);
+        let spy = class == ThingClass::Person(pop_world::PersonKind::Spy);
         let person = matches!(class, ThingClass::Person(_)).then(|| Person {
             state: State(self.state()),
             came_from: State(self.0[0x7d]),
@@ -345,11 +348,12 @@ impl Raw<'_> {
             wander: self.0[0xaa] as i8,
             guard: pop_world::Guarding::default(),
             preach: pop_world::Preaching {
-                showing: self.0[0xb2] & 1 != 0,
-                few: self.0[0xb2] & 2 != 0,
+                showing: preacher && self.0[0xb2] & 1 != 0,
+                few: preacher && self.0[0xb2] & 2 != 0,
                 heard: self.0[0x76] & 0x40 != 0,
             },
             in_line: self.u32_at(0x14) & 0x20 != 0,
+            disguise: if spy { self.0[0xb2] } else { 0 },
             behind: self.id_at(0x85),
             moving_up: self.0[0xa9],
             // The bit is the boat and balloon huts' only while one works

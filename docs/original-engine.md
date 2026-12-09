@@ -270,6 +270,7 @@ which people may be given each and what its parameters mean. Seen so far:
 | 3 | Walk to a position |
 | 6 | Build the shape in the first parameter (braves only) |
 | 9 | Lay down the wood carried at a position: begun as a walk (flags `0x420039`, walked in groups, resting in the cell of the place); on an even turn (`0x2e`), within `0x70` of where the person is going (`0x4f`, `0x51`) on both axes, it lays the wood down (`0x4d58c0`) and is done (case 6 of `0x432590`) |
+| 16 (`0x10`) | Spies only (`0x20` the mask): disguise itself (`0x4de760`) as the tribe at byte 6 of the order, at once; done, it rests where it stands. See "A spy's disguise" |
 | 18 (`0x12`) | Shaman only: make the tribe's reincarnation site at a position. Each shaman starts a level with one, for where she stands; see "The reincarnation site" |
 | 25 (`0x19`) | Patrol: walk to a position, as kind 3 does, watching as a guard does (the byte before its row 1); there (case `0x16` of `0x432590`) the first thing of type 10, model 16, in the cell has its `0x70` cleared (none such is ported), and it rests as after a walk. Flag `0x8000` (bit `0x80` at 7 of its row): done, it is not let go, and the person goes on to the next order of the same kind in its queue (below) |
 | 31 (`0x1f`) | A preacher's in a guard tower: preach from it; see "The order to preach" |
@@ -4932,6 +4933,21 @@ the reach made even and the half cell he is in made even:
   before his queue: he preaches there.
 * Seeing none, but having noted a listener, he is given the order to
   fight about the half cell of the preacher that one listens to.
+
+### A spy's disguise
+
+A spy keeps its disguise at `0xb2` (which other kinds use for other
+things): the tribe it is disguised as in the top two bits, and the
+turns until it has it on in the low six. Made (`0x4d23d0`), a spy is
+disguised as its own tribe, with none to wait (and flag `0x20` of
+`0x10`, not ported). Disguising itself (`0x4de760`, order kind 16, or a
+computer player's attack) sets the tribe and `SPY_DISGUISE_DELAY`
+(`0x5aa594`, 63 built in) turns, held to 0 to 63; every turn of the
+spy's (`0x4d32b0`) takes one off while any are left. Until they are
+gone it looks like one of its own (`0x4de7b0`), and after like one of
+the tribe; `0x4de7f0`, which ten places call, puts it back to its own
+tribe. What it looking like another tribe does, and those ten places,
+are not ported.
 
 ### The order to worship
 

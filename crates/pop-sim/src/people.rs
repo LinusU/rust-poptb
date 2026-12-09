@@ -174,6 +174,13 @@ pub fn update(world: &mut World, id: ThingId) {
     if kind == PersonKind::Shaman {
         followers::draw_a_look(world, &thing);
     }
+    // A spy's disguise takes a turn more to put on (`0x4d32b0`).
+    if kind == PersonKind::Spy
+        && let Some(person) = thing.person.as_mut()
+        && person.disguise & DISGUISE_DELAY != 0
+    {
+        person.disguise -= 1;
+    }
     let next = match thing.person.map(|person| person.state) {
         Some(State::DYING) => {
             if die(world, &mut thing) {
@@ -305,6 +312,13 @@ pub fn make_for(
         person.until_water =
             pop_world::person::wait(&mut world.random, pop_world::person::WATER_WAIT);
     }
+    // A spy looks like one of its own (`0x4d23d0`). (It is also flagged
+    // `0x20` of `0x10`: not ported.)
+    if kind == PersonKind::Spy
+        && let (Some(tribe), Some(person)) = (tribe, thing.person.as_mut())
+    {
+        person.disguise = (tribe.index() as u8) << 6;
+    }
     if kind == PersonKind::AngelOfDeath {
         crate::angel::set_up(world, &mut thing);
     } else if let Some(tribe) = tribe {
@@ -322,6 +336,23 @@ pub fn kill(world: &mut World, id: ThingId) {
     };
     enter(world, &mut thing, State::DYING);
     world.things.put_back(thing);
+}
+
+/// The bits of a spy's disguise that count down the turns until it is
+/// on.
+pub(crate) const DISGUISE_DELAY: u8 = 0x3f;
+
+/// A spy disguises itself as one of a tribe (order kind 16, `0x4de760`):
+/// it looks like one of its own until the delay (`SPY_DISGUISE_DELAY`,
+/// up to 63) has counted down.
+pub(crate) fn disguise(world: &World, thing: &mut Thing, tribe: u8) {
+    let delay = world
+        .rules
+        .spy_disguise_delay
+        .clamp(0, DISGUISE_DELAY as i32) as u8;
+    if let Some(person) = thing.person.as_mut() {
+        person.disguise = tribe << 6 | delay;
+    }
 }
 
 /// How fast one off its feet comes down hard enough to be hurt, and by

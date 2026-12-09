@@ -443,6 +443,11 @@ impl World {
                         until_water,
                         life: life.0,
                         most_life: life.1,
+                        // A spy looks like one of its own.
+                        disguise: match (kind, thing.tribe) {
+                            (PersonKind::Spy, Some(tribe)) => (tribe.index() as u8) << 6,
+                            _ => 0,
+                        },
                         ..Person::default()
                     });
                     if kind == PersonKind::Shaman {

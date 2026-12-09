@@ -292,6 +292,11 @@ pub struct Person {
     pub guard: Guarding,
     /// How it preaches, while it carries out an order to preach.
     pub preach: Preaching,
+    /// A spy's disguise (`0xb2`): the tribe it is disguised as in the top
+    /// two bits, and in the rest the turns left until it is on; until
+    /// then it looks like one of its own. (What it looks like is not
+    /// ported.)
+    pub disguise: u8,
 }
 
 /// One carrying out an order to preach (kind 17), in bytes other states
@@ -540,6 +545,8 @@ pub enum Order {
     /// take the wood in after, the order comes to know what asks where
     /// it is wanted (the thing at `0x04` of the order's record).
     Fetch(WorldPos, Option<ThingId>),
+    /// A spy's: disguise itself as one of a tribe (kind 16).
+    Disguise(u8),
     /// Fight the enemies about a cell (kind 21), given by the cell in
     /// half cells and how far about it, the same. One who watched at
     /// rest looked for buildings too (flag `0x10`), and what it saw may
@@ -603,7 +610,8 @@ impl Order {
             | Self::Attack { .. }
             | Self::Preach(_)
             | Self::PreachFrom(_)
-            | Self::PreachHere(_) => None,
+            | Self::PreachHere(_)
+            | Self::Disguise(_) => None,
         }
     }
 
@@ -627,7 +635,8 @@ impl Order {
             | Self::Patrol(_)
             | Self::Preach(_)
             | Self::PreachFrom(_)
-            | Self::PreachHere(_) => 1,
+            | Self::PreachHere(_)
+            | Self::Disguise(_) => 1,
             Self::Worship(_) | Self::Pray(_) => 3,
         }
     }

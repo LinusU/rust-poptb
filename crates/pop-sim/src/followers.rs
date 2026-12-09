@@ -456,7 +456,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                     let corner = WorldPos::new(((x & 0xfe) as u16) << 8, ((z & 0xfe) as u16) << 8);
                     go_to(world, thing, corner);
                 }
-                Order::MakeSite(_) | Order::Fight { .. } => {}
+                Order::MakeSite(_) | Order::Fight { .. } | Order::Disguise(_) => {}
             }
             huts::leave_for_order(world, thing);
             None
@@ -651,6 +651,14 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
             let here = matches!(order, Order::PreachHere(_));
             let done = crate::preach::preach(world, thing, at, here);
             (done.then(|| huts::rest_after(world, thing)), done)
+        }
+        // A spy disguises itself there and then, and rests where it
+        // stands, or by the building it stands in (`0x432590`).
+        // (In a vehicle, the vehicle is shown as the tribe's too: not
+        // ported.)
+        Order::Disguise(tribe) => {
+            crate::people::disguise(world, thing, tribe);
+            (Some(huts::rest_after(world, thing)), true)
         }
         // Done, it rests in the cell it was sent to, or by the yard of a
         // building that stands there (flag `0x20` of the kind).

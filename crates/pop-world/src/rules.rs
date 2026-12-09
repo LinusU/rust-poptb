@@ -92,6 +92,9 @@ pub struct Rules {
     /// moves a grid point's height from where it is towards the height
     /// it raises it to (`0x5aa518`).
     pub bridge_turns: i16,
+    /// How many turns a spy takes to put on a disguise
+    /// (`SPY_DISGUISE_DELAY`, `0x5aa594`).
+    pub spy_disguise_delay: i32,
     pub bridge_most_change: i32,
     /// How much life each kind of person gets back every eighth turn, by
     /// [`PersonKind`] (`0x16` of the people table's row).
@@ -259,6 +262,7 @@ impl Default for Rules {
             model_heights: Vec::new(),
             arena_heights: Vec::new(),
             bridge_turns: 64,
+            spy_disguise_delay: 63,
             bridge_most_change: 256,
             heals: [0, 4, 6, 4, 4, 6, 32, 0],
             tree_wood: [400; 6],
@@ -474,6 +478,9 @@ impl Rules {
         }
         if let Some(turns) = constants.get("FIRESTORM_DURATION") {
             rules.firestorm_turns = turns as i16;
+        }
+        if let Some(turns) = constants.get("SPY_DISGUISE_DELAY") {
+            rules.spy_disguise_delay = turns as i32;
         }
         if let Some(turns) = constants.get("LAND_BRIDGE_DURATION") {
             rules.bridge_turns = turns as i16;
