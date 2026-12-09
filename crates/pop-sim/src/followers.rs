@@ -412,9 +412,11 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             person.activity = 0;
             person.fresh = true;
             // (The same bit, `0x100` of `0x76`, is what a guard's turn
-            // begins anew with, and `0xa9`, cleared, what it does.)
+            // begins anew with, and `0xa9`, cleared, what it does, and
+            // how far about him a preacher preaches.)
             person.guard.anew = true;
             person.guard.doing = 0;
+            person.moving_up = 0;
             person.settling = 0;
             // Under orders it finds its way, but one sent to fight
             // (flag `0x1000` of the order's kind) only once it takes it
