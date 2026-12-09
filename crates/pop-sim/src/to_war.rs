@@ -14,7 +14,7 @@
 //! called home.
 
 use pop_world::computer::Task;
-use pop_world::{PersonKind, State, ThingClass, ThingId, Tribe, World};
+use pop_world::{Order, PersonKind, State, ThingClass, ThingId, Tribe, World};
 
 use crate::{huts, people, tasks};
 
@@ -36,6 +36,7 @@ mod stage {
     pub const ON_AGAIN: u16 = 0xc;
     pub const TO_FIGHT: u16 = 0xe;
     pub const FIGHT: u16 = 0xf;
+    pub const FIGHTING: u16 = 0x10;
     pub const SPELLS_OR_ON: u16 = 0x12;
     pub const SPELLS_ON: u16 = 0x14;
     pub const WAITING: u16 = 0x16;
@@ -106,6 +107,7 @@ mod told {
     pub const OVER: i32 = 5;
     pub const HOME: i32 = 7;
     pub const LOST: i32 = 0x33;
+    pub const CALLED_HOME: i32 = 0x34;
 }
 
 /// What command `0x1f` gives.
@@ -331,6 +333,9 @@ fn let_go(world: &mut World, id: ThingId, state: Option<State>, rest_by: ThingId
         return;
     };
     crate::guard::let_go(world, &thing);
+    if let Some(person) = thing.person.as_mut() {
+        crate::vehicles::forget_orders(person);
+    }
     if settle && let Some(motion) = thing.motion.as_mut() {
         people::settle(motion);
     }
@@ -357,12 +362,7 @@ fn wait_again(world: &mut World, tribe: Tribe, index: usize) {
 /// Sends those waiting to walk to a half cell, gives up the flag and
 /// lets them go.
 fn walk_to(world: &mut World, tribe: Tribe, index: usize, at: u16) {
-    tasks::send(
-        world,
-        tribe,
-        &[pop_world::Order::Walk(tasks::place(at))],
-        None,
-    );
+    tasks::send(world, tribe, &[Order::Walk(tasks::place(at))], None);
     tasks::done_gathering(&mut world.tribes[tribe.index()].computer, index);
     tasks::let_go(world, tribe, None);
 }
@@ -393,19 +393,21 @@ fn gather_then(world: &mut World, tribe: Tribe, index: usize, then: u16) {
 ///   and it goes on to 4, or with bit 2 of its how at once to 7.
 /// * 4, 5: they walk to the middle of the land; 6, and then `0x12`.
 /// * 6: on their way (see [`march`]).
-/// * `0x12`: with spells to cast, `0x13` (not ported), else 7.
+/// * `0x12`: with spell 6 or `0x13`, `0x13` (not ported), else 7.
 /// * 7: by a marker yet to go by, gathers again: with way 3, `0xf`;
 ///   with 1, 9; else 8, which sends them there, then 6 and 7 again.
-///   Else, with spells and a marker to cast at, `0x15` (not ported),
-///   else gathers for 9.
+///   Else, with a first spell from 2 to `0x11` and a marker to cast
+///   at, `0x15` (not ported), else gathers for 9.
 /// * 9: with way 0 or 1, those held wait, and walk to the place
 ///   (against a shaman, kind `0x1c`: not ported), then 10; with any
 ///   other, `0xf`.
 /// * 10: see [`on_the_way`].
 /// * `0xb`: once it has the flag, `0xc`, which has them wait and walk to
 ///   where they came near, then 6 and on to `0xe`, which gathers for
-///   `0xf`. (`0xd`, `0xf`, `0x10`, `0x11`, `0x13` and `0x15` are not
-///   ported.)
+///   `0xf`.
+/// * `0xf`: see [`fight`]; it gives up the flag, and `0x10`.
+/// * `0x10`: see [`fighting`]. (`0xd`, `0x11`, `0x13` and `0x15` are
+///   not ported.)
 /// * `0x14`: `0xd`, then 7.
 /// * `0x16`: after `0x2e` steps, on to the stage to go on to.
 /// * `0x17`: those held are let go, the script is told it is over
@@ -450,7 +452,7 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
         }
         stage::ONWARD => {
             if task.i16_at(field::BY) == -1 {
-                if spells(&task) && task.u8_at(field::CAST_AT) != 0xff {
+                if first_spell(&task) && task.u8_at(field::CAST_AT) != 0xff {
                     let task = task_mut(world, tribe, index);
                     task.stage = 0x15;
                     task.then = stage::ONWARD;
@@ -487,11 +489,11 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
             let mut orders = Vec::new();
             let by = task.i16_at(field::BY);
             if by != -1 {
-                orders.push(pop_world::Order::Walk(tasks::place(by as u16)));
+                orders.push(Order::Walk(tasks::place(by as u16)));
                 task_mut(world, tribe, index).set_i16(field::BY, -1);
             }
             let at = task.i16_at(field::AT) as u16;
-            orders.push(pop_world::Order::Walk(tasks::place(at)));
+            orders.push(Order::Walk(tasks::place(at)));
             tasks::send(world, tribe, &orders, None);
             tasks::done_gathering(&mut world.tribes[tribe.index()].computer, index);
             tasks::let_go(world, tribe, None);
@@ -511,6 +513,12 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
             task.then = stage::TO_FIGHT;
         }
         stage::TO_FIGHT => gather_then(world, tribe, index, stage::FIGHT),
+        stage::FIGHT => {
+            fight(world, tribe, index);
+            tasks::done_gathering(&mut world.tribes[tribe.index()].computer, index);
+            task_mut(world, tribe, index).stage = stage::FIGHTING;
+        }
+        stage::FIGHTING => fighting(world, tribe, index),
         stage::SPELLS_ON => {
             let task = task_mut(world, tribe, index);
             task.stage = 0xd;
@@ -545,9 +553,25 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
     }
 }
 
-/// Whether it has spells for its shaman to cast (`0x4f5020`).
+/// Whether its spells include 6 or `0x13` (`0x4f5020`).
 fn spells(task: &Task) -> bool {
-    (0..3).any(|at| task.u8_at(field::SPELLS + at) != 0)
+    (0..3).any(|at| matches!(task.u8_at(field::SPELLS + at), 6 | 0x13))
+}
+
+/// Whether its first spell is from 2 to `0x11` (`0x4f5050`).
+fn first_spell(task: &Task) -> bool {
+    (2..=0x11).contains(&task.u8_at(field::SPELLS))
+}
+
+/// Whether one is flagged sent on by the attack.
+fn sent_on(world: &mut World, id: ThingId, sent: bool) {
+    if let Some(person) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.person.as_mut())
+    {
+        person.sent_on = sent;
+    }
 }
 
 /// One of those held who listens to a preacher has the task's preacher,
@@ -611,8 +635,8 @@ fn picking(world: &mut World, tribe: Tribe, index: usize) {
                 {
                     let task = task_mut(world, tribe, index);
                     task.set_i16(field::PICKED, task.i16_at(field::PICKED).wrapping_add(1));
-                    // (Her flag `0x40` of `0x10` is cleared: not ported.)
                     to_wait(world, shaman);
+                    sent_on(world, shaman, false);
                 }
                 (Some(PersonKind::Shaman), 0)
             }
@@ -629,6 +653,7 @@ fn picking(world: &mut World, tribe: Tribe, index: usize) {
         task.set_i16(field::PICKED, picked_now);
         for id in picked {
             to_wait(world, id);
+            sent_on(world, id, false);
         }
     };
     pick(world, kind, count);
@@ -861,4 +886,271 @@ fn on_the_way(world: &mut World, tribe: Tribe, index: usize) {
     if near || task.i32_at(field::TIME) > LONG_ENOUGH {
         task.stage = stage::REGATHERING;
     }
+}
+
+/// The kinds that fight hand to hand.
+const FIGHTERS: [PersonKind; 3] = [
+    PersonKind::Brave,
+    PersonKind::Warrior,
+    PersonKind::Firewarrior,
+];
+
+/// Gives those waiting of some kinds orders, one after another, and
+/// lets them go (`0x4359b0`, `0x41b180`).
+fn send_kinds(world: &mut World, tribe: Tribe, kinds: &[PersonKind], orders: &[Order]) {
+    for id in tasks::gathered(world, tribe) {
+        let Some(thing) = world.things.get(id) else {
+            continue;
+        };
+        let ThingClass::Person(kind) = thing.class else {
+            continue;
+        };
+        if kinds.contains(&kind) {
+            people::send_all(world, id, orders);
+        }
+    }
+    for &kind in kinds {
+        tasks::let_go(world, tribe, Some(kind));
+    }
+}
+
+/// Sends them at the place (stage `0xf`, `0x4ce0a0`): all held wait,
+/// and then, by a marker first if there is one and the way is 1 or 3,
+/// braves, warriors and firewarriors go and fight about the place,
+/// eight half cells each way (kind 19); spies disguise themselves (as
+/// tribe 0: the order's tribe is not where the order looks) and then
+/// do so; preachers preach there; and the shaman walks there. (By
+/// vehicle, those in one stay: not ported.)
+fn fight(world: &mut World, tribe: Tribe, index: usize) {
+    wait_again(world, tribe, index);
+    let task = *task_mut(world, tribe, index);
+    let at = task.i16_at(field::AT) as u16;
+    let by = task.i16_at(field::BY);
+    let by = (by != -1 && matches!(task.u8_at(field::WAY), 1 | 3))
+        .then(|| Order::Walk(tasks::place(by as u16)));
+    let then = |orders: &[Order]| {
+        by.iter()
+            .copied()
+            .chain(orders.iter().copied())
+            .collect::<Vec<_>>()
+    };
+    let attack = Order::Attack {
+        cell: (at as u8, (at >> 8) as u8),
+        reach: (8, 8),
+    };
+    send_kinds(world, tribe, &FIGHTERS, &then(&[attack]));
+    send_kinds(
+        world,
+        tribe,
+        &[PersonKind::Spy],
+        &then(&[Order::Disguise(0), attack]),
+    );
+    send_kinds(
+        world,
+        tribe,
+        &[PersonKind::Preacher],
+        &then(&[Order::Preach(tasks::place(at))]),
+    );
+    send_kinds(
+        world,
+        tribe,
+        &[PersonKind::Shaman],
+        &then(&[Order::Walk(tasks::place(at))]),
+    );
+}
+
+/// The corner of a half cell's cell, as one sent home is told to walk
+/// to.
+fn corner(at: u16) -> pop_world::WorldPos {
+    pop_world::WorldPos::new((at & 0xfe) << 8, at & 0xfe00)
+}
+
+/// One is sent home to the middle of the land and let go of the task.
+fn home(world: &mut World, tribe: Tribe, id: ThingId) {
+    let middle = crate::to_build::middle(&world.tribes[tribe.index()].computer);
+    huts::tell(world, id, Order::Walk(corner(middle)));
+    if let Some(person) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.person.as_mut())
+    {
+        person.held = 0;
+    }
+}
+
+/// Whether two half cells are no more than `reach` half cells apart each
+/// way, the short way round (`0x4f2fc0`).
+fn within(a: u16, b: u16, reach: i32) -> bool {
+    let along = |a: u8, b: u8| {
+        let d = (a as i32 - b as i32).abs();
+        if d > 0x80 { 0x100 - d } else { d }
+    };
+    along(a as u8, b as u8) <= reach && along((a >> 8) as u8, (b >> 8) as u8) <= reach
+}
+
+/// At the place (stage `0x10`): the enemy buildings and people about it
+/// are looked for (`0x4f5950`), and those held kept at them
+/// ([`keep_at`]). With nobody, the script is told they were lost and it
+/// is over. With no enemy about, the place moves by the seed about the
+/// first, up to 32 half cells each way (counted at `0x2e`). Once it has
+/// moved `0x21` times, or too few are left (`0x2b` hundredths of the
+/// count), or it is to come home when the land is on guard (`0x2c`),
+/// all held walk home, the script is told they are called home, and
+/// once they are there it is over. (So it is once `0x00` is past what
+/// it was made with, which nothing sets but going by vehicle.)
+fn fighting(world: &mut World, tribe: Tribe, index: usize) {
+    let at = task_mut(world, tribe, index).i16_at(field::AT) as u16;
+    let (buildings, enemies) = crate::to_attack::enemies_about(world, tribe, at);
+    let left = keep_at(world, tribe, index, &buildings, &enemies);
+    let task = task_mut(world, tribe, index);
+    let number = task.i16_at(field::NUMBER) as u16;
+    if left == 0 {
+        task.stage = stage::OVER;
+        tell(world, tribe, number, told::LOST);
+        return;
+    }
+    if buildings.is_empty() && enemies.is_empty() {
+        let first = task_mut(world, tribe, index).i16_at(field::FIRST_AT) as u16;
+        let dx = (world.random.next() & 0x3f) as u8;
+        let dz = (world.random.next() & 0x3f) as u8;
+        let x = (first as u8).wrapping_add(dx).wrapping_sub(0x20);
+        let z = ((first >> 8) as u8).wrapping_add(dz).wrapping_sub(0x20);
+        let task = task_mut(world, tribe, index);
+        task.set_i16(field::AT, ((z as u16) << 8 | x as u16) as i16);
+        task.set_u8(0x2e, task.u8_at(0x2e).wrapping_add(1));
+    }
+    let on_guard =
+        world.tribes[tribe.index()].computer.flags & pop_world::computer::flags::ON_GUARD != 0;
+    let task = *task_mut(world, tribe, index);
+    let least = task.u8_at(field::LEAST) as i32 * task.made_with[1] as i32 / 100;
+    if task.made_with[2] as i32 <= task.i32_at(0x00)
+        || task.u8_at(0x2e) >= 0x21
+        || left < least
+        || (task.u8_at(0x2c) != 0 && on_guard)
+    {
+        let middle = crate::to_build::middle(&world.tribes[tribe.index()].computer);
+        for id in held(world, tribe, index) {
+            huts::tell(world, id, Order::Walk(corner(middle)));
+        }
+        let task = task_mut(world, tribe, index);
+        task.set_i32(field::TIME, 0);
+        task.stage = stage::MARCHING;
+        task.then = stage::OVER;
+        tell(world, tribe, number, told::CALLED_HOME);
+    }
+}
+
+/// Keeps those held at the enemy (`0x4ce2c0`), and counts them. On the
+/// first, every fourth step, the place may move ([`place_from`]). Each
+/// at ease:
+///
+/// * brave or warrior: goes and fights about the first enemy person's
+///   cell, or else the first building's front (`0x43b540`);
+/// * firewarrior: the same, but the first enemy preacher first;
+/// * shaman: walks back to the place if more than 5 half cells from it;
+///   with no spell to cast she is sent home and let go (her spells are
+///   not ported);
+/// * spy: every fourth of attribute `0x1b` steps, not fighting, it puts
+///   on the disguise of the tribe attacked again if it has another; once
+///   sent on, at ease with no enemy building about it is sent home and
+///   let go. (Sent at a building, order kind 15, `0x43b8e0`, is not
+///   ported.)
+///
+/// (Preachers, those in a vehicle, and the shaman's spells are not
+/// ported; preachers are counted.)
+fn keep_at(
+    world: &mut World,
+    tribe: Tribe,
+    index: usize,
+    buildings: &[ThingId],
+    enemies: &[ThingId],
+) -> i32 {
+    let task = *task_mut(world, tribe, index);
+    let steps = task.i32_at(field::STEPS);
+    let at = task.i16_at(field::AT) as u16;
+    let mut first = true;
+    let mut count = 0;
+    let half_of =
+        |world: &World, id: ThingId| world.things.get(id).map(|thing| half_cell(thing.pos));
+    let front_of = |world: &World, id: ThingId| {
+        crate::build::building_front_and_yard(world, id).map(|(front, _)| half_cell(front))
+    };
+    for id in held(world, tribe, index) {
+        let Some(thing) = world.things.get(id) else {
+            continue;
+        };
+        let (Some(person), ThingClass::Person(kind)) = (thing.person, thing.class) else {
+            continue;
+        };
+        if person.vehicle.is_some() {
+            continue;
+        }
+        let here = half_cell(thing.pos);
+        if first && steps & 3 == 0 {
+            first = false;
+            place_from(world, tribe, index, buildings);
+        }
+        let at_ease = person.state.looks_up();
+        count += 1;
+        match kind {
+            PersonKind::Preacher => {}
+            PersonKind::Spy => {
+                let every = world.tribes[tribe.index()].computer.attributes[0x1b] as i32;
+                let target = task.u8_at(field::TRIBE);
+                if every != 0
+                    && steps & (every * 4 - 1) == 0
+                    && !matches!(person.state, State::MELEE | State::FIGHTING)
+                    && person.disguise >> 6 != target
+                    && let Some(mut thing) = world.things.get(id).cloned()
+                {
+                    people::disguise(world, &mut thing, target);
+                    world.things.put_back(thing);
+                }
+                if person.sent_on {
+                    if at_ease && buildings.is_empty() {
+                        home(world, tribe, id);
+                    }
+                } else {
+                    sent_on(world, id, true);
+                }
+            }
+            PersonKind::Shaman => {
+                if at_ease && !within(at, here, 5) {
+                    huts::tell(world, id, Order::Walk(corner(at)));
+                }
+                let castable = (0..3).any(|n| {
+                    let spell = task.u8_at(field::SPELLS + n);
+                    spell != 0 && spell != 6 && spell != 0x13
+                });
+                if !castable {
+                    home(world, tribe, id);
+                }
+            }
+            _ => {
+                if !at_ease {
+                    continue;
+                }
+                let preacher = || {
+                    enemies.iter().copied().find(|&enemy| {
+                        world.things.get(enemy).map(|thing| thing.class)
+                            == Some(ThingClass::Person(PersonKind::Preacher))
+                    })
+                };
+                let enemy = match kind {
+                    PersonKind::Firewarrior => preacher().or(enemies.first().copied()),
+                    _ => enemies.first().copied(),
+                };
+                let to = match enemy {
+                    Some(enemy) => half_of(world, enemy),
+                    None => buildings
+                        .first()
+                        .and_then(|&building| front_of(world, building)),
+                };
+                if let Some(to) = to {
+                    crate::to_attack::attack(world, id, to & 0xfefe);
+                }
+            }
+        }
+    }
+    count
 }

@@ -292,6 +292,9 @@ pub struct Person {
     pub guard: Guarding,
     /// How it preaches, while it carries out an order to preach.
     pub preach: Preaching,
+    /// Sent on by its player's attack, once there (flag `0x40` of
+    /// `0x10`).
+    pub sent_on: bool,
     /// A spy's disguise (`0xb2`): the tribe it is disguised as in the top
     /// two bits, and in the rest the turns left until it is on; until
     /// then it looks like one of its own. (What it looks like is not

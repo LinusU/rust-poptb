@@ -334,7 +334,7 @@ const COMPUTER: u8 = 1;
 
 /// One lets go of all its orders (`0x436ca0`): its queue and what it is
 /// told to do over it are empty, from the first place.
-fn forget_orders(person: &mut pop_world::Person) {
+pub(crate) fn forget_orders(person: &mut pop_world::Person) {
     person.orders = [None; pop_world::person::ORDERS];
     person.at = 0;
     person.over = None;

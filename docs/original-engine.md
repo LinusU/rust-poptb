@@ -2921,10 +2921,11 @@ flag 2 of `0x14`). `0x08` counts its steps. By stage:
   fighting and not preaching (`0x4df0e0`), nor one moving (`0x5f`).
   With nobody held, told `0x33`, stage `0x17`; once all are there, or
   `0x04` is past `0x708`, the stage to go on to.
-* `0x12`: with spells (`0x4f5020`), `0x13`; else 7.
+* `0x12`: with spell 6 or `0x13` among its three (`0x4f5020`), `0x13`;
+  else 7.
 * 7: with a marker to go by, it gathers: `0x2d` 3 for `0xf`, 1 for 9,
-  else 8. Without, with spells and a marker to cast at, `0x15` and
-  then 7; else it gathers for 9.
+  else 8. Without, with a first spell from 2 to `0x11` (`0x4f5050`)
+  and a marker to cast at, `0x15` and then 7; else it gathers for 9.
 * 8: those held wait, walk to the marker; stage 6, then 7; `0x0e` -1.
 * 9: with `0x2d` 0 or 1, those held wait; against a shaman they go
   after her (kind `0x1c`) and stage `0x11`; else they walk by the
@@ -2945,9 +2946,60 @@ flag 2 of `0x14`). `0x08` counts its steps. By stage:
 * `0x14`: `0xd`, then 7. `0x16`: `0x2e` counts down to the stage to go
   on to. `0x17`: those held let go (`0x4f2520`), told 5 if not told,
   and over.
-* `0xd` (`0x4d1bb0`), `0xf` (`0x4ce0a0`), `0x10` (`0x4ce2c0`), `0x11`,
-  `0x13` (`0x4d1910`) and `0x15`, the fight itself and its spells, are
-  not ported.
+* `0xf` (`0x4ce0a0`): those held wait (state 14; by vehicle, those not
+  in one, `0x7f` bit 1). Then each kind is given its orders, first a
+  walk to the marker to go by if there is one and `0x2d` is 1 or 3,
+  and let go (`0x41b180`): braves, warriors and firewarriors fight
+  about the place, 8 half cells each way (kind `0x13`); spies disguise
+  themselves (kind `0x10`, the tribe attacked at byte 8 of the order
+  and so not where the order looks: as tribe 0), and then fight so;
+  preachers preach there (kind `0x11`); the shaman walks there. The
+  flag is given up; stage `0x10`.
+* `0x10`: up to 10 enemy buildings and people about the place
+  (`0x4f5950`), and those held kept at them (`0x4ce2c0`, below). None
+  kept: told `0x33`, stage `0x17`. No enemies about: the place is the
+  first (`0x1a`) moved by the seed twice, `& 0x3f` less `0x20` along x
+  and then z, and `0x2e` goes up. With `0x00` no less than the number
+  made with (nothing sets it but going by vehicle), `0x2e` `0x21` or
+  more, fewer kept than `0x2b` hundredths of the count, or `0x2c` set
+  and the player on guard (flag 4 of `0x596`), all held walk to the
+  corner of the middle's cell (`0x43b2a0`), `0x04` 0, stage 6, then
+  `0x17`, told `0x34`.
+* `0xd` (`0x4d1bb0`), `0x11`, `0x13` (`0x4d1910`) and `0x15`, the
+  shaman's spells and going after a shaman, are not ported.
+
+`0x4ce2c0` goes through those held, not gone. One in a vehicle (`0x7f`
+bit 1) at ease leaves it, if that is a balloon (`0x9e` 1), for the
+places `0x4cec10` finds about `0x16` (not ported), and is not counted.
+For the first of the rest, every fourth step, the place may move as in
+10. Each other is counted, and by kind:
+
+* preacher (not ported): sent on (flag `0x40` of `0x10`), at ease and
+  not preaching, it preaches at a place `0x4f5770` finds about the
+  place (`0x43b790`), as it does when first sent; preaching, every 64
+  turns (its number and the step count) at the first enemy person or
+  building; under an order of kind `0x13` not kept (`0x14` bit 2), at
+  the first enemy person.
+* spy: with attribute `0x1b`, every `4 × 0x1b` steps, not fighting, it
+  disguises itself as the tribe attacked (`0x1e`) if it is not so
+  already. Sent on: at ease, it goes after the first enemy building not
+  at state 4 (`0x43b8e0`, order kind `0xf`), or with none walks home
+  and is let go of the task. Not yet: at the thing attacked if a
+  building not at state 4, else the first such enemy building, and
+  sent on; else, at ease, at the first such enemy building; it is sent
+  on regardless. (Going after a building is not ported.)
+* firewarrior: at ease, it fights about the cell (`0x43b540`) of the
+  first enemy preacher, else person, else the front of the first
+  building.
+* shaman: at ease and more than 5 half cells from the place either way
+  (`0x4f2fc0`), she walks to its corner. With a spell to cast
+  (`0x4f4f60`: of the three, not 6 nor `0x13`, and with the tribe
+  flagged `0x40000` at `0x596` a charge of it), she casts it (not
+  ported); with none she walks home and is let go of the task.
+* any other: as a firewarrior, but the first enemy person.
+
+Let go of its orders (`0x436ca0`), one's queue and the order over it
+are emptied, from the first place.
 
 **Kind `0x18`, to the markers** (`0x4cedd0`). Made by `0x4e6550`: for
 each of up to four entries the task gets its first marker at `0x08 + 2

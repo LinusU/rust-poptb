@@ -627,9 +627,10 @@ Each step is checked against the oracle.
    the same on all 4000 turns recorded (four people differ for a turn
    now and then, without it spreading). Not ported: the steps of the
    other 5 kinds of task (4, `0xd`, `0xe`, `0x11`, `0x12`), of an
-   attack (`0x14`, `pop-sim::to_war`) the fight itself, its spells
-   and going by vehicle, the other commands that act (messages), and the rest of the
-   player's turn: every 16 turns, those done fighting let go or sent
+   attack (`0x14`, `pop-sim::to_war`) its spells, its preachers, its
+   spies going after buildings and going by vehicle, what a spy's
+   disguise does, the other commands that act (messages), and the
+   rest of the player's turn: every 16 turns, those done fighting let go or sent
    home over the water (kind `0x11`, which no recording reaches); a
    task of kind `0x18` made as its people are struck on its land; a
    boat hut on a lake closed. (`0x4c6680`, an attack on tribe 0's
