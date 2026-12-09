@@ -25,6 +25,7 @@ mod kind {
     pub const WATCH: u8 = 9;
     pub const RAID: u8 = 0xd;
     pub const CREW: u8 = 0x10;
+    pub const SAIL: u8 = 0x13;
 }
 
 /// How far a player watches about where its shaman began, without the
@@ -290,12 +291,12 @@ fn try_idea(world: &mut World, tribe: Tribe, which: u8, slot: usize) -> bool {
         3 => train(world, tribe, slot),
         4 => crew(world, tribe, slot),
         5 => idle(world, tribe, slot),
+        8 => sail(world, tribe, slot),
         9 => raid(world, tribe, slot),
         0xa => go_back(world, tribe, slot),
         // Kind `0x11` (`0x4e5ee0`: people in state 33, which is not
-        // ported), `0x12` (`0x4e5f30`, `0x4f9180`),
-        // `0x13` (`0x4e5f80`, `0x4f92b0`) and 1 (`0x4e5810`, with flag
-        // `0x20000`) are not ported: they make nothing.
+        // ported), `0x12` (`0x4e5f30`, `0x4f9180`) and 1 (`0x4e5810`,
+        // with flag `0x20000`) are not ported: they make nothing.
         _ => false,
     }
 }
@@ -524,6 +525,17 @@ fn crew(world: &mut World, tribe: Tribe, slot: usize) -> bool {
         return false;
     };
     begin(world, tribe, slot, kind::CREW, [building.0, 0, 0]);
+    true
+}
+
+/// Sends a boat home (`0x4e5f80`): one of the tribe's vehicles driven by
+/// one of its people at ease, not yet sent and not at rest by its own
+/// land (`0x4f92b0`). Made with nothing.
+fn sail(world: &mut World, tribe: Tribe, slot: usize) -> bool {
+    if !wants(world, tribe, kind::SAIL) || crate::to_sail::to_send(world, tribe).is_none() {
+        return false;
+    }
+    begin(world, tribe, slot, kind::SAIL, [0, 0, 0]);
     true
 }
 

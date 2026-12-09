@@ -68,6 +68,7 @@ mod to_crew;
 mod to_home;
 mod to_hut;
 mod to_preach;
+mod to_sail;
 mod to_tower;
 mod to_train;
 mod to_wild;

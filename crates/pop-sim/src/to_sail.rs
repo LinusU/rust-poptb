@@ -1,0 +1,410 @@
+//! A task of kind `0x13` (`0x4caac0`): one of the tribe's boats, its
+//! driver at ease aboard, is sent home: towards the middle of the
+//! tribe's land, as near as it gets over the water, or else out from the
+//! tribe's boat hut. Its record keeps where it goes (`0x12`), the
+//! vehicle (`0x16`), the driver (`0x18`), a cell of the sea to go by on
+//! the way (`0x1e`, with `0x20`), and whether the vehicle is to be
+//! marked as sent once the driver goes (`0x23`).
+//!
+//! Balloons (whose place is worked out by `0x4f6020` and `0x4cec10`),
+//! and a boat with someone aboard whose way home is all over land (stages
+//! 8 to 11, those aboard told to get out, order kind `0x17`), are not
+//! ported: the task ends.
+
+use pop_world::{Order, State, ThingClass, ThingId, Tribe, VehicleKind, World};
+
+use crate::{people, tasks, to_build};
+
+mod stage {
+    pub const BEGIN: u16 = 0;
+    pub const LOOKING: u16 = 2;
+    pub const PLACE: u16 = 3;
+    pub const WAITING: u16 = 4;
+    pub const GATHERING: u16 = 5;
+    pub const GATHERED: u16 = 6;
+    pub const SENDING: u16 = 7;
+    pub const DONE: u16 = 0xc;
+}
+
+mod field {
+    pub const TO: usize = 0x12;
+    pub const VEHICLE: usize = 0x16;
+    pub const DRIVER: usize = 0x18;
+    pub const BY: usize = 0x1e;
+    pub const GOES_BY: usize = 0x20;
+    pub const MARKS: usize = 0x23;
+}
+
+/// Bit 2 of a task's flags: it is to be given up.
+const GIVEN_UP: u32 = 2;
+
+/// How long the player waits after a task has gathered its people.
+const AFTER_GATHERING: u8 = 20;
+
+/// The vehicle's flag that it has been sent (`0x200` of `0x92`), and the
+/// bit of each tribe's task that has it (`1 << (tribe + 3)`).
+const SENT: u32 = 0x200;
+fn taken(tribe: Tribe) -> u32 {
+    1 << (tribe.index() + 3)
+}
+
+/// The attribute that says how many boats the player keeps by it.
+const KEPT_BOATS: usize = 0x25;
+
+fn task_mut(world: &mut World, tribe: Tribe, index: usize) -> &mut pop_world::computer::Task {
+    &mut world.tribes[tribe.index()].computer.tasks[index]
+}
+
+/// A vehicle by its number, if it is still there.
+fn vehicle(world: &World, id: i16) -> Option<ThingId> {
+    let id = ThingId(id as u16 as u32);
+    let thing = world.things.get(id).filter(|_| id.0 != 0)?;
+    matches!(thing.class, ThingClass::Vehicle(_)).then_some(id)
+}
+
+/// Who drives a vehicle (its first seat, `0x7a`).
+fn driver(world: &World, vehicle: ThingId) -> Option<ThingId> {
+    let id = world.things.get(vehicle)?.vehicle?.aboard[0]?;
+    world.things.get(id).map(|thing| thing.id)
+}
+
+/// Whether a person is at ease (flag 8 of the state's row).
+fn at_ease(world: &World, id: ThingId) -> bool {
+    world
+        .things
+        .get(id)
+        .and_then(|thing| thing.person)
+        .is_some_and(|person| person.state.looks_up())
+}
+
+/// Whether a vehicle is at rest by the tribe's own land (`0x4f3b20`):
+/// any of the eight cells round its own the tribe may build on. (A
+/// balloon must besides be on land.)
+fn home(world: &World, tribe: Tribe, id: ThingId) -> bool {
+    if !crate::drive::at_rest(world, id) {
+        return false;
+    }
+    let Some(thing) = world.things.get(id) else {
+        return false;
+    };
+    let (cx, cz) = thing.pos.cell();
+    let (cx, cz) = (cx as i32, cz as i32);
+    if thing.class == ThingClass::Vehicle(VehicleKind::Balloon)
+        && (!world.land.is_all_land(cx, cz) || world.land.standing(cx, cz))
+    {
+        return false;
+    }
+    let bit = 1 << tribe.index();
+    [
+        (1, 0),
+        (1, 1),
+        (0, 1),
+        (-1, 1),
+        (-1, 0),
+        (-1, -1),
+        (0, -1),
+        (1, -1),
+    ]
+    .into_iter()
+    .any(|(dx, dz)| {
+        world
+            .land
+            .builders((cx + dx).rem_euclid(128), (cz + dz).rem_euclid(128))
+            & bit
+            != 0
+    })
+}
+
+/// The first of the tribe's vehicles driven by one of its people at
+/// ease that has been got into, is not marked as sent, and is not at rest
+/// by its own land (`0x4f92b0`), by its people in turn.
+pub(crate) fn to_send(world: &World, tribe: Tribe) -> Option<ThingId> {
+    tasks::people_of(world, tribe).into_iter().find_map(|id| {
+        let vehicle = world.things.get(id)?.person?.vehicle?;
+        let record = world.things.get(vehicle)?.vehicle?;
+        // (Nor with `0xa2` or `0xa3` set; not kept.)
+        (at_ease(world, id)
+            && record.aboard[0] == Some(id)
+            && record.got_in >= 1
+            && record.flags & SENT == 0
+            && !home(world, tribe, vehicle))
+        .then_some(vehicle)
+    })
+}
+
+/// Every 16 turns (when twice the tribe's index, the turn and 3 make a
+/// multiple of 16, in `0x4615f0`), with a task of this kind wanted and
+/// one free, one is made at once for the first boat to send, at the stage
+/// of working out where it goes.
+pub(crate) fn now_and_then(world: &mut World, tribe: Tribe) {
+    if (tribe.index() as u64 * 2 + world.tick + 3) & 0xf != 0
+        || !crate::ideas::wants(world, tribe, 0x13)
+    {
+        return;
+    }
+    let Some(slot) = crate::ideas::free_task(&world.tribes[tribe.index()].computer) else {
+        return;
+    };
+    let Some(found) = to_send(world, tribe) else {
+        return;
+    };
+    let task = task_mut(world, tribe, slot);
+    tasks::begin(task, 0x13, [0, 0, 0], stage::PLACE);
+    task.set_i16(field::DRIVER, 0);
+    task.set_i16(field::VEHICLE, found.0 as i16);
+}
+
+/// How many vehicles of a kind have been got into and have one of the
+/// tribe's people at ease driving (`0x4f77e0`).
+fn driven(world: &World, tribe: Tribe, kind: VehicleKind) -> i32 {
+    world
+        .things
+        .iter()
+        .filter(|thing| {
+            thing.class == ThingClass::Vehicle(kind)
+                && thing.vehicle.is_some_and(|record| record.got_in != 0)
+                && driver(world, thing.id).is_some_and(|driver| {
+                    world.things.get(driver).and_then(|thing| thing.tribe) == Some(tribe)
+                        && at_ease(world, driver)
+                })
+        })
+        .count() as i32
+}
+
+/// The first cell of the sea, as last set up, in the square of half
+/// cells `reach` cells either side of one, row by row along x
+/// (`0x4f2d40`).
+fn sea_near(world: &World, at: u16, reach: i32) -> Option<u16> {
+    let (x, z) = (at as u8, (at >> 8) as u8);
+    let first = (
+        x.wrapping_sub((reach * 2) as u8),
+        z.wrapping_sub((reach * 2) as u8),
+    );
+    for row in 0..=2 * reach {
+        for column in 0..=2 * reach {
+            let x = first.0.wrapping_add((column * 2) as u8);
+            let z = first.1.wrapping_add((row * 2) as u8);
+            if world.land.is_set_up_sea((x >> 1) as i32, (z >> 1) as i32) {
+                return Some((z as u16) << 8 | x as u16);
+            }
+        }
+    }
+    None
+}
+
+/// The task's step.
+pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
+    let task = world.tribes[tribe.index()].computer.tasks[index];
+    if task.flags & GIVEN_UP != 0 {
+        tasks::let_go_task(world, tribe, index);
+        tasks::end(task_mut(world, tribe, index));
+        return;
+    }
+    let sent = vehicle(world, task.i16_at(field::VEHICLE));
+    match task.stage {
+        stage::BEGIN | stage::LOOKING => {
+            let found = to_send(world, tribe);
+            let task = task_mut(world, tribe, index);
+            task.set_i16(field::DRIVER, 0);
+            task.set_i16(field::VEHICLE, 0);
+            match found {
+                Some(found) => {
+                    task.set_i16(field::VEHICLE, found.0 as i16);
+                    task.stage = stage::PLACE;
+                }
+                None => task.stage = stage::DONE,
+            }
+        }
+        stage::PLACE => place(world, tribe, index, sent),
+        stage::WAITING => {
+            let computer = &mut world.tribes[tribe.index()].computer;
+            if tasks::gather(computer, index) {
+                computer.tasks[index].stage = stage::GATHERING;
+            }
+        }
+        stage::GATHERING => {
+            let Some(sent) = sent else {
+                task_mut(world, tribe, index).stage = stage::LOOKING;
+                return;
+            };
+            match driver(world, sent).filter(|&driver| at_ease(world, driver)) {
+                Some(driver) => {
+                    task_mut(world, tribe, index).set_i16(field::DRIVER, driver.0 as i16);
+                    if let Some(mut thing) = world.things.get(driver).cloned() {
+                        if !thing
+                            .person
+                            .is_some_and(|person| people::past_saving(person.state))
+                        {
+                            people::enter(world, &mut thing, State::TO_TASK);
+                        }
+                        world.things.put_back(thing);
+                    }
+                    let computer = &mut world.tribes[tribe.index()].computer;
+                    computer.tasks[index].stage = stage::GATHERED;
+                    computer.gathered_wait = AFTER_GATHERING;
+                }
+                None => {
+                    mark(world, sent, taken(tribe));
+                    task_mut(world, tribe, index).stage = stage::LOOKING;
+                }
+            }
+        }
+        stage::GATHERED => task_mut(world, tribe, index).stage = stage::SENDING,
+        stage::SENDING => {
+            let mut orders = Vec::new();
+            if task.u8_at(field::GOES_BY) != 0 {
+                orders.push(Order::Walk(tasks::place(task.i16_at(field::BY) as u16)));
+            }
+            orders.push(Order::Walk(tasks::place(task.i16_at(field::TO) as u16)));
+            tasks::send(world, tribe, &orders, None);
+            tasks::done_gathering(&mut world.tribes[tribe.index()].computer, index);
+            tasks::let_go(world, tribe, None);
+            task_mut(world, tribe, index).stage = stage::DONE;
+            if let Some(sent) = sent
+                && task.u8_at(field::MARKS) != 0
+            {
+                mark(world, sent, SENT);
+            }
+        }
+        stage::DONE => {
+            // No vehicle is any longer the tribe's task's (`0x4f7660`).
+            let bit = taken(tribe);
+            for thing in world.things.iter_mut() {
+                if let Some(record) = thing.vehicle.as_mut() {
+                    record.flags &= !bit;
+                }
+            }
+            tasks::let_go_task(world, tribe, index);
+            tasks::end(task_mut(world, tribe, index));
+        }
+        _ => task_mut(world, tribe, index).stage = stage::DONE,
+    }
+}
+
+fn mark(world: &mut World, vehicle: ThingId, bits: u32) {
+    if let Some(record) = world
+        .things
+        .get_mut(vehicle)
+        .and_then(|thing| thing.vehicle.as_mut())
+    {
+        record.flags |= bits;
+    }
+}
+
+/// Works out where the boat goes. Not at rest at the shore, with a way
+/// from its driver to the middle of the tribe's land: the place after the
+/// last over water on that way, or that last one itself. With none over
+/// water, the way home is over land, not ported. With more boats driven
+/// by its people at ease than the player keeps by it, the middle of the
+/// land itself; otherwise a cell of the sea near the place is gone by on
+/// the way, if there is one. At rest, or with no way: out from the first
+/// of its boat huts, three cells the way it faces and up to two more
+/// while they are sea, or with none the middle of the land.
+fn place(world: &mut World, tribe: Tribe, index: usize, sent: Option<ThingId>) {
+    let Some(sent) = sent else {
+        task_mut(world, tribe, index).stage = stage::LOOKING;
+        return;
+    };
+    {
+        let task = task_mut(world, tribe, index);
+        task.set_u8(field::GOES_BY, 0);
+        task.set_u8(field::MARKS, 0);
+    }
+    if world.things.get(sent).map(|thing| thing.class)
+        == Some(ThingClass::Vehicle(VehicleKind::Balloon))
+    {
+        task_mut(world, tribe, index).stage = stage::DONE;
+        return;
+    }
+    let Some(driver) = driver(world, sent) else {
+        task_mut(world, tribe, index).stage = stage::LOOKING;
+        return;
+    };
+    let middle = to_build::middle(&world.tribes[tribe.index()].computer);
+    if !crate::drive::at_rest(world, sent) && tasks::way_to(world, driver, middle) {
+        // The route made last is the one just found.
+        let route = world.routes.get(world.routes.last_made);
+        let to = route.and_then(|route| {
+            let last = (0..route.places.len())
+                .rev()
+                .find(|&at| route.afloat & 1 << at != 0)?;
+            let place = route.places[(last + 1).min(route.places.len() - 1)];
+            Some((place.z as u16) << 8 | place.x as u16)
+        });
+        let Some(to) = to else {
+            // Home over land: it looks again for another, or with someone
+            // aboard, those aboard are to get out (stage 8 on, not
+            // ported).
+            mark(world, sent, SENT | taken(tribe));
+            let aboard = world
+                .things
+                .get(sent)
+                .and_then(|thing| thing.vehicle)
+                .is_some_and(|record| record.got_in != 0);
+            let task = task_mut(world, tribe, index);
+            task.set_u8(field::MARKS, 1);
+            task.stage = if aboard { stage::DONE } else { stage::LOOKING };
+            return;
+        };
+        let kept = world.tribes[tribe.index()].computer.attributes[KEPT_BOATS] as i32;
+        let crowded = kept < driven(world, tribe, VehicleKind::Boat);
+        let by = if crowded {
+            None
+        } else {
+            sea_near(world, to, 2)
+        };
+        let task = task_mut(world, tribe, index);
+        task.set_u8(field::MARKS, 1);
+        task.stage = stage::WAITING;
+        if crowded {
+            task.set_i16(field::TO, middle as i16);
+            return;
+        }
+        task.set_i16(field::TO, to as i16);
+        if let Some(by) = by {
+            task.set_i16(field::BY, by as i16);
+            task.set_u8(field::GOES_BY, 1);
+        }
+        return;
+    }
+    let mut to = middle;
+    let hut = crate::ideas::buildings_of(world, tribe)
+        .into_iter()
+        .find(|thing| thing.class == ThingClass::Building(pop_world::BuildingKind::BoatHut))
+        .map(|thing| (thing.angle, thing.building.map(|record| record.corner)));
+    if let Some((angle, Some(corner))) = hut {
+        let (x, z) = ((corner.x >> 8) as u8 & 0xfe, (corner.z >> 8) as u8 & 0xfe);
+        let (mut x, mut z) = (x, z);
+        let (dx, dz): (i8, i8) = match angle / 512 {
+            0 => {
+                z = z.wrapping_add(6);
+                (0, 2)
+            }
+            1 => {
+                x = x.wrapping_add(6);
+                (2, 0)
+            }
+            2 => {
+                z = z.wrapping_sub(6);
+                (0, -2)
+            }
+            3 => {
+                x = x.wrapping_sub(6);
+                (-2, 2)
+            }
+            _ => (0, 0),
+        };
+        to = (z as u16) << 8 | x as u16;
+        for _ in 0..2 {
+            x = x.wrapping_add(dx as u8);
+            z = z.wrapping_add(dz as u8);
+            if !world.land.is_set_up_sea((x >> 1) as i32, (z >> 1) as i32) {
+                break;
+            }
+            to = (z as u16) << 8 | x as u16;
+        }
+    }
+    let task = task_mut(world, tribe, index);
+    task.set_i16(field::TO, to as i16);
+    task.stage = stage::WAITING;
+}

@@ -2396,7 +2396,13 @@ whole computer player. In order:
    `0x4f6c20` (the land it may build on, see below), `0x4c6680`,
    `0x4d0860`; and every 16 turns,
    people sent to tasks (not ported, but the steps of tasks of kind
-   `0x18`, the ideas and the land).
+   `0x18`, the ideas and the land). Of those: when twice the tribe's
+   index, the turn and 3 make a multiple of 16, with a task of kind
+   `0x13` wanted (`0x4627f0`) and one free, the first of its people at
+   ease in a vehicle it drives that would be sent home (`0x4f92b0`, see
+   kind `0x13`) has a task of that kind made for its vehicle (`0x16`)
+   at stage 3, `0x18` 0; and when it and 5 make a multiple of 16, one of
+   kind `0x11` for one of its people (not ported).
 
 **Its huts shared out** (`0x4c6760`). On turns when the tribe's index,
 the turn (`0x89d188`) and 3 make a multiple of 64, the tribe's
@@ -2967,6 +2973,54 @@ With the building gone or the task given up, `0x4f6840` and it ends.
 * 6: stage 7.
 * 7: `0x4f6840`, and the task ends.
 
+**Kind `0x13`, to sail home** (`0x4caac0`), made by the idea of
+`0x4e5f80` or every 16 turns (above): one of the tribe's vehicles
+(`0x16`) is sent towards the middle of its land (`0x4f6020`). With the
+task given up, `0x4f6840` and it ends. `0x4f92b0` is the first of the
+tribe's people at ease in a vehicle it drives (`0x7a`) that has been got
+into (`0x9e`), without `0xa2`, `0xa3` or flag `0x200` of `0x92`, and not
+at rest by the tribe's land (`0x4f3b20`: at rest (`0x465650`), a balloon
+on land all over with no building, and one of the eight cells round it
+the tribe's to build on).
+* 0: stage 2, then as 2.
+* 2: `0x16` and `0x18` 0; the vehicle of `0x4f92b0` at `0x16` and stage
+  3, or with none stage `0xc`.
+* 3: `0x20` and `0x23` 0. Without the vehicle, stage 2. A balloon
+  (models 3 and 4) works out a place by `0x4cec10` (not ported). A
+  boat's driver (`0x7a`), or stage 2 without one. If the boat is not at
+  rest and its driver finds a way to the middle of the land
+  (`0x4f3a70`), `0x12` is the place after the last of the route's
+  places over the water, or that one if it is the last. With none over
+  the water the boat gets flags `0x200` and `1 << (tribe + 3)`, `0x23`
+  is 1, and it is stage 8 with someone aboard, else 2. With
+  more boats (`0x4f77e0`: models 1 and 2, got into, driven by one of the
+  tribe at ease) than attribute `0x25`, `0x12` is the middle of the
+  land; otherwise `0x1e` is the first cell of the sea in the five by
+  five cells about `0x12` (`0x4f2d40`), with `0x20` 1, if any. Either way
+  `0x23` 1 and stage 4. At rest, or with no way: `0x12` is the middle of
+  the land, or with a boat hut (model 13, the first of `0x885`), the half
+  cell of its corner three cells out the way it faces (by its angle over
+  512: 0 +z, 1 +x, 2 -z, 3 -x), then up to two more steps (0 +z, 1 +x,
+  2 -z, 3 -x and +z) while that cell is sea; stage 4.
+* 4: stage 5 once it has the flag to gather (`0x4f5c80`).
+* 5: without the vehicle, stage 2. With its driver at ease, `0x18` is
+  the driver, who goes into state 14 (unless past saving), stage 6 and
+  `0x5b1` 20; otherwise the vehicle gets flag `1 << (tribe + 3)` and
+  stage 2.
+* 6: stage 7.
+* 7: those gathered are sent to walk (kind 3) to `0x1e` if `0x20`, then
+  to `0x12`; with `0x21` (balloons) to get out at the middle of the land
+  (kind `0x17`); let go, stage `0xc`, and with `0x23` the vehicle gets
+  flag `0x200`.
+* 8 to 11: those aboard a vehicle that cannot go home over the water
+  are told to get out at the middle of the land (not ported).
+* `0xc`: no vehicle keeps flag `1 << (tribe + 3)` (`0x4f7660`);
+  `0x4f6840`, and the task ends.
+
+On level 12 the computer players' boats, crewed from their boat huts,
+are sent so from turn 683, as in the original, to the shore nearest the
+middle of their land.
+
 **Kind 11, to preach** (`0x4c8c50`), made with a preacher and a half
 cell. But at stages 2 and 3, with the preacher gone or the task given up
 (flag 2), `0x4f6840`, and it ends. By stage:
@@ -3210,7 +3264,9 @@ only if it wants one:
   inside a hut that is large or has one inside. Made with the person.
 * 6 (`0x4e5ee0`), kind `0x11`: one of its people in state 33 (not
   ported).
-* 7, 8 (`0x4e5f30`, `0x4e5f80`), kinds `0x12`, `0x13`; not ported.
+* 7 (`0x4e5f30`), kind `0x12`; not ported.
+* 8 (`0x4e5f80`), kind `0x13`: one of its vehicles to send home
+  (`0x4f92b0`). Made with nothing.
 * 9 (`0x4e5c40`), kind `0xd`: a tribe not allied, by the seed
   (`0x4f6040`), and one of its buildings, by the seed again, not a
   vault of knowledge (`0x4f6100`). Made with the building and 1.
