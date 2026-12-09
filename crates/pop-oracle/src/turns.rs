@@ -653,31 +653,57 @@ impl Raw<'_> {
                 glow: self.id_at(0x94),
             }
         });
-        let called = class == ThingClass::Marker(8, pop_world::thing::shot::CALL);
-        let shot = (called || blast).then(|| Shot {
+        // A firewarrior's: at a place (`0x7c` 2) it goes for nothing
+        // but the place, at its own speed.
+        let fire = class == ThingClass::Marker(8, pop_world::thing::shot::FIRE);
+        let fire_shot = fire.then(|| Shot {
             from: place(0x70),
             from_height: self.i16_at(0x74),
             to: place(0x76),
             to_height: self.i16_at(0x7a),
-            flying: self.0[0x2d] != 0,
-            trail_life: self.0[0x7f] as i16,
-            // The type and model of what it makes where it lands, and
-            // whether that is told anything.
-            brings: match self.0[0x7c..0x7f] {
-                [7, effect::RAISING, 3] => Some(Brings::Stone {
-                    index: self.0[0x80],
-                    at: place(0x82),
-                }),
-                [7, model, handed] if model != 0 => Some(Brings::Effect {
-                    model,
-                    handing: (handed != 0)
-                        .then(|| std::array::from_fn(|index| self.i16_at(0x80 + 2 * index))),
-                }),
-                _ => None,
-            },
-            target: self.id_at(0x98),
-            follows: self.0[0x6e] & 4 != 0,
-            flight,
+            flying: true,
+            trail_life: 0,
+            brings: None,
+            target: None,
+            follows: false,
+            flight: Some(Flight {
+                speed: self.i16_at(0x5f),
+                arrived: false,
+                trail: [None; pop_world::thing::TRAIL],
+                trailing: 0,
+                spacing: 0,
+                debris: false,
+                glows: false,
+                glow: None,
+            }),
+        });
+        let called = class == ThingClass::Marker(8, pop_world::thing::shot::CALL);
+        let shot = fire_shot.or_else(|| {
+            (called || blast).then(|| Shot {
+                from: place(0x70),
+                from_height: self.i16_at(0x74),
+                to: place(0x76),
+                to_height: self.i16_at(0x7a),
+                flying: self.0[0x2d] != 0,
+                trail_life: self.0[0x7f] as i16,
+                // The type and model of what it makes where it lands, and
+                // whether that is told anything.
+                brings: match self.0[0x7c..0x7f] {
+                    [7, effect::RAISING, 3] => Some(Brings::Stone {
+                        index: self.0[0x80],
+                        at: place(0x82),
+                    }),
+                    [7, model, handed] if model != 0 => Some(Brings::Effect {
+                        model,
+                        handing: (handed != 0)
+                            .then(|| std::array::from_fn(|index| self.i16_at(0x80 + 2 * index))),
+                    }),
+                    _ => None,
+                },
+                target: self.id_at(0x98),
+                follows: self.0[0x6e] & 4 != 0,
+                flight,
+            })
         });
         let stone = (class == ThingClass::Scenery(SceneryKind::ReincarnationPillar)
             && self.0[0x2d] <= 2)

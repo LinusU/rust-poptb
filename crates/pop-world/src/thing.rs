@@ -892,6 +892,8 @@ pub mod shot {
     pub const CALL: u8 = 1;
     /// Blast's, and the fireballs Firestorm rains down.
     pub const BLAST: u8 = 4;
+    /// A firewarrior's.
+    pub const FIRE: u8 = 6;
     /// What a volcano throws up: a few cinders, or a bomb.
     pub const CINDER: u8 = 7;
     pub const BOMB: u8 = 8;
