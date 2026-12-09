@@ -76,8 +76,9 @@ pub mod flag {
     pub const SET_UP: u32 = 0x80;
     /// Coming in to land, in the cell it lands in already.
     pub const IN_LANDING_CELL: u32 = 0x100;
-    /// Cleared as someone gets in.
-    pub const EMPTY: u32 = 0x200;
+    /// Sent home by a computer player (kind `0x13`); cleared as someone
+    /// gets in, or one aboard begins an order (`0x432df0`).
+    pub const SENT: u32 = 0x200;
     /// Set as it stands still (`0x463370`), and every 64 turns after
     /// (`0x463cb0`): it looks whether it is beached or deserted.
     pub const LOOK_ROUND: u32 = 0x4000;

@@ -665,7 +665,7 @@ fn board(world: &mut World, person: &mut Thing, id: ThingId) {
     else {
         return;
     };
-    record.flags &= !flag::EMPTY;
+    record.flags &= !flag::SENT;
     record.aboard[seat] = Some(person.id);
     record.flags |= flag::GOT_IN;
     record.until_off = 7;

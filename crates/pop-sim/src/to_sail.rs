@@ -41,9 +41,11 @@ const GIVEN_UP: u32 = 2;
 /// How long the player waits after a task has gathered its people.
 const AFTER_GATHERING: u8 = 20;
 
-/// The vehicle's flag that it has been sent (`0x200` of `0x92`), and the
-/// bit of each tribe's task that has it (`1 << (tribe + 3)`).
-const SENT: u32 = 0x200;
+/// The vehicle's flag that it has been sent (`0x200` of `0x92`).
+const SENT: u32 = pop_world::vehicle::flag::SENT;
+
+/// The bit of the vehicle's flags that a tribe's task has it
+/// (`1 << (tribe + 3)`).
 fn taken(tribe: Tribe) -> u32 {
     1 << (tribe.index() + 3)
 }
