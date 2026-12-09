@@ -179,6 +179,38 @@ fn anyone(world: &mut World, tribe: Tribe) -> Option<ThingId> {
         .map(|thing| thing.id)
 }
 
+/// What to go for among a tribe's things: with `what` 1 the first of
+/// its buildings of the kind (if one is named, not `0x4c7`, `0x4f5240`),
+/// with `what` 2 its shaman; failing that one of its buildings by the
+/// seed, else one of its people by the seed.
+pub(crate) fn find(world: &mut World, tribe: Tribe, what: u8, which: i32) -> Option<ThingId> {
+    let mut found = None;
+    if what == 2 {
+        found = crate::spells::shaman(world, tribe);
+    } else if which != 0x4c7 {
+        found = crate::ideas::buildings_of(world, tribe)
+            .into_iter()
+            .find(|thing| matches!(thing.class, ThingClass::Building(kind) if kind as i32 + 1 == which))
+            .map(|thing| thing.id);
+    }
+    found
+        .or_else(|| any_building(world, tribe))
+        .or_else(|| anyone(world, tribe))
+}
+
+/// The half cell to go to for a thing, made even: a building's front
+/// (`0x404420`), else where it stands.
+pub(crate) fn place_of(world: &World, id: ThingId) -> Option<u16> {
+    let thing = world.things.get(id)?;
+    let pos = match thing.class {
+        ThingClass::Building(_) => crate::build::building_front_and_yard(world, id)
+            .map(|(front, _)| front)
+            .unwrap_or(thing.pos),
+        _ => thing.pos,
+    };
+    Some(half_cell(pos) & 0xfefe)
+}
+
 /// Has the player attack, if it wants to and has a task free
 /// (`0x4e5fd0`). The place is a marker's, or with `what` 1 that of the
 /// first of the tribe's buildings of the kind (if one is named), else of
@@ -198,37 +230,14 @@ pub(crate) fn make(world: &mut World, tribe: Tribe, orders: Orders) {
     let (at, target) = if orders.what == 0 {
         (tasks::marker(world, orders.which as i16), None)
     } else {
-        let mut found = None;
-        if orders.what == 2 {
-            found = crate::spells::shaman(world, orders.tribe);
-        } else if orders.which != 0x4c7 {
-            found = crate::ideas::buildings_of(world, orders.tribe)
-                .into_iter()
-                .find(|thing| {
-                    matches!(thing.class, ThingClass::Building(kind) if kind as i32 + 1 == orders.which)
-                })
-                .map(|thing| thing.id);
-        }
-        if found.is_none() {
-            found = any_building(world, orders.tribe);
-        }
-        if found.is_none() {
-            found = anyone(world, orders.tribe);
-        }
-        let Some(found) = found else {
+        let Some(found) = find(world, orders.tribe, orders.what, orders.which) else {
             tell(world, tribe, number, told::NOTHING);
             return;
         };
-        let Some(thing) = world.things.get(found) else {
+        let Some(at) = place_of(world, found) else {
             return;
         };
-        let pos = match thing.class {
-            ThingClass::Building(_) => crate::build::building_front_and_yard(world, found)
-                .map(|(front, _)| front)
-                .unwrap_or(thing.pos),
-            _ => thing.pos,
-        };
-        (half_cell(pos) & 0xfefe, Some(found))
+        (at, Some(found))
     };
     let computer = &mut world.tribes[tribe.index()].computer;
     let attribute = |at: usize| computer.attributes[at];
