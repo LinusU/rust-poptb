@@ -1076,12 +1076,11 @@ fn vehicle_at(world: &World, thing: &Thing) -> Option<WorldPos> {
     world.things.get(vehicle).map(|vehicle| vehicle.pos)
 }
 
-/// The vehicle a person is at the helm of (bit 2 of `0x13`, with
-/// `0x9f`).
-fn driving(world: &World, thing: &Thing) -> Option<ThingId> {
-    let vehicle = thing.person?.vehicle?;
-    let record = world.things.get(vehicle)?.vehicle?;
-    (record.aboard[0] == Some(thing.id)).then_some(vehicle)
+/// The vehicle a person is aboard (`0x9f`), whoever's seat it has: given
+/// a route, it follows it with the vehicle (`0x4eadc0`, unless bit 2 of
+/// `0x13`, which is not kept).
+fn aboard(thing: &Thing) -> Option<ThingId> {
+    thing.person?.vehicle
 }
 
 /// Has a person give up the route it is walking.
@@ -1223,8 +1222,8 @@ pub(crate) fn send(world: &mut World, thing: &mut Thing, to: WorldPos) {
                 motion.route_at = 0;
                 motion.waypoint = waypoint(route, 0);
             }
-            // The driver of a vehicle follows it as the vehicle does.
-            match driving(world, thing) {
+            // One aboard a vehicle follows it as the vehicle does.
+            match aboard(thing) {
                 Some(vehicle) => crate::drive::follow_with(world, thing, vehicle),
                 None => follow(world, thing),
             }
