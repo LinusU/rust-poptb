@@ -149,6 +149,9 @@ pub struct Timber {
     pub scorched: bool,
     /// It is on fire, having been pulled up (scenery state 5).
     pub burning: Option<Burning>,
+    /// A tree or plant not on land, sinking into the sea (scenery state
+    /// 2).
+    pub sinking: bool,
     /// For a pile, the turns it has lain (`0x99`): it rots away when they
     /// come to 10800.
     pub lain: i32,

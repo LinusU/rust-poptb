@@ -6433,9 +6433,22 @@ plants and piles; a fire instead gets bit 4 of `0x90`): state 5, unless
 bit 4 of `0x90` or flag `0x100000` is set. The turn then counts down
 `0x7c` as it does for any lying scenery, which is now the time it has
 to burn, so it starts one short. (Scenery whose row has flag `0x800` at `0x5a79c4` might fall
-instead, state 7; no tree does. Then what stands off the land, unless
-its row says it may, sinks, state 2: not ported.) So a tree on ground
-that is being levelled for a building comes down with the ground.
+instead, state 7; no tree does. Then what was jolted or scorched and
+stands off the land, by its cell as last set up (`0x44f980`), sinks,
+state 2, unless its row says it may stand there, flag `0x80` at
+`0x5a79c6`, or it is airborne, bit `0x400` of `0x10`.) So a tree on
+ground that is being levelled for a building comes down with the
+ground.
+
+Sinking (`0x4a6fd0`), scenery that is on land again stands (state 1);
+otherwise it goes down by the word at `0x08` of its row (16 for trees
+and plants) and is gone (`0x4a6e20`) once it is as far under the ground
+as the word at `0x0a` says (500 for a tree, 192 for a plant; for a
+stone head by its kind, as in "A stone head"). It then leans towards
+the last of the eight ways about it, half a cell off, that has land
+(`0x503e60` into `0x6c` and `0x6e`; not ported). It does not grow, but
+those who set out for it are still forgotten. On level 8 three trees
+stand in the sea on the first turn, already sinking.
 
 The thing left behind is made before the tree is removed, with the
 tree's type and model and the time as what its set-up is handed: it

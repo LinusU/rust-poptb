@@ -842,16 +842,44 @@ pub(crate) fn give(world: &mut World, thing: &mut Thing, to: ThingId) {
     }
 }
 
+/// A tree or plant sinks this far a turn.
+const SINKS_BY: i16 = 16;
+
+/// How far under the ground a sinking tree, or plant, is gone.
+fn sunk(class: ThingClass) -> i32 {
+    match class {
+        ThingClass::Scenery(SceneryKind::Plant(_)) => 192,
+        _ => 500,
+    }
+}
+
 /// A tree's turn, or a plant's (`0x4a6f40`): it is put back on the
 /// ground if that has changed under it, and set alight if hot ground has
 /// scorched it (`0x4a80b0`); it grows, and it forgets those who set out
 /// for it and did not come. One at height 0 is taken to have been
-/// shaken. (What is then not on land sinks, `0x44f980`; not ported.)
+/// shaken. One shaken or scorched that is then not on land (`0x44f980`,
+/// by the cell as last set up) sinks (state 2).
+///
+/// Sinking (`0x4a6fd0`), on land it stands again; otherwise it goes 16
+/// down, and is gone 500 under the ground (192 for a plant). It does
+/// not grow, but forgets those who did not come. (How it leans towards
+/// the land about it, `0x503e60`, is not ported.)
 pub(crate) fn tree_turn(world: &mut World, id: ThingId) {
     let pile = world
         .things
         .get(id)
         .is_some_and(|thing| thing.class == ThingClass::Scenery(SceneryKind::WoodPile));
+    let sinking = world
+        .things
+        .get(id)
+        .and_then(|thing| thing.timber)
+        .is_some_and(|timber| timber.sinking);
+    if sinking && !pile {
+        sink(world, id);
+        forget(world, id);
+        return;
+    }
+    let mut stirred = false;
     if pile {
         lie(world, id);
     } else if let Some(thing) = world.things.get_mut(id)
@@ -860,12 +888,14 @@ pub(crate) fn tree_turn(world: &mut World, id: ThingId) {
     {
         timber.shaken = false;
         thing.height = world.land.height_at(thing.pos);
+        stirred = true;
     }
     if !pile
         && let Some(thing) = world.things.get_mut(id)
         && let Some(timber) = thing.timber.as_mut()
         && std::mem::take(&mut timber.scorched)
     {
+        stirred = true;
         crate::fire::set_alight(world, id);
         // The turn goes on to count down what is left of it (`0x7c`),
         // which is now how long it burns.
@@ -877,6 +907,14 @@ pub(crate) fn tree_turn(world: &mut World, id: ThingId) {
         {
             burning.left -= 1;
         }
+    }
+    if stirred
+        && let Some(thing) = world.things.get_mut(id)
+        && !world.land.is_set_up_ground(thing.pos)
+        && let Some(timber) = thing.timber.as_mut()
+    {
+        timber.sinking = true;
+        timber.burning = None;
     }
     let Some(thing) = world.things.get(id) else {
         return;
@@ -900,6 +938,41 @@ pub(crate) fn tree_turn(world: &mut World, id: ThingId) {
     {
         change(world, id, growth);
     }
+    forget(world, id);
+    // A pile that has lain long enough rots away (`0x4a6e20`).
+    if class == ThingClass::Scenery(SceneryKind::WoodPile)
+        && let Some(timber) = world
+            .things
+            .get_mut(id)
+            .and_then(|thing| thing.timber.as_mut())
+    {
+        timber.lain += 1;
+        if timber.lain >= ROTS_AFTER {
+            world.things.remove(id);
+        }
+    }
+}
+
+/// A tree or plant sinking (state 2, `0x4a6fd0`; see [`tree_turn`]).
+fn sink(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    if world.land.is_set_up_ground(thing.pos) {
+        if let Some(timber) = thing.timber.as_mut() {
+            timber.sinking = false;
+        }
+        return;
+    }
+    thing.height -= SINKS_BY;
+    if thing.height as i32 <= world.land.height_at(thing.pos) as i32 - sunk(thing.class) {
+        world.things.remove(id);
+    }
+}
+
+/// Every turn of a tree, plant or pile, those who set out for it and
+/// did not come are forgotten, one a turn once it is used up.
+fn forget(world: &mut World, id: ThingId) {
     let Some(timber) = world
         .things
         .get_mut(id)
@@ -916,13 +989,6 @@ pub(crate) fn tree_turn(world: &mut World, id: ThingId) {
             if timber.cooling == 1 {
                 timber.spoken_for = false;
             }
-        }
-    }
-    // A pile that has lain long enough rots away (`0x4a6e20`).
-    if class == ThingClass::Scenery(SceneryKind::WoodPile) {
-        timber.lain += 1;
-        if timber.lain >= ROTS_AFTER {
-            world.things.remove(id);
         }
     }
 }
