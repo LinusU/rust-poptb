@@ -2631,7 +2631,8 @@ and its four counts at `0x18 + n`, `0x1c + n`, `0x20 + n`, `0x24 + n`;
   makes such a task, not ported.)
 * 4: stage 5.
 * 5: those in state 14 are given orders as the player's picked people
-  (`0x435730`, `0x4359b0`) and let go to their default state
+  (`0x435730`, `0x4359b0`: every order is put in each one's queue,
+  `0x436d00`, before any is begun) and let go to their default state
   (`0x418ce0`). Held: into what stands in the marker's cell (kind 8),
   else walk there (kind 3). Otherwise with no second marker, the
   preachers walk to the place at `0x00`, or else the marker, and are

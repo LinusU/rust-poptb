@@ -542,19 +542,7 @@ pub(crate) fn send(world: &mut World, tribe: Tribe, orders: &[Order], only: Opti
         if only.is_some_and(|kind| thing.class != ThingClass::Person(kind)) {
             continue;
         }
-        let Some((&first, rest)) = orders.split_first() else {
-            return;
-        };
-        people::send(world, id, first);
-        if let Some(person) = world
-            .things
-            .get_mut(id)
-            .and_then(|thing| thing.person.as_mut())
-        {
-            for (place, &order) in rest.iter().enumerate() {
-                person.queue(person.at as usize + 1 + place, order);
-            }
-        }
+        people::send_all(world, id, orders);
     }
 }
 

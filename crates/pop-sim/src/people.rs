@@ -487,17 +487,26 @@ pub(crate) fn remove(world: &mut World, id: ThingId) {
 /// Gives a person an order from its player. It drops what it was doing
 /// for it there and then, not on its next turn.
 pub fn give_order(world: &mut World, id: ThingId, order: Order) {
-    order_now(world, id, order, true);
+    order_now(world, id, &[order], true);
 }
 
 /// Gives a person an order from someone of its tribe, as one who clears
 /// the ground for a building sends those standing there off. The same as
 /// from its player, but it remembers the state it was in.
 pub(crate) fn send(world: &mut World, id: ThingId, order: Order) {
-    order_now(world, id, order, false);
+    order_now(world, id, &[order], false);
 }
 
-fn order_now(world: &mut World, id: ThingId, order: Order, from_player: bool) {
+/// The same with orders one after another in its queue, all of them
+/// queued before the first is begun (`0x4359b0`).
+pub(crate) fn send_all(world: &mut World, id: ThingId, orders: &[Order]) {
+    order_now(world, id, orders, false);
+}
+
+fn order_now(world: &mut World, id: ThingId, orders: &[Order], from_player: bool) {
+    let Some((&order, rest)) = orders.split_first() else {
+        return;
+    };
     let Some(mut thing) = world.things.get(id).cloned() else {
         return;
     };
@@ -511,6 +520,9 @@ fn order_now(world: &mut World, id: ThingId, order: Order, from_player: bool) {
         return;
     };
     person.give(order);
+    for (place, &order) in rest.iter().enumerate() {
+        person.queue(person.at as usize + 1 + place, order);
+    }
     settle(motion);
     enter(world, &mut thing, default_state(world, kind));
     if from_player && let Some(person) = thing.person.as_mut() {
