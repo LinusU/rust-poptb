@@ -611,7 +611,9 @@ Each step is checked against the oracle.
    standing idle go into its huts, and every 64 turns its huts' people
    are shared out among them (`pop-sim::huts::share_out`). Before its
    script runs, its tasks whose things are gone are given up
-   (`pop-sim::tasks::mark_gone`). On level 12 its tribes match the
+   (`pop-sim::tasks::mark_gone`). Every 32 turns its shaman looks for
+   enemies by the water to blast into it (`pop-sim::shore_blast`; it
+   never does on level 12). On level 12 its tribes match the
    original on every turn of the first 1610 (of 3000 recorded).
    A level's own buildings are set up as it loads. On level 1 `turns`
    and `play` match the original on all 1000 turns, and on level 3, with
@@ -620,7 +622,7 @@ Each step is checked against the oracle.
    now and then, without it spreading). Not ported: the steps of the
    other 11 kinds of task, the other commands that act
    (attacking, messages), and the rest of the player's turn
-   (`0x4c6a20`, `0x4c6680`, its shaman's spells `0x4d0860` and the
+   (`0x4c6680`, its shaman's spells `0x4d0860` and the
    people sent to tasks of kind `0x11` every 16 turns).
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is

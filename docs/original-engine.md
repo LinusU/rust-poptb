@@ -2413,6 +2413,27 @@ whole computer player. In order:
    at stage 3, `0x18` 0; and when it and 5 make a multiple of 16, one of
    kind `0x11` for one of its people (not ported).
 
+**Its shaman blasting enemies into the sea** (`0x4c6a20`). On turns
+when the tribe's index, the turn (`0x89d188`) and 7 make a multiple of
+32, with a shaman (`0x89d`) and mana (`0x94d`) more than Blast's cost
+(spell 2, `0x5a8150`) and 50000 besides while it has no more than nine
+people (`0x91d`; `0x4f4d40`, which would also count the spells of a
+task of kind `0x14` she is held to), she looks at the half cells of the
+square rings `0x18` to `0x4e` round hers (`0x49c890`, from the half cell
+she stands in, the low bits cleared). A cell is looked at by the first
+byte of its kind's row at `0x5aa328`: a shore cell (`0x3c`) with one all
+sea (2) beside it, or one all land (1) with a shore cell beside it,
+beside meaning the cells along z, back along z, along x and back along
+x, the first that is so. There, with more of the other tribes' people
+than of anyone's in the cell (`0x4f45c0`: of a tribe, without flag
+`0x10000` of `0x0c`, not a wild man nor an angel of death, not in state
+23, not invisible, not a spy disguised as the tribe's, and of a tribe it
+is not allied to count one; the rest of a tribe count one against),
+and if she may cast (`0x4c2d80`) and the tribe may cast Blast more
+(`0x4f2100`), she casts it (`0x4f4de0`) at the cell on the other side of
+it from the one beside, so the blast throws them towards the water. The
+look goes on to the last ring. On level 12 she never does.
+
 **Its huts shared out** (`0x4c6760`). On turns when the tribe's index,
 the turn (`0x89d188`) and 3 make a multiple of 64, the tribe's
 buildings (`0x885`) are gone through to the first finished one (state

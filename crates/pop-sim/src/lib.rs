@@ -52,6 +52,7 @@ pub mod rings;
 pub mod rocks;
 pub mod routes;
 pub mod scripts;
+mod shore_blast;
 pub mod shots;
 mod siege;
 pub mod site;
