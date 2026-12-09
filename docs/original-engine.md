@@ -3051,6 +3051,23 @@ In level 3 the computer's script sends its preacher to a marker
 at turn 1403, and he preaches there from 1550; the tribes match on all
 of the 2000 turns recorded.
 
+**Kind `0xf`, to guard about the land** (`0x4c8fe0`), made by a task of
+kind 9 at stage 2. From stage 5, with `0x32` gone or the task given up,
+`0x4f6840`, and it ends. By stage:
+
+* 2: a place as kind 11's, with a span of `0xc` when the land reaches
+  no further than attribute `0xe`, at `0x36`, and stage 4.
+* 4: with the flag to gather (`0x4f63a0`), stage 3 and `0x5b1` 20.
+* 3: half of its warriors and firewarriors (`0xa2d`, `0xa33`); with no
+  more than that many of them guarding or patrolling already (`0x4f3ff0`,
+  `0x4df1c0`), stage 7; else one picked (`0x4f7dc0`: kinds 6 and 3,
+  flags `0x44`) is `0x32`, goes to state 14 unless past saving, and
+  stage 5; with none, stage 7.
+* 5: stage 6 (`0x4f5d10`).
+* 6: it is told to guard six half cells about `0x36` (kind `0xb`,
+  `0x606`), let go, and stage 7.
+* 7: `0x4f6840`, and the task ends.
+
 **Kind 9, watching the land** (`0x4c5cf0`), made by the watch idea with
 how far (`n`) and where. By stage:
 
