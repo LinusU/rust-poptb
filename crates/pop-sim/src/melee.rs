@@ -35,13 +35,13 @@ mod stage {
 /// What a person is shown doing hand to hand, and how many frames each
 /// has (see [`crate::fights::shown_for`]).
 mod looks {
-    pub const THRUST: u16 = 0x68;
-    pub const BLOW: u16 = 0xc8;
-    pub const STRUCK: u16 = 0x70;
-    pub const SWING_TURNS: i16 = 6;
+    pub use crate::fights::anim::{BLOW, STRUCK, THRUST};
     pub const THRUST_TURNS: i16 = 7;
     pub const BLOW_TURNS: i16 = 7;
     pub const STRUCK_TURNS: i16 = 7;
+    /// How long the shaman's thrust and blow last.
+    pub const SHAMAN_THRUST_TURNS: i16 = 4;
+    pub const SHAMAN_BLOW_TURNS: i16 = 5;
     /// How long the shaman's being struck lasts.
     pub const SHAMAN_STRUCK_TURNS: i16 = 7;
     /// How long reeling lasts before it is knocked off its feet.
@@ -456,9 +456,12 @@ fn take_turn(
     match person.stage {
         stage::SWING | stage::THRUST | stage::BLOW => {
             if person.entered {
+                let shaman = kind == PersonKind::Shaman;
                 let (look, turns) = match person.stage {
-                    stage::SWING => (anim::SWING, looks::SWING_TURNS),
+                    stage::SWING => (anim::SWING, anim::swing_turns(kind)),
+                    stage::THRUST if shaman => (looks::THRUST, looks::SHAMAN_THRUST_TURNS),
                     stage::THRUST => (looks::THRUST, looks::THRUST_TURNS),
+                    _ if shaman => (looks::BLOW, looks::SHAMAN_BLOW_TURNS),
                     _ => (looks::BLOW, looks::BLOW_TURNS),
                 };
                 let person = me.person.as_mut().unwrap();
@@ -484,7 +487,7 @@ fn take_turn(
                 if let Some(motion) = me.motion.as_mut() {
                     motion.speed = 0;
                 }
-                me.person.as_mut().unwrap().anim = looks::STRUCK;
+                me.person.as_mut().unwrap().anim = anim::of(kind, looks::STRUCK);
             }
             let person = me.person.as_mut().unwrap();
             person.countdown -= 1;
@@ -496,7 +499,7 @@ fn take_turn(
             if person.entered {
                 let person = me.person.as_mut().unwrap();
                 person.entered = false;
-                person.anim = looks::STRUCK;
+                person.anim = anim::of(kind, looks::STRUCK);
                 person.countdown = crate::fights::shown_for(
                     me.class,
                     if kind == PersonKind::Shaman {
@@ -563,7 +566,7 @@ pub(crate) fn show(thing: &mut Thing, look: u16) {
     };
     let off = crate::fights::off_its_feet(thing, kind);
     if let Some(person) = thing.person.as_mut() {
-        person.anim = off.unwrap_or(look);
+        person.anim = off.unwrap_or(crate::fights::anim::of(kind, look));
     }
 }
 

@@ -914,8 +914,46 @@ mod stage {
 /// fights go by them: standing, walking or running, the idle ones they
 /// fidget with, a swing and being knocked back.
 pub(crate) mod anim {
+    use pop_world::PersonKind;
+
     pub const STAND: u16 = 0x30;
     pub const WALK: u16 = 0x28;
+
+    /// What the shaman is shown doing in place of what a follower is,
+    /// by the groups of `0x5a6d50`: standing and walking (0 and 1), a
+    /// thrust and being struck (8 and 9), a swing and being knocked back
+    /// (10 and 11), and a blow (16). Anything else is shown as given.
+    pub fn of(kind: PersonKind, look: u16) -> u16 {
+        if kind != PersonKind::Shaman {
+            return look;
+        }
+        match look {
+            STAND | STRUCK | KNOCKED => 0x1a8,
+            WALK => 0x268,
+            THRUST | SWING => 0x1c8,
+            BLOW => 0x228,
+            _ => look,
+        }
+    }
+
+    /// Standing, by kind.
+    pub fn stand(kind: PersonKind) -> u16 {
+        of(kind, STAND)
+    }
+
+    /// Walking or running, by kind.
+    pub fn walk(kind: PersonKind) -> u16 {
+        of(kind, WALK)
+    }
+
+    /// How many frames a swing has, by kind.
+    pub fn swing_turns(kind: PersonKind) -> i16 {
+        if kind == PersonKind::Shaman {
+            4
+        } else {
+            SWING_TURNS
+        }
+    }
     pub const IDLE: [u16; 3] = [0x30, 0x50, 0xd0];
     pub const FIDGETS: [u16; 3] = [0x180, 0x188, 0x190];
     /// How many turns each fidget takes: its frames, each shown once
@@ -923,6 +961,10 @@ pub(crate) mod anim {
     pub const FIDGET_TURNS: [u8; 3] = [8, 9, 7];
     pub const SWING: u16 = 0x78;
     pub const KNOCKED: u16 = 0x80;
+    /// Hand to hand: a thrust, being struck and a blow.
+    pub const THRUST: u16 = 0x68;
+    pub const STRUCK: u16 = 0x70;
+    pub const BLOW: u16 = 0xc8;
     /// Off its feet, by kind: in the air, and fallen on the ground. (The
     /// angel of death has none; it is shown as the others are.)
     pub const FLYING: [u16; 8] = [0xf8, 0x98, 0x98, 0x98, 0x98, 0x98, 0x1e8, 0x98];
@@ -1017,9 +1059,9 @@ pub(crate) fn pose(thing: &mut Thing) {
         return;
     };
     person.anim = if matches!(person.state, State::MELEE | State::FIGHTING) || motion.speed == 0 {
-        anim::STAND
+        anim::stand(kind)
     } else {
-        anim::WALK
+        anim::walk(kind)
     };
 }
 
@@ -1034,7 +1076,7 @@ pub(crate) fn stop(thing: &mut Thing) {
     };
     let off = off_its_feet(thing, kind);
     if let Some(person) = thing.person.as_mut() {
-        person.anim = off.unwrap_or(anim::STAND);
+        person.anim = off.unwrap_or(anim::stand(kind));
     }
 }
 
@@ -1076,7 +1118,7 @@ fn set_going(thing: &mut Thing, kind: PersonKind, speed: i32) {
     let off = off_its_feet(thing, kind);
     if let (Some(motion), Some(person)) = (thing.motion.as_mut(), thing.person.as_mut()) {
         motion.speed = speed;
-        person.anim = off.unwrap_or(anim::WALK);
+        person.anim = off.unwrap_or(anim::walk(kind));
     }
 }
 
@@ -1104,7 +1146,11 @@ pub(crate) fn fidget(world: &mut World, thing: &mut Thing, every: u32) {
         let off = off_its_feet(thing, kind);
         let moving = thing.motion.is_some_and(|motion| motion.speed != 0);
         if let Some(person) = thing.person.as_mut() {
-            person.anim = off.unwrap_or(if moving { anim::WALK } else { anim::STAND });
+            person.anim = off.unwrap_or(if moving {
+                anim::walk(kind)
+            } else {
+                anim::stand(kind)
+            });
         }
         return;
     }
@@ -2614,8 +2660,9 @@ fn take_turns(
                     // Shown swinging, or off its feet, for as many
                     // frames as what it is shown doing has.
                     crate::melee::show(one, anim::SWING);
-                    let frames = if one.person.unwrap().anim == anim::SWING {
-                        anim::SWING_TURNS
+                    let frames = if one.person.unwrap().anim == anim::of(kind_of(one), anim::SWING)
+                    {
+                        anim::swing_turns(kind_of(one))
                     } else {
                         anim::FALLEN_TURNS
                     };
@@ -2641,10 +2688,11 @@ fn take_turns(
             }
             stage::KNOCKED => {
                 if person.entered {
+                    let knocked = anim::of(kind_of(one), anim::KNOCKED);
                     let person = one.person.as_mut().unwrap();
                     person.entered = false;
                     person.countdown = 2;
-                    person.anim = anim::KNOCKED;
+                    person.anim = knocked;
                     let motion = one.motion.as_mut().unwrap();
                     motion.thrown = true;
                     motion.lost_footing = true;
@@ -2723,7 +2771,7 @@ fn shove(world: &mut World, defender: &mut Thing, attacker: &mut Thing, building
         motion.lost_footing = true;
         motion.knocked = true;
         motion.fight_knock = true;
-        defender.person.as_mut().unwrap().anim = anim::KNOCKED;
+        defender.person.as_mut().unwrap().anim = anim::of(kind_of(defender), anim::KNOCKED);
         defender.motion.as_mut().unwrap().faces_backwards = true;
         let force = defender.person.unwrap().settling as i32;
         let heading = defender.motion.unwrap().heading;
@@ -2785,5 +2833,13 @@ pub(crate) fn push(world: &World, thing: &mut Thing, force: i32, angle: i32) {
     if let Some(motion) = thing.motion.as_mut() {
         motion.velocity[0] += along_x;
         motion.velocity[2] += along_z;
+    }
+}
+
+/// The kind of a person, a brave if it is something else.
+fn kind_of(thing: &Thing) -> PersonKind {
+    match thing.class {
+        ThingClass::Person(kind) => kind,
+        _ => PersonKind::Brave,
     }
 }
