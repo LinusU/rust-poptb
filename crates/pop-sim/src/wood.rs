@@ -845,11 +845,23 @@ pub(crate) fn give(world: &mut World, thing: &mut Thing, to: ThingId) {
 /// A tree or plant sinks this far a turn.
 const SINKS_BY: i16 = 16;
 
-/// How far under the ground a sinking tree, or plant, is gone.
+/// How far under the ground a sinking tree, plant or pile is gone (the
+/// `i16` at `0x16` of its model's row, `0x5a79be`, negated).
 fn sunk(class: ThingClass) -> i32 {
     match class {
         ThingClass::Scenery(SceneryKind::Plant(_)) => 192,
+        ThingClass::Scenery(SceneryKind::WoodPile) => 0,
         _ => 500,
+    }
+}
+
+/// How far a sinking tree, plant or pile goes down a turn (the `i16` at
+/// `0x14` of its model's row, `0x5a79bc`, negated): a pile does not, so
+/// it is gone on its first turn of sinking.
+fn sinks_by(class: ThingClass) -> i16 {
+    match class {
+        ThingClass::Scenery(SceneryKind::WoodPile) => 0,
+        _ => SINKS_BY,
     }
 }
 
@@ -874,7 +886,7 @@ pub(crate) fn tree_turn(world: &mut World, id: ThingId) {
         .get(id)
         .and_then(|thing| thing.timber)
         .is_some_and(|timber| timber.sinking);
-    if sinking && !pile {
+    if sinking {
         sink(world, id);
         forget(world, id);
         return;
@@ -909,12 +921,17 @@ pub(crate) fn tree_turn(world: &mut World, id: ThingId) {
         }
     }
     if stirred
-        && let Some(thing) = world.things.get_mut(id)
+        && let Some(thing) = world.things.get(id)
         && !world.land.is_set_up_ground(thing.pos)
-        && let Some(timber) = thing.timber.as_mut()
     {
-        timber.sinking = true;
-        timber.burning = None;
+        start_sinking(world, id);
+        if let Some(timber) = world
+            .things
+            .get_mut(id)
+            .and_then(|thing| thing.timber.as_mut())
+        {
+            timber.burning = None;
+        }
     }
     let Some(thing) = world.things.get(id) else {
         return;
@@ -953,7 +970,10 @@ pub(crate) fn tree_turn(world: &mut World, id: ThingId) {
     }
 }
 
-/// A tree or plant sinking (state 2, `0x4a6fd0`; see [`tree_turn`]).
+/// A tree, plant or pile sinking (state 2, `0x4a6fd0`; see
+/// [`tree_turn`]). Back on land, it stands in a tree's state (1), even a
+/// pile; we keep a pile lying as before, which differs only if the land
+/// came back under it within a turn.
 fn sink(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get_mut(id) else {
         return;
@@ -964,7 +984,7 @@ fn sink(world: &mut World, id: ThingId) {
         }
         return;
     }
-    thing.height -= SINKS_BY;
+    thing.height -= sinks_by(thing.class);
     if thing.height as i32 <= world.land.height_at(thing.pos) as i32 - sunk(thing.class) {
         world.things.remove(id);
     }
@@ -997,9 +1017,34 @@ fn forget(world: &mut World, id: ThingId) {
 /// Off the ground, it goes round in the whirlwind it is caught up in, if
 /// any, and flies; once down its stage is back at 0. On the ground and
 /// shaken, it comes down a little at a time to the ground, which may
-/// have sunk under it. Hot ground does not set it alight. (What is then
-/// not on land sinks; not ported.)
+/// have sunk under it. Hot ground does not set it alight. One then on
+/// the ground and not on land (`0x44f980`, by the cell as last set up)
+/// sinks (state 2), unless bit `0x10` of its `0x0e`, never seen set on a
+/// pile.
 fn lie(world: &mut World, id: ThingId) {
+    lie_still(world, id);
+    if let Some(thing) = world.things.get(id)
+        && thing.timber.is_some_and(|timber| !timber.aloft.airborne)
+        && !world.land.is_set_up_ground(thing.pos)
+    {
+        start_sinking(world, id);
+    }
+}
+
+/// Going into state 2 (`0x4a6287`), a tree, plant or pile is put at the
+/// ground's height. (How it then leans, `0x6c` and `0x6e`, is not
+/// ported.)
+fn start_sinking(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    thing.height = world.land.height_at(thing.pos);
+    if let Some(timber) = thing.timber.as_mut() {
+        timber.sinking = true;
+    }
+}
+
+fn lie_still(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
     };

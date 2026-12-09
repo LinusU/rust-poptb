@@ -7151,8 +7151,15 @@ not look at what a tree looks at. Jolted (flag 4), it comes down `0x50`
 a turn until it is at the ground or below it, where it is put and the
 flag is cleared; that is how a pile left where Earthquake sank the land
 goes down after it. Hot ground (flag 8) does nothing to it, and the flag
-stays. On a cell that is not land (`0x44f980`) it goes to state 2 and
-sinks (not ported).
+stays. On a cell that is not land (`0x44f980`), unless bit `0x10` of
+its `0x0e`, it goes to state 2 and sinks (`0x4a6fd0`). Going into that
+state (`0x4a6287`) any scenery is put at the ground's height. A pile's
+row has it sink by 0 a turn and be gone 0 under the ground, so on its
+first turn there, unless the cell is land again, it rots away as above;
+back on land it goes into a tree's state 1, which no recording has
+shown. In `pile-quake` the Earthquake of `cast-quake-huts` sinks the
+cell under one of four piles, and it is gone on turn 160 as in the
+original.
 
 ### The finished hut
 
