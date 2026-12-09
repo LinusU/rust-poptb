@@ -613,11 +613,31 @@ fn tell(world: &mut World, tribe: Tribe, order: Order) {
 /// takes its own.
 pub fn apply(world: &mut World, command: &Command) {
     match *command {
+        // One in a vehicle is picked with the others aboard
+        // (`0x4458d0`); picked already, it and they are let go when added
+        // to those picked, and kept as they are otherwise.
         Command::Select { tribe, thing, add } => {
+            let aboard = world
+                .things
+                .get(thing)
+                .and_then(|thing| thing.person?.vehicle)
+                .and_then(|vehicle| world.things.get(vehicle)?.vehicle)
+                .map(|record| record.aboard)
+                .unwrap_or_default();
+            let together = |id: ThingId| id == thing || aboard.contains(&Some(id));
+            let picked = world
+                .things
+                .get(thing)
+                .is_some_and(|thing| thing.selected);
             for follower in followers(world, tribe) {
-                follower.selected = follower.id == thing || (add && follower.selected);
+                follower.selected = match (picked, add) {
+                    (true, true) => follower.selected && !together(follower.id),
+                    (true, false) => follower.selected,
+                    (false, _) => together(follower.id) || (add && follower.selected),
+                };
             }
         }
+        // Everyone but the shaman.
         // Everyone but the shaman.
         Command::SelectAll { tribe } => {
             followers(world, tribe)
