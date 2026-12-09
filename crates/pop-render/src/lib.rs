@@ -35,7 +35,6 @@ use sprites::SpriteAtlas;
 use style::StyleTables;
 use terrain::TerrainMaterial;
 use terrain_layers::TerrainLayers;
-use things::ModelMeshes;
 use water::WaterMaterial;
 
 /// The world being shown. Owned by the app; simulation mutates it, the
@@ -93,6 +92,7 @@ impl Plugin for PopRenderPlugin {
                 water::update_water_params,
                 sky::update_sky_params,
                 grass::update_grass_params,
+                things::sync_things,
                 things::place_things,
                 sprites::update_sprites,
             )
@@ -185,7 +185,7 @@ fn setup_level(
     commands.entity(dome).insert(LevelScoped);
 
     // Things: models from the level's object bank, people as sprites.
-    let thing_scope = LevelScoped;
+    commands.remove_resource::<things::ThingModels>();
     match (
         ModelBank::load_for_level(&files.0, world.info.object_bank),
         ObjectTextures::load(&files.0, world.info.land_style),
@@ -202,17 +202,11 @@ fn setup_level(
                 cull_mode: None,
                 ..default()
             });
-            let mut cache = ModelMeshes::default();
-            things::spawn_things(
-                &mut commands,
-                world,
-                &bank,
-                &style.palette,
-                &material,
-                &mut meshes,
-                &mut cache,
-                thing_scope,
-            );
+            commands.insert_resource(things::ThingModels::new(
+                bank,
+                style.palette.clone(),
+                material,
+            ));
         }
         (Err(e), _) | (_, Err(e)) => error!("cannot load models: {e}"),
     }

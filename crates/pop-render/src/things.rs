@@ -45,43 +45,86 @@ fn model_index(thing: &Thing) -> Option<usize> {
     })
 }
 
-/// Meshes built so far for the current level's object bank.
-#[derive(Resource, Default)]
-pub struct ModelMeshes(HashMap<usize, Option<Handle<Mesh>>>);
+/// What the models of the current level are drawn with, and which thing
+/// each view shows.
+#[derive(Resource)]
+pub struct ThingModels {
+    bank: ModelBank,
+    palette: Palette,
+    material: Handle<StandardMaterial>,
+    /// Meshes built so far, by the game's model number.
+    meshes: HashMap<usize, Option<Handle<Mesh>>>,
+    /// The view of each thing drawn, and the model it shows.
+    views: HashMap<ThingId, (Entity, usize)>,
+}
 
-#[allow(clippy::too_many_arguments)]
-pub fn spawn_things(
-    commands: &mut Commands,
-    world: &pop_world::World,
-    bank: &ModelBank,
-    palette: &Palette,
-    material: &Handle<StandardMaterial>,
-    meshes: &mut Assets<Mesh>,
-    cache: &mut ModelMeshes,
-    scope: impl Bundle + Clone,
+impl ThingModels {
+    pub fn new(bank: ModelBank, palette: Palette, material: Handle<StandardMaterial>) -> Self {
+        Self {
+            bank,
+            palette,
+            material,
+            meshes: HashMap::new(),
+            views: HashMap::new(),
+        }
+    }
+}
+
+/// Keeps a view for every modelled thing of the world: one for each thing
+/// made since the last frame, none for those gone, and a new one for a
+/// thing whose model changed (or whose slot went to another thing).
+pub fn sync_things(
+    mut commands: Commands,
+    world: Res<GameWorld>,
+    models: Option<ResMut<ThingModels>>,
+    mut meshes: ResMut<Assets<Mesh>>,
 ) {
-    for thing in world.things().filter(|thing| !thing.dormant) {
+    let Some(mut models) = models else {
+        return;
+    };
+    let models = &mut *models;
+    let mut seen = std::collections::HashSet::new();
+    for thing in world.0.things().filter(|thing| !thing.dormant) {
         let Some(index) = model_index(thing) else {
             continue;
         };
-        let mesh = cache.0.entry(index).or_insert_with(|| {
+        seen.insert(thing.id);
+        if let Some(&(entity, shown)) = models.views.get(&thing.id) {
+            if shown == index {
+                continue;
+            }
+            commands.entity(entity).despawn();
+            models.views.remove(&thing.id);
+        }
+        let (bank, palette) = (&models.bank, &models.palette);
+        let mesh = models.meshes.entry(index).or_insert_with(|| {
             bank.game_model(index)
                 .map(|model| meshes.add(model_mesh(model, palette)))
         });
-        let Some(mesh) = mesh else {
+        let Some(mesh) = mesh.clone() else {
             continue;
         };
-        commands.spawn((
-            ThingView {
-                id: thing.id,
-                floats: matches!(thing.class, ThingClass::Vehicle(_)),
-            },
-            Mesh3d(mesh.clone()),
-            MeshMaterial3d(material.clone()),
-            Transform::default(),
-            scope.clone(),
-        ));
+        let entity = commands
+            .spawn((
+                ThingView {
+                    id: thing.id,
+                    floats: matches!(thing.class, ThingClass::Vehicle(_)),
+                },
+                Mesh3d(mesh),
+                MeshMaterial3d(models.material.clone()),
+                Transform::default(),
+                crate::LevelScoped,
+            ))
+            .id();
+        models.views.insert(thing.id, (entity, index));
     }
+    models.views.retain(|id, (entity, _)| {
+        let keep = seen.contains(id);
+        if !keep {
+            commands.entity(*entity).despawn();
+        }
+        keep
+    });
 }
 
 /// Stands every modelled thing on the planet.
