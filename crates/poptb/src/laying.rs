@@ -1,7 +1,7 @@
 //! Laying out a building with the mouse.
 //!
 //! B picks the next building the player's tribe may build (and after the
-//! last, none), T turns it a quarter, Escape puts it away. While one is
+//! last, none), as does a button of the panel (`crate::panel`), T turns it a quarter, Escape puts it away. While one is
 //! picked the cells it would cover follow the pointer, green where it may
 //! stand and red where it may not, and a click lays it out there for the
 //! people picked to build. Shapes laid out and not yet begun are outlined
@@ -36,7 +36,7 @@ impl Plugin for LayingPlugin {
 /// large huts are left out, as small ones grow into them, and so are a
 /// vault of knowledge and a prison, which a level may allow but nobody
 /// builds.
-fn may_build(world: &World) -> Vec<BuildingKind> {
+pub(crate) fn may_build(world: &World) -> Vec<BuildingKind> {
     let state = &world.tribes[PLAYER.index()];
     let allowed = state.buildings | state.buildings_once;
     (1..32)

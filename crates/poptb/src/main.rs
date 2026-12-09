@@ -9,6 +9,7 @@ mod levels;
 mod minimap;
 mod orders;
 mod overlay;
+mod panel;
 mod saves;
 
 use std::path::PathBuf;
@@ -118,6 +119,7 @@ fn main() {
     .add_plugins(laying::LayingPlugin)
     .add_plugins(minimap::MinimapPlugin)
     .add_plugins(overlay::OverlayPlugin)
+    .add_plugins(panel::PanelPlugin)
     .add_plugins(saves::SavesPlugin)
     .insert_resource(hud::HudVisible(args.screenshot.is_none()))
     .insert_resource(GameFiles(game))
