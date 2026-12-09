@@ -127,6 +127,7 @@ impl Raw<'_> {
                 25 => Some(Order::Patrol(place)),
                 17 => Some(Order::Preach(place)),
                 16 => Some(Order::Disguise(record[6])),
+                15 => Some(Order::Sabotage(place)),
                 31 => Some(Order::PreachFrom(place)),
                 32 => Some(Order::PreachHere(place)),
                 9 => Some(Order::LayWood(place)),
@@ -606,7 +607,7 @@ impl Raw<'_> {
                 bearing: self.u16_at(0x57) as i32,
                 next: self.id_at(0x6e),
             }),
-            (7, effect::MARK) => Some(Effect::Mark {
+            (7, effect::MARK | effect::CHARGE) => Some(Effect::Mark {
                 life: self.i16_at(0x6c),
                 shaken: self.u32_at(0x0c) & 4 != 0,
             }),

@@ -564,7 +564,11 @@ Each step is checked against the oracle.
    at a vault of knowledge (order kind 33, `pop-sim::vaults`) is ported
    on map 4 (`vault-pray`, 1000 turns): its trigger of kind 4, the vault
    opening, emptied and sinking, the discovery of a building and its
-   mark match on every turn in `turns`. Left of them: triggers of kind 2
+   mark match on every turn in `turns`. A spy sabotaging a building
+   (order kind 15, `pop-sim::sabotage`) is ported (`spy-sabotage`, 600
+   turns): it walks to the hut's door, crouches, lays its charge, steps
+   back and sets the hut burning, and `turns` and `play` match on every
+   turn. Left of them: triggers of kind 2
    (the script), discoveries of mana or found by an order of kind 29. A
    boat with a driver is
    ported (`pop-sim::drive`, `boat-work` recorded for 2300 turns): it

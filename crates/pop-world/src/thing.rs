@@ -516,6 +516,8 @@ pub mod effect {
     pub const HALO: u8 = 58;
     /// The mark a fire leaves on the ground.
     pub const MARK: u8 = 76;
+    /// The charge a spy lays by a building it sabotages.
+    pub const CHARGE: u8 = 29;
     pub const SPARK: u8 = 60;
     pub const TRAIL: u8 = 61;
     /// What digs a finished boat hut its way out to sea.

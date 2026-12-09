@@ -489,6 +489,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 Order::MakeSite(_)
                 | Order::Fight { .. }
                 | Order::Disguise(_)
+                | Order::Sabotage(_)
                 | Order::GetOut(_) => {}
             }
             huts::leave_for_order(world, thing);
@@ -761,6 +762,12 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         Order::Disguise(tribe) => {
             crate::people::disguise(world, thing, tribe);
             (Some(huts::rest_after(world, thing)), true)
+        }
+        // Done, it rests where it stands, or by the building it stands
+        // in.
+        Order::Sabotage(at) => {
+            let done = crate::sabotage::turn(world, thing, at);
+            (done.then(|| huts::rest_after(world, thing)), done)
         }
         // Done, it rests in the cell it was sent to, or by the yard of a
         // building that stands there (flag `0x20` of the kind).

@@ -1007,7 +1007,7 @@ pub(crate) fn go_straight(world: &mut World, thing: &mut Thing, to: WorldPos) {
 /// faces backwards, so that it walks back still facing as it did. At the
 /// end it stands, and turns there and then to its heading. Whether it
 /// is done.
-fn stepped_back(world: &mut World, thing: &mut Thing) -> bool {
+pub(crate) fn stepped_back(world: &mut World, thing: &mut Thing) -> bool {
     if thing.person.is_some_and(|person| person.fresh) {
         if let Some(person) = thing.person.as_mut() {
             person.fresh = false;

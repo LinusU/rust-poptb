@@ -5410,6 +5410,54 @@ the tribe; `0x4de7f0`, which ten places call, puts it back to its own
 tribe. What it looking like another tribe does, and those ten places,
 are not ported.
 
+### The order to sabotage
+
+A spy under an order of kind 15 (`0x439d30`) sabotages a building. The
+row's flags (`0x200001`) keep a place, the middle of the packet's half
+cell (the packet names the building too, which the order does not
+keep), and do not send the spy there as the order begins (flag
+`0x200000`); it walks in no group, and done it rests where it stands, or
+by the building it stands in. Every turn the building is whatever has
+taken the cell of the place (`0x8a03ec`); with nothing there the order
+is done. By stage (`0x2d`):
+
+* 0, going: newly, a speed is drawn (`0x4d4f40`) and it is sent
+  (`0x4e9d80`) to a spot by the building (`0x40a6b0`: in the first of
+  its footprint's cells with flag `0x20`, by rows, else in its yard's
+  cell; on the edge of that cell that faces the building's front, `0x20`
+  in from it, by which quarter the front lies in from the cell's
+  middle). Finding no way there (flag `0x10000000` of `0x10`, cleared)
+  it is sent where one rests by the building instead (`0x4044b0`).
+  Within `0xc` of where it goes on both axes, stage 1.
+* 1, crouching: newly it stops (`0x4d4ee0`) with 10 on the count
+  (`0x70`). Every turn the count goes down; while it is 1 or more, on
+  that first turn and every fourth (`0x2e & 3` 0) it faces `0x155` to
+  one side of the building's front (`0x404420`) or the other, by bit 4
+  of `0x2e`, there and then; at 0, stage 2.
+* 2, setting the charge: newly it faces the front (`0x40a980`) and is
+  shown doing so (`0x4d4040` with `0x65`), the count as long as that is
+  drawn: 24 for a spy. At 0 it lays its charge `0x50` before it towards
+  the front: an effect of model 29 of its tribe, on the ground, which
+  lies 64 turns (state 29: the count at `0x6c` goes down, the height is
+  set again after a jolt, and at 0 it is gone), and stage 3. (A sound
+  is played too, `0x48a050`, not ported.)
+* 3, stepping back: as one that pulls up a plant (`0x4393d0`, see
+  "Building"), for 8 turns; then it faces the front, the building is
+  struck by its tribe (`0x408cb0`, see "Burning"), and stage 4.
+* 4, waiting: newly 24 on the count, it stops and faces the front;
+  unless its tribe is a computer player's (`0xc1f` 1) a draw is made,
+  and if it is below the building's tribe's player's attribute `0x28`
+  in a hundred (and not in a game of several players, bit 8 of
+  `0x89c661`) it loses its disguise (`0x4de7f0`). It is seen if it was
+  invisible (`0x4da170`). At the end of the count the order is done.
+
+In stages 1 and 2, after the rest, it loses its disguise if anyone of
+the tribe it looks like (`0xb2 >> 6`) is in its cell or the eight round
+it, a person not in a building (`0x439c30`); it counts itself.
+
+Checked with `scenarios/spy-sabotage.jsonl`: `turns` and `play` match
+on every turn.
+
 ### The order to worship
 
 A person under an order of kind 27 (`0x43bcc0`) worships a stone head:

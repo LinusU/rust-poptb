@@ -52,6 +52,7 @@ pub mod queue;
 pub mod rings;
 pub mod rocks;
 pub mod routes;
+mod sabotage;
 pub mod scripts;
 mod shaman_spells;
 mod shore_blast;
@@ -137,6 +138,10 @@ pub mod packet {
     /// The kind of order for a shaman to pray at a vault of knowledge,
     /// whose slot is in the high half of the packet's first argument.
     pub const PRAY: u32 = 33;
+    /// The kind of order for a spy to sabotage a building, whose slot is
+    /// in the high half of the packet's first argument (the order goes by
+    /// the cell, given as for a walk).
+    pub const SABOTAGE: u32 = 15;
 }
 
 /// An order from a player, applied at the start of a tick.
@@ -196,6 +201,16 @@ pub enum Command {
     Pray {
         tribe: Tribe,
         vault: ThingId,
+        keep_picked: bool,
+    },
+    /// Sends the picked spies to sabotage the building that has taken
+    /// the cell of a place, the middle of a half cell (the building is
+    /// named too, as the original's packet does); picked after as with
+    /// [`Command::Enter`].
+    Sabotage {
+        tribe: Tribe,
+        building: ThingId,
+        at: WorldPos,
         keep_picked: bool,
     },
     /// Lays out a building for the picked people to build, on a cell
@@ -309,6 +324,17 @@ impl Command {
                 vault: ThingId(a >> 16),
                 keep_picked: b & 0x20000 != 0,
             }),
+            // The place is given as for a walk (flag 1 of the kind,
+            // `0x435780`).
+            packet::ORDER if a & 0xffff == packet::SABOTAGE => Some(Self::Sabotage {
+                tribe,
+                building: ThingId(a >> 16),
+                at: WorldPos::new(
+                    ((b & 0xff) << 8 | 0x80) as u16,
+                    ((b >> 8 & 0xff) << 8 | 0x80) as u16,
+                ),
+                keep_picked: b & 0x20000 != 0,
+            }),
             packet::MAKE => Some(Self::Make {
                 tribe,
                 class: ThingClass::from_numbers((a >> 16) as u8, a as u8)?,
@@ -395,6 +421,17 @@ impl Command {
                 packet::ORDER,
                 vault.0 << 16 | packet::PRAY,
                 keep(keep_picked),
+            ),
+            Self::Sabotage {
+                tribe,
+                building,
+                at,
+                keep_picked,
+            } => (
+                tribe,
+                packet::ORDER,
+                building.0 << 16 | packet::SABOTAGE,
+                (at.x >> 8) as u32 | ((at.z >> 8) as u32) << 8 | keep(keep_picked),
             ),
             Self::Build {
                 tribe,
@@ -730,6 +767,17 @@ pub fn apply(world: &mut World, command: &Command) {
             keep_picked,
         } => {
             tell(world, tribe, Order::Pray(vault));
+            if !keep_picked {
+                followers(world, tribe).for_each(|follower| follower.selected = false);
+            }
+        }
+        Command::Sabotage {
+            tribe,
+            at,
+            keep_picked,
+            ..
+        } => {
+            tell(world, tribe, Order::Sabotage(at));
             if !keep_picked {
                 followers(world, tribe).for_each(|follower| follower.selected = false);
             }

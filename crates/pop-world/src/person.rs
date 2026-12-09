@@ -559,6 +559,9 @@ pub enum Order {
     Fetch(WorldPos, Option<ThingId>),
     /// A spy's: disguise itself as one of a tribe (kind 16).
     Disguise(u8),
+    /// A spy's: sabotage the building that has taken the cell of a place
+    /// (kind 15), the middle of a half cell.
+    Sabotage(WorldPos),
     /// Fight the enemies about a cell (kind 21), given by the cell in
     /// half cells and how far about it, the same. One who watched at
     /// rest looked for buildings too (flag `0x10`), and what it saw may
@@ -626,7 +629,8 @@ impl Order {
             | Self::Preach(_)
             | Self::PreachFrom(_)
             | Self::PreachHere(_)
-            | Self::Disguise(_) => None,
+            | Self::Disguise(_)
+            | Self::Sabotage(_) => None,
         }
     }
 
@@ -645,7 +649,8 @@ impl Order {
             | Self::GetOut(_)
             | Self::Fetch(..)
             | Self::LayWood(_)
-            | Self::Attack { .. } => 2,
+            | Self::Attack { .. }
+            | Self::Sabotage(_) => 2,
             Self::MakeSite(_)
             | Self::Fight { .. }
             | Self::Guard { .. }
