@@ -5416,7 +5416,11 @@ not watch:
 * under an order to fight already (kind 21, or 11), or one of kind 19
   or 21 at stage 1, or at stage 3 with `0xa8` 46 or 53 (`0x4d44e0`);
 * off its feet or in the air (flags `0x80000` of `0x0c` and `0x400` of
-  `0x10`).
+  `0x10`);
+* being trained (bit 4 of `0x76`): as one goes into a trainer or comes
+  out (`0x407150`, `0x407490`), the trainer works out whether it trains
+  (`0x408d20`) and sets or clears the bit on those of its tribe inside.
+  Coming out (`0x4d80e0`) and going into state 14 clear it.
 
 How far it looks (`0x51ff60`, in half cells) is `0x14` of its row
 (5 for braves and warriors, 3 for preachers and the shaman, 11 for

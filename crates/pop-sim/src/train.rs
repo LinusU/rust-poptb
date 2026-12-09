@@ -90,6 +90,18 @@ pub(crate) fn reckon(world: &mut World, id: ThingId) {
     if let Some(price) = price {
         record.price = price;
     }
+    // Those of its tribe inside are being trained, or not.
+    let (training, inside) = (record.training, record.inside);
+    for id in inside.into_iter().flatten() {
+        if let Some(person) = world
+            .things
+            .get_mut(id)
+            .filter(|them| them.tribe == Some(tribe))
+            .and_then(|them| them.person.as_mut())
+        {
+            person.in_training = training;
+        }
+    }
 }
 
 /// One sent into a trainer goes in at its door (`0x407150`): it takes the
@@ -112,6 +124,19 @@ pub(crate) fn take_in(world: &mut World, thing: &mut Thing, building: ThingId) {
         person.inside = true;
     }
     reckon(world, building);
+    // It is held apart from the world here: it is marked as being
+    // trained as those inside are.
+    let (tribe, training) = world.things.get(building).map_or((None, false), |them| {
+        (
+            them.tribe,
+            them.building.is_some_and(|record| record.training),
+        )
+    });
+    if thing.tribe == tribe
+        && let Some(person) = thing.person.as_mut()
+    {
+        person.in_training = training;
+    }
 }
 
 /// A trainer's turn (`0x405b80`). Training, every sixteenth turn of its

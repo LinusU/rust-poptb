@@ -1383,6 +1383,8 @@ pub(crate) fn leave(world: &mut World, thing: &mut Thing, building: ThingId) {
     if let Some(person) = thing.person.as_mut() {
         person.inside = false;
         person.perch = 0;
+        // No longer being trained (`0x4d80e0`).
+        person.in_training = false;
     }
     thing.height = world.land.height_at(thing.pos);
     world.things.enter_cell(thing.id);

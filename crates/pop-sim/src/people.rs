@@ -787,6 +787,10 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
         crate::celebrate::begin(world, thing);
     }
     if state == State::TO_TASK {
+        // It is no longer being trained.
+        if let Some(person) = thing.person.as_mut() {
+            person.in_training = false;
+        }
         crate::tasks::begin_waiting(world, thing);
     }
     if state == State::BURNING {

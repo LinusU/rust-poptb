@@ -135,6 +135,10 @@ fn may_watch(thing: &Thing) -> bool {
         .then(|| person.order())
         .flatten()
         .filter(|_| !person.order_cancelled());
+    // Nor does one being trained (bit 4 of `0x76`).
+    if person.in_training {
+        return false;
+    }
     // Nor does one off its feet or in the air (flags `0x80000` of `0x0c`
     // and `0x400` of `0x10`).
     if thing

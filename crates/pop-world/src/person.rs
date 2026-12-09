@@ -212,6 +212,9 @@ pub struct Person {
     pub groups: bool,
     /// It walks in a group.
     pub in_group: bool,
+    /// It is being trained, inside a trainer of its tribe that trains
+    /// (bit 4 of `0x76`): it does not watch for enemies.
+    pub in_training: bool,
     /// Turns until it next looks for others to walk with.
     pub until_group: u8,
     /// Which part of its task it is at, by the original's number. The
