@@ -411,6 +411,28 @@ too: seven of a taller one (537 to 543) and five of a smaller (544 to
 of the byte at `0x5a79c5` + 24 × model, the index is chosen among four
 by the thing's cell.
 
+A person's look is a row of `0x5a6858` (a sequence of `VSTART` and a
+layer), taken from its animation group: 28 groups of nine `u16` rows
+at `0x5a6d50`, one for each kind (wild, brave, warrior, preacher, spy,
+firewarrior, shaman, and two more). Followers share the brave's
+sequence, their outfit layered over it. The groups as their callers
+use them:
+
+| Group | Followers' sequence | When |
+| --- | --- | --- |
+| 0 | 48 | standing |
+| 1 | 40 | walking |
+| 3 | 64 | kneeling to a head (`0x43bcc0`), celebrating (`0x4e0af0`) |
+| 4, 5 | 80, 72 | standing and walking with wood |
+| 6 | 88 | swinging at a tree or a building under way (`0x4d50d0`) |
+| 7 | 96 | digging |
+| 9, 11 | 112, 128 | hand to hand (a fight's turn, `0x518630`) |
+| 12 | 152 | in an angel's claws (state 40, `0x4e0760`) |
+| 13 | 144 | listening to a preacher (state 23, `0x4d83b0`) |
+| 18 to 20 | 312, 304, 320 | a soul (`0x5029d0`) |
+| 21 | 384 | fidgeting while new (`0x4d4da0`) |
+| 25 | 416 | celebrating (`0x4e0af0`), dying (`0x4d8fc0`) |
+
 ### Things in a cell
 
 The things standing in a cell are a list from the cell record's slot at
