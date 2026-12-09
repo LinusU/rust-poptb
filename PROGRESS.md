@@ -88,7 +88,7 @@ Decisions that the rest leans on:
   spent), height blending, two tiling scales against repetition, triplanar
   cliffs, wet shoreline, casts and receives shadows.
 * Water: swell and ripples that wrap with the map, depth colour from the
-  style's sea row, shore foam, sky reflection by fresnel.
+  style's sea row, shore foam, the sky's cube map mirrored.
 * Sky: the style's cloud image on a dome around the viewer, drifting; fog
   and ambient light take the sky's colour (`poptb/src/camera.rs`).
 * Grass: one mesh of blades on a lattice that follows the camera; the
@@ -730,8 +730,8 @@ when it plays them, are not ported. Left:
    the level's inclination says (`poptb/src/camera.rs`); what its shade
    start and range do is not used (every level has the same). The
    sky dome's image, put on a cube map, lights the land through Bevy's
-   run-time filtered environment map (`pop-render/src/sky.rs`); the
-   water's own shader still mirrors only the haze colour, not the clouds.
+   run-time filtered environment map (`pop-render/src/sky.rs`), which
+   the water mirrors too.
 3. Terrain state texture (scorched/lava rows of `cliff0`) for spells.
 4. Remaining things: plants, fires, wood piles, discoveries, triggers
    (as editor markers), creatures; working animations.

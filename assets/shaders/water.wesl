@@ -126,13 +126,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.material.base_color = vec4<f32>(albedo, alpha);
     pbr_input.material.perceptual_roughness = mix(0.09, 0.3, 1.0 - ripple_fade) + foam * 0.6;
     pbr_input.material.reflectance = vec3<f32>(0.35);
-    // What the calm sea mirrors: the sky. Alpha zero keeps it out of
-    // exposure: it is a colour on screen, not a physical radiance.
-    let sky = params.sky.rgb * 0.8 * fresnel * (1.0 - foam);
-    pbr_input.material.emissive = vec4<f32>(sky, 0.0);
-    // Without an environment map the ambient term mirrors plain white at
-    // grazing angles; the sky reflection above stands in for it there.
-    pbr_input.diffuse_occlusion = vec3<f32>(mix(1.0, 0.1, smoothstep(0.02, 0.5, fresnel)));
+    // The calm sea mirrors the sky through the view's environment map,
+    // a cube map of the sky dome (`pop-render/src/sky.rs`).
     pbr_input.frag_coord = in.position;
     pbr_input.world_position = in.world_position;
     pbr_input.world_normal = normal;
