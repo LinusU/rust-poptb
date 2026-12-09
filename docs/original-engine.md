@@ -3924,7 +3924,9 @@ use, newest first, each thing going to the head of its list. So a
 tribe's people and its groups are listed oldest first, and a group made
 during a turn stands before the others until the turn ends. Removing a
 thing does not take it out of these lists; whatever goes through one
-passes over what is gone.
+passes over what is gone. The tribe's buildings (`0x885`) are listed so
+too, oldest first: on level 5 red's buildings made later stand after
+those the level began with.
 
 **One alone.** So a person walking alone forms a group of itself every
 24 turns of walking unhindered: it gets half the group's speed and

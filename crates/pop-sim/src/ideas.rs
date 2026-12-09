@@ -104,12 +104,11 @@ pub(crate) fn people_of(world: &World, tribe: Tribe) -> Vec<&Thing> {
         .collect()
 }
 
-/// The tribe's buildings, newest first.
+/// The tribe's buildings, as its list has them (`0x885`): oldest first.
 pub(crate) fn buildings_of(world: &World, tribe: Tribe) -> Vec<&Thing> {
-    world
-        .things
-        .turn_order()
-        .into_iter()
+    let mut list = world.things.turn_order();
+    list.reverse();
+    list.into_iter()
         .filter_map(|id| world.things.get(id))
         .filter(|thing| {
             thing.tribe == Some(tribe) && matches!(thing.class, ThingClass::Building(_))
