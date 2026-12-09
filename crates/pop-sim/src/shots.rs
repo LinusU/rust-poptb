@@ -695,10 +695,12 @@ fn hit(world: &mut World, id: ThingId, tribe: Option<Tribe>, target: ThingId) {
             };
             let hurts = (damage * shot_hurts(kind)) >> 8;
             crate::melee::hurt(&world.rules, &mut them, tribe, hurts * times, false);
-            if kind == PersonKind::Firewarrior
-                && let Some(by) = shooter
-            {
-                turn_on(&mut them, by);
+            // It turns on the shooter, as a firewarrior or the angel of
+            // death does.
+            match (kind, shooter) {
+                (PersonKind::Firewarrior, Some(by)) => turn_on(&mut them, by),
+                (PersonKind::AngelOfDeath, Some(by)) => crate::angel::shot_by(world, &mut them, by),
+                _ => {}
             }
             let (owner, dead) = (
                 them.tribe,

@@ -465,8 +465,9 @@ Each step is checked against the oracle.
    shoots further, waits longer and hurts as a tower does
    (`tower-fire`). A firewarrior shot and thrown turns on its shooter,
    and as it finds its feet shoots back (`fire-back`, 300 turns, `turns`
-   and `play` matching on every turn); the angel of death's own way of
-   turning on one who shoots it is left. (What a shot marks on a tree or building only makes
+   and `play` matching on every turn); the angel of death shot at
+   goes for its shooter (`angel-fire`, 300 turns, matching on every
+   turn). (What a shot marks on a tree or building only makes
    it wobble as drawn; see "Viewer: next".) A preacher preaches where he
    comes to rest (`pop-sim::preach`), kneeling, preaching and drawing
    enemies about him to listen; those who listen gather round him

@@ -210,6 +210,45 @@ pub(crate) fn begin(rules: &pop_world::Rules, thing: &mut Thing) {
     person.rest = WorldPos::default();
 }
 
+/// The angel shot at by a firewarrior (`0x4de570`): it counts the turn
+/// as one blocked (`0x7b`, up to 200), and unless the shooter is inside
+/// a building other than a guard tower, its life is down to 2 or less,
+/// it is spent, or it is at stage 1, 7 or 8, or swooping or pulling up
+/// at stage 6, it goes for the shooter (stage 6 afresh), if it is not
+/// already going for a firewarrior.
+pub(crate) fn shot_by(world: &World, thing: &mut Thing, by: ThingId) {
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    if person.until_tree <= 199 {
+        person.until_tree += 1;
+    }
+    let Some(shooter) = world.things.get(by) else {
+        return;
+    };
+    let shut_in = shooter.person.is_some_and(|them| them.inside)
+        && !crate::fights::in_a_tower(world, shooter);
+    let spent = person.wings.is_some_and(|wings| wings.spent);
+    let step = person.wings.map_or(0, |wings| wings.step);
+    if shut_in
+        || person.life < 3
+        || spent
+        || matches!(person.stage, 1 | 7 | 8)
+        || (person.stage == 6 && matches!(step, strike::SWOOP | strike::PULL_UP))
+    {
+        return;
+    }
+    let after_firewarrior = person
+        .target
+        .and_then(|id| world.things.get(id))
+        .is_some_and(|them| them.class == ThingClass::Person(PersonKind::Firewarrior));
+    if !after_firewarrior {
+        person.stage = 6;
+        person.entered = true;
+        person.target = Some(by);
+    }
+}
+
 /// The angel's turn (`0x4db980`).
 ///
 /// It keeps the figure that shows it (type 6, model 8) with it, making

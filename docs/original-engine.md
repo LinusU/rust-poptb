@@ -6771,7 +6771,7 @@ stage:
   by her `0x6c` times `0x5aa5e8`, not ported), over 256, twice in a
   bloodlust, is noticed, gets out of a vehicle it dies in (`0x466c80`),
   and turns on the shooter as a firewarrior (`0x520610`, below) or the
-  angel of death does (`0x4de570`; not ported). Last, everyone in the
+  angel of death does (`0x4de570`, below). Last, everyone in the
   cell with the mark, struck or with a new order it has not begun, has
   it taken off: one whose new order so loses it goes on as it was, and
   until it begins the order (`0xa7` still 0) counts as idle for its
@@ -6806,6 +6806,16 @@ stage:
   at it once as when it fights; at stage 2 it waits as long as that is
   shown, then goes to its default state. In `fire-back` red's
   firewarrior, shot and thrown on turn 7, shoots back on turn 14.
+
+  The angel of death shot at (`0x4de570`) counts it as a turn blocked
+  (`0x7b`, up to 200). Unless the shooter is inside a building other
+  than a guard tower (bit `0x80` of `0x0e`, `0x40a3f0`), its own life is
+  below 3, it is spent (bit 1 of `0x93`), or it is at stage 1, 7 or 8,
+  or at stage 6 swooping or pulling up (`0xa8` 1 or 2), it goes for the
+  shooter: unless the one at its `0x72` is a firewarrior already, the
+  shooter goes there and it begins stage 6 afresh. In `angel-fire` a
+  red angel shot on turn 14 by a blue firewarrior turns on it, takes it
+  up on turn 56 and lets it fall.
 * 3, a ring. As it begins, a count of a draw `& 0x1f` and 40, a way
   `0x70` of a draw `& 0x7ff`, and a speed drawn. Each turn those of its
   tribe celebrating in its cell in stages 3 and 4, it too, are spread
