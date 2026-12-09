@@ -546,10 +546,10 @@ impl Order {
             Self::Walk(_)
             | Self::Build(_)
             | Self::Enter(_)
+            | Self::Fetch(..)
             | Self::LayWood(_)
             | Self::Attack { .. } => 2,
             Self::MakeSite(_)
-            | Self::Fetch(..)
             | Self::Fight { .. }
             | Self::Guard { .. }
             | Self::Preach(_)
