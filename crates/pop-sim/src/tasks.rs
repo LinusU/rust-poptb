@@ -608,7 +608,7 @@ fn inside(world: &World, thing: &pop_world::Thing, building: ThingId) -> bool {
 }
 
 /// Under an order to guard or to patrol (`0x4df1c0`: kind 11 or 25).
-fn guarding(person: pop_world::Person) -> bool {
+pub(crate) fn guarding(person: pop_world::Person) -> bool {
     matches!(person.state, State::UNDER_ORDERS | State(33))
         && matches!(person.order(), Some(Order::Guard { .. } | Order::Patrol(_)))
         && !person.order_cancelled()
