@@ -5304,9 +5304,9 @@ Every turn the count at `0x87` goes up. Then by stage:
   comes to 13 for a brave and 13 for a warrior, as `cast-volcano` shows,
   though the rings of frames `VSTART-0.ANI` gives 712 and 728 have 12
   and 14 (the table is built from them at `0x42c504`; why the warrior's
-  is 12 is not understood). For a firewarrior, 720's 14 frames played
-  twice would make 29, not seen. `pop-sim` has those numbers and does
-  not read them from the file.
+  is 12 is not understood). A firewarrior's is 25, as `celebrate-fire`
+  shows: 12 frames played twice, though 720 has 14 in the file.
+  `pop-sim` has those numbers and does not read them from the file.
 
 In stages 2 to 7, every fourth turn, a person whose cell's spots were
 numbered anew (bit 1 of `0x76`) goes to stage 1 to walk to where its
