@@ -3591,6 +3591,24 @@ its orders (`0x436ca0`), unless past saving goes into state 19, and is
 to rest where that one stands (`0x4044b0`); stage 7. 7: `0x4f6840`, and
 the task ends. No level makes one, so it is unchecked.
 
+**Kind `0xd`, a raid** (`0x4c9340`, `pop-sim::to_raid`), made by the
+idea of `0x4e5c40` with an enemy's building and 1. Past stage 0 it is
+over (`0x4f6840`, and it ends) once the building at `0x00` is gone, the
+task is given up (bit 2 of its flags), or the building's tribe is the
+player's own (`0xc22`). By stage: 0, `0x00` is the building (`0x32`),
+stage 3, and with the flag to gather people (`0x4f5c80`) stage 2; 3,
+the same; 2, the first spy that may be sent (`0x4f7dc0(5, 5, -1, 0, 0,
+7)`: with `a4` 0 the first of the least busy that fits, not the
+nearest), unless past saving, goes into state 14, stage 4 and `0x5b1`
+20; with none, stage 6. 4: stage 5. 5: those in state 14 are given, one
+after another, orders to disguise themselves as the building's tribe
+(kind 16), to go where one rests by it (kind 9, `0x4044b0`), to
+sabotage it from its front (kind 15, `0x404420`; see "The order to
+sabotage") and to walk to the middle of the land (kind 3, `0x4f6020`),
+the flag is given up, they are let go (`0x4359b0`, `0x418ce0`), and
+stage 6. 6: `0x4f6840`, and the task ends. No level switches kind `0xd`
+on, so it is unchecked.
+
 **Kind 6, to train** (`0x4c8490`), made by the idea of `0x4e59a0` or
 the script's command `0x43`, with a trainer and a count. With the
 building gone or bit 2 of its flags, it lets go and ends. By stage:

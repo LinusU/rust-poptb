@@ -77,6 +77,7 @@ mod to_haunt;
 mod to_home;
 mod to_hut;
 mod to_preach;
+mod to_raid;
 mod to_sail;
 mod to_take;
 mod to_tower;

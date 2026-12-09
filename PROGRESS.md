@@ -657,9 +657,10 @@ Each step is checked against the oracle.
    levels 14 and 15 switch it on, and neither recording makes one.
    Ghosts sent to haunt tribe 0 (kind 4, `pop-sim::to_haunt`) are
    ported too, unchecked: only script command `0x2f`, which no level
-   uses, makes them. Not
-   ported: the steps of tasks of kind `0xd` (none of the levels'
-   recordings reaches them), of an
+   uses, makes them. A raid on an enemy's building by one of its spies
+   (kind `0xd`, `pop-sim::to_raid`) is ported, unchecked as no level
+   switches it on, though the sabotage it sends the spy to is checked.
+   Not ported: of an
    attack (`0x14`, `pop-sim::to_war`) its spells, its preachers, its
    spies going after buildings, what a spy's
    disguise does, the other commands that act (messages), and the

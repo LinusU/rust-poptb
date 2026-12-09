@@ -219,6 +219,7 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
             8 => crate::to_attack::step(world, tribe, index),
             9 => crate::watch::step(world, tribe, index),
             0xb => crate::to_preach::step(world, tribe, index),
+            crate::to_raid::KIND => crate::to_raid::step(world, tribe, index),
             crate::to_cast::KIND => crate::to_cast::step(world, tribe, index),
             0xf => crate::to_guard::step(world, tribe, index),
             0x10 => crate::to_crew::step(world, tribe, index),
@@ -685,6 +686,30 @@ pub(crate) fn pick_one(
     at: u16,
     flags: u32,
 ) -> Option<ThingId> {
+    pick_by(world, tribe, kinds, not_in, Some(at), flags)
+}
+
+/// As [`pick_one`], but the first that may be sent, wherever it is
+/// (`0x4f7dc0` with `a4` 0).
+pub(crate) fn pick_first(
+    world: &mut World,
+    tribe: Tribe,
+    kinds: Option<[PersonKind; 2]>,
+    not_in: Option<ThingId>,
+    flags: u32,
+) -> Option<ThingId> {
+    pick_by(world, tribe, kinds, not_in, None, flags)
+}
+
+/// [`pick_one`] near a half cell, or [`pick_first`] with none.
+fn pick_by(
+    world: &mut World,
+    tribe: Tribe,
+    kinds: Option<[PersonKind; 2]>,
+    not_in: Option<ThingId>,
+    at: Option<u16>,
+    flags: u32,
+) -> Option<ThingId> {
     const NEAR_ENOUGH: i32 = 0x12;
     let list = people_of(world, tribe);
     let mut nearest = None;
@@ -734,6 +759,10 @@ pub(crate) fn pick_one(
             if !may {
                 continue;
             }
+            let Some(at) = at else {
+                nearest = Some(id);
+                break 'busy;
+            };
             let apart = |a: u8, b: u8| {
                 let d = (a as i32 - b as i32).abs();
                 if d >= 0x81 { 0x100 - d } else { d }
