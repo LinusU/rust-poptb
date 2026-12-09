@@ -1231,8 +1231,8 @@ pub(crate) fn pile(world: &mut World, at: WorldPos) -> Option<ThingId> {
 }
 
 /// Whether a pile of wood may lie in a cell: the sea, or land with
-/// nothing on it that stands in the way, no building, and ground that
-/// can be walked on all over. (Cell flag 4, which keeps a pile out too,
+/// no scenery filling it (as [`World::filled`] keeps it), no building,
+/// and ground that can be walked on all over. (Cell flag 4, which keeps a pile out too,
 /// has not been read; it is taken never to be set.)
 fn takes_a_pile(world: &World, cx: i32, cz: i32) -> bool {
     let land = &world.land;
@@ -1243,11 +1243,7 @@ fn takes_a_pile(world: &World, cx: i32, cz: i32) -> bool {
     if land.built(cx, cz).is_some() || land.taken_by(cx, cz).is_some() {
         return false;
     }
-    let in_the_way = world
-        .things
-        .in_cell(cx as usize, cz as usize)
-        .filter_map(|id| world.things.get(id))
-        .any(|thing| stands_in_a_cell(thing.class));
+    let in_the_way = world.filled(cx, cz);
     let (qx, qz) = ((cx * 2) as u8, (cz * 2) as u8);
     !in_the_way
         && [(0, 0), (1, 0), (0, 1), (1, 1)].iter().all(|&(dx, dz)| {
@@ -1257,23 +1253,6 @@ fn takes_a_pile(world: &World, cx: i32, cz: i32) -> bool {
                 Pass::ANY,
             )
         })
-}
-
-/// Whether a thing marks its cell as one a pile of wood may not lie in:
-/// scenery whose model has flag `0x80000`.
-fn stands_in_a_cell(class: ThingClass) -> bool {
-    matches!(
-        class,
-        ThingClass::Scenery(
-            SceneryKind::Tree(_)
-                | SceneryKind::StoneHead
-                | SceneryKind::Fire
-                | SceneryKind::ReincarnationPillar
-                | SceneryKind::Portal
-                | SceneryKind::Decoration(_)
-                | SceneryKind::Other(15 | 16)
-        )
-    )
 }
 
 /// A place in the yard of a building or shape on one of the four cells

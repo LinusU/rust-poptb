@@ -7126,7 +7126,8 @@ hundred, until it has none or no pile can be made. A pile is set up
 (`0x4a6cc0`) with no owner, in the middle of the first cell of rings 0
 to 15 round the person's (`0x4a8660`) that takes it: one of the sea, or
 of land whose cell has none of the flags `0x606` (2 for some scenery,
-trees among it; `0x200` a building; `0x400` a shape; 4, not read, taken
+trees among it, as last worked out: a reincarnation pillar made in play
+does not keep a pile out; `0x200` a building; `0x400` a shape; 4, not read, taken
 never to be set) and whose four quarters can be walked on, whatever
 stands there. With none, the middle of the person's own cell. If that
 cell is the yard of the building or shape on one of the four cells next
