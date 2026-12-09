@@ -649,9 +649,15 @@ impl World {
         }
         // Each shaman is given an order once everything is made, to go
         // to where she stands and make ready her tribe's reincarnation
-        // site, and draws the speed to go about it at.
+        // site, and draws the speed to go about it at: tribe by tribe.
         let mut tribes = [TribeState::default(); 4];
         let mut routes = Routes::new();
+        shamans.sort_by_key(|&id| {
+            things
+                .get(id)
+                .and_then(|thing| thing.tribe)
+                .map_or(4, Tribe::index)
+        });
         for shaman in shamans {
             let speed = rules.roll_speed(PersonKind::Shaman, &mut random);
             let Some(thing) = things.get_mut(shaman) else {
