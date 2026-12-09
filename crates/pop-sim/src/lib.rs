@@ -72,6 +72,7 @@ mod to_cast;
 mod to_crew;
 mod to_fetch;
 mod to_guard;
+mod to_haunt;
 mod to_home;
 mod to_hut;
 mod to_preach;

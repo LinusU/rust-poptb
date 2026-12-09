@@ -2913,6 +2913,9 @@ And of those that do more:
   nearest; no longer kept). With a task free and one of kind 11 wanted
   (`0x4627f0`), a task of kind 11 is made with him and the marker's half
   cell, at stage 4, `0x00` of its record 0.
+* `0x2f` (`0x4f44d0`): a count. With a task free (`0x462730`) and one
+  of kind 4 wanted (`0x4627f0`), one is made with the count, at stage 0.
+  No level's script uses it.
 * `0x57` (`0x490150`): a spell and a tribe (`0x45e` to `0x461` as 0 to
   3, else a value). The tribe has a charge more of the spell, up to the
   most it holds (`0x4c2cd0`, as for a spell found).
@@ -3568,6 +3571,25 @@ to, and unless past saving (flag `0x100000` of `0x0c`) goes into state
 given an order to walk (kind 3) to the middle of the tribe's land
 (`0x4f6020`) and let go, and the flag is given up; stage 6; 6,
 `0x4f6840`, and the task ends.
+
+**Kind 4, ghosts sent to haunt** (`0x4ccb40`, `pop-sim::to_haunt`),
+made by script command `0x2f`. Given up (bit 2 of its flags), stage 7.
+By stage: 0, `0x00` 0 and stage 2; 2, with the flag to gather people
+(`0x4f5c80`), stage 3; 3, up to three times while at 3: with `0x00` as
+many as it was made with (`0x32`), stage 4 and `0x5b1` 20; else the
+first of the tribe's people (`0x881`) that is a ghost (flag `0x800` of
+`0x10`) and at ease (flag 8 of the state's row) is counted and, unless
+past saving, goes into state 14; with none, stage 4 and `0x5b1` 20 if
+it has any, else the flag is given up and stage 7. 4: stage 5. 5: one of
+tribe 0's buildings by the seed (`0x4f6100`), else one of its people
+(`0x4f6180`); with neither, stage 7. Its half cell, made even, is kept
+at `0x04`, those in state 14 are given an order to walk (kind 3) there
+and let go, the flag is given up, and stage 6. 6: once one of the
+tribe's ghosts in state 10 is within `0x121` (in whole cells, squared,
+`0x49c720`) of `0x04`, every ghost of the tribe in state 10 lets go of
+its orders (`0x436ca0`), unless past saving goes into state 19, and is
+to rest where that one stands (`0x4044b0`); stage 7. 7: `0x4f6840`, and
+the task ends. No level makes one, so it is unchecked.
 
 **Kind 6, to train** (`0x4c8490`), made by the idea of `0x4e59a0` or
 the script's command `0x43`, with a trainer and a count. With the

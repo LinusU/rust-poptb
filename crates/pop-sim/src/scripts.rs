@@ -918,6 +918,12 @@ impl Run<'_> {
                 self.at += 1;
                 crate::to_preach::preach_at(self.world, self.tribe, marker as i16);
             }
+            // So many ghosts sent to haunt tribe 0 (`0x4f44d0`).
+            0x2f => {
+                let count = self.next_value();
+                self.at += 1;
+                crate::to_haunt::make(self.world, self.tribe, count);
+            }
             0x2d => {
                 let marker = self.next_value();
                 self.at += 1;

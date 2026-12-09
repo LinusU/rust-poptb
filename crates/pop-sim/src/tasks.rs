@@ -212,6 +212,7 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
             1 => crate::to_wood::step(world, tribe, index),
             2 => crate::to_wild::step(world, tribe, index),
             3 => crate::to_hut::step(world, tribe, index),
+            crate::to_haunt::KIND => crate::to_haunt::step(world, tribe, index),
             5 => crate::to_home::step(world, tribe, index),
             6 => crate::to_train::step(world, tribe, index),
             7 => crate::to_tower::step(world, tribe, index),

@@ -650,9 +650,11 @@ Each step is checked against the oracle.
    cast at a marker (kind `0xe`, `pop-sim::to_cast`) and reads how many
    times she has cast. A player takes boats and balloons lying idle
    (kind `0x12`, `pop-sim::to_take`), ported but never checked: only
-   levels 14 and 15 switch it on, and neither recording makes one. Not
-   ported: the steps of the
-   other 2 kinds of task (4, `0xd`; none of the levels'
+   levels 14 and 15 switch it on, and neither recording makes one.
+   Ghosts sent to haunt tribe 0 (kind 4, `pop-sim::to_haunt`) are
+   ported too, unchecked: only script command `0x2f`, which no level
+   uses, makes them. Not
+   ported: the steps of tasks of kind `0xd` (none of the levels'
    recordings reaches them), of an
    attack (`0x14`, `pop-sim::to_war`) its spells, its preachers, its
    spies going after buildings, what a spy's

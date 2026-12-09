@@ -170,13 +170,13 @@ pub(crate) fn tell(world: &mut World, tribe: Tribe, number: u16, what: i32) {
 }
 
 /// The half cell a thing is in, made even.
-fn half_cell(pos: pop_world::WorldPos) -> u16 {
+pub(crate) fn half_cell(pos: pop_world::WorldPos) -> u16 {
     ((pos.z & 0xfe00) | ((pos.x >> 8) & 0xfe)) as u16
 }
 
 /// One of a tribe's buildings by the seed, not a vault of knowledge
 /// (`0x4f6100`).
-fn any_building(world: &mut World, tribe: Tribe) -> Option<ThingId> {
+pub(crate) fn any_building(world: &mut World, tribe: Tribe) -> Option<ThingId> {
     let count = crate::ideas::buildings_of(world, tribe).len() as u32;
     if count == 0 {
         return None;
@@ -196,7 +196,7 @@ fn any_building(world: &mut World, tribe: Tribe) -> Option<ThingId> {
 }
 
 /// One of a tribe's people by the seed (`0x4f6180`).
-fn anyone(world: &mut World, tribe: Tribe) -> Option<ThingId> {
+pub(crate) fn anyone(world: &mut World, tribe: Tribe) -> Option<ThingId> {
     let count = crate::ideas::people_of(world, tribe).len() as u32;
     if count == 0 {
         return None;
@@ -1006,7 +1006,7 @@ pub(crate) fn march(world: &mut World, tribe: Tribe, index: usize, over: u16) {
 
 /// How far apart two half cells are, squared, in whole cells each way
 /// the short way round (`0x49c720`).
-fn apart_squared(a: u16, b: u16) -> i32 {
+pub(crate) fn apart_squared(a: u16, b: u16) -> i32 {
     let along = |a: u8, b: u8| {
         let d = (a as i32 - b as i32).abs();
         (if d > 0x80 { 0x100 - d } else { d }) >> 1
