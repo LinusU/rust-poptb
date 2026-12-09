@@ -625,13 +625,18 @@ Each step is checked against the oracle.
    march and fight: on level 14 red's spy goes off disguised and comes
    back as in the original, and the tribes match on every turn of the
    first 3700 but one; from 3876 yellow attacks by balloon, which is
-   not ported.
+   not ported. On level 9 the script has wood brought to the middle
+   of the land (idea `0xb`) and people sent to worship a stone head
+   (kind `0x1a`, `pop-sim::to_worship`); its tribes match on every turn
+   of the first 1591 of 3000, and on all but 3 after.
    A level's own buildings are set up as it loads. On level 1 `turns`
    and `play` match the original on all 1000 turns, and on level 3, with
    two computer players, `turns` has the tribes, the seed and the routes
    the same on all 4000 turns recorded (four people differ for a turn
    now and then, without it spreading). Not ported: the steps of the
-   other 5 kinds of task (4, `0xd`, `0xe`, `0x11`, `0x12`), of an
+   other 5 kinds of task (4, `0xd`, `0xe`, `0x11`, `0x12`; none of the
+   levels' recordings reaches them but `0x11`, on level 14 after the
+   balloon), of an
    attack (`0x14`, `pop-sim::to_war`) its spells, its preachers, its
    spies going after buildings and going by vehicle, what a spy's
    disguise does, the other commands that act (messages), and the
