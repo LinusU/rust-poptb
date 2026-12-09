@@ -6066,7 +6066,9 @@ over shoots (`0x2c`), stopped, facing the thing (flag `0x80` of `0x0c`,
 * `0x28`, after. Newly: shown so again, `0x70` 6. `0x70` goes down;
   with the shot gone or `0x70` at 0 it lowers its arms (`0x518390`:
   speed 0, and it fidgets, `0x4d4da0` with 8) and gives up, so it looks
-  again.
+  again. (Fidgeting, one not shown standing idle is first shown as it
+  is: off its feet in the air or fallen, otherwise walking or standing
+  as its speed is or is not 0.)
 * `0x2d`, waiting. Newly `0x70` is `0x20`; it goes down, and at 0 or
   with the wait over it gives up.
 
