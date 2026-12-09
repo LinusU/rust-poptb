@@ -122,6 +122,11 @@ pub struct LevelInfo {
 /// How many spells' casts a tribe counts, by model from 0.
 pub const CASTS_COUNTED: usize = 0x16;
 
+/// The first frames of a follower standing and of the shaman walking,
+/// as the level puts them down.
+const STANDING: u16 = 0x30;
+const SHAMAN_WALKING: u16 = 0x268;
+
 /// What a tribe has that is not a thing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TribeState {
@@ -457,6 +462,13 @@ impl World {
                             (PersonKind::Spy, Some(tribe)) => (tribe.index() as u8) << 6,
                             _ => 0,
                         },
+                        // A follower is shown standing (group 0 of
+                        // `0x5a6d50`); the shaman as she sets off, below.
+                        anim: if wild || kind == PersonKind::Shaman {
+                            0
+                        } else {
+                            STANDING
+                        },
                         // A wild man's last attacker (`0xb0`) is tribe 0.
                         killer: wild.then_some(Tribe::Blue),
                         ..Person::default()
@@ -654,6 +666,9 @@ impl World {
                 person.give(Order::MakeSite(thing.pos));
                 person.idle = 0;
                 person.until_group = 8;
+                // Shown walking (group 1 of `0x5a6d50`), the step fresh.
+                person.anim = SHAMAN_WALKING;
+                person.fresh = true;
                 motion.speed = speed;
                 motion.aim = Aim::Point(thing.pos);
                 motion.waypoint = thing.pos;
