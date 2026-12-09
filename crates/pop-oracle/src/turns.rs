@@ -1551,6 +1551,8 @@ impl Row {
                 task.then = raw.u16_at(at + 0x44);
                 task.data
                     .copy_from_slice(&raw.0[at..at + pop_world::computer::TASK_DATA]);
+                task.more
+                    .copy_from_slice(&raw.0[at + 0x46..at + 0x46 + pop_world::computer::TASK_MORE]);
                 for (number, made_with) in task.made_with.iter_mut().enumerate() {
                     *made_with = raw.u32_at(at + 0x32 + 4 * number);
                 }

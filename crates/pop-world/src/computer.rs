@@ -107,6 +107,10 @@ pub const FOUND: usize = 4;
 /// each kind of task (`0x00` to `0x32`).
 pub const TASK_DATA: usize = 0x32;
 
+/// How many bytes of a task's record after the step to go on to mean
+/// something of their own, for a few kinds (`0x46` to `0x4e`).
+pub const TASK_MORE: usize = 9;
+
 /// Something a computer player has under way, carried out a step at a
 /// time. Most of the record means something of its own for each kind of
 /// task, and is read as such.
@@ -125,6 +129,8 @@ pub struct Task {
     pub made_with: [u32; 3],
     /// The rest (`0x00` on), by the kind.
     pub data: [u8; TASK_DATA],
+    /// More of it, by the kind (`0x46` on).
+    pub more: [u8; TASK_MORE],
 }
 
 impl Default for Task {
@@ -136,6 +142,7 @@ impl Default for Task {
             then: 0,
             made_with: [0; 3],
             data: [0; TASK_DATA],
+            more: [0; TASK_MORE],
         }
     }
 }
