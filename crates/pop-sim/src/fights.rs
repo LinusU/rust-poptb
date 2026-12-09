@@ -269,7 +269,8 @@ fn preacher_looks(world: &mut World, thing: &mut Thing, tribe: Tribe) {
 /// each way, a row along x after another along z, each cell's things
 /// from the head of its list, until one is found.
 ///
-/// Looking for one `to_preach_to`, it is one of another tribe, not
+/// Looking for one `to_preach_to`, it is one of a tribe not allied
+/// with his (`0x9608b6`), not
 /// a preacher or shaman, not listening already, in no fight; it is
 /// given. Otherwise it is an enemy (see [`is_enemy`]) in no fight nor
 /// vehicle, and whether one
@@ -301,7 +302,9 @@ fn preacher_search(
                 let follower = !matches!(kind, PersonKind::Preacher | PersonKind::Shaman);
                 if to_preach_to {
                     if follower
-                        && other.tribe.is_some_and(|other| other != tribe)
+                        && other
+                            .tribe
+                            .is_some_and(|theirs| !world.allied(theirs, Some(tribe)))
                         && theirs.fight.is_none()
                         && theirs.state != crate::preach::LISTENING
                     {
@@ -428,8 +431,8 @@ pub(crate) fn is_enemy(world: &World, kind: PersonKind, tribe: Tribe, other: &Th
     if person.inside || !seen_in(person.state) || person.life < 1 || person.invisible != 0 {
         return false;
     }
-    // Wild men are nobody's enemies, and there are no alliances.
-    if other.tribe.is_none_or(|theirs| theirs == tribe) {
+    // Wild men are nobody's enemies, nor are allies (`0x9608b6`).
+    if other.tribe.is_none() || world.allied(tribe, other.tribe) {
         return false;
     }
     let armageddon = world.armageddon.is_some();
