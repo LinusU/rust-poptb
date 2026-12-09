@@ -457,6 +457,8 @@ impl World {
                             (PersonKind::Spy, Some(tribe)) => (tribe.index() as u8) << 6,
                             _ => 0,
                         },
+                        // A wild man's last attacker (`0xb0`) is tribe 0.
+                        killer: wild.then_some(Tribe::Blue),
                         ..Person::default()
                     });
                     if kind == PersonKind::Shaman {
