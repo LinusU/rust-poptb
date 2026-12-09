@@ -986,6 +986,12 @@ impl Land {
         self.kinds[index(cx, cz)] == [true; 4]
     }
 
+    /// Whether a cell was sea all over, no corner near land, when it was
+    /// last set up (flag 2 of its kind's row at `0x5aa328`).
+    pub fn is_set_up_sea(&self, cx: i32, cz: i32) -> bool {
+        self.kinds[index(cx, cz)] == [false; 4]
+    }
+
     /// How many corners of a cell were near land when it was last set
     /// up.
     pub fn land_corners(&self, cx: i32, cz: i32) -> usize {

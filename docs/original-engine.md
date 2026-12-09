@@ -2732,8 +2732,19 @@ stage:
   put) to it, cell middles both (`0x4ea920`; none, flag `0x10000000` of
   the person's `0x10` is cleared). With a way it is laid out
   (`0x4b9190`, way 2) and kept at `0x00`, and stage 3 for a guard tower,
-  else 4 with `0x0c` 0. (Models 13 and 14 try the four ways on each
-  cell, and the water with `0x4f6b50`; not ported.)
+  else 4 with `0x0c` 0. Models 13 and 14, boat huts, try each cell
+  facing each way, 0 to 3, and take the first way it may stand, and
+  with `0x0f` set only where it puts out into enough sea (`0x4f6b50`):
+  the first cell of its footprint with flag `0x10`, by rows
+  (`0x4b9ef0`), has sea about it of at least 100 cells. That is counted
+  by `0x4f6fd0` over cells set up as sea all over (flag 2 of the kind's
+  row): from that cell, or if it is not sea the first of those at +x,
+  -x, +z and -z that is (none, -1), cells are taken off a queue, each
+  counted if not yet; from each the row is filled out to -x and then
+  to +x while sea not yet counted, and each cell so counted queues those
+  at +z and -z that are sea not yet counted. It stops at the limit, and
+  gives 101 when a 100th cell is queued (99 fit). A computer player on
+  level 12 lays out a boat hut so on turn 126.
 * 3: made with 0 and without a middle, the half cell of the yard of
   what stands there (`0x4b9fc0`) is the middle, `0x5b4` set and `0x36c`
   0. Stage 4, `0x0c` 0.

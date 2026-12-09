@@ -173,12 +173,13 @@ fn look(world: &mut World, tribe: Tribe, index: usize) -> Look {
         return Look::Never;
     };
     let model = task.u8_at(field::MODEL);
-    if (13..=14).contains(&model) {
-        return Look::NotYet;
-    }
     let Some(kind) = BuildingKind::from_number(model) else {
         return Look::NotYet;
     };
+    // A boat hut (models 13 and 14) is tried every way round, and the
+    // first that will do is taken.
+    let any_way = (13..=14).contains(&model);
+    let by_water = task.u8_at(field::BY_WATER) != 0;
     let computer = &world.tribes[tribe.index()].computer;
     let (from, side) = (cell_middle(middle(computer)), computer.side);
     let about = task.i16_at(field::AT) as u16;
@@ -195,9 +196,23 @@ fn look(world: &mut World, tribe: Tribe, index: usize) -> Look {
         let x = (about as u8).wrapping_add((dx * 2) as u8);
         let z = ((about >> 8) as u8).wrapping_add((dz * 2) as u8);
         let cell = (z as u16) << 8 | x as u16;
-        if !on_side(side, about, cell) || !build::may_stand(world, tribe, kind, facing, (x, z)) {
+        if !on_side(side, about, cell) {
             continue;
         }
+        let facing = if any_way {
+            let fits = |facing: u8| {
+                build::may_stand(world, tribe, kind, facing, (x, z))
+                    && (!by_water || sea_by(world, kind, facing, (x, z)))
+            };
+            match (0..4).find(|&facing| fits(facing)) {
+                Some(facing) => facing,
+                None => continue,
+            }
+        } else if build::may_stand(world, tribe, kind, facing, (x, z)) {
+            facing
+        } else {
+            continue;
+        };
         fit += 1;
         let Some(mut thing) = world.things.get(walker).cloned() else {
             return Look::Never;
@@ -211,6 +226,77 @@ fn look(world: &mut World, tribe: Tribe, index: usize) -> Look {
         }
     }
     Look::NotYet
+}
+
+/// How many cells of sea a boat hut needs open to it.
+const SEA_ENOUGH: i32 = 100;
+
+/// Whether a boat hut laid out so would put out into enough sea (`0x4f6b50`):
+/// it has a cell to put out from, and the sea there reaches at least 100
+/// cells.
+fn sea_by(world: &World, kind: BuildingKind, facing: u8, at: (u8, u8)) -> bool {
+    build::dock(world, kind, facing, at)
+        .is_some_and(|dock| sea_about(world, dock, SEA_ENOUGH) >= SEA_ENOUGH)
+}
+
+/// How many cells of sea, as last set up, there are about a cell given in
+/// half cells, up to a limit (`0x4f6fd0`): from the cell, or if it is not
+/// sea the first of those at +x, -x, +z and -z that is, rows are filled
+/// out along x, and the cells next to them along z waiting to be looked
+/// at kept, 99 at most (with more it gives 101). -1 with no sea there.
+fn sea_about(world: &World, at: (u8, u8), limit: i32) -> i32 {
+    const WAITING: usize = 99;
+    let sea = |(x, z): (u8, u8)| world.land.is_set_up_sea((x >> 1) as i32, (z >> 1) as i32);
+    let step = |(x, z): (u8, u8), dx: i8, dz: i8| {
+        (
+            x.wrapping_add((dx as u8).wrapping_mul(2)),
+            z.wrapping_add((dz as u8).wrapping_mul(2)),
+        )
+    };
+    let start = if sea(at) {
+        at
+    } else {
+        match [(1, 0), (-1, 0), (0, 1), (0, -1)]
+            .into_iter()
+            .map(|(dx, dz)| step(at, dx, dz))
+            .find(|&next| sea(next))
+        {
+            Some(next) => next,
+            None => return -1,
+        }
+    };
+    let cell = |(x, z): (u8, u8)| (x >> 1, z >> 1);
+    let mut seen = std::collections::HashSet::new();
+    let mut waiting = vec![start];
+    let mut read = 0;
+    let mut count = 0;
+    while read < waiting.len() {
+        if count >= limit {
+            return count;
+        }
+        let at = waiting[read];
+        read += 1;
+        if sea(at) && seen.insert(cell(at)) {
+            count += 1;
+        }
+        for way in [-1, 1] {
+            let mut along = step(at, way, 0);
+            while sea(along) && !seen.contains(&cell(along)) && count < limit {
+                count += 1;
+                seen.insert(cell(along));
+                for next in [step(along, 0, 1), step(along, 0, -1)] {
+                    if sea(next) && !seen.contains(&cell(next)) {
+                        waiting.push(next);
+                        if waiting.len() > WAITING {
+                            return limit + 1;
+                        }
+                    }
+                }
+                along = step(along, way, 0);
+            }
+        }
+    }
+    count
 }
 
 /// Looks for a place, and then gathers builders, or the guard tower's

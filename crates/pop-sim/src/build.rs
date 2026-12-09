@@ -66,6 +66,8 @@ mod cell {
     pub const SHORE: u8 = 8;
     /// The cell is under water, for a building that stands in it.
     pub const WATER: u8 = 0x80;
+    /// The cell a boat hut's boats put out from.
+    pub const DOCK: u8 = 0x10;
 }
 
 /// The stages of building.
@@ -233,6 +235,27 @@ pub fn would_cover(world: &World, kind: BuildingKind, facing: u8, at: (u8, u8)) 
         .into_iter()
         .map(|(x, z, _)| (x, z))
         .collect()
+}
+
+/// The first cell, in half cells, a boat hut laid out on a cell would
+/// put its boats out from (the first of its footprint's cells with flag
+/// `0x10`, by rows, `0x4b9ef0`).
+pub(crate) fn dock(
+    world: &World,
+    kind: BuildingKind,
+    facing: u8,
+    at: (u8, u8),
+) -> Option<(u8, u8)> {
+    let model = world.shapes.models.game_model(kind.model(0, 0))?;
+    let footprint = model.footprints[facing as usize & 3];
+    let print = world.shapes.footprints.get(footprint as usize)?;
+    let origin = (
+        at.0.wrapping_sub(print.origin.0),
+        at.1.wrapping_sub(print.origin.1),
+    );
+    footprint_cells(world, footprint, origin, cell::DOCK)
+        .first()
+        .map(|&(x, z, _)| ((x * 2) as u8, (z * 2) as u8))
 }
 
 /// Has every building stand on the cells it covers (flag `0x200`), as
