@@ -54,6 +54,8 @@ pub fn count(world: &mut World) {
             (ThingClass::Person(kind), Some(tribe)) => {
                 world.tribes[tribe.index()].people[kind as usize] += 1;
             }
+            // Vaults of knowledge and prisons are not counted.
+            (ThingClass::Building(BuildingKind::VaultOfKnowledge | BuildingKind::Prison), _) => {}
             (ThingClass::Building(kind), Some(tribe)) => {
                 let state = &mut world.tribes[tribe.index()];
                 let number = kind.number() as usize;
@@ -62,9 +64,7 @@ pub fn count(world: &mut World) {
                 {
                     *count += 1;
                 }
-                if !matches!(kind, BuildingKind::VaultOfKnowledge | BuildingKind::Prison)
-                    && let Some(count) = state.standing.get_mut(number)
-                {
+                if let Some(count) = state.standing.get_mut(number) {
                     *count += 1;
                 }
             }
