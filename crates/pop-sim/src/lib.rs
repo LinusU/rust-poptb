@@ -549,6 +549,7 @@ pub fn begin(world: &mut World) {
         build::head_start(world, id);
     }
     mana::start(world);
+    vehicles::set_up_loaded(world);
 }
 
 /// Advances the world by exactly one tick.

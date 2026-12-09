@@ -507,6 +507,30 @@ fn out_to_sea(land: &pop_world::Land, at: WorldPos, far: i32) -> WorldPos {
     crate::angel::along(at, way, far)
 }
 
+/// The vehicles a level puts down are set up as one made is
+/// (`0x4631b0`, from the loader): each goes to the nearest place for it
+/// ([`place_for`]), on the ground there, facing out over the water.
+pub fn set_up_loaded(world: &mut World) {
+    let loaded: Vec<(ThingId, VehicleKind, WorldPos)> = world
+        .things
+        .iter()
+        .filter_map(|thing| match thing.class {
+            ThingClass::Vehicle(kind) => Some((thing.id, kind, thing.pos)),
+            _ => None,
+        })
+        .collect();
+    for (id, kind, at) in loaded {
+        let at = place_for(world, id, kind, at, None).unwrap_or_else(|at| at);
+        world.things.move_to(id, at);
+        let ground = world.land.height_at(at);
+        let angle = shore_way(world_shore(&world.land, at), 0);
+        if let Some(thing) = world.things.get_mut(id) {
+            thing.height = ground;
+            thing.angle = angle;
+        }
+    }
+}
+
 /// Makes a vehicle for a tribe and sets it up (`0x4631b0`, `0x463ba0`):
 /// it stands on the ground of the nearest place for it, facing out over
 /// the water there, whole, waiting. One a hut makes is marked so.
