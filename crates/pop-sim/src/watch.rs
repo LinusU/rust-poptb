@@ -84,9 +84,8 @@ fn look(world: &mut World, tribe: Tribe, index: usize) -> Look {
     let players = world.info.num_players;
     let mut other = task.u8_at(field::TRIBE);
     while other < players {
-        // Its own and allied tribes (`0x4f6800`; there are no
-        // alliances) it passes over.
-        if other == tribe.index() as u8 {
+        // Its own and allied tribes (`0x4f6800`) it passes over.
+        if world.allied(tribe, Tribe::ALL.get(other as usize).copied()) {
             other += 1;
             continue;
         }

@@ -2209,6 +2209,16 @@ The three counts sit in what is probably a table of counts per person
 model; at turn 0 the same numbers are 18 bytes earlier and move when the
 opening sequence ends.
 
+**Alliances.** A byte for each tribe at `0x9608b6`, a bit for each
+tribe it is allied with, its own among them, copied from the level's
+header (`0x89b79d`) as the level begins (`0x485e60`); a player's packet
+`0x49` changes them (not ported). `0x4f6800` asks whether one tribe
+takes another as a friend: its own tribe, nobody (`0xff`) and those its
+byte has do. Most levels have each tribe allied only with itself;
+level 14 has tribes 1, 2 and 3 allied together, and level 19 tribes 0
+and 2. Many places read the bytes themselves; ported are the computer
+player's watch over its land (`0x4f8e10`).
+
 ### Mana
 
 A tribe's mana is not kept in one place: each spell it has stores its
