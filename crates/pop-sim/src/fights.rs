@@ -75,15 +75,33 @@ fn doing(thing: &Thing) -> Option<Order> {
 
 /// How far about it a person watches (`0x51ff60`), in half cells. Under
 /// an order it goes by the order's kind; see [`Order::watch_sort`].
-fn reach(thing: &Thing, kind: PersonKind) -> i32 {
+///
+/// A firewarrior's goes by its height too ([`by_height`]), and is made
+/// odd: it is 1 where another's would be 0.
+fn reach(thing: &Thing, kind: PersonKind, world: &World) -> i32 {
     let sort = doing(thing).map_or(1, Order::watch_sort);
     let [idle, busy] = REACH[kind as usize];
-    match sort {
+    let reach = match sort {
         1 => idle,
         2 => busy,
         3 => busy + 2,
         _ => 0,
+    };
+    if kind == PersonKind::Firewarrior {
+        by_height(world, thing, reach) | 1
+    } else {
+        reach
     }
+}
+
+/// How far a firewarrior shoots or watches from its height (`0x5aa558`):
+/// so many 256ths of `reach` for each 128 units of it, up to 7.
+///
+/// (A third more from a guard tower, `0x40a3f0`, is not ported.)
+fn by_height(world: &World, thing: &Thing, reach: i32) -> i32 {
+    let height = thing.height as i32;
+    let band = ((height + ((height >> 31) & 0x7f)) >> 7).clamp(0, 7);
+    (world.rules.fire_reach_by_height[band as usize] * reach) >> 8
 }
 
 /// Whether a person may watch for enemies now (`0x4d44e0`).
@@ -127,15 +145,20 @@ pub(crate) fn watch(world: &mut World, thing: &mut Thing) {
         return;
     }
     person.watch_now = false;
-    if reach(thing, kind) == 0 || !may_watch(thing) {
+    if reach(thing, kind, world) == 0 || !may_watch(thing) {
         return;
     }
-    // Firewarriors look for enemies in their own way, and so does a
-    // shaman, as a preacher does under a few orders (kinds 4, 19 and 28);
-    // not ported. A preacher preaching with some listening to him does
-    // not look.
+    // A firewarrior looks once it may shoot again, for what it may shoot
+    // at. A shaman looks for enemies in her own way, as a preacher does
+    // under a few orders (kinds 4, 19 and 28); not ported. A preacher
+    // preaching with some listening to him does not look.
     match kind {
-        PersonKind::Firewarrior | PersonKind::Shaman => {}
+        PersonKind::Firewarrior => {
+            if thing.person.is_some_and(|person| person.reload == 0) {
+                fire_look(world, thing, tribe);
+            }
+        }
+        PersonKind::Shaman => {}
         PersonKind::Preacher => {
             let heard = thing.person.is_some_and(|person| person.preach.heard);
             if !(heard && crate::preach::preaching(thing)) {
@@ -152,7 +175,7 @@ fn look_about(world: &mut World, thing: &mut Thing, kind: PersonKind, tribe: Tri
     let Some(person) = thing.person else {
         return;
     };
-    let reach = reach(thing, kind) / 2 * 2;
+    let reach = reach(thing, kind, world) / 2 * 2;
     let cell = (
         (thing.pos.x >> 8) as u8 & 0xfe,
         (thing.pos.z >> 8) as u8 & 0xfe,
@@ -169,6 +192,91 @@ fn look_about(world: &mut World, thing: &mut Thing, kind: PersonKind, tribe: Tri
         building: seen == Seen::Building,
     };
     tell_all(world, thing, tribe, order);
+}
+
+/// How a firewarrior looks for an enemy about it (`0x51e9a0`), with
+/// [`fire_search`], and is told to fight there with everyone like it in
+/// its cell. It does not go after buildings beyond what it sees.
+///
+/// (From a vehicle under orders of kind 19 or 28 it looks otherwise: not
+/// ported.)
+fn fire_look(world: &mut World, thing: &mut Thing, tribe: Tribe) {
+    let Some(person) = thing.person else {
+        return;
+    };
+    let reach = reach(thing, PersonKind::Firewarrior, world) / 2 * 2;
+    let cell = (
+        (thing.pos.x >> 8) as u8 & 0xfe,
+        (thing.pos.z >> 8) as u8 & 0xfe,
+    );
+    let buildings = person.state.looks_up();
+    let Some(seen) = fire_search(world, thing, tribe, cell, reach, buildings) else {
+        return;
+    };
+    let order = Order::Fight {
+        cell,
+        reach: reach as u8,
+        buildings: false,
+        building: seen == Seen::Building,
+    };
+    tell_all(world, thing, tribe, order);
+}
+
+/// Looks through the cells about a firewarrior as [`search`] does
+/// (`0x51f470`), for the first enemy person it may shoot at
+/// ([`may_shoot`]) who is not listening to a preacher, or with
+/// `buildings` an enemy's building or the shape of one it may shoot at,
+/// or one of its own being fought at. It looks over the sea as well, and
+/// sees no melee for itself.
+fn fire_search(
+    world: &World,
+    thing: &Thing,
+    tribe: Tribe,
+    (x, z): (u8, u8),
+    reach: i32,
+    buildings: bool,
+) -> Option<Seen> {
+    let reach = reach as u8;
+    let steps = reach + 1;
+    let inside = thing.person.is_some_and(|person| person.inside);
+    for row in 0..steps {
+        let hz = z.wrapping_sub(reach).wrapping_add(2 * row);
+        for column in 0..steps {
+            let hx = x.wrapping_sub(reach).wrapping_add(2 * column);
+            let (cx, cz) = ((hx >> 1) as i32, (hz >> 1) as i32);
+            let enemy = world
+                .things
+                .in_cell(cx as usize, cz as usize)
+                .filter_map(|id| world.things.get(id))
+                .any(|other| {
+                    is_enemy(world, PersonKind::Firewarrior, tribe, other)
+                        && other
+                            .person
+                            .is_some_and(|their| their.state != crate::preach::LISTENING)
+                        && may_shoot(world, thing, other)
+                });
+            if enemy {
+                return Some(Seen::Person);
+            }
+            if !buildings {
+                continue;
+            }
+            let at = match world.land.built(cx, cz) {
+                Some(_) if crate::siege::seen(world, tribe, cx, cz, inside) => {
+                    world.land.built(cx, cz).map(|built| built.building)
+                }
+                Some(_) => None,
+                None => crate::siege::shape_seen(world, tribe, cx, cz, inside),
+            };
+            if at
+                .and_then(|id| world.things.get(id))
+                .is_some_and(|at| may_shoot(world, thing, at))
+            {
+                return Some(Seen::Building);
+            }
+        }
+    }
+    None
 }
 
 /// Tells a person to fight, and everyone like it in its cell the same
@@ -222,7 +330,7 @@ fn preacher_looks(world: &mut World, thing: &mut Thing, tribe: Tribe) {
     let Some(person) = thing.person else {
         return;
     };
-    let reach = reach(thing, PersonKind::Preacher) / 2 * 2;
+    let reach = reach(thing, PersonKind::Preacher, world) / 2 * 2;
     let cell = (
         (thing.pos.x >> 8) as u8 & 0xfe,
         (thing.pos.z >> 8) as u8 & 0xfe,
@@ -465,7 +573,36 @@ pub(crate) mod order_stage {
     pub const JOINED: u8 = 7;
     /// Going to join a fight its enemy is in.
     pub const JOIN: u8 = 8;
+    /// A firewarrior shooting at an enemy person, or at a building.
+    pub const SHOOT_PERSON: u8 = 10;
+    pub const SHOOT_BUILDING: u8 = 11;
 }
+
+/// What a firewarrior shooting is at (`0xa8`).
+mod shooting {
+    /// Waiting for its shot to land.
+    pub const AFTER: u8 = 0x28;
+    /// Shooting.
+    pub const FIRE: u8 = 0x2c;
+    /// Waiting until it may shoot again.
+    pub const WAIT: u8 = 0x2d;
+}
+
+/// How a firewarrior is shown shooting (group 15 of `0x5a6d50`).
+const SHOOTING: u16 = 56;
+/// The turns it shoots for (its drawing's frames), it waits after, and
+/// waits at most to shoot again.
+const SHOOTING_TURNS: i16 = 5;
+const AFTER_SHOT: i16 = 6;
+const WAITING_TO_SHOOT: i16 = 0x20;
+/// Within this of where it was told to fight along each axis, a
+/// firewarrior that may not shoot at what it chose gives up.
+const NEAR_ENOUGH_TO_SHOOT: i32 = 0x238;
+/// Each step of the line a firewarrior looks along for land in the way,
+/// the most steps, and how far above its line the land may rise.
+const SIGHT_STEP: i32 = 0x180;
+const SIGHT_STEPS: i32 = 16;
+const SIGHT_CLEAR: i32 = 0x8c;
 
 /// What one going to join a melee is at (`0xa8`).
 mod joining {
@@ -733,9 +870,9 @@ pub(crate) fn middle((x, z): (u8, u8)) -> WorldPos {
 
 /// Whether a person is about where it was told to fight (`0x438af0`):
 /// within the order's reach of the middle of its cell, and a cell more.
-fn in_area(thing: &Thing, kind: PersonKind, cell: (u8, u8), reach: u8) -> bool {
+fn in_area(world: &World, thing: &Thing, kind: PersonKind, cell: (u8, u8), reach: u8) -> bool {
     let reach = if reach == 0 {
-        self::reach(thing, kind)
+        self::reach(thing, kind, world)
     } else {
         reach as i32 + 1
     };
@@ -871,6 +1008,9 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
         return true;
     };
     let mut done = false;
+    // A firewarrior gives up the order as it gives up what it went for,
+    // unless it was sent to fight about a cell (`0x51a2a0`).
+    let gives_up_order = kind == PersonKind::Firewarrior && !matches!(order, Order::Attack { .. });
     let motion = thing.motion.as_mut().unwrap();
     motion.finds_way = true;
     // Newly at a stage, it goes into no building.
@@ -882,23 +1022,36 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
         if person.entered {
             look = true;
             thing.person.as_mut().unwrap().entered = false;
-            let to = make_for(world, thing, cell, reaches);
-            go_to(world, thing, to);
-            if !in_area(thing, kind, cell, reach) {
-                walk(world, thing);
+            // A firewarrior told to fight (kind 21) is sent nowhere: it
+            // looks about it from where it stands. (Under other orders
+            // it draws its speed otherwise, `0x89d178`: not ported.)
+            let stays = kind == PersonKind::Firewarrior && matches!(order, Order::Fight { .. });
+            if !stays {
+                let to = make_for(world, thing, cell, reaches);
+                go_to(world, thing, to);
+                if !in_area(world, thing, kind, cell, reach) {
+                    walk(world, thing);
+                }
             }
         }
         thing.person.as_mut().unwrap().groups = true;
-        if look && in_area(thing, kind, cell, reach) {
+        if look && in_area(world, thing, kind, cell, reach) {
             // Failing any about where it was told, it looks about itself.
             let own = own_cell(thing);
-            let around = (self::reach(thing, kind) & 0xfe) as u8;
+            let around = (self::reach(thing, kind, world) & 0xfe) as u8;
             let found =
                 choose(world, thing, kind, cell, reach, buildings, building).or_else(|| {
                     (!guarding).then(|| choose(world, thing, kind, own, around, false, false))?
                 });
             match found {
-                Some(target) => go_for(world, thing, target),
+                Some(target) => {
+                    if go_for(world, thing, target) {
+                        let person = thing.person.as_mut().unwrap();
+                        person.stage = order_stage::BEGIN;
+                        person.entered = true;
+                        return gives_up_order;
+                    }
+                }
                 None => done = true,
             }
         }
@@ -910,8 +1063,26 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
     if thing.age & 3 == 0
         && !guarding
         && let Some(target) = choose(world, thing, kind, own_cell(thing), 0, false, false)
+        && go_for(world, thing, target)
     {
-        go_for(world, thing, target);
+        let person = thing.person.as_mut().unwrap();
+        person.stage = order_stage::BEGIN;
+        person.entered = true;
+        return gives_up_order;
+    }
+    let person = thing.person.unwrap();
+    if matches!(
+        person.stage,
+        order_stage::SHOOT_PERSON | order_stage::SHOOT_BUILDING
+    ) {
+        let target = person.work;
+        if target.is_none_or(|target| shoot(world, thing, target, person.stage)) {
+            let person = thing.person.as_mut().unwrap();
+            person.stage = order_stage::BEGIN;
+            person.entered = true;
+            return gives_up_order;
+        }
+        return done;
     }
     let person = thing.person.unwrap();
     if person.stage == order_stage::MELEE {
@@ -1017,9 +1188,9 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
                 }
                 if again {
                     let own = own_cell(thing);
-                    let around = (self::reach(thing, kind) & 0xfe) as u8;
+                    let around = (self::reach(thing, kind, world) & 0xfe) as u8;
                     match choose(world, thing, kind, own, around, false, false) {
-                        Some(next) => go_for(world, thing, next),
+                        Some(next) => give_up = go_for(world, thing, next),
                         None => give_up = true,
                     }
                 }
@@ -1048,7 +1219,7 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
         let person = thing.person.as_mut().unwrap();
         person.stage = order_stage::BEGIN;
         person.entered = true;
-        return done;
+        return done || gives_up_order;
     }
     if let Some(defender) = set_on {
         start(world, thing, defender, on_building);
@@ -1191,10 +1362,18 @@ fn is_fight(world: &World, id: ThingId) -> bool {
 }
 
 /// Has a person go for what it chose (`0x520300`, and what comes before).
-fn go_for(world: &mut World, thing: &mut Thing, chosen: Chosen) {
+///
+/// A firewarrior goes to shoot at a person or a building instead, facing
+/// it: if it may shoot it from where it stands it stops there; if not it
+/// walks on, unless it is within [`NEAR_ENOUGH_TO_SHOOT`] of where it was
+/// told to fight, when it gives up. Whether it gives up.
+fn go_for(world: &mut World, thing: &mut Thing, chosen: Chosen) -> bool {
+    let firewarrior = thing.class == ThingClass::Person(PersonKind::Firewarrior);
     let (stage, target) = match chosen {
         Chosen::Melee(id) => (order_stage::MELEE, id),
+        Chosen::Person(id) if firewarrior => (order_stage::SHOOT_PERSON, id),
         Chosen::Person(id) => (order_stage::PERSON, id),
+        Chosen::Building(id) if firewarrior => (order_stage::SHOOT_BUILDING, id),
         Chosen::Building(id) => (order_stage::BUILDING, id),
         Chosen::Shape(id) => (order_stage::SHAPE, id),
     };
@@ -1204,7 +1383,226 @@ fn go_for(world: &mut World, thing: &mut Thing, chosen: Chosen) {
         person.work = Some(target);
         person.groups = false;
     }
+    if !firewarrior {
+        walk(world, thing);
+        return false;
+    }
+    let Some(at) = world.things.get(target).cloned() else {
+        walk(world, thing);
+        return false;
+    };
+    let (dx, dz) = thing.pos.delta_to(at.pos);
+    turn_at_once(thing, bearing(dx, dz) & 0x7ff);
+    if may_shoot(world, thing, &at) {
+        stop(thing);
+        let here = thing.pos;
+        go_to(world, thing, here);
+        return false;
+    }
+    let goal = thing.person.map_or(thing.pos, |person| person.goal);
+    let apart = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs();
+    if apart(goal.x, thing.pos.x) < NEAR_ENOUGH_TO_SHOOT
+        && apart(goal.z, thing.pos.z) < NEAR_ENOUGH_TO_SHOOT
+    {
+        return true;
+    }
     walk(world, thing);
+    false
+}
+
+/// Whether a firewarrior may shoot at a thing from where it stands
+/// (`0x51f990`): within its reach of it along each axis (of a
+/// building's front), and with no land in the way. Its reach is
+/// what it watches with nothing to do ([`REACH`], the byte at
+/// `0x5a71a4`) by its height ([`by_height`]), made odd, in half cells,
+/// and `0x38` more. The way is looked along in steps of
+/// [`SIGHT_STEP`], at most [`SIGHT_STEPS`], from it to the thing and
+/// its height: land more than [`SIGHT_CLEAR`] above the line at any step
+/// is in the way.
+///
+/// (Further from a guard tower, `0x40a3f0`, and in some mode of the
+/// game, bit 2 of `0x89d17c`, it is not ported.)
+fn may_shoot(world: &World, thing: &Thing, at: &Thing) -> bool {
+    let cells = by_height(world, thing, REACH[PersonKind::Firewarrior as usize][0]);
+    let reach = (cells | 1) * 0x200 / 2 + 0x38;
+    let place = match at.class {
+        ThingClass::Building(_) => {
+            crate::build::building_front_and_yard(world, at.id).map_or(at.pos, |(front, _)| front)
+        }
+        _ => at.pos,
+    };
+    let apart = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs();
+    if apart(place.x, thing.pos.x) >= reach || apart(place.z, thing.pos.z) >= reach {
+        return false;
+    }
+    let far = distance(thing.pos, at.pos) as i32;
+    let (dx, dz) = thing.pos.delta_to(at.pos);
+    let way = bearing(dx, dz) & 0x7ff;
+    let steps = (far / SIGHT_STEP).clamp(1, SIGHT_STEPS);
+    let step = far / steps;
+    let rise = (at.height as i32 - thing.height as i32) / steps;
+    let (sx, sz) = (
+        (crate::motion::sine(way) * step) >> 16,
+        (crate::motion::cosine(way) * step) >> 16,
+    );
+    let (mut x, mut z, mut height) = (thing.pos.x, thing.pos.z, thing.height as i32);
+    for _ in 0..steps {
+        x = x.wrapping_add(sx as u16);
+        z = z.wrapping_add(sz as u16);
+        height += rise;
+        if height + SIGHT_CLEAR < world.land.height_at(WorldPos::new(x, z)) as i32 {
+            return false;
+        }
+    }
+    true
+}
+
+/// A firewarrior's turn shooting at what it went for (stages 10 and 11
+/// of `0x51a2a0`). Whether it gives up: when what it shoots at is gone,
+/// a person dead, a building its own tribe's, or it may not shoot at it
+/// from where it is.
+///
+/// * Newly at the stage, if it may shoot it waits to shoot again; but
+///   if its wait is over it shoots, stopped and facing what it shoots
+///   at there and then.
+/// * Shooting ([`shooting::FIRE`]), newly: it is shown shooting, the
+///   other firewarriors of its tribe in its cell wait 0, 1, 2 ... turns
+///   more in the order of the cell's list, it stops, and it shoots
+///   ([`crate::shots::fire`]), keeping the second shot. For
+///   [`SHOOTING_TURNS`] turns it is at it, then it waits after.
+/// * Waiting after ([`shooting::AFTER`]), shown shooting, for
+///   [`AFTER_SHOT`] turns, or until its shot is gone; then it lowers its
+///   arms (`0x518390`) and gives up, to look again.
+/// * Waiting to shoot again ([`shooting::WAIT`]), for
+///   [`WAITING_TO_SHOOT`] turns at most: once its wait is over it gives
+///   up, to look again.
+///
+/// (Shooting from a vehicle, `0x9f`, and bit `0x200` of `0x76` as it
+/// shoots are not ported.)
+fn shoot(world: &mut World, thing: &mut Thing, target: ThingId, stage: u8) -> bool {
+    let Some(at) = world.things.get(target).cloned() else {
+        return true;
+    };
+    let gone = if stage == order_stage::SHOOT_PERSON {
+        !at.person.is_some_and(|their| their.life > 0)
+    } else {
+        !matches!(at.class, ThingClass::Building(_)) || at.tribe == thing.tribe
+    };
+    if gone {
+        return true;
+    }
+    let person = thing.person.unwrap();
+    if person.entered {
+        thing.person.as_mut().unwrap().entered = false;
+        if !may_shoot(world, thing, &at) {
+            return true;
+        }
+        let mut activity = shooting::WAIT;
+        if person.reload == 0 {
+            if let Some(motion) = thing.motion.as_mut() {
+                motion.speed = 0;
+            }
+            let (dx, dz) = thing.pos.delta_to(at.pos);
+            let way = bearing(dx, dz) & 0x7ff;
+            if let Some(motion) = thing.motion.as_mut() {
+                motion.aim = Aim::Facing(way);
+            }
+            turn_at_once(thing, way);
+            activity = shooting::FIRE;
+        }
+        let person = thing.person.as_mut().unwrap();
+        person.fresh = true;
+        person.activity = activity;
+    }
+    let person = thing.person.unwrap();
+    match person.activity {
+        shooting::FIRE => {
+            if person.fresh {
+                thing.person.as_mut().unwrap().fresh = false;
+                melee::show(thing, SHOOTING);
+                let (cx, cz) = thing.pos.cell();
+                let others: Vec<ThingId> = world
+                    .things
+                    .in_cell(cx, cz)
+                    .filter(|&id| id != thing.id)
+                    .collect();
+                let mut more = 0u8;
+                for id in others {
+                    if let Some(other) = world.things.get_mut(id)
+                        && other.class == ThingClass::Person(PersonKind::Firewarrior)
+                        && other.tribe == thing.tribe
+                        && let Some(their) = other.person.as_mut()
+                    {
+                        their.reload = their.reload.wrapping_sub(more);
+                        more = more.wrapping_add(1);
+                    }
+                }
+                if let Some(motion) = thing.motion.as_mut() {
+                    motion.speed = 0;
+                }
+                thing.person.as_mut().unwrap().countdown = SHOOTING_TURNS;
+                let shot = crate::shots::fire(world, thing, at.pos, at.height, Some(target));
+                thing.person.as_mut().unwrap().target = shot;
+            }
+            keep_shot(world, thing);
+            let person = thing.person.as_mut().unwrap();
+            if person.countdown != 0 {
+                person.countdown -= 1;
+                if person.countdown == 0 {
+                    person.activity = shooting::AFTER;
+                    person.fresh = true;
+                }
+            }
+            false
+        }
+        shooting::AFTER => {
+            if person.fresh {
+                thing.person.as_mut().unwrap().fresh = false;
+                melee::show(thing, SHOOTING);
+                thing.person.as_mut().unwrap().countdown = AFTER_SHOT;
+            }
+            keep_shot(world, thing);
+            let person = thing.person.as_mut().unwrap();
+            if person.countdown != 0 {
+                person.countdown -= 1;
+            }
+            if person.target.is_none() || person.countdown <= 0 {
+                lower(world, thing);
+                return true;
+            }
+            false
+        }
+        shooting::WAIT => {
+            let person = thing.person.as_mut().unwrap();
+            if std::mem::take(&mut person.fresh) {
+                person.countdown = WAITING_TO_SHOOT;
+            }
+            person.countdown -= 1;
+            person.countdown <= 0 || person.reload == 0
+        }
+        _ => false,
+    }
+}
+
+/// A firewarrior forgets its shot once it is gone.
+fn keep_shot(world: &World, thing: &mut Thing) {
+    if let Some(person) = thing.person.as_mut()
+        && person
+            .target
+            .is_some_and(|shot| world.things.get(shot).is_none())
+    {
+        person.target = None;
+    }
+}
+
+/// A firewarrior done shooting (`0x518390`) stops and fidgets.
+///
+/// (In a guard tower or a vehicle it is shown otherwise: not ported.)
+fn lower(world: &mut World, thing: &mut Thing) {
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.speed = 0;
+    }
+    fidget(world, thing, 8);
 }
 
 /// How going for one ends for the turn.

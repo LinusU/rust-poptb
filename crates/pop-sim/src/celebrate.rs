@@ -803,7 +803,7 @@ fn shoot(world: &mut World, thing: &mut Thing) {
                 let heading = thing.motion.map_or(0, |motion| motion.heading);
                 let to = crate::angel::along(thing.pos, heading, SHOOTS_AHEAD);
                 let to_height = thing.height.wrapping_add(SHOOTS_UP);
-                crate::shots::fire(world, thing, to, to_height);
+                crate::shots::fire(world, thing, to, to_height, None);
             }
             let Some(person) = thing.person.as_mut() else {
                 return;

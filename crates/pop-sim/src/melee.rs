@@ -550,7 +550,7 @@ fn set_stage(thing: &mut Thing, stage: u8) {
 
 /// Shows a person doing something (`0x4d3ff0`), or fallen if it has
 /// lost its footing.
-fn show(thing: &mut Thing, look: u16) {
+pub(crate) fn show(thing: &mut Thing, look: u16) {
     let fallen = thing.motion.is_some_and(|motion| motion.lost_footing);
     if fallen && let Some(motion) = thing.motion.as_mut() {
         motion.faces_backwards = false;

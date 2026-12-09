@@ -5972,6 +5972,61 @@ those coming to live there are forgotten (`0x403280`). The shape of a
 building counts and forgets as a person does, at the start of its turns
 (`0x4b81e0`).
 
+### A firewarrior's fight
+
+A firewarrior (model 6) fights from afar. Its watch (`0x4d4690`) looks
+only once its wait to shoot again (`0xb2`, see "A firewarrior's
+shot") is over (`0x51fcd0`), with `0x51e9a0`: as the others' watch
+(`0x51e5e0`) does, but its order of kind 21 never has flag `0x10` (so
+it goes after no building beyond the one it saw), and it looks with
+`0x51f470`. That goes through the same cells as `0x51eab0`, over the
+sea as well and seeing no melee for itself, for the first enemy person
+it may shoot at, not listening to a preacher (state 23), or (looking
+up) a building or shape it may shoot at, as `0x51eab0` would take it.
+
+How far it watches (`0x51ff60`) goes by its height: the byte by sort
+of order (`0x5a71a4` with nothing to do, 11; `0x5a71a5`, 5) times the
+256ths at `0x5aa558` for each 128 of its height (`ALT_BAND_n_SUPER_INCR`,
+80% to 150% by tens as the game comes), over 256, 4 more in a guard
+tower, made odd: 1 where another's would be 0.
+
+**May shoot** (`0x51f990`): the same reach for one with nothing to do
+(19 in some mode, bit 2 of `0x89d17c`), in half cells and `0x38` more,
+along x and along z from it to the thing (a building's front,
+`0x404420`); and no land in the way: from it to the thing's place and
+height in steps of `0x180` (1 to 16 of them), land more than `0x8c`
+above the line at a step is.
+
+Under an order to fight it is sent nowhere as stage 0 begins when the
+order is of kind 21 (it looks from where it stands); under the others
+it is sent to the order's cell (`0x4e9d80`) and, not about it, draws a
+speed of its own (`0x89d178`, not ported). What it chooses (`0x51c3c0`)
+it goes for at stage 10 (a person) or 11 (a building) where others go
+to 2 or 3. Going for it (`0x520300`) it turns to it there and then; if
+it may shoot from there it stops and is sent to where it stands; if not,
+within `0x238` of its goal (`0x4f`) along each axis it gives up, else
+it walks. Giving up anything, a firewarrior under any order but kind 19
+is done with the order (`0x51a2a0`, from its start).
+
+Stages 10 and 11 (`0x51a2a0`). A person dead or a building of its own
+tribe's (or not a building) is given up. Newly begun, unless it may
+shoot it gives up; it then waits (`0xa8` `0x2d`), or with its wait
+over shoots (`0x2c`), stopped, facing the thing (flag `0x80` of `0x0c`,
+`0x57`, `0x5d`, `0x26`).
+
+* `0x2c`, shooting (bit `0x200` of `0x76` set). Newly: shown so (group
+  15: 56 for the firewarrior), the other firewarriors of its tribe in
+  its cell, in the order of the cell's list, wait 0, 1, 2 ... turns
+  more (`0xb2`), speed 0, `0x70` the turns its drawing takes (5), and
+  it shoots at the thing (`0x51fbf0`), keeping the second shot at
+  `0x72`. `0x70` goes down; at 0, `0x28`.
+* `0x28`, after. Newly: shown so again, `0x70` 6. `0x70` goes down;
+  with the shot gone or `0x70` at 0 it lowers its arms (`0x518390`:
+  speed 0, and it fidgets, `0x4d4da0` with 8) and gives up, so it looks
+  again.
+* `0x2d`, waiting. Newly `0x70` is `0x20`; it goes down, and at 0 or
+  with the wait over it gives up.
+
 ### A fight between two
 
 Setting on another (`0x51e150`) makes a fight (type 10, model 9, made
@@ -6614,6 +6669,10 @@ stage:
   the firewarrior) the wait goes down by one; from 1 it goes to 0 only
   on a turn whose age (`0x2e`) is a multiple of 4.
 
+  At a thing (`0x8a`), each goes for its place (a building's front on
+  the ground, else where it is and as high), its `0x1c` and `0x10`
+  above; the second (`0x7c` 1) hits it as it arrives.
+
   Its turn (state 6, `0x4bbf30`): it follows the thing it goes for if
   that is still there; else the place is raised to the ground. Within
   `0x407` of the place along x, z and in height and nearer than its
@@ -6624,7 +6683,12 @@ stage:
   for the kind), not celebrating, not inside or held and not moving get
   flag `0x400000` of `0x10` (not ported). Arrived, at a place it plays a
   sound and is gone; at a thing it is put at its head first and
-  `0x514410` does what it does to it (not ported). The shot takes this
+  `0x514410` does what it does to it: a building of the shot's cell
+  that is the thing takes `SW_BLAST_DAMAGE` (`0x5aa470`, 100 as the game
+  comes; `0x5aa478` from a guard tower) by `0x409200`, as the
+  shooter's tribe's doing. The people,
+  vehicles and trees of the cell, and a person it went for, are not
+  ported. The shot takes this
   turn in step 3 of the turn loop, not with the things: the end of
   turn count (`0x4ecac0`) puts it on the list at `0x890360`
   (`0x4ed1e5`), so it first moves in the turn after it is made, after

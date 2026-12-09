@@ -183,6 +183,15 @@ impl Raw<'_> {
             person.over = decode(overriding);
             person.over_cancelled = cancelled(overriding);
         }
+        // A firewarrior shooting is at stage 11 of its order to fight, as
+        // one working in a boat or balloon hut is of its, and leaves that
+        // bit as it was.
+        if matches!(
+            person.order(),
+            Some(Order::Fight { .. } | Order::Attack { .. } | Order::Guard { .. })
+        ) {
+            person.anew = false;
+        }
         // A guard keeps how it guards where others keep other things,
         // and it keeps it through what it does meanwhile (a melee, say).
         if let Some(Order::Guard { .. }) = person.order() {
@@ -666,8 +675,9 @@ impl Raw<'_> {
             flying: true,
             trail_life: 0,
             brings: None,
-            target: None,
-            follows: false,
+            // What it goes for, and whether it hits it as it gets there.
+            target: self.id_at(0x8a),
+            follows: self.0[0x7c] == 1,
             flight: Some(Flight {
                 speed: self.i16_at(0x5f),
                 arrived: false,

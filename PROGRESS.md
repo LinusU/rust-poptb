@@ -452,8 +452,12 @@ Each step is checked against the oracle.
    marked as fought at, and setting on one who stands among its cells,
    who is shoved off them first. `turns` and `play` match on every
    turn. Left: pulling someone out of a building to
-   fight, a prison, fights in vehicles, the firewarrior's and shaman's
-   own ways of fighting and watching. A preacher preaches where he
+   fight, a prison, fights in vehicles, the shaman's own way of
+   fighting and watching. A firewarrior fights from afar
+   (`pop-sim::fights`, `fire-hut`): it watches for what it may shoot at
+   as far as its height lets it, stops where it may, and shoots, the
+   others in its cell taking turns; its shots do a building damage.
+   Left: what a shot does to people, vehicles and trees. A preacher preaches where he
    comes to rest (`pop-sim::preach`), kneeling, preaching and drawing
    enemies about him to listen; those who listen gather round him
    (`pop-sim::listeners`) and now and then one is converted. He watches

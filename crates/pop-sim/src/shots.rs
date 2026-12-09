@@ -488,24 +488,33 @@ const FIRE_ABOVE: i16 = 0x10;
 /// firewarrior's shot may arrive.
 const FIRE_NEAR: i32 = 0x407;
 
-/// A firewarrior shoots at a place (`0x51fbf0`, by way of a hidden spy
-/// being seen again, `0x4da170`, which a firewarrior never is): two
-/// shots (model 6, set up at `0x4bbcf0`), from a quarter turn to either
-/// side of the way it heads, `0x60` out, as high as the ground there or
-/// it, whichever is higher, and its head and `0x10` above that. Each
-/// faces the way it heads.
-///
-/// The firewarrior then waits [`Rules::fire_rate`] turns before it
-/// shoots again, a quarter of that in a bloodlust (`0x5aa5b4`).
+/// A firewarrior shoots at a place, or at a thing (`0x51fbf0`, by way of
+/// a hidden spy being seen again, `0x4da170`, which a firewarrior never
+/// is): two shots (model 6, set up at `0x4bbcf0`), from a quarter turn
+/// to either side of the way it heads, `0x60` out, as high as the ground
+/// there or it, whichever is higher, and its head and `0x10` above that.
+/// Each faces the way it heads. At a thing, each goes for it
+/// ([`target_place`]); the second hits it as it arrives. The
+/// firewarrior then waits [`Rules::fire_rate`] turns before it shoots
+/// again, a quarter of that in a bloodlust (`0x5aa5b4`). The second shot
+/// is given back.
 ///
 /// (The light and sound of the second, the sound of each, and the wait
 /// in a guard tower, `0x5aa474`, are not ported.)
 ///
 /// [`Rules::fire_rate`]: pop_world::Rules::fire_rate
-pub(crate) fn fire(world: &mut World, shooter: &mut Thing, to: WorldPos, to_height: i16) {
-    let Some(heading) = shooter.motion.map(|motion| motion.heading) else {
-        return;
-    };
+pub(crate) fn fire(
+    world: &mut World,
+    shooter: &mut Thing,
+    to: WorldPos,
+    to_height: i16,
+    target: Option<ThingId>,
+) -> Option<ThingId> {
+    let (to, to_height) = target
+        .and_then(|target| target_place(world, target))
+        .unwrap_or((to, to_height));
+    let mut second = None;
+    let heading = shooter.motion.map(|motion| motion.heading)?;
     let perch = shooter.person.map_or(0, |person| person.perch);
     for hand in 0..2 {
         let way = if hand == 0 {
@@ -537,8 +546,8 @@ pub(crate) fn fire(world: &mut World, shooter: &mut Thing, to: WorldPos, to_heig
             flying: true,
             trail_life: 0,
             brings: None,
-            target: None,
-            follows: false,
+            target,
+            follows: hand == 1 && target.is_some(),
             flight: Some(Flight {
                 speed: FIRE_SPEED,
                 arrived: false,
@@ -552,6 +561,7 @@ pub(crate) fn fire(world: &mut World, shooter: &mut Thing, to: WorldPos, to_heig
         });
         let id = thing.id;
         world.things.move_to(id, from);
+        second = Some(id);
         let mut wait = world.rules.fire_rate;
         if let Some(person) = shooter.person.as_mut() {
             if person.bloodlust != 0 {
@@ -560,11 +570,65 @@ pub(crate) fn fire(world: &mut World, shooter: &mut Thing, to: WorldPos, to_heig
             person.reload = wait;
         }
     }
+    second
+}
+
+/// What a firewarrior's shot does to the thing it went for as it gets
+/// there (`0x514410`): a building of the shot's cell, if it is that one,
+/// takes [`Rules::fire_damage`] (`0x409200`) and is marked as the
+/// shooter's tribe's doing.
+///
+/// (What it does to the people, vehicles and trees in the cell, to a
+/// person it went for, a computer player's notice of it (`0x4f1d00`),
+/// more damage from a guard tower (`0x5aa478`) or in a bloodlust
+/// (`0x5aa5ac`), the building's mark at `0x61` and `0x65`, and what the
+/// shooter's tribe learns (`0x431ea0`) are not ported.)
+///
+/// [`Rules::fire_damage`]: pop_world::Rules::fire_damage
+fn hit(world: &mut World, id: ThingId, tribe: Option<Tribe>, target: ThingId) {
+    let Some(at) = world.things.get(id).map(|thing| thing.pos) else {
+        return;
+    };
+    let (cx, cz) = at.cell();
+    let built = world
+        .land
+        .built(cx as i32, cz as i32)
+        .map(|built| built.building);
+    let damage = world.rules.fire_damage as i16;
+    if built == Some(target)
+        && let Some(building) = world
+            .things
+            .get_mut(target)
+            .and_then(|thing| thing.building.as_mut())
+    {
+        building.damage = building.damage.wrapping_add(damage);
+        if tribe.is_some() {
+            building.burned_by = tribe;
+        }
+    }
 }
 
 /// A firewarrior's shot in a bloodlust waits this much less, as a shift
 /// (`0x5aa5b4`).
 const BLOODLUST_FIRE: u8 = 2;
+
+/// Where a firewarrior's shot at a thing goes (`0x4bbcf0`, `0x4bbf30`):
+/// to a building's front, on the ground, or to where the thing is and as
+/// high; either way to its head and `0x10` above. None once the thing is
+/// gone.
+fn target_place(world: &World, target: ThingId) -> Option<(WorldPos, i16)> {
+    let thing = world.things.get(target)?;
+    let (at, height) = match thing.class {
+        ThingClass::Building(_) => {
+            let front = crate::build::building_front_and_yard(world, target)
+                .map_or(thing.pos, |(front, _)| front);
+            (front, world.land.height_at(front))
+        }
+        _ => (thing.pos, thing.height),
+    };
+    let perch = thing.person.map_or(0, |person| person.perch);
+    Some((at, height.wrapping_add(perch).wrapping_add(FIRE_ABOVE)))
+}
 
 /// A turn of a firewarrior's shot at a place (state 6, `0x4bbf30`). The
 /// place is raised to the ground if it lies below it. Within reach of
@@ -586,7 +650,13 @@ pub(crate) fn fire_turn(world: &mut World, id: ThingId) {
     let Some(flight) = shot.flight else {
         return;
     };
-    shot.to_height = shot.to_height.max(world.land.height_at(shot.to));
+    match shot.target.map(|target| target_place(world, target)) {
+        Some(Some((to, to_height))) => (shot.to, shot.to_height) = (to, to_height),
+        _ => {
+            shot.target = None;
+            shot.to_height = shot.to_height.max(world.land.height_at(shot.to));
+        }
+    }
     let mut speed = flight.speed as i32;
     let apart = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs();
     let mut arrived = false;
@@ -608,6 +678,25 @@ pub(crate) fn fire_turn(world: &mut World, id: ThingId) {
     (at, height) = stepped(at, height, yaw, pitch, speed);
     height = height.max(world.land.height_at(at));
     if arrived {
+        // The second at a thing is put at it, and hits it.
+        if shot.follows
+            && let Some(target) = shot.target
+            && let Some((to, to_height)) = world
+                .things
+                .get(target)
+                .map(|thing| (thing.pos, thing.height))
+        {
+            let perch = world
+                .things
+                .get(target)
+                .and_then(|thing| thing.person)
+                .map_or(0, |person| person.perch);
+            world.things.move_to(id, to);
+            if let Some(thing) = world.things.get_mut(id) {
+                thing.height = to_height.wrapping_add(perch).wrapping_add(FIRE_ABOVE);
+            }
+            hit(world, id, tribe, target);
+        }
         world.things.remove(id);
         return;
     }
