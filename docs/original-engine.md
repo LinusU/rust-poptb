@@ -6728,8 +6728,8 @@ stage:
 * 0, as it begins: `0x87`, `0x72` and `0x74` are 0, it drops what wood
   it carries as piles (not ported), stops, and (one in a building's
   cells, `0x0e` flag `0x80`, leaves it: not ported) goes to stage 8 if
-  it is the shaman, else 7 in a vehicle (`0x9f`; not ported) or 1, the
-  step 0 and fresh.
+  it is the shaman, else 7 in a vehicle (`0x9f`) or 1, the step 0 and
+  fresh.
 * 1, milling about. As it begins, step 0, fresh, `0x70` and `0xa9` 0.
   * Step 0, skipping: fresh, a count and `0x70` of a draw `& 7` and 8,
     and a speed drawn (`0x5a7b94`, doubled in a bloodlust).
@@ -6902,7 +6902,11 @@ stage:
 * 6, in a line: as it begins it goes on the end of its leader's line,
   unless it is in it already. Once the leader no longer leads (stage 5)
   it goes to stage 1, `0x72` and `0x74` 0.
-* 7, in a vehicle: not ported.
+* 7, in a vehicle: as it begins it is shown as group 3 of `0x5a6d50`
+  has it (`0x5a6d86`; not kept). Every fourth turn of its (`0x2e & 3`
+  0), if its tribe has a shaman (`0x89da65`), its route is given up and
+  it aims at her (`0x57`, flags `0x1080`). Once out of the vehicle it
+  goes to stage 1, step 0, fresh.
 * 8, the shaman: as she begins she stops and `0x70` is 0. `0x70` goes
   down, and at 0 it is a draw `& 0x1f` and 32 and she turns (route
   given up) a way drawn `& 0x7ff`.

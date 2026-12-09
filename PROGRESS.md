@@ -699,7 +699,8 @@ Each step is checked against the oracle.
    `cast-armageddon`. When every other tribe is beaten the player has
    won and its people celebrate (state 41, `pop-sim/src/celebrate.rs`),
    seen in the long `cast-angel`, and its firewarriors shooting into
-   the air in `celebrate-fire`; not yet one in a vehicle (stage 7).
+   the air in `celebrate-fire`, and those in a vehicle turning to their
+   shaman (stage 7, `celebrate-boat`).
    A game is saved as the level, the turn and every order given until
    then, the original's packets one to a line (`poptb/src/saves.rs`, F5
    and F9); loading plays the level again from its start. Ten seconds
