@@ -92,6 +92,8 @@ impl Plugin for PopRenderPlugin {
                 terrain::update_terrain_params,
                 water::update_water_params,
                 sky::update_sky_params,
+                sky::apply_sky_environment
+                    .run_if(resource_exists_and_changed::<sky::SkyEnvironment>),
                 grass::update_grass_params,
                 things::sync_things,
                 things::place_things,

@@ -728,9 +728,10 @@ when it plays them, are not ported. Left:
    hills shade the land behind them in the sun's shadow maps.
 2. Lighting from the level's sunlight values: the sun stands as high as
    the level's inclination says (`poptb/src/camera.rs`); what its shade
-   start and range do is not used (every level has the same). An
-   environment map from the sky image so that water and wet ground
-   mirror the real clouds.
+   start and range do is not used (every level has the same). The
+   sky dome's image, put on a cube map, lights the land through Bevy's
+   run-time filtered environment map (`pop-render/src/sky.rs`); the
+   water's own shader still mirrors only the haze colour, not the clouds.
 3. Terrain state texture (scorched/lava rows of `cliff0`) for spells.
 4. Remaining things: plants, fires, wood piles, discoveries, triggers
    (as editor markers), creatures; working animations.

@@ -105,7 +105,9 @@ fn spawn_camera(mut commands: Commands) {
     ));
     commands.insert_resource(GlobalAmbientLight {
         color: Color::srgb(0.75, 0.85, 1.0),
-        brightness: 9000.0,
+        // The sky's cube map gives most of the light from above
+        // (`pop_render::sky`); this is a little more for the shade.
+        brightness: 3000.0,
         ..default()
     });
     commands.insert_resource(ClearColor(Color::srgb(0.02, 0.03, 0.06)));
