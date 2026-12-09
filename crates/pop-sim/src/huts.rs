@@ -1178,8 +1178,12 @@ pub(crate) fn leave(world: &mut World, thing: &mut Thing, building: ThingId) {
     if let Some(motion) = thing.motion.as_mut() {
         motion.held = false;
     }
+    // Out of a guard tower it no longer stands up on it: the step of one
+    // that moves takes that away where no building keeps it, and none
+    // does (`0x4e6d00`, the word at `0x5a724e` of the building's row).
     if let Some(person) = thing.person.as_mut() {
         person.inside = false;
+        person.perch = 0;
     }
     thing.height = world.land.height_at(thing.pos);
     world.things.enter_cell(thing.id);

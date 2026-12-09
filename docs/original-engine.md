@@ -7407,6 +7407,12 @@ come out the same in `turns`; `play` keeps every thing in its place,
 but has one thing fewer than the original while a puff of the full
 tower's smoke is up.
 
+How high one stands on a tower (`0x1c`, from `0x404540` as it goes in,
+`0x4d80e0`) goes when it next moves: the step of a moving thing
+(`0x4e6d00`) sets it to 0 unless its cell is a building's whose row has
+a word at `0x5a724e`, and no row has. On level 5 red's preacher who
+comes out of a tower on turn 1827 so has it 0 that turn.
+
 `scenarios/boat-work.jsonl` builds a boat hut as `build-boat` does,
 and on turn 805 sends four braves into it. They go in on turns 807 to
 815, walk to the hull and hammer, and two at a time are sent out for
