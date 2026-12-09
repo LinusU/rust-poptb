@@ -508,6 +508,11 @@ pub enum Order {
     /// him to listen. He is given it as he comes to rest, and keeps at
     /// it until given another.
     Preach(WorldPos),
+    /// A preacher's, given by himself as he sees enemies about him where
+    /// he is not preaching (kind 32): preach where he stands. It is
+    /// carried out as an order to preach is, but he first looks whether
+    /// he may preach just there.
+    PreachHere(WorldPos),
 }
 
 impl Order {
@@ -525,7 +530,8 @@ impl Order {
             | Self::Fight { .. }
             | Self::Guard { .. }
             | Self::Attack { .. }
-            | Self::Preach(_) => None,
+            | Self::Preach(_)
+            | Self::PreachHere(_) => None,
         }
     }
 
@@ -546,7 +552,8 @@ impl Order {
             | Self::Fetch(..)
             | Self::Fight { .. }
             | Self::Guard { .. }
-            | Self::Preach(_) => 1,
+            | Self::Preach(_)
+            | Self::PreachHere(_) => 1,
             Self::Worship(_) | Self::Pray(_) => 3,
         }
     }

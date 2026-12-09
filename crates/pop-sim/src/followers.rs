@@ -426,9 +426,11 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 Order::Fight { .. } | Order::Guard { .. } | Order::Attack { .. }
             );
             match order {
-                Order::Walk(to) | Order::Fetch(to, _) | Order::LayWood(to) | Order::Preach(to) => {
-                    go_to(world, thing, to)
-                }
+                Order::Walk(to)
+                | Order::Fetch(to, _)
+                | Order::LayWood(to)
+                | Order::Preach(to)
+                | Order::PreachHere(to) => go_to(world, thing, to),
                 Order::Build(shape)
                 | Order::Enter(shape)
                 | Order::Worship(shape)
@@ -624,8 +626,9 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         Order::Pray(_) => (None, crate::vaults::pray(world, thing)),
         // Done, he rests where he stands, or by the building he stands
         // in.
-        Order::Preach(at) => {
-            let done = crate::preach::preach(world, thing, at);
+        Order::Preach(at) | Order::PreachHere(at) => {
+            let here = matches!(order, Order::PreachHere(_));
+            let done = crate::preach::preach(world, thing, at, here);
             (done.then(|| huts::rest_after(world, thing)), done)
         }
         // Done, it rests in the cell it was sent to, or by the yard of a

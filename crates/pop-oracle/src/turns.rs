@@ -125,6 +125,7 @@ impl Raw<'_> {
             match record[0] {
                 3 => Some(Order::Walk(place)),
                 17 => Some(Order::Preach(place)),
+                32 => Some(Order::PreachHere(place)),
                 9 => Some(Order::LayWood(place)),
                 18 => Some(Order::MakeSite(place)),
                 6 => Some(Order::Build(thing)),
@@ -1663,7 +1664,10 @@ fn but_for_arena(mut thing: Thing) -> Thing {
             person.wander = 0;
         }
         // How one preaches is only kept while he preaches.
-        if !matches!(person.order(), Some(Order::Preach(_))) || person.state != State::UNDER_ORDERS
+        if !matches!(
+            person.order(),
+            Some(Order::Preach(_) | Order::PreachHere(_))
+        ) || person.state != State::UNDER_ORDERS
         {
             person.preach = pop_world::Preaching::default();
         }

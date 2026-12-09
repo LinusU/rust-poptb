@@ -1,4 +1,4 @@
-//! A preacher's preaching (order kind 17, `0x43a4d0`): he finds a spot
+//! A preacher's preaching (order kinds 17 and 32, `0x43a4d0`): he finds a spot
 //! near where he was told, kneels, and preaches there, drawing the
 //! enemies about him to listen.
 
@@ -13,6 +13,7 @@ mod stage {
     pub const KNEELING: u8 = 2;
     pub const PREACHING: u8 = 3;
     pub const AGAIN: u8 = 4;
+    pub const HERE: u8 = 5;
 }
 
 /// How far about him he preaches, in cells along each axis from his own
@@ -66,7 +67,10 @@ fn apart(a: WorldPos, b: WorldPos) -> (i32, i32) {
 pub(crate) fn preaching(thing: &Thing) -> bool {
     thing.person.is_some_and(|person| {
         matches!(person.state, State::UNDER_ORDERS | State(33))
-            && matches!(person.order(), Some(Order::Preach(_)))
+            && matches!(
+                person.order(),
+                Some(Order::Preach(_) | Order::PreachHere(_))
+            )
             && !person.order_cancelled()
     })
 }
@@ -120,6 +124,9 @@ fn show(thing: &mut Thing, shown: u16, held: bool) {
 ///
 /// * Beginning, he means to preach about him as far as [`REACH`], and
 ///   turns at once.
+/// * Told to preach where he stands (`here`, kind 32), he first looks
+///   whether he may preach just there, not minding other preachers: if
+///   so he stops and kneels, else he goes to a spot as for the other.
 /// * Going to a spot, every other turn: every fourth, within
 ///   [`NEAR_THE_SPOT`] of it, he looks whether it is still free; at it,
 ///   free, he kneels. Not free, he looks for the first free cell in rings
@@ -139,15 +146,14 @@ fn show(thing: &mut Thing, shown: u16, held: bool) {
 ///
 /// Every other turn while he kneels or preaches the enemies about him
 /// are drawn to listen.
-pub(crate) fn preach(world: &mut World, thing: &mut Thing, at: WorldPos) -> bool {
+pub(crate) fn preach(world: &mut World, thing: &mut Thing, at: WorldPos, here: bool) -> bool {
     let Some(person) = thing.person else {
         return true;
     };
     if person.stage == stage::BEGIN {
-        // (An order of kind 32 begins elsewhere, and one in a building
-        // preaches further: not ported.)
+        // (One in a building preaches further: not ported.)
         if let Some(person) = thing.person.as_mut() {
-            person.stage = stage::TO_A_SPOT;
+            person.stage = if here { stage::HERE } else { stage::TO_A_SPOT };
             person.preach.few = false;
             person.moving_up = REACH;
         }
@@ -193,6 +199,21 @@ pub(crate) fn preach(world: &mut World, thing: &mut Thing, at: WorldPos) -> bool
                         }
                     }
                 }
+            }
+        }
+        stage::HERE => {
+            let spot = thing.pos;
+            let may = free(world, thing, spot, false);
+            if may {
+                listens = true;
+                crate::fights::stop(thing);
+            }
+            if let Some(person) = thing.person.as_mut() {
+                person.stage = if may {
+                    stage::KNEELING
+                } else {
+                    stage::TO_A_SPOT
+                };
             }
         }
         stage::KNEELING => {
