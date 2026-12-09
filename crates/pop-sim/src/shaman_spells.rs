@@ -110,11 +110,11 @@ pub(crate) fn in_reach(world: &World, me: &Thing, at: u16, spell: u8) -> bool {
 
 /// How many more of the other tribes' people stand in a cell than of
 /// anyone else's (`0x4f45c0`, and the same count in `0x4f4680`): one of
-/// another tribe counts for, unless it is a wild man, an angel of death,
-/// listening to a preacher (state 23) or invisible; any other of a tribe
-/// against. (Nor would one count with flag `0x10000` of `0x0c`, nor a
-/// spy disguised as one of the tribe: not ported. There are no
-/// alliances.)
+/// another tribe not allied with it counts for, unless it is a wild man,
+/// an angel of death, listening to a preacher (state 23) or invisible;
+/// any other of a tribe against. (Nor would one count with flag
+/// `0x10000` of `0x0c`, nor a spy disguised as one of the tribe: not
+/// ported.)
 pub(crate) fn foes_in(world: &World, tribe: Tribe, cx: i32, cz: i32) -> i32 {
     world
         .things
@@ -125,7 +125,7 @@ pub(crate) fn foes_in(world: &World, tribe: Tribe, cx: i32, cz: i32) -> i32 {
                 let foe = !matches!(kind, PersonKind::Wild | PersonKind::AngelOfDeath)
                     && person.state != State(23)
                     && person.invisible == 0
-                    && theirs != tribe;
+                    && !world.allied(tribe, Some(theirs));
                 Some(if foe { 1 } else { -1 })
             }
             _ => None,
@@ -156,7 +156,8 @@ fn ring(about: u16, index: u32) -> u16 {
 /// * Lightning, Whirlwind and Firestorm: there, or in the cells of the
 ///   first `0xe0` of the rings about it, at an enemy building that is
 ///   finished (its half cell), or at an enemy person in a cell with six
-///   enemies over others (there, the half cell first asked).
+///   enemies over others (there, the half cell first asked); an enemy
+///   of a tribe not allied with hers.
 /// * Ghost army, Swamp and Angel of death: there, or in the first `0x18`
 ///   of the rings about it, where no building stands (cell flag
 ///   `0x200`).
@@ -187,7 +188,7 @@ fn place_for(world: &World, tribe: Tribe, spell: u8, at: u16) -> Option<u16> {
                     .things
                     .in_cell(cx as usize, cz as usize)
                     .filter_map(|id| world.things.get(id))
-                    .filter(|thing| thing.tribe.is_some_and(|theirs| theirs != tribe))
+                    .filter(|thing| !world.allied(tribe, thing.tribe))
                     .find_map(|thing| match thing.class {
                         ThingClass::Person(_) if foes(cell) >= ENOUGH => Some(at),
                         ThingClass::Building(_)
@@ -332,8 +333,8 @@ fn at_shaman(world: &mut World, tribe: Tribe, shaman: ThingId) -> bool {
     if !may(world, tribe, shaman, LIGHTNING) || !due {
         return false;
     }
-    // Not at its own shaman (`0x4f6800`; there are no alliances).
-    let Some(them) = chosen(world, tribe).filter(|&them| them != tribe) else {
+    // Not at its own shaman, nor an ally's (`0x4f6800`).
+    let Some(them) = chosen(world, tribe).filter(|&them| !world.allied(tribe, Some(them))) else {
         return false;
     };
     let Some(target) = spells::shaman(world, them).and_then(|id| world.things.get(id)) else {
@@ -424,12 +425,12 @@ fn work_out_reach(world: &mut World, tribe: Tribe, shaman: ThingId) {
     }
 }
 
-/// Whether a person is an enemy she looks for: of another tribe, not a
-/// wild man, not invisible. (Nor a spy disguised as one of hers: not
-/// ported.)
-fn sought(tribe: Tribe, thing: &Thing) -> bool {
+/// Whether a person is an enemy she looks for: of another tribe not
+/// allied with hers (`0x4f6800`), not a wild man, not invisible. (Nor a
+/// spy disguised as one of hers: not ported.)
+fn sought(world: &World, tribe: Tribe, thing: &Thing) -> bool {
     matches!(thing.class, ThingClass::Person(kind) if kind != PersonKind::Wild)
-        && thing.tribe != Some(tribe)
+        && !world.allied(tribe, thing.tribe)
         && thing.person.is_some_and(|person| person.invisible == 0)
 }
 
@@ -454,7 +455,7 @@ fn look_round(world: &mut World, tribe: Tribe, shaman: ThingId, furthest: u16) {
             .things
             .in_cell(cx as usize, cz as usize)
             .filter_map(|id| world.things.get(id))
-            .find(|thing| sought(tribe, thing))
+            .find(|thing| sought(world, tribe, thing))
             .map(|thing| (thing.id, half_cell(thing)))
         else {
             continue;
