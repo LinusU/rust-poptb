@@ -6,6 +6,7 @@ mod game;
 mod hud;
 mod laying;
 mod levels;
+mod minimap;
 mod orders;
 mod saves;
 
@@ -114,6 +115,7 @@ fn main() {
     .add_plugins(game::GamePlugin)
     .add_plugins(orders::OrdersPlugin)
     .add_plugins(laying::LayingPlugin)
+    .add_plugins(minimap::MinimapPlugin)
     .add_plugins(saves::SavesPlugin)
     .insert_resource(hud::HudVisible(args.screenshot.is_none()))
     .insert_resource(GameFiles(game))

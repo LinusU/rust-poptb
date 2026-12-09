@@ -36,7 +36,8 @@ people to pick it (shift-click to pick more), or drag a box round them,
 click the ground to send
 them there, right-click to let them go. B picks a building to lay
 out (again for the next), T turns it, Escape puts it away; a click
-where it shows green lays it out for the people picked to build.";
+where it shows green lays it out for the people picked to build. A
+click on the map in the corner looks there.";
 
 #[derive(Debug, Clone)]
 pub struct Args {

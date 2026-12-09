@@ -70,6 +70,7 @@ fn lay_out(
     world: Res<GameWorld>,
     focus: Res<ViewFocus>,
     land: Res<RenderLand>,
+    over_map: Res<crate::minimap::OverMinimap>,
     mut laying: ResMut<Laying>,
     mut orders: ResMut<Orders>,
     mut gizmos: Gizmos,
@@ -77,6 +78,9 @@ fn lay_out(
     let Some((kind, facing)) = laying.0 else {
         return;
     };
+    if over_map.0 {
+        return;
+    }
     let (camera, camera_transform) = *camera;
     let Some(cells) = window
         .cursor_position()
@@ -134,7 +138,7 @@ fn outline(
 }
 
 /// A tribe's colour, for marks on the land.
-fn colour_of(tribe: Option<Tribe>) -> Color {
+pub(crate) fn colour_of(tribe: Option<Tribe>) -> Color {
     match tribe {
         Some(Tribe::Blue) => Color::srgb(0.3, 0.5, 1.0),
         Some(Tribe::Red) => Color::srgb(1.0, 0.25, 0.2),

@@ -15,6 +15,7 @@ use pop_world::{CELL_UNITS, Thing, ThingClass, Tribe, WORLD_UNITS, WorldPos};
 
 use crate::game::Orders;
 use crate::laying::Laying;
+use crate::minimap::OverMinimap;
 
 /// The tribe at the mouse.
 pub const PLAYER: Tribe = Tribe::Blue;
@@ -100,6 +101,7 @@ pub(crate) fn point_and_click(
     land: Res<RenderLand>,
     scripted: Res<ScriptedClicks>,
     laying: Res<Laying>,
+    over_map: Res<OverMinimap>,
     mut orders: ResMut<Orders>,
     mut pressed: ResMut<Pressed>,
     mut turned: Local<f32>,
@@ -115,8 +117,9 @@ pub(crate) fn point_and_click(
     if buttons.just_released(MouseButton::Right) && *turned < STILL {
         orders.0.push(Command::Deselect { tribe: PLAYER });
     }
-    // A click while a building is laid out is for that.
-    if buttons.just_pressed(MouseButton::Left) && laying.0.is_none() {
+    // A click while a building is laid out is for that, and one on the
+    // map for the map.
+    if buttons.just_pressed(MouseButton::Left) && laying.0.is_none() && !over_map.0 {
         pressed.0 = window.cursor_position();
     }
     let scripted = scripted.0.iter().find(|(at, ..)| *at == *frame);

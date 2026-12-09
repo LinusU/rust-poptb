@@ -666,13 +666,17 @@ crates/pop-oracle/scenarios/build-hut.jsonl --turns 420`). The player
 looks where the camera does: the place it turns about and the way it
 faces go to `TribeState::view` and `view_angle` every turn
 (`poptb/src/game.rs`), and a saved game keeps them, a line for each
-change. A building is laid out with B, T and a click, the cells it
+change. A map of the world in the corner (`poptb/src/minimap.rs`)
+shows the land, the people and buildings, and where the camera looks,
+kept in its middle; a click on it looks there. A building is laid out
+with B, T and a click, the cells it
 would cover shown green where it may stand (`poptb/src/laying.rs`). Left:
 
 * effects and shots are not drawn, a shape (a building laid out and not yet
   begun) is only outlined on its cells in its tribe's colour, and a
   building under way is drawn only squashed to how far it has come;
-* working animations (people walk, but stand while they work), the spell and building panels, minimap, sounds.
+* working animations (people walk, but stand while they work), the
+  spell and building panels, sounds.
 
 ## Viewer: next
 
