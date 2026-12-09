@@ -510,12 +510,13 @@ fn search(
         for column in 0..steps {
             let hx = x.wrapping_sub(reach).wrapping_add(2 * column);
             let (cx, cz) = ((hx >> 1) as i32, (hz >> 1) as i32);
-            // Nobody is seen out at sea.
+            // Nobody is seen out at sea, nor aboard a vehicle.
             if !world.land.is_sea(cx, cz) {
                 let enemy = world
                     .things
                     .in_cell(cx as usize, cz as usize)
                     .filter_map(|id| world.things.get(id))
+                    .filter(|other| !other.person.is_some_and(|their| their.vehicle.is_some()))
                     .any(|other| is_enemy(world, kind, tribe, other));
                 if enemy {
                     return Some(Seen::Person);
@@ -1880,7 +1881,8 @@ enum Chosen {
 /// that not enough are coming for already; failing any, the first of
 /// them. Failing those, a melee it cannot join that not enough are coming
 /// for, or with `any_melee` any. It counts as one more coming for what
-/// it chose. People off the ground are passed over. (Buildings, and what
+/// it chose. People off the ground, or aboard a vehicle, are passed
+/// over. (Buildings, and what
 /// is in them, are not ported.)
 ///
 /// A firewarrior `aboard` a vehicle chooses only among the angel of
@@ -1919,8 +1921,10 @@ fn choose(
                     .person
                     .and_then(|person| person.fight)
                     .is_some_and(|fight| !is_fight(world, fight));
-                // One off the ground is passed over.
-                let airborne = other.motion.is_some_and(|motion| motion.airborne);
+                // One off the ground, or aboard a vehicle, is passed
+                // over.
+                let airborne = other.motion.is_some_and(|motion| motion.airborne)
+                    || other.person.is_some_and(|person| person.vehicle.is_some());
                 if other.melee.is_some()
                     || (is_enemy(world, kind, tribe, other) && !in_melee && !airborne)
                 {
