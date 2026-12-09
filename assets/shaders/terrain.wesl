@@ -52,6 +52,9 @@ struct TerrainParams {
 @group(constants::MATERIAL_BIND_GROUP) @binding(6) var layer_sampler: sampler;
 @group(constants::MATERIAL_BIND_GROUP) @binding(7) var layer_normal: texture_2d_array<f32>;
 @group(constants::MATERIAL_BIND_GROUP) @binding(8) var layer_orh: texture_2d_array<f32>;
+// How hot each cell's ground is, 0 to 1 (`terrain.rs`).
+@group(constants::MATERIAL_BIND_GROUP) @binding(9) var heat_texture: texture_2d<f32>;
+@group(constants::MATERIAL_BIND_GROUP) @binding(10) var heat_sampler: sampler;
 
 struct TerrainVertex {
     @builtin(instance_index) instance_index: u32,
@@ -247,6 +250,16 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     let depth_tint = smoothstep(0.0, -0.6, height);
     surface.albedo = mix(surface.albedo, params.water_shallow.rgb, depth_tint * 0.6);
 
+    // Hot ground: charred, and glowing through cracks that crawl as it
+    // seethes; dimmer as it cools.
+    let heat = textureSample(heat_texture, heat_sampler, cell / WORLD_CELLS).r;
+    let seethe = periodic_fbm(cell + vec2<f32>(params.time * 0.05, -params.time * 0.03), 2.0);
+    let cracks = smoothstep(0.42, 0.5, seethe) * (1.0 - smoothstep(0.5, 0.6, seethe));
+    let char_ = smoothstep(0.0, 0.25, heat);
+    surface.albedo = mix(surface.albedo, vec3<f32>(0.035, 0.028, 0.024), char_);
+    surface.roughness = mix(surface.roughness, 0.9, char_);
+    let glow = vec3<f32>(1.0, 0.32, 0.05) * heat * heat * (0.06 + 1.5 * cracks + 0.12 * seethe);
+
     // --- Shade ------------------------------------------------------------
     let detail = mix(1.0, 0.35, far);
     let flat_normal = normalize(base + surface.tilt * detail);
@@ -258,6 +271,8 @@ fn fragment(in: VertexOutput, @builtin(front_facing) is_front: bool) -> Fragment
     pbr_input.material.perceptual_roughness = clamp(surface.roughness, 0.08, 1.0);
     pbr_input.material.reflectance = vec3<f32>(0.35);
     pbr_input.diffuse_occlusion = vec3<f32>(mix(1.0, surface.occlusion, 0.8));
+    // Alpha zero: a colour on screen, not lit by exposure (see water.wesl).
+    pbr_input.material.emissive = vec4<f32>(glow * 2.0, 0.0);
     pbr_input.frag_coord = in.position;
     pbr_input.world_position = in.world_position;
     pbr_input.world_normal = normal;

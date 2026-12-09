@@ -732,7 +732,10 @@ when it plays them, are not ported. Left:
    sky dome's image, put on a cube map, lights the land through Bevy's
    run-time filtered environment map (`pop-render/src/sky.rs`), which
    the water mirrors too.
-3. Terrain state texture (scorched/lava rows of `cliff0`) for spells.
+3. Hot ground: a map of each cell's heat (steepness held at `0x80` or
+   more by a volcano or a crack, as the original's glowing `cliff0` rows
+   go by steepness over four) chars the terrain and glows through
+   crawling cracks as it cools (`pop-render/src/terrain.rs`).
 4. Remaining things: plants, wood piles, discoveries, triggers (as
    editor markers), creatures. Plants and piles are sprites whose
    sequences are not in `VSTART` (see "How a thing looks" in

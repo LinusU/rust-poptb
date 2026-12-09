@@ -90,6 +90,7 @@ impl Plugin for PopRenderPlugin {
             (
                 refresh_land,
                 terrain::update_terrain_params,
+                terrain::update_heat,
                 water::update_water_params,
                 sky::update_sky_params,
                 sky::apply_sky_environment
@@ -169,6 +170,8 @@ fn setup_level(
         ramp,
         &tables,
         &layers,
+        &mut images,
+        &world.land,
     );
     commands.entity(terrain).insert(LevelScoped);
     let water = water::spawn_water(
