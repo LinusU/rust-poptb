@@ -304,7 +304,42 @@ pub(crate) fn turn(world: &mut World, id: ThingId, kind: BuildingKind) {
             record.sprog = 0;
         }
         launch(world, id, vehicle, driver, at);
+        // A computer player's hut then lets everyone in it go, and they
+        // let go of their orders (`0x407490`, `0x436ca0`).
+        let tribe = world.things.get(id).and_then(|thing| thing.tribe);
+        if tribe.is_some_and(|tribe| world.tribes[tribe.index()].player == COMPUTER) {
+            let inside = world
+                .things
+                .get(id)
+                .and_then(|thing| thing.building)
+                .map(|record| record.inside)
+                .unwrap_or_default();
+            crate::huts::put_everyone_out(world, id);
+            for person in inside.into_iter().flatten() {
+                let Some(mut thing) = world.things.get(person).cloned() else {
+                    continue;
+                };
+                crate::guard::let_go(world, &thing);
+                if let Some(person) = thing.person.as_mut() {
+                    forget_orders(person);
+                }
+                world.things.put_back(thing);
+            }
+        }
     }
+}
+
+/// Who plays a tribe when it is a computer player (`0xc1f`).
+const COMPUTER: u8 = 1;
+
+/// One lets go of all its orders (`0x436ca0`): its queue and what it is
+/// told to do over it are empty, from the first place.
+fn forget_orders(person: &mut pop_world::Person) {
+    person.orders = [None; pop_world::person::ORDERS];
+    person.at = 0;
+    person.over = None;
+    person.over_cancelled = false;
+    person.cancelled = 0;
 }
 
 /// Where a vehicle comes out of its hut: the middle of the first cell of

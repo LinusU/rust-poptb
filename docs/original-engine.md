@@ -7513,6 +7513,13 @@ the way the hut faces. The order is a walk (kind 3) to that place
 (`0x438730`: a cell along the shore is gone to `0x200` out to sea from
 its middle), given as the only one (`0x436ca0`, `0x436d00`).
 
+In a computer player's hut (`0xc1f` of its tribe 1) everyone still
+inside then comes out (`0x407490`) and lets go of their orders
+(`0x436ca0`: the queue and what is put before it emptied, `0xa6` 0,
+flag `0x8000000` of `0x0c` and `0x200` of `0x10` cleared). One coming
+out keeps standing as high as it did inside until it steps into another
+cell (not ported: it is put on the ground at once).
+
 A vehicle fits a cell (`0x464f90`) that has no other vehicle in it; a
 boat besides one with no building standing in it, in the shallows, and
 with one or two of its corners near land. `0x464ae0` looks for one
