@@ -277,6 +277,9 @@ pub struct World {
     /// to fight hand to hand without first swinging at it, and nobody is
     /// struck reeling hand to hand.
     pub quick_fights: bool,
+    /// For each tribe, a bit for each tribe it is allied with, its own
+    /// among them (`0x9608b6`, from the level's header).
+    pub allies: [u8; 4],
     /// The cells, as half cells, that drivers of vehicles have been sent
     /// to since the count before the things' turns (`0x969d92`, 16 at
     /// most), which others sent are not sent to.
@@ -741,6 +744,7 @@ impl World {
             wild_zones: [0; 64],
             armageddon: None,
             quick_fights: false,
+            allies: level.header.default_allies,
             vehicles_sent_to: Vec::new(),
             won: false,
             scripts: std::array::from_fn(|index| {
@@ -749,6 +753,15 @@ impl World {
                     .and_then(|player| level.scripts.get(player));
                 script.map(Computer::script)
             }),
+        }
+    }
+
+    /// Whether a tribe takes another, or nobody's, as a friend
+    /// (`0x4f6800`): its own tribe, one it is allied with, and nobody do.
+    pub fn allied(&self, tribe: Tribe, other: Option<Tribe>) -> bool {
+        match other {
+            Some(other) if other != tribe => self.allies[tribe.index()] & 1 << other.index() != 0,
+            _ => true,
         }
     }
 
