@@ -7,7 +7,9 @@
 //! walk the same route. See "Routes" in `docs/original-engine.md`.
 //!
 //! The search is the original's, step for step: the way it finds decides
-//! where everyone walks. Not here yet: buildings being in the way, boats,
+//! where everyone walks. One in a vehicle finds its way over the water,
+//! and may go over onto the land and back on the way. Not here yet:
+//! buildings being in the way, those on foot looking for a boat to take,
 //! and what one does who finds no way.
 
 use pop_world::route::{DEAD_ENDS, LONGEST_ROUTE};
@@ -40,21 +42,33 @@ const LOOKS_AHEAD: usize = 4;
 const ACROSS: i32 = 0x100;
 
 /// A quarter of a cell, as the search counts them: not wrapped, so that
-/// a way round the edge of the map is as plain as any other.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// a way round the edge of the map is as plain as any other. Whether one
+/// there is over the water goes with it; two spots are the same if they
+/// are at the same place.
+#[derive(Debug, Clone, Copy)]
 struct Spot {
     x: i32,
     z: i32,
+    afloat: bool,
 }
+
+impl PartialEq for Spot {
+    fn eq(&self, other: &Self) -> bool {
+        self.x == other.x && self.z == other.z
+    }
+}
+
+impl Eq for Spot {}
 
 /// The four ways a search steps: towards +z, +x, -z and -x.
 const STEPS: [(i32, i32); 4] = [(0, 1), (1, 0), (0, -1), (-1, 0)];
 
 impl Spot {
-    fn of(quarter: Quarter) -> Self {
+    fn of(quarter: Quarter, afloat: bool) -> Self {
         Self {
             x: quarter.x as i32,
             z: quarter.z as i32,
+            afloat,
         }
     }
 
@@ -62,12 +76,23 @@ impl Spot {
         Quarter::new(self.x as u8, self.z as u8)
     }
 
+    /// The cell it is in, wrapped.
+    fn cell(self) -> (i32, i32) {
+        ((self.x >> 1).rem_euclid(128), (self.z >> 1).rem_euclid(128))
+    }
+
     fn step(self, way: i32) -> Self {
         let (dx, dz) = STEPS[(way & 3) as usize];
         Self {
             x: self.x + dx,
             z: self.z + dz,
+            afloat: self.afloat,
         }
+    }
+
+    /// Within a quarter of another on both axes.
+    fn near(self, other: Spot) -> bool {
+        (self.x - other.x).abs() <= 1 && (self.z - other.z).abs() <= 1
     }
 }
 
@@ -114,6 +139,35 @@ impl Line {
     }
 }
 
+/// What a step comes to (`0x422020`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Step {
+    Open,
+    Shut,
+    /// From the water onto the land, or from the land into a vehicle on
+    /// the water: the way goes on, but the spot after is over the other.
+    Over,
+}
+
+/// What one going along a way carries as it steps (`0x64f4a0` for the
+/// search, and one each for those that feel their way round): the
+/// vehicle it is in, and the cell it last stepped into, with whether it
+/// could, which holds for the next step into that cell.
+#[derive(Debug, Clone, Copy, Default)]
+struct Stepping {
+    vehicle: Option<ThingId>,
+    last: Option<((i32, i32), bool)>,
+}
+
+impl Stepping {
+    fn new(vehicle: Option<ThingId>) -> Self {
+        Self {
+            vehicle,
+            last: None,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Tracing {
     Going,
@@ -134,56 +188,186 @@ struct Tracer {
     /// It may be clear of what was in the way.
     away: bool,
     corners: Vec<Spot>,
+    stepping: Stepping,
+}
+
+/// How a search came out (`0x421130`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Ran {
+    Found,
+    Failed,
+    /// The two feeling their way round met head on: the place is shut in,
+    /// or where it started. No more is tried for this place but over
+    /// other ground.
+    ShutIn,
 }
 
 struct Search<'a> {
+    world: &'a World,
     land: &'a Land,
     pass: Pass,
-    /// For a way over the water, the cells of the other vehicles, which
-    /// a boat does not go into.
-    afloat: Option<&'a [(i32, i32)]>,
     slope: Slope,
+    /// It may go from the water onto the land and back (`0x9557c5`): one
+    /// in a vehicle.
+    switching: bool,
+    /// Afloat, it goes onto the land only once this is 0 (`0x9557c6`);
+    /// it is one less each time it starts afresh after getting round
+    /// something.
+    wait: u8,
     to: Spot,
+    /// The way ended beside the place, and the place, last, is on land.
+    landed: bool,
     /// The way so far: the spots where it turns.
     path: Vec<Spot>,
+    stepping: Stepping,
 }
 
 impl Search<'_> {
-    /// Whether one can step from a spot (`0x422020`): the ground there is
-    /// fit to walk on, and all land. Afloat, the water there is open sea
-    /// or along a shore with no more than two corners near land, and no
-    /// other vehicle is in it.
-    fn open(&self, from: Spot, way: i32) -> bool {
-        let at = from.step(way).quarter();
-        let (cx, cz) = at.cell();
-        if !self.land.footing_for(at, self.slope, self.pass) {
+    /// Whether it may go over from the water onto the land, or the other
+    /// way, from a spot (`0x6513d7`).
+    fn switching_from(&self, from: Spot) -> bool {
+        self.switching && (self.wait == 0 || !from.afloat)
+    }
+
+    /// Whether a vehicle may be in a cell (`0x464f90`).
+    fn fits(&self, vehicle: Option<ThingId>, (cx, cz): (i32, i32)) -> bool {
+        let Some(id) = vehicle else {
             return false;
+        };
+        match self.world.things.get(id).map(|thing| thing.class) {
+            Some(ThingClass::Vehicle(kind)) => crate::vehicles::fits(self.world, id, kind, cx, cz),
+            _ => false,
         }
-        match self.afloat {
-            None => self.land.is_all_land(cx, cz),
-            Some(others) => {
-                let cell = (cx.rem_euclid(128), cz.rem_euclid(128));
-                self.land.land_corners(cx, cz) <= 2 && !others.contains(&cell)
+    }
+
+    /// Whether no vehicle but one is in a cell (`0x465510`).
+    fn no_other_vehicle(&self, (cx, cz): (i32, i32), but: Option<ThingId>) -> bool {
+        !self
+            .world
+            .things
+            .in_cell(cx as usize, cz as usize)
+            .any(|id| {
+                Some(id) != but
+                    && self
+                        .world
+                        .things
+                        .get(id)
+                        .is_some_and(|thing| matches!(thing.class, ThingClass::Vehicle(_)))
+            })
+    }
+
+    /// The boat in a cell one on the land may get into (`0x4663c0`): the
+    /// first in it, not full, at rest by the shore, empty or with one of
+    /// one's own tribe driving.
+    fn boat_to_board(&self, (cx, cz): (i32, i32)) -> Option<ThingId> {
+        let things = &self.world.things;
+        let boat = things.in_cell(cx as usize, cz as usize).find(|&id| {
+            things
+                .get(id)
+                .is_some_and(|thing| thing.class == ThingClass::Vehicle(VehicleKind::Boat))
+        })?;
+        let record = things.get(boat)?.vehicle?;
+        let driver_tribe = record.aboard[0]
+            .and_then(|driver| things.get(driver))
+            .and_then(|driver| driver.tribe);
+        // (Nor one marked by a computer player, `0xa2`; not kept.)
+        (record.flags & 0x1_0000 == 0
+            && (record.got_in as usize) < pop_world::vehicle::seats(VehicleKind::Boat)
+            && crate::drive::at_rest(self.world, boat)
+            && (record.got_in == 0 || driver_tribe == self.pass.tribe))
+            .then_some(boat)
+    }
+
+    /// What one step from a spot comes to (`0x422020`). The ground there
+    /// must be fit to walk on. On the land, the cell stepped into must be
+    /// land all over; or along the shore, when it may go over, with a
+    /// boat in it to get into other than its own. Over the water, the
+    /// cell must be open sea, or along a shore with no more than two
+    /// corners near land, with no other vehicle in it; or land all over,
+    /// when it may go over and its vehicle may be in the cell it leaves.
+    fn step(&self, from: Spot, way: i32, stepping: &mut Stepping) -> Step {
+        let at = from.step(way);
+        if !self.land.footing_for(at.quarter(), self.slope, self.pass) {
+            return Step::Shut;
+        }
+        let cell = at.cell();
+        if let Some((last, open)) = stepping.last
+            && last == cell
+        {
+            return if open { Step::Open } else { Step::Shut };
+        }
+        let (cx, cz) = cell;
+        let all_land = self.land.is_all_land(cx, cz);
+        let shore = !all_land && !self.land.is_set_up_sea(cx, cz);
+        let mut over = false;
+        let open = if !from.afloat {
+            // (A building on the cell, flag 2, is not looked at.)
+            if all_land {
+                true
+            } else if shore && self.switching_from(from) {
+                match self.boat_to_board(cell) {
+                    Some(boat) if Some(boat) != stepping.vehicle => {
+                        stepping.vehicle = Some(boat);
+                        over = true;
+                        true
+                    }
+                    _ => false,
+                }
+            } else {
+                false
             }
+        } else if all_land {
+            over = self.switching_from(from) && self.fits(stepping.vehicle, from.cell());
+            over
+        } else {
+            (!shore || self.land.land_corners(cx, cz) <= 2)
+                && self.no_other_vehicle(cell, stepping.vehicle)
+        };
+        if over {
+            stepping.last = None;
+            return Step::Over;
         }
+        stepping.last = Some((cell, open));
+        if open { Step::Open } else { Step::Shut }
     }
 
     /// Whether a spot is where the search is going: afloat, within a
     /// quarter of it is near enough.
     fn there(&self, at: Spot) -> bool {
-        match self.afloat {
-            None => at == self.to,
-            Some(_) => (at.x - self.to.x).abs() <= 1 && (at.z - self.to.z).abs() <= 1,
+        if at.afloat {
+            at.near(self.to)
+        } else {
+            at == self.to
         }
     }
 
-    /// Whether one can walk the straight line between two spots.
+    /// Whether a spot afloat is in one of the cells round the place's, on
+    /// the land, and the vehicle may be in that cell: there the way may
+    /// end (`0x651370`, set up by `0x420f80`).
+    fn beside(&self, at: Spot, vehicle: Option<ThingId>) -> bool {
+        if !at.afloat || self.to.afloat {
+            return false;
+        }
+        let (dx, dz) = (
+            (at.x & !1) - (self.to.x & !1),
+            (at.z & !1) - (self.to.z & !1),
+        );
+        dx.abs() <= 2 && dz.abs() <= 2 && (dx, dz) != (0, 0) && self.fits(vehicle, at.cell())
+    }
+
+    /// Whether one can go the straight line between two spots, over what
+    /// the first is over, not going over to the other (`0x421cb0`).
     fn clear(&self, from: Spot, to: Spot) -> bool {
         let mut line = Line::between(from, to);
         let mut at = from;
+        let mut stepping = Stepping::new(self.stepping.vehicle);
+        let search = Search {
+            switching: false,
+            ..self.borrowed()
+        };
         while at != to {
             let way = line.next();
-            if !self.open(at, way) {
+            if search.step(at, way, &mut stepping) == Step::Shut {
                 return false;
             }
             at = at.step(way);
@@ -191,9 +375,26 @@ impl Search<'_> {
         true
     }
 
+    /// The same search, without its way so far.
+    fn borrowed(&self) -> Search<'_> {
+        Search {
+            world: self.world,
+            land: self.land,
+            pass: self.pass,
+            slope: self.slope,
+            switching: self.switching,
+            wait: self.wait,
+            to: self.to,
+            landed: false,
+            path: Vec::new(),
+            stepping: self.stepping,
+        }
+    }
+
     /// Leaves out the corners that can be cut: from each place on, the
-    /// furthest of the next few that can be walked straight to comes
-    /// next. Again and again until nothing more can be left out.
+    /// furthest of the next few over the same as it, land or water, that
+    /// can be gone to straight comes next. Again and again until nothing
+    /// more can be left out (`0x421b70`).
     fn straighten(&self, from: Spot, corners: &mut Vec<Spot>) {
         loop {
             let mut changed = false;
@@ -201,7 +402,10 @@ impl Search<'_> {
             let (mut kept, mut at) = (0, 0);
             'corners: while at < corners.len() {
                 for ahead in (1..=LOOKS_AHEAD).rev() {
-                    if at + ahead < corners.len() && self.clear(last, corners[at + ahead]) {
+                    if at + ahead < corners.len()
+                        && corners[at + ahead].afloat == last.afloat
+                        && self.clear(last, corners[at + ahead])
+                    {
                         at += ahead;
                         changed = true;
                         continue 'corners;
@@ -221,90 +425,120 @@ impl Search<'_> {
 
     /// Looks for a way from a spot: straight for the place as far as that
     /// goes, and where something is in the way, round it by whichever
-    /// hand gets clear of it first. Whether it got there.
-    fn run(&mut self, from: Spot) -> bool {
+    /// hand gets clear of it first; going over from the water to the land
+    /// or back on the way where it may.
+    fn run(&mut self, from: Spot) -> Ran {
         let mut at = from;
         let mut steps = 0;
         self.path.clear();
         'line: loop {
+            self.stepping.last = None;
             let mut line = Line::between(at, self.to);
             loop {
                 let way = line.next();
-                if self.open(at, way) {
-                    steps += 1;
-                    at = at.step(way);
-                } else {
-                    self.path.push(at);
-                    if self.path.len() >= MOST_TURNS {
-                        return false;
+                let mut stepping = self.stepping;
+                let step = self.step(at, way, &mut stepping);
+                self.stepping = stepping;
+                match step {
+                    Step::Open => {
+                        steps += 1;
+                        at = at.step(way);
                     }
-                    let tracer = |turn: i32| Tracer {
-                        origin: at,
-                        at,
-                        turn,
-                        way: (way - turn) & 3,
-                        state: Tracing::Going,
-                        away: true,
-                        corners: Vec::new(),
-                    };
-                    let mut tracers = [tracer(1), tracer(-1)];
-                    let mut apart = false;
-                    let first = loop {
-                        self.trace(&mut tracers, 0, &mut apart);
-                        self.trace(&mut tracers, 1, &mut apart);
-                        if tracers[0].at != tracers[1].at {
-                            apart = true;
-                        }
-                        steps += 2;
-                        let states = [tracers[0].state, tracers[1].state];
-                        if states == [Tracing::Stuck; 2] {
-                            return false;
-                        }
-                        if let Some(done) = states.iter().position(|&state| state == Tracing::Done)
-                        {
-                            break done;
-                        }
-                        if steps > MOST_STEPS {
-                            return false;
-                        }
-                    };
-                    let mut corners = std::mem::take(&mut tracers[first].corners);
-                    corners.dedup();
-                    self.straighten(at, &mut corners);
-                    let mut last = None;
-                    for corner in corners {
-                        if self.path.len() >= MOST_TURNS {
-                            return false;
-                        }
-                        if last != Some(corner) {
-                            self.path.push(corner);
-                        }
-                        last = Some(corner);
-                    }
-                    at = *self.path.last().expect("just added to");
-                    if self.there(at) {
+                    Step::Over => {
+                        steps += 1;
                         self.path.push(at);
-                        return true;
+                        at = at.step(way);
+                        at.afloat = !at.afloat;
+                        self.path.push(at);
+                        if self.path.len() >= MOST_TURNS {
+                            return Ran::Failed;
+                        }
                     }
-                    continue 'line;
+                    Step::Shut => {
+                        self.path.push(at);
+                        if self.path.len() >= MOST_TURNS {
+                            return Ran::Failed;
+                        }
+                        if self.beside(at, self.stepping.vehicle) {
+                            self.path.push(at);
+                            self.path.push(self.to);
+                            self.landed = true;
+                            return Ran::Found;
+                        }
+                        let tracer = |turn: i32| Tracer {
+                            origin: at,
+                            at,
+                            turn,
+                            way: (way - turn) & 3,
+                            state: Tracing::Going,
+                            away: true,
+                            corners: Vec::new(),
+                            stepping: Stepping::new(self.stepping.vehicle),
+                        };
+                        let mut tracers = [tracer(1), tracer(-1)];
+                        let mut apart = false;
+                        let mut shut_in = false;
+                        let first = loop {
+                            self.trace(&mut tracers, 0, &mut apart, &mut shut_in);
+                            self.trace(&mut tracers, 1, &mut apart, &mut shut_in);
+                            if tracers[0].at != tracers[1].at {
+                                apart = true;
+                            }
+                            steps += 2;
+                            let states = [tracers[0].state, tracers[1].state];
+                            if states == [Tracing::Stuck; 2] {
+                                return if shut_in { Ran::ShutIn } else { Ran::Failed };
+                            }
+                            if let Some(done) =
+                                states.iter().position(|&state| state == Tracing::Done)
+                            {
+                                break done;
+                            }
+                            if steps > MOST_STEPS {
+                                return Ran::Failed;
+                            }
+                        };
+                        let mut corners = std::mem::take(&mut tracers[first].corners);
+                        corners.dedup();
+                        self.straighten(at, &mut corners);
+                        let mut last = None;
+                        for corner in corners {
+                            if self.path.len() >= MOST_TURNS {
+                                return Ran::Failed;
+                            }
+                            if last != Some(corner) {
+                                self.path.push(corner);
+                            }
+                            last = Some(corner);
+                        }
+                        self.stepping.vehicle = tracers[first].stepping.vehicle;
+                        at = *self.path.last().expect("just added to");
+                        if self.there(at) {
+                            self.path.push(at);
+                            return Ran::Found;
+                        }
+                        self.wait = self.wait.saturating_sub(1);
+                        continue 'line;
+                    }
                 }
                 if at == self.to {
                     self.path.push(at);
-                    return true;
+                    return Ran::Found;
                 }
                 if steps > MOST_STEPS {
-                    return false;
+                    return Ran::Failed;
                 }
             }
         }
     }
 
-    /// One step of a tracer: on along what is in the way, turning to keep
-    /// it on its hand. It is done when it is past it: when the place is
-    /// neither behind it nor on the far side of what it follows, it is
-    /// back between where it started and the place, and the way it came
-    /// is open before it.
-    fn trace(&self, tracers: &mut [Tracer; 2], which: usize, apart: &mut bool) {
+    /// One step of a tracer (`0x4222d0`): on along what is in the way,
+    /// turning to keep it on its hand. It is done when it is past it: when
+    /// the place is neither behind it nor on the far side of what it
+    /// follows, it is back between where it started and the place, and
+    /// the way it came is open before it; or when it goes over from the
+    /// water to the land or back, or comes beside the place to land.
+    fn trace(&self, tracers: &mut [Tracer; 2], which: usize, apart: &mut bool, shut_in: &mut bool) {
         let to = self.to;
         let tracer = &mut tracers[which];
         if tracer.state != Tracing::Going {
@@ -312,26 +546,55 @@ impl Search<'_> {
         }
         let mut turned = false;
         let mut noted = false;
-        let mut open = false;
+        let mut step = Step::Shut;
         for _ in 0..4 {
-            if self.open(tracer.at, tracer.way) {
-                open = true;
+            step = self.step(tracer.at, tracer.way, &mut tracer.stepping);
+            if step != Step::Shut {
                 break;
             }
             turned = true;
             tracer.way = (tracer.way - tracer.turn) & 3;
         }
-        if !open {
+        if step == Step::Shut {
             tracer.state = Tracing::Stuck;
+            return;
+        }
+        if step == Step::Over {
+            tracer.corners.push(tracer.at);
+            tracer.at = tracer.at.step(tracer.way);
+            tracer.at.afloat = !tracer.at.afloat;
+            tracer.corners.push(tracer.at);
+            tracer.state = Tracing::Done;
+            if !turned {
+                tracer.corners.push(tracer.at);
+            }
+            if tracer.corners.len() + self.path.len() >= MOST_TURNS {
+                tracer.state = Tracing::Stuck;
+            }
             return;
         }
         let went = tracer.way;
         tracer.at = tracer.at.step(went);
         let at = tracer.at;
         let side = (tracer.turn + tracer.way) & 3;
-        if self.open(at, side) {
+        let sideways = self.step(at, side, &mut tracer.stepping);
+        if sideways != Step::Shut {
             turned = true;
             tracer.way = side;
+            if sideways == Step::Over {
+                if self.beside(at, tracer.stepping.vehicle) {
+                    tracer.corners.push(at);
+                    tracer.at = to;
+                    tracer.state = Tracing::Done;
+                    if tracer.corners.len() + self.path.len() >= MOST_TURNS {
+                        tracer.state = Tracing::Stuck;
+                    }
+                    return;
+                }
+                if !at.afloat {
+                    tracer.stepping.vehicle = None;
+                }
+            }
         }
         // Whether the place lies behind one going a way from a spot.
         let behind = |way: i32, at: Spot| match way & 3 {
@@ -354,7 +617,7 @@ impl Search<'_> {
                 origin - 1 <= at && at <= to + 1
             }
         };
-        let mut done = at == to;
+        let mut done = at == to || (at.afloat && at.near(to));
         if !done
             && tracer.away
             && !behind(tracer.way, at)
@@ -362,10 +625,12 @@ impl Search<'_> {
             && between(tracer.origin.x, to.x, at.x)
             && between(tracer.origin.z, to.z, at.z)
             && at != tracer.origin
-            && self.open(at, went)
+            && self.step(at, went, &mut tracer.stepping) != Step::Shut
         {
             let next = at.step(tracer.way);
-            done = next.x == to.x || next.z == to.z || self.open(next, went);
+            done = next.x == to.x
+                || next.z == to.z
+                || self.step(next, went, &mut tracer.stepping) != Step::Shut;
         }
         if done {
             tracer.state = Tracing::Done;
@@ -380,6 +645,7 @@ impl Search<'_> {
             if (tracers[1].way + 2) & 3 != tracers[0].way {
                 *apart = false;
             } else {
+                *shut_in = true;
                 tracers[0].state = Tracing::Stuck;
                 tracers[1].state = Tracing::Stuck;
             }
@@ -410,6 +676,7 @@ fn ways_round(from: Spot, to: Spot) -> Vec<Spot> {
     let shifted = |dx: i32, dz: i32| Spot {
         x: to.x + dx,
         z: to.z + dz,
+        afloat: to.afloat,
     };
     let mut ways = vec![shifted(near_x, near_z)];
     if far_x != near_x && far_z != near_z {
@@ -424,64 +691,114 @@ fn ways_round(from: Spot, to: Spot) -> Vec<Spot> {
     ways
 }
 
-/// Looks for a way between two quarters of cells: over gentle ground
-/// first, then over any that can be walked on. Where it starts and the
-/// spots where it turns, the last of them the one to get to; none if the
-/// two are the same. `None` if there is no way. `searches` counts the
-/// tries.
+/// Looks for a way between two quarters of cells (`0x420840`): over
+/// gentle ground first, then over any that can be walked on. Where it
+/// starts and the spots where it turns, the last of them the one to get
+/// to; none if the two are the same; and whether it ended beside the
+/// place to land. `None` if there is no way. `searches` counts the tries.
+///
+/// It starts over the water in a cell part sea with a boat in it
+/// (`0x4665c0`), `boat`. One in a vehicle, `switching`, may go over
+/// from the water onto the land and back; going to a cell part sea it
+/// first looks for a way going onto the land only where it ends, then
+/// for one going over anywhere. Anyone else finds no way to the open
+/// sea. (Nor do those not in a vehicle go over, as a tribe with flag
+/// `0x20` at `0x93d` lets them; not ported.)
+#[allow(clippy::too_many_arguments)]
 fn way(
-    land: &Land,
+    world: &World,
     pass: Pass,
-    afloat: Option<&[(i32, i32)]>,
+    boat: Option<ThingId>,
+    switching: bool,
     from: Quarter,
     to: Quarter,
     searches: &mut u16,
-) -> Option<(Spot, Vec<Spot>)> {
-    let from_spot = Spot::of(from);
+) -> Option<(Spot, Vec<Spot>, bool)> {
+    let land = &world.land;
+    let from_spot = Spot::of(from, boat.is_some());
     if from == to {
-        return Some((from_spot, Vec::new()));
+        return Some((from_spot, Vec::new(), false));
     }
     let (cx, cz) = to.cell();
-    if afloat.is_none() && land.is_sea(cx, cz) {
+    if !switching && land.is_sea(cx, cz) {
         return None;
     }
+    let to_land = land.is_all_land(cx, cz);
+    let to = Spot::of(to, !to_land);
     let from = from_spot;
-    for to in ways_round(from, Spot::of(to)) {
-        for slope in [Slope::Gentle, Slope::Any] {
-            let mut search = Search {
-                land,
-                pass,
-                afloat,
-                slope,
-                to,
-                path: Vec::new(),
-            };
-            *searches = searches.wrapping_add(1);
-            if !search.run(from) {
-                continue;
+    // How long it waits to go onto the land, each time it tries.
+    let waits: &[u8] = if switching && !to_land {
+        &[0xff, 0]
+    } else {
+        &[0]
+    };
+    for to in ways_round(from, to) {
+        'waits: for &wait in waits {
+            let mut shut_in = false;
+            for slope in [Slope::Gentle, Slope::Any] {
+                let mut search = Search {
+                    world,
+                    land,
+                    pass,
+                    slope,
+                    switching,
+                    wait,
+                    to,
+                    landed: false,
+                    path: Vec::new(),
+                    stepping: Stepping::new(boat),
+                };
+                *searches = searches.wrapping_add(1);
+                match search.run(from) {
+                    Ran::Found => {
+                        let mut path = std::mem::take(&mut search.path);
+                        // Of the same place twice, the second is kept.
+                        path.dedup_by(|later, earlier| {
+                            let same = later == earlier;
+                            if same {
+                                earlier.afloat = later.afloat;
+                            }
+                            same
+                        });
+                        search.stepping.last = None;
+                        search.straighten(from, &mut path);
+                        return Some((from, path, search.landed));
+                    }
+                    Ran::ShutIn => shut_in = true,
+                    Ran::Failed => {}
+                }
             }
-            let mut path = std::mem::take(&mut search.path);
-            path.dedup();
-            search.straighten(from, &mut path);
-            return Some((from, path));
+            if shut_in {
+                break 'waits;
+            }
         }
     }
     None
 }
 
 /// Looks for a way between two quarters of cells, and gives the places
-/// to walk to in turn.
+/// to go to in turn, and which of them are over water, a bit each
+/// (`0x421960`). The place a way over water ends on, on land, beside the
+/// last over the water, is left out for one walking there (order kinds 3
+/// and 22, flag `0x40` at 7 of the kind's row); so are the last two, both
+/// on land, when the first of them is where the vehicle lands and the
+/// place is beside the last over the water. Whether any were left out.
+#[allow(clippy::too_many_arguments)]
 fn find(
-    land: &Land,
+    world: &World,
     pass: Pass,
-    afloat: Option<&[(i32, i32)]>,
+    boat: Option<ThingId>,
+    switching: bool,
+    walking: bool,
     from: Quarter,
     to: Quarter,
     searches: &mut u16,
-) -> Option<Vec<Quarter>> {
-    let (from, path) = way(land, pass, afloat, from, to, searches)?;
-    // A long stretch gets a place in its middle.
+) -> Option<(Vec<Quarter>, u32, bool)> {
+    let (from, path, _) = way(world, pass, boat, switching, from, to, searches)?;
+    // A long stretch gets a place in its middle, over water as the end of
+    // it is.
     let mut places = Vec::new();
+    let mut flags = Vec::new();
     let mut last = from;
     for spot in path {
         if (spot.x - last.x).abs() >= LONGEST_STRETCH || (spot.z - last.z).abs() >= LONGEST_STRETCH
@@ -489,14 +806,43 @@ fn find(
             let middle = Spot {
                 x: (spot.x + last.x) >> 1,
                 z: (spot.z + last.z) >> 1,
+                afloat: spot.afloat,
             };
             places.push(middle.quarter());
+            flags.push(middle.afloat);
         }
         places.push(spot.quarter());
+        flags.push(spot.afloat);
         last = spot;
     }
     places.truncate(LONGEST_ROUTE);
-    Some(places)
+    flags.truncate(LONGEST_ROUTE);
+    let mut left_out = false;
+    let count = places.len();
+    if walking && count >= 2 && places[count - 1] == to {
+        let near = |a: Quarter, b: Quarter| {
+            (a.x as i32 - b.x as i32).abs() <= 2 && (a.z as i32 - b.z as i32).abs() <= 2
+        };
+        let end = places[count - 1];
+        let leave = if !flags[count - 1] && flags[count - 2] {
+            near(end, places[count - 2]).then_some(1)
+        } else if count >= 3 && !flags[count - 1] && !flags[count - 2] && flags[count - 3] {
+            near(end, places[count - 3]).then_some(2)
+        } else {
+            None
+        };
+        if let Some(leave) = leave {
+            places.truncate(count - leave);
+            flags.truncate(count - leave);
+            left_out = true;
+        }
+    }
+    let afloat = flags
+        .iter()
+        .enumerate()
+        .filter(|(_, afloat)| **afloat)
+        .fold(0, |bits, (at, _)| bits | 1 << at);
+    Some((places, afloat, left_out))
 }
 
 /// How long the way between two quarters of cells is, as a search for
@@ -510,11 +856,12 @@ pub(crate) fn measure(
     from: Quarter,
     to: Quarter,
 ) -> Option<i32> {
-    let mut unowned = 0;
-    let searches = tribe.map_or(&mut unowned, |tribe| {
-        &mut world.routes.searches[tribe.index()]
-    });
-    let (from, path) = way(&world.land, pass, None, from, to, searches)?;
+    let mut searches = tribe.map_or(0, |tribe| world.routes.searches[tribe.index()]);
+    let found = way(world, pass, None, false, from, to, &mut searches);
+    if let Some(tribe) = tribe {
+        world.routes.searches[tribe.index()] = searches;
+    }
+    let (from, path, _) = found?;
     let mut last = from;
     let mut steps = 0;
     for spot in path {
@@ -572,25 +919,19 @@ fn boat_at(world: &World, at: Quarter) -> Option<ThingId> {
         })
 }
 
-/// The cells of the vehicles but one.
-fn others(world: &World, but: ThingId) -> Vec<(i32, i32)> {
-    world
-        .things
-        .iter()
-        .filter(|thing| matches!(thing.class, ThingClass::Vehicle(_)) && thing.id != but)
-        .map(|thing| {
-            let (cx, cz) = thing.pos.cell();
-            (cx as i32, cz as i32)
-        })
-        .collect()
-}
-
 /// Makes a route between two places, if there is a way. A search that
 /// finds none is remembered for a while, and not made again meanwhile.
 fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Option<u16> {
     let cells = |quarter: Quarter| Quarter::new(quarter.x & 0xfe, quarter.z & 0xfe);
     let pass = people::pass(world, thing);
-    let afloat = boat_at(world, from).map(|boat| others(world, boat));
+    let boat = boat_at(world, from);
+    // One in a vehicle may go over from the water to the land and back
+    // (unless with flag `0x2000000` of `0x10`, not kept).
+    let switching = thing.person.is_some_and(|person| person.vehicle.is_some());
+    let walking = matches!(
+        thing.person.and_then(|person| person.order()),
+        Some(pop_world::Order::Walk(_))
+    );
     let motion = thing.motion.as_mut()?;
     let routes = &mut world.routes;
     motion.no_way = false;
@@ -603,12 +944,28 @@ fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Opt
     }
     let slot = routes.free_slot()?;
     motion.goal_moved = false;
-    let mut unowned = 0;
-    let searches = thing
+    let mut searches = thing
         .tribe
-        .map_or(&mut unowned, |tribe| &mut routes.searches[tribe.index()]);
-    match find(&world.land, pass, afloat.as_deref(), from, to, searches) {
-        Some(places) => {
+        .map_or(0, |tribe| routes.searches[tribe.index()]);
+    let found = find(
+        world,
+        pass,
+        boat,
+        switching,
+        walking,
+        from,
+        to,
+        &mut searches,
+    );
+    let routes = &mut world.routes;
+    if let Some(tribe) = thing.tribe {
+        routes.searches[tribe.index()] = searches;
+    }
+    match found {
+        Some((places, afloat, left_out)) => {
+            if left_out {
+                motion.goal_moved = true;
+            }
             routes.set(
                 slot,
                 Route {
@@ -616,6 +973,7 @@ fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Opt
                     from,
                     to,
                     places,
+                    afloat,
                 },
             );
             Some(slot)

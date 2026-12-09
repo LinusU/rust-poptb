@@ -1130,6 +1130,12 @@ pub(crate) fn routes_of(row: &Value) -> AnyResult<Option<Routes>> {
                 from: quarter(&raw[4..]),
                 to: quarter(&raw[8..]),
                 places: raw[12..].chunks(4).take(count).map(quarter).collect(),
+                afloat: raw[12..]
+                    .chunks(4)
+                    .take(count)
+                    .enumerate()
+                    .filter(|(_, place)| place[2] != 0)
+                    .fold(0, |afloat, (at, _)| afloat | 1 << at),
             },
         );
     }

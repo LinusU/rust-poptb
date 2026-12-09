@@ -496,7 +496,7 @@ pub(crate) fn set_up(
 /// building stands on, with no other vehicle in it, and for a boat
 /// shallows along a shore. (Cells with flag 4 are not for one either;
 /// not kept.)
-fn fits(world: &World, id: ThingId, kind: VehicleKind, cx: i32, cz: i32) -> bool {
+pub(crate) fn fits(world: &World, id: ThingId, kind: VehicleKind, cx: i32, cz: i32) -> bool {
     if world.land.standing(cx, cz) {
         return false;
     }

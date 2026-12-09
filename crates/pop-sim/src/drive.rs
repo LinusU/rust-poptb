@@ -689,7 +689,7 @@ fn look_round(world: &mut World, id: ThingId, moved: bool) {
         && state != ADRIFT
         && state != BEACHED
         && got_in == 0
-        && !by_the_shore(world, id)
+        && !at_rest(world, id)
     {
         set_state(world, id, ADRIFT);
     }
@@ -707,16 +707,27 @@ fn look_round(world: &mut World, id: ThingId, moved: bool) {
     }
 }
 
-/// Whether a boat lies by the shore, in a cell part land, going slower
-/// than it can (`0x465650`). (Cells with flags 4 or `0x10_0000` do not
+/// Whether a vehicle is at rest where those aboard may get out
+/// (`0x465650`): without flag `0x10000`, going slower than it can, a
+/// boat in a cell part land, a balloon in one part land or land all over
+/// with no building on it. (Cells with flags 4 or `0x10_0000` do not
 /// count; not kept.)
-fn by_the_shore(world: &World, id: ThingId) -> bool {
+pub(crate) fn at_rest(world: &World, id: ThingId) -> bool {
     let Some(thing) = world.things.get(id) else {
         return false;
     };
+    let (ThingClass::Vehicle(kind), Some(record)) = (thing.class, thing.vehicle) else {
+        return false;
+    };
     let (cx, cz) = thing.pos.cell();
-    let corners = world.land.land_corners(cx as i32, cz as i32);
-    (1..=3).contains(&corners) && thing.vehicle.is_some_and(|record| record.speed < TOP_SPEED)
+    let (cx, cz) = (cx as i32, cz as i32);
+    let corners = world.land.land_corners(cx, cz);
+    let fits = match kind {
+        VehicleKind::Boat => (1..=3).contains(&corners),
+        VehicleKind::Balloon => corners >= 1 && !world.land.standing(cx, cz),
+    };
+    // (A balloon's top speed, of row 13, is a boat's.)
+    record.flags & 0x1_0000 == 0 && fits && record.speed < TOP_SPEED
 }
 
 /// Of a boat's row of the movement table (12, at `0x5a7b9c`): how fast
@@ -902,7 +913,7 @@ fn drift(world: &mut World, id: ThingId) {
         }
         let pos = world.things.get(id).map_or(pos, |thing| thing.pos);
         let (dx, dz) = pos.delta_to(drift_to);
-        stands = by_the_shore(world, id) && dx.abs() < 0x50 && dz.abs() < 0x50;
+        stands = at_rest(world, id) && dx.abs() < 0x50 && dz.abs() < 0x50;
     }
     if stands {
         set_state(world, id, STANDING);
@@ -910,10 +921,10 @@ fn drift(world: &mut World, id: ThingId) {
 }
 
 /// The driver goes on along its route as the vehicle comes near each
-/// place (`0x4eadc0`, for one in a vehicle). The places are all over
-/// water: getting in and out on the way is not ported. Near the last, the
-/// vehicle comes in to land at its middle, once it is a cell it may land
-/// in (`0x4650d0`); there the route is done with.
+/// place (`0x4eadc0`, for one in a vehicle). A place on land is gone to
+/// as one over water: getting in and out on the way is not ported. Near
+/// the last, the vehicle comes in to land at its middle, once it is a
+/// cell it may land in (`0x4650d0`); there the route is done with.
 fn follow(world: &mut World, driver: ThingId, id: ThingId) {
     let Some(motion) = world.things.get(driver).and_then(|thing| thing.motion) else {
         return;

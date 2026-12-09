@@ -3786,7 +3786,8 @@ foot, and so does a cell a building stands on (not ported). Steps go
 along x or z only.
 
 1. Nothing to do if both ends are the same quarter: that is a route
-   with no places. No way if the place is in a cell of sea.
+   with no places. No way if the place is in a cell of sea, but for one
+   in a vehicle (below).
 2. The place is tried as it is, or shifted a map's width along an axis
    where that is the shorter way round. If that fails, it is tried the
    other way round the map along x, along z, and along both (those of
@@ -3835,6 +3836,70 @@ with the map of ground that found it.
 Then a place is put in the middle of every stretch that is 128 quarters
 or more long on an axis, and the first 23 places are the route. A way
 with more ends short of where the person is going.
+
+### Over the water
+
+A search starts over the water when its first quarter is in a cell not
+land all over with a boat in it (`0x4665c0`, the first vehicle there
+that is not a balloon); the boat is what it carries (`0x64f4a4`). The
+place is over the water unless its cell is land all over. Every spot of
+the way carries whether it is over the water, and so does each place
+of the route (`0x0c`, the third byte), with flag 1 of `0x02` if any is.
+
+One in a vehicle (`0x9f`, without flag `0x2000000` of `0x10`) may go
+over from the water onto the land and back (`0x9557c5`). Anyone else may
+too in a tribe with flag `0x20` at `0x93d` (`0x4ea970`, which has those
+on foot look for a boat to take too); not ported, so they never do. A
+step (`0x422020`), after the map of ground:
+
+* On the land, into a cell land all over, it goes on; into one along
+  the shore, when it may go over, it goes over if there is a boat there
+  to get into (`0x4663c0`: the first vehicle in the cell not a balloon,
+  without flag `0x10000`, not full, at rest (`0x465650`), empty or
+  driven by one of the same tribe; for a computer player, not with
+  `0xa2`) other than the one it carries, which it carries from then on;
+  anything else stops it.
+* Over the water, into a cell land all over, it goes over when it may
+  and the vehicle it carries may be in the cell it is leaving
+  (`0x464f90`); into the open sea, or a cell along the shore with no
+  more than two corners near land, it goes on if no other vehicle is in
+  that cell (`0x465510`); anything else stops it.
+* What a cell comes to is kept with the one stepping (`0x64f4a0` for
+  the search, one more for each tracer), and holds for the next step
+  into that cell, until it goes over.
+
+It may go over (`0x6513d7`) on the land always, over the water only once
+the count at `0x9557c6` is 0, which goes down by one each time the search
+goes straight on again after a tracer. Going over, the spot it leaves
+and the one it steps to are both corners, the second over the other;
+straight on, the search carries on along its line; a tracer is done. A
+tracer that finds it may go over to its side, over the water, by a cell
+beside the place where its vehicle may be (below), notes its spot and
+is done; otherwise, on the land, it carries no vehicle from then on. The
+search carries the vehicle of the tracer that was done.
+
+**Ending beside the land.** Over the water, with the place on land: a
+spot where a step is stopped ends the way if its cell is one of the
+eight round the place's (`0x651370`, set up by `0x420f80`) and the
+vehicle it carries may be in it; the place is the last corner. Over the
+water a way also ends within a quarter of the place, on both axes.
+
+**How it tries.** For one in a vehicle, going to a place over the
+water, each way round the map is tried with the count at `0xff`, so
+that it goes onto the land only where it ends, then at 0; otherwise at
+0 only. A try that ends with the tracers meeting head on tries no more
+counts that way round. Of two corners at the same place the second is
+kept, and in straightening, a corner is only gone to straight from one
+over the same, with no going over (`0x421cb0`). The place put in the
+middle of a long stretch is over what the end of it is over.
+
+**Left out** (`0x421960`). For one whose order's kind has flag `0x40`
+at 7 of its row at `0x5a7dc4` (kinds 3 and 22, walking), with two or
+more places, the last of them the place: if it is on land and the one
+before is over the water, within two quarters of it on both axes, it is
+left out; or with three or more, if the last two are on land and the
+one before them is over the water, within two quarters of the last,
+both are. Either way flag `0x4000000` of `0x10` is set.
 
 **Measuring.** With the byte at `0x9557aa` set, the search makes no
 route but says how long the way it found is (`0x422df0`): the steps
@@ -7643,7 +7708,9 @@ building, no other vehicle, and sea all over or shallows with one or
 two corners near land) the route is done with and the driver's goal is
 that place; if not (looked at every fourth turn on the way too) another
 is looked for and everyone aboard asks the way again. Getting in and
-out on the way, at places over land, is not ported.
+out on the way, at places over land (where the vehicle lands and those
+aboard get out), is not ported: the vehicle heads for a place on land
+as for one over the water.
 
 With the route done the driver's order is done as ever, and it rests:
 going into state 17 one in a vehicle goes on to state 30 (`0x4d6f90`),
@@ -7694,7 +7761,7 @@ down.
 * A balloon going anywhere.
 * Waiting for others walking to get in (`0x465c50`); handing the helm
   to one with an order of its own (`0x466760`); getting in and out on
-  the way, and the person's moves between land and water in the finder.
+  the way.
 * Those aboard shown as they go (`0x4d3ea0`) and bobbing (`0xa0`).
 * A second boat from the same hut, with the first still lying off the
   shore: the original sends it to the cell beside where ours does, by a

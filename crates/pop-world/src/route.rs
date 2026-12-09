@@ -23,6 +23,9 @@ pub struct Route {
     pub to: Quarter,
     /// One walks to the middle of the cell of each.
     pub places: Vec<Quarter>,
+    /// Which of the places are over water, a bit each, the first place
+    /// the lowest. (The route's flag 1 says some of it is.)
+    pub afloat: u32,
 }
 
 /// A search that found no way, kept so that it is not made again at once.
