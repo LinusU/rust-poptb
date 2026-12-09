@@ -277,6 +277,10 @@ pub struct World {
     /// to fight hand to hand without first swinging at it, and nobody is
     /// struck reeling hand to hand.
     pub quick_fights: bool,
+    /// The cells, as half cells, that drivers of vehicles have been sent
+    /// to since the count before the things' turns (`0x969d92`, 16 at
+    /// most), which others sent are not sent to.
+    pub vehicles_sent_to: Vec<(u8, u8)>,
     /// The player has won, and its people celebrate (bit `0x2000000` of
     /// `0x89c661`).
     pub won: bool,
@@ -737,6 +741,7 @@ impl World {
             wild_zones: [0; 64],
             armageddon: None,
             quick_fights: false,
+            vehicles_sent_to: Vec::new(),
             won: false,
             scripts: std::array::from_fn(|index| {
                 let script = index

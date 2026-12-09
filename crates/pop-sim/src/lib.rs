@@ -427,6 +427,8 @@ pub fn step(world: &mut World, commands: &[Command]) {
     defeat::check(world);
     routes::begin_turn(&mut world.routes);
     followers::cancel_orders(world);
+    // Where vehicles were sent is forgotten (`0x4ec3b0`).
+    world.vehicles_sent_to.clear();
     groups::turns(world);
     wood::turn(world);
     fights::turns(world);

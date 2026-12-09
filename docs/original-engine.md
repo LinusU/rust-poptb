@@ -7377,6 +7377,19 @@ corners near land, and no other vehicle is in it (`0x465510`); one
 there is reached within a quarter. One in a vehicle is routed from
 the vehicle, with no shift inland (`0x4ea6b0`).
 
+Anyone in a vehicle sent somewhere (`0x4e9d80`) is first sent
+elsewhere (`0x4ec3f0`): in a balloon, or in a boat sent to a cell that
+was sea all over when last set up (flag 2 of the kind's row), to the
+middle of the nearest cell, in rings 0 to 31 about that one (mode 2 of
+`0x49a2f0`), that no other vehicle is in (`0x465510`), for a boat sea
+all over, and not on the list at `0x969d92` (three bytes each: the
+cell in half cells and a count, how many at `0x969d8e`); the cell goes
+on the list with a count of 1 while it holds fewer than 16. With no
+such cell, the place itself. In the things' update, after the computer
+players and before the groups, every count goes down and those at 0
+leave the list (`0x4ec3b0`). On level 12 a boat's driver sent off from
+its hut on turn 637 so goes to the middle of a cell of the sea.
+
 The vehicle's own turn (`0x463780`) does not come on the turn it is
 made; see "Vehicles" for what it does after.
 

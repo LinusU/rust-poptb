@@ -702,6 +702,61 @@ pub(crate) fn give_up(routes: &mut Routes, thing: &mut Thing) {
     }
 }
 
+/// Most cells sent to that are kept.
+const SENT_TO_KEPT: usize = 16;
+
+/// Where one in a vehicle is sent instead of a place (`0x4ec3f0`): for a
+/// balloon, or a boat sent to a cell that was sea all over when last set
+/// up, the middle of the nearest cell, in rings 0 to 31 about the place's
+/// (mode 2 of `0x49a2f0`), that no other vehicle is in, that for a boat
+/// is sea all over, and that no other has been sent to since the last
+/// count; that cell is kept, while fewer than 16 are. With none, the
+/// place itself.
+fn for_vehicle(world: &mut World, thing: &Thing, to: WorldPos) -> WorldPos {
+    let Some(vehicle) = thing.person.and_then(|person| person.vehicle) else {
+        return to;
+    };
+    let Some(ThingClass::Vehicle(kind)) = world.things.get(vehicle).map(|vehicle| vehicle.class)
+    else {
+        return to;
+    };
+    let boat = kind == VehicleKind::Boat;
+    let (x, z) = ((to.x >> 8) as u8 & 0xfe, (to.z >> 8) as u8 & 0xfe);
+    let sea = |(x, z): (u8, u8)| world.land.is_set_up_sea((x >> 1) as i32, (z >> 1) as i32);
+    if boat && !sea((x, z)) {
+        return to;
+    }
+    let free = |(x, z): (u8, u8)| {
+        !world
+            .things
+            .in_cell((x >> 1) as usize, (z >> 1) as usize)
+            .any(|other| {
+                other != vehicle
+                    && world
+                        .things
+                        .get(other)
+                        .is_some_and(|other| matches!(other.class, ThingClass::Vehicle(_)))
+            })
+    };
+    let Some(cell) = crate::rings::cells_from(0, 0, 31)
+        .map(|(dx, dz)| {
+            (
+                x.wrapping_add((dx * 2) as u8),
+                z.wrapping_add((dz * 2) as u8),
+            )
+        })
+        .find(|&cell| {
+            (!boat || sea(cell)) && free(cell) && !world.vehicles_sent_to.contains(&cell)
+        })
+    else {
+        return to;
+    };
+    if world.vehicles_sent_to.len() < SENT_TO_KEPT {
+        world.vehicles_sent_to.push(cell);
+    }
+    WorldPos::new(((cell.0 as u16) + 1) << 8, ((cell.1 as u16) + 1) << 8)
+}
+
 /// The land beside a place on the shore: a cell's width from it, away
 /// from the water. `None` for a place that is not on the shore.
 fn inland(land: &Land, at: WorldPos) -> Option<WorldPos> {
@@ -725,6 +780,7 @@ fn inland(land: &Land, at: WorldPos) -> Option<WorldPos> {
 /// of a building or shape to another of the same looks for none. During
 /// Armageddon nobody looks for a way (flag `0x400000` of `0x895da4`).
 pub(crate) fn send(world: &mut World, thing: &mut Thing, to: WorldPos) {
+    let to = for_vehicle(world, thing, to);
     let routes_off = world.armageddon.is_some();
     let (cx, cz) = thing.pos.cell();
     let (gx, gz) = to.cell();
