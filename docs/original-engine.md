@@ -7981,7 +7981,9 @@ the way to land there and `0x400`, and gets flags 4 and `0x8000` (of
 gets in (`0x4657d0`): the first free seat (`0x7a` on, a word each) is
 its, flag `0x200` of `0x92` is cleared and 2 set, `0x9a` is 7, `0x9e`
 counts one more aboard, and `0xa1` and the vehicle's tribe are the
-person's. The person is in the air (`0x10` and `0x400`), held (`0x4000`
+person's. (`0xa2` is the task of a computer player's that holds the
+vehicle, its index and 1: a boat so held is not one to board on the
+way, `0x4663c0`.) The person is in the air (`0x10` and `0x400`), held (`0x4000`
 of `0x0c`, `0x4d8250`), with `0x9f` the vehicle; its fidget `0x7e`
 ends. Everyone aboard is put in their seat (`0x465ea0`): from the
 vehicle along its facing by the seat's second number, then a quarter

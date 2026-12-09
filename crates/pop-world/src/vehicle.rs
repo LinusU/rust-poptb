@@ -22,6 +22,9 @@ pub struct Vehicle {
     pub life: i16,
     /// Turns left before it sets off once someone has got in (`0x9a`).
     pub until_off: i16,
+    /// The task of a computer player's that holds it (`0xa2`), its index
+    /// and 1, or 0.
+    pub task: u8,
     /// The tribe of the last to get in (`0xa1`), at first the tribe it
     /// was made for.
     pub last_in: Option<Tribe>,

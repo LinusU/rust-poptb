@@ -1090,6 +1090,7 @@ impl Raw<'_> {
                 life: self.i16_at(0x98),
                 until_off: self.i16_at(0x9a),
                 last_in: Tribe::from_owner(self.0[0xa1] as i8),
+                task: self.0[0xa2],
                 heading: self.u16_at(0x5d) as i32,
                 speed: self.i16_at(0x5f),
                 swing: self.i16_at(0x9c),

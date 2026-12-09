@@ -258,7 +258,7 @@ impl Search<'_> {
 
     /// The boat in a cell one on the land may get into (`0x4663c0`): the
     /// first in it, not full, at rest by the shore, empty or with one of
-    /// one's own tribe driving.
+    /// one's own tribe driving, and not held to a computer player's task.
     fn boat_to_board(&self, (cx, cz): (i32, i32)) -> Option<ThingId> {
         let things = &self.world.things;
         let boat = things.in_cell(cx as usize, cz as usize).find(|&id| {
@@ -270,8 +270,8 @@ impl Search<'_> {
         let driver_tribe = record.aboard[0]
             .and_then(|driver| things.get(driver))
             .and_then(|driver| driver.tribe);
-        // (Nor one marked by a computer player, `0xa2`; not kept.)
         (record.flags & 0x1_0000 == 0
+            && record.task == 0
             && (record.got_in as usize) < pop_world::vehicle::seats(VehicleKind::Boat)
             && crate::drive::at_rest(self.world, boat)
             && (record.got_in == 0 || driver_tribe == self.pass.tribe))
