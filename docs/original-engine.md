@@ -620,7 +620,10 @@ record at `0x915`.
   next at `0x6e` (its own `0x6e` has the first).
 * Every turn it goes through the cells of rings 0 to 3 round its own.
   If the cell's corner point is within its reach (`0x72`, squared
-  distance compared), the point's height is brought 128 nearer its own.
+  distance compared), the point's height is brought 128 nearer its own,
+  and the land within two points of it is set up there and then
+  (`0x44fde0` with its last argument 1: `0x44ddf0`, `0x44df40`), so a
+  point at sea level with land all round is lifted to 1 at once.
   Whenever a point does move, every thing in the nine cells round the
   point's own gets flag 4 at `0x0c` (`0x44f2f0`); see "Jolts" under
   "People" for what a person makes of it.

@@ -1731,7 +1731,9 @@ fn level(world: &mut World, id: ThingId) {
         if far_x * far_x + far_z * far_z > reach as i32 * reach as i32 {
             continue;
         }
-        if world.land.step_height(x, z, height, LEVELLING_STEP) {
+        // The land within two of the point is set up there and then
+        // (`0x44fde0`).
+        if world.land.dig(x, z, height, LEVELLING_STEP).0 {
             shake(world, x, z);
         }
         // Trees, plants and wood in the cell keep the levelling going
