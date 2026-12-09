@@ -2738,6 +2738,12 @@ token. Those ported, which only set what the player keeps:
   `0x4f2ab0`; level 8's red sets it on its first turn); `0x6c` sets
   `0x10000`.
 * `0x86`: `0x5ba`, a token `0x45e` to `0x461` as 0 to 3, else a value.
+* `0x30` (`0x492790`): an owner (a token `0x45e` to `0x461`, else a
+  value), a spell and a variable. Into the variable goes how many times
+  that tribe's shaman has cast the spell (`0xc26 + model`, a byte each
+  for models below `0x16`, cleared as the level begins and counted up
+  as a spell is set up, `0x4c14c0`). Level 10's green reads its own
+  casts of spell 10 every 16 turns.
 * `0x28` (`0x492680`): an owner (a token `0x45e` to `0x461` as tribes 0
   to 3, `0x422` as -1, wild men; else a value), a marker, a reach in
   cells and a variable. Into the variable goes how many people (type 1)
@@ -5958,8 +5964,8 @@ direction, her aim. The spell begins stage 3. A tribe a person plays
 (`0xc1f` not 1) then has to wait 12 turns to cast again (`0xc5e`,
 counted down for every tribe in play at the start of every world update,
 `0x461510`). Also the tribe's count of casts of the spell
-(`0xc26 + model`) goes up and the computer players take note of the
-cast (`0x4f3ef0`), not ported; and a tribe a person does not play
+(`0xc26 + model`, for models below `0x16`) goes up, and the computer
+players take note of a human's cast (`0x4f3ef0`), not ported; and a tribe a person does not play
 (`0xc1f` not 2), with flag `0x40000` of `0x596`, counts the casts of the
 spell (`0x89d706 + 4 × model`) up to the most charges it can have, and
 if its bucket was not emptying (`0x89d708`) it starts to, from its size

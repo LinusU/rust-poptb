@@ -566,6 +566,30 @@ impl Run<'_> {
                     computer.flags &= !flags::DEFEND;
                 }
             }
+            // How many times a tribe's shaman has cast a spell, into a
+            // variable (`0x492790`).
+            0x30 => {
+                let operand = self.next();
+                let whose = if (0x45e..=0x461).contains(&operand) {
+                    operand as i32 - 0x45e
+                } else {
+                    self.value(operand)
+                };
+                let spell = self.next_value();
+                let to = self.next();
+                self.at += 1;
+                let casts = usize::try_from(whose)
+                    .ok()
+                    .and_then(|whose| self.world.tribes.get(whose))
+                    .and_then(|state| state.casts.get(usize::try_from(spell).ok()?))
+                    .copied()
+                    .unwrap_or(0);
+                let (_, which) = self.entry(to);
+                let computer = &mut self.world.tribes[tribe].computer;
+                if let Some(variable) = computer.variables.get_mut(which as usize) {
+                    *variable = casts as i32;
+                }
+            }
             // Where to watch for enemies, and how far.
             0x25 => {
                 self.at += 1;
