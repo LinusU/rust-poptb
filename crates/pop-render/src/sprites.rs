@@ -30,7 +30,7 @@ use crate::land_field::RenderLand;
 const UNITS_PER_PIXEL: f32 = 7.5;
 /// Animation frames shown per second.
 const FRAMES_PER_SECOND: f32 = 8.0;
-const ATLAS_WIDTH: usize = 1024;
+pub(crate) const ATLAS_WIDTH: usize = 1024;
 const PADDING: usize = 2;
 
 // First sequence of the eight (one per view direction) of each animation.
@@ -207,14 +207,14 @@ fn working(world: &World, person: &Person) -> Option<Action> {
 
 /// One composed frame in the atlas.
 #[derive(Debug, Clone, Copy)]
-struct Cell {
-    uv_min: Vec2,
-    uv_max: Vec2,
+pub(crate) struct Cell {
+    pub(crate) uv_min: Vec2,
+    pub(crate) uv_max: Vec2,
     /// Pixel offset of the left edge from the point the figure stands on.
-    left: f32,
+    pub(crate) left: f32,
     /// Pixel height of the top edge above that point.
-    top: f32,
-    size: Vec2,
+    pub(crate) top: f32,
+    pub(crate) size: Vec2,
 }
 
 #[derive(Resource)]
@@ -361,7 +361,7 @@ fn compose(
 
 /// A simple shelf packer over a growing RGBA image.
 #[derive(Default)]
-struct Packer {
+pub(crate) struct Packer {
     pixels: Vec<u8>,
     x: usize,
     y: usize,
@@ -369,7 +369,7 @@ struct Packer {
 }
 
 impl Packer {
-    fn allocate(&mut self, w: usize, h: usize) -> (usize, usize) {
+    pub(crate) fn allocate(&mut self, w: usize, h: usize) -> (usize, usize) {
         if self.x + w + PADDING > ATLAS_WIDTH {
             self.x = 0;
             self.y += self.shelf + PADDING;
@@ -385,12 +385,12 @@ impl Packer {
         at
     }
 
-    fn put(&mut self, x: usize, y: usize, rgba: [u8; 4]) {
+    pub(crate) fn put(&mut self, x: usize, y: usize, rgba: [u8; 4]) {
         let at = (y * ATLAS_WIDTH + x) * 4;
         self.pixels[at..at + 4].copy_from_slice(&rgba);
     }
 
-    fn finish(mut self) -> (Vec<u8>, usize) {
+    pub(crate) fn finish(mut self) -> (Vec<u8>, usize) {
         let height = (self.y + self.shelf + PADDING).next_multiple_of(4).max(4);
         self.pixels.resize(height * ATLAS_WIDTH * 4, 0);
         (self.pixels, height)
@@ -405,6 +405,16 @@ pub fn spawn_sprite_batch(
     meshes: &mut Assets<Mesh>,
     atlas: &SpriteAtlas,
 ) -> Entity {
+    spawn_batch(commands, meshes, atlas.material.clone(), SpriteBatch)
+}
+
+/// An empty mesh of quads, rebuilt every frame, drawn with a material.
+pub(crate) fn spawn_batch(
+    commands: &mut Commands,
+    meshes: &mut Assets<Mesh>,
+    material: Handle<StandardMaterial>,
+    marker: impl Component,
+) -> Entity {
     let mesh = Mesh::new(
         PrimitiveTopology::TriangleList,
         RenderAssetUsages::RENDER_WORLD | RenderAssetUsages::MAIN_WORLD,
@@ -415,16 +425,16 @@ pub fn spawn_sprite_batch(
     .with_inserted_indices(Indices::U32(Vec::new()));
     commands
         .spawn((
-            SpriteBatch,
+            marker,
             Mesh3d(meshes.add(mesh)),
-            MeshMaterial3d(atlas.material.clone()),
+            MeshMaterial3d(material),
             NoFrustumCulling,
         ))
         .id()
 }
 
 /// A stable pseudo-random number in 0..1 per thing.
-fn scatter(id: u32, salt: u32) -> f32 {
+pub(crate) fn scatter(id: u32, salt: u32) -> f32 {
     let mut h = id.wrapping_mul(0x9E37_79B1) ^ salt.wrapping_mul(0x85EB_CA77);
     h ^= h >> 15;
     h = h.wrapping_mul(0x2C1B_3C6D);

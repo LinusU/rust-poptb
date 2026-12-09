@@ -4,6 +4,7 @@
 //! data (dense height field, materials, meshes) and refreshes it when the
 //! world says it changed.
 
+pub mod effects;
 pub mod globe;
 pub mod grass;
 pub mod land_field;
@@ -95,6 +96,7 @@ impl Plugin for PopRenderPlugin {
                 things::sync_things,
                 things::place_things,
                 sprites::update_sprites,
+                effects::update_effects,
             )
                 .chain()
                 .run_if(resource_exists::<RenderLand>)
@@ -217,6 +219,14 @@ fn setup_level(
             commands.insert_resource(atlas);
         }
         Err(e) => error!("cannot load sprites: {e}"),
+    }
+    match effects::EffectAtlas::build(&files.0, &mut images, &mut materials) {
+        Ok(atlas) => {
+            let batch = effects::spawn_effect_batch(&mut commands, &mut meshes, &atlas);
+            commands.entity(batch).insert(LevelScoped);
+            commands.insert_resource(atlas);
+        }
+        Err(e) => error!("cannot load effect sprites: {e}"),
     }
 
     focus.look_at(world.default_focus());
