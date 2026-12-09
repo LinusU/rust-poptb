@@ -805,8 +805,8 @@ pub(crate) mod anim {
     pub const WALK: u16 = 0x28;
     pub const IDLE: [u16; 3] = [0x30, 0x50, 0xd0];
     pub const FIDGETS: [u16; 3] = [0x180, 0x188, 0x190];
-    /// How many turns each fidget takes: its frames, each shown once.
-    /// (The original has some kinds show each twice.)
+    /// How many turns each fidget takes: its frames, each shown once
+    /// (see [`super::shown_for`]).
     pub const FIDGET_TURNS: [u8; 3] = [8, 9, 7];
     pub const SWING: u16 = 0x78;
     pub const KNOCKED: u16 = 0x80;
@@ -963,7 +963,19 @@ pub(crate) fn fidget(world: &mut World, thing: &mut Thing, every: u32) {
     if world.random.next().is_multiple_of(every) {
         let which = (world.random.next() % 3) as usize;
         person.anim = anim::FIDGETS[which];
-        person.fidgeting = anim::FIDGET_TURNS[which];
+        person.fidgeting = shown_for(thing.class, anim::FIDGET_TURNS[which] as i16) as u8;
+    }
+}
+
+/// How many turns one shows something for that has so many frames: one
+/// a turn, but a firewarrior shows each twice (its drawings are of speed
+/// row 18, the second half of each of their entries at `0x5a6858`, which
+/// `0x5a6afb` slows by 1).
+pub(crate) fn shown_for(class: ThingClass, frames: i16) -> i16 {
+    if class == ThingClass::Person(PersonKind::Firewarrior) {
+        frames * 2
+    } else {
+        frames
     }
 }
 
@@ -2230,7 +2242,7 @@ fn take_turns(
                     let person = one.person.as_mut().unwrap();
                     person.entered = false;
                     person.anim = anim::SWING;
-                    person.countdown = anim::SWING_TURNS;
+                    person.countdown = shown_for(one.class, anim::SWING_TURNS);
                     one.motion.as_mut().unwrap().speed = 0;
                     let (dx, dz) = one.pos.delta_to(other_pos);
                     face_now(one, bearing(dx, dz) & 0x7ff);

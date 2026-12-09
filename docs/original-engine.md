@@ -6333,9 +6333,12 @@ makes no difference. Forgetting what it knew of going round things
 flag `0x20000000`: it is no longer getting out from among a building's
 cells.
 
-A person fidgeting (`0x7e`, the frames of the idle it shows: 8, 9 and 7
-for frames `0x180`, `0x188` and `0x190`) counts down after the check for
-new orders and is posed at 0. Meanwhile it turns by the difference over
+A person fidgeting (`0x7e`, the frames of the idle it shows times one
+more than the byte at `0x5a6afb` of its drawing's speed row: 8, 9 and 7
+for frames `0x180`, `0x188` and `0x190`; twice that for a firewarrior,
+whose drawings are of row 18, slowed by 1, as each of them is, so its
+swings and blows in a melee take twice as long too) counts down after
+the check for new orders and is posed at 0. Meanwhile it turns by the difference over
 what is left toward its aim, and does not turn at once. The difference is
 taken in 16 bits and the heading is not brought back within a turn, so a
 heading left outside one by an earlier fidget turns the short way

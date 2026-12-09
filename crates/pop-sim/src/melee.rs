@@ -32,9 +32,8 @@ mod stage {
     pub const KNOCKED: u8 = 7;
 }
 
-/// What a person is shown doing hand to hand, and how many turns each
-/// takes: its frames, each shown once. (The original has some kinds show
-/// each twice.)
+/// What a person is shown doing hand to hand, and how many frames each
+/// has (see [`crate::fights::shown_for`]).
 mod looks {
     pub const THRUST: u16 = 0x68;
     pub const BLOW: u16 = 0xc8;
@@ -460,7 +459,7 @@ fn take_turn(
                 };
                 let person = me.person.as_mut().unwrap();
                 person.entered = false;
-                person.countdown = turns;
+                person.countdown = crate::fights::shown_for(me.class, turns);
                 if let Some(motion) = me.motion.as_mut() {
                     motion.speed = 0;
                 }
@@ -494,11 +493,14 @@ fn take_turn(
                 let person = me.person.as_mut().unwrap();
                 person.entered = false;
                 person.anim = looks::STRUCK;
-                person.countdown = if kind == PersonKind::Shaman {
-                    looks::SHAMAN_STRUCK_TURNS
-                } else {
-                    looks::STRUCK_TURNS
-                };
+                person.countdown = crate::fights::shown_for(
+                    me.class,
+                    if kind == PersonKind::Shaman {
+                        looks::SHAMAN_STRUCK_TURNS
+                    } else {
+                        looks::STRUCK_TURNS
+                    },
+                );
                 if let Some(motion) = me.motion.as_mut() {
                     motion.speed = 0;
                 }
