@@ -42,6 +42,8 @@ const ANIM_FOLLOWER_STAND: usize = 80;
 const ANIM_FOLLOWER_WALK: usize = 40;
 /// Followed by the same for the red, yellow and green shamans.
 const ANIM_SHAMAN_STAND: usize = 648;
+/// As with standing, the blue shaman's, then the others'.
+const ANIM_SHAMAN_WALK: usize = 616;
 
 /// Who a sprite depicts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -111,8 +113,9 @@ impl Figure {
             (Figure::Shaman { tribe }, Action::Stand) => {
                 (ANIM_SHAMAN_STAND + 8 * tribe as usize, 0, None)
             }
-            // Which of hers the original shows is not known yet.
-            (Figure::Shaman { .. }, Action::Walk) => return None,
+            (Figure::Shaman { tribe }, Action::Walk) => {
+                (ANIM_SHAMAN_WALK + 8 * tribe as usize, 0, None)
+            }
         })
     }
 }

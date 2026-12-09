@@ -672,8 +672,7 @@ would cover shown green where it may stand (`poptb/src/laying.rs`). Left:
 * effects and shots are not drawn, a shape (a building laid out and not yet
   begun) is only outlined on its cells in its tribe's colour, and a
   building under way is drawn only squashed to how far it has come;
-* working animations, and the shaman's walk (followers and wild men
-  walk; she slides for now), the spell and building panels, minimap, sounds.
+* working animations (people walk, but stand while they work), the spell and building panels, minimap, sounds.
 
 ## Viewer: next
 
