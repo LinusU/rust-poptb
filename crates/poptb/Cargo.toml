@@ -12,3 +12,4 @@ pop-sim.workspace = true
 pop-render.workspace = true
 bevy.workspace = true
 serde_json.workspace = true
+rodio = { version = "0.22", default-features = false }

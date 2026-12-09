@@ -11,6 +11,7 @@ mod orders;
 mod overlay;
 mod panel;
 mod saves;
+mod sounds;
 mod spells;
 
 use std::path::PathBuf;
@@ -147,6 +148,9 @@ fn main() {
             after_frames: args.frames,
         })
         .add_systems(Update, screenshot_and_exit);
+    } else {
+        // Unattended runs for a screenshot are kept quiet.
+        app.add_plugins(sounds::SoundsPlugin);
     }
     app.run();
 }
