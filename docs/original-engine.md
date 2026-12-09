@@ -6364,9 +6364,12 @@ building there makes no difference) at speeds
 no more than its pace and a quarter (column 0 of its row of movement,
 `0x30`; the built-in table has 48 for a warrior's, row 14, but the
 warriors of map 84 get up at the 59 of their speed in the balance file,
-so it is taken to be filled from there): off
-its feet no longer, and if it was knocked, posed; else it settles and
-goes into its default state. One on its feet that is still marked in the
+so it is taken to be filled from there); or, knocked off its feet in a
+fight or a melee (flag `0x8000000` of `0x14`), wherever any of the nine
+cells about it is not land all over (`0x44ebe0` with 1), even in the
+air, as the brave of `fire-back` does on turn 109. Then it is off its
+feet no longer and the flag goes, and if it was knocked, posed; else it
+settles and goes into its default state. One on its feet that is still marked in the
 air when it moves on the ground (thrown, and come down in the throw)
 raises dust the same way, and takes no hurt.
 
