@@ -626,10 +626,13 @@ Each step is checked against the oracle.
    two computer players, `turns` has the tribes, the seed and the routes
    the same on all 4000 turns recorded (four people differ for a turn
    now and then, without it spreading). Not ported: the steps of the
-   other 11 kinds of task, the other commands that act
-   (attacking, messages), and the rest of the player's turn
-   (the people sent to tasks of kind `0x11` every 16 turns; `0x4c6680`,
-   an attack on tribe 0's shaman, never acts).
+   other 6 kinds of task (4, `0xd`, `0xe`, `0x11`, `0x12`, `0x14`), the
+   other commands that act (attacking, messages), and the rest of the
+   player's turn: every 16 turns, those done fighting let go or sent
+   home over the water (kind `0x11`, which no recording reaches); a
+   task of kind `0x18` made as its people are struck on its land; a
+   boat hut on a lake closed. (`0x4c6680`, an attack on tribe 0's
+   shaman, never acts.)
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
    nobody's, its ghosts and its shaman's soul go), and a shaman's death

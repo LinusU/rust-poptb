@@ -2411,7 +2411,7 @@ whole computer player. In order:
    ease in a vehicle it drives that would be sent home (`0x4f92b0`, see
    kind `0x13`) has a task of that kind made for its vehicle (`0x16`)
    at stage 3, `0x18` 0; and when it and 5 make a multiple of 16, one of
-   kind `0x11` for one of its people (not ported).
+   kind `0x11` for one of its people (below; not ported).
 6. When twice the tribe's index, the turn and `0x11` make a multiple of
    256, the first of its buildings (`0x885`) that is a boat hut (model
    13) has the sea before it counted: from the half cell of its corner
@@ -2430,6 +2430,51 @@ whole computer player. In order:
    closes the hut (bit `0x80` of `0x9d`), sends those making for it
    elsewhere and turns out those inside (not ported). On level 12 the
    count runs from turn 1001 and fills the list each time.
+7. With flag `0x80000` (set by `0x4f1d00` as a person of the tribe is
+   struck on its land, which keeps where at `0x5bf` and the striker's
+   place at `0x5c1`; not ported) and fewer than 5 enemies about `0x5bf`
+   (`0x4f3fa0`, `0x4f5400`, 4 cells): with no task of kind `0x18` and
+   one free, one is made for the half cells about `0x5bf` (`0x4f1bb0`,
+   5), and the flag is cleared; else the flag is cleared.
+
+**People sent home after a fight** (in `0x4615f0`, every 16 turns as
+above). Each of the tribe's people (`0x881`) done fighting
+(`0x4f39f0`: state 33 at stage 3, or at stage 2 with `0xa8` 5 or more)
+that guards (`0x4df1c0`) or is under an order of kind `0x11`, `0x1f` or
+`0x20` (`0x4df0e0`) is let go of its orders (`0x436ca0`, `0x4e9b40`),
+put in its default state (39 for a shaman in Armageddon) unless bit
+`0x10` of `0x0e`, and rests where it stands (`0x68`; the yard's cell if
+a building stands in its cell, `0x4044b0`). Any other, with a task free,
+none of kind `0x11` holding it (`0x4f7920`) and one of that kind wanted
+(`0x4627f0`: its bit in `0x59a`, and none in use), gets a task of kind
+`0x11` made with it, stage 0; one a pass. No recording has a computer
+player's person in state 33, so none of this is ported.
+
+**Kind `0x11`, home over the water** (`0x4c9bf0`). Made with a person
+(`0x32`); with it gone or the task flagged 2, it ends (`0x4f6840`,
+`0x462770`). Stage 0: its half cell (`0x10`) and where it goes
+(`0x4f`, `0x51`; `0x12`) are kept, and `0x421da0` looks along the line
+between them: by land (0), the person's flag `0x10000000` of `0x10` is
+cleared and stage `0xb`; otherwise `0x22` is 1 for what it found of
+kind 4, else 2, and with balloons (`0x4f6af0` 3) stage 3, with boats
+(1) stage 4, else as by land. Its place (`0x00`) is the middle of its
+land, `0x04` 2000, `0x0a` `0x3c`, `0x0c` 4. Stage 3 asks for a
+balloon (`0x0e` 3, `0x0f` 4) and stage 4 for a boat (1, 2), stage 5.
+Stage 5 (`0x4f9050`) looks through the vehicles for one of those
+models of the tribe's with a driver (`0x7a`) at ease, not full, not
+sinking (`0xa3`), keeping its place and id; with none, a balloon asked
+for with `0x22` 1 and boats there goes to stage 4, else as by land. One found is held (`0x4f24c0`), stage 6, which waits
+to gather (`0x4f5c80`, stage 7): its driver, or one picked near the
+middle of its land, is told to wait (state 14), stage 8, `0x5b1` 20;
+stage 8 waits (`0x4f5d10`, stage 9); stage 9 sends the person into the
+vehicle (order `0x16`) and the vehicle off (order 3): a balloon where
+the line ended, a boat by the regions of a way there (`0x4ea920`,
+`0x955c2b`) to the sea near it (`0x4f2d40`), and lets go (`0x4f6440`,
+`0x4359b0`, `0x418ce0` `0xe`), stage 10; stage 10, once the driver is
+at ease and the vehicle can land (`0x465650`), lets it go and puts the
+person in its default state, stage `0xb`, which lets go of the vehicle
+(`0x4f24d0`) and ends the task.
+
 **Its shaman blasting enemies into the sea** (`0x4c6a20`). On turns
 when the tribe's index, the turn (`0x89d188`) and 7 make a multiple of
 32, with a shaman (`0x89d`) and mana (`0x94d`) more than Blast's cost
