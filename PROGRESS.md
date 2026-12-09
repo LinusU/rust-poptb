@@ -86,7 +86,7 @@ Decisions that the rest leans on:
 * Terrain: layered PBR with fal-generated textures (see
   `assets/textures/terrain/README.md`; about $0.53 of the $20 budget was
   spent), height blending, two tiling scales against repetition, triplanar
-  cliffs, wet shoreline, receives shadows.
+  cliffs, wet shoreline, casts and receives shadows.
 * Water: swell and ripples that wrap with the map, depth colour from the
   style's sea row, shore foam, sky reflection by fresnel.
 * Sky: the style's cloud image on a dome around the viewer, drifting; fog
@@ -723,8 +723,9 @@ when it plays them, are not ported. Left:
 
 ## Viewer: next
 
-1. Terrain shadow casting (needs a prepass/shadow vertex shader that
-   repeats the displacement). Hills do not shade the land behind them yet.
+1. Terrain shadow casting: done; the terrain's prepass vertex shader
+   (`assets/shaders/terrain_prepass.wesl`) repeats the displacement, so
+   hills shade the land behind them in the sun's shadow maps.
 2. Lighting from the level's sunlight values: the sun stands as high as
    the level's inclination says (`poptb/src/camera.rs`); what its shade
    start and range do is not used (every level has the same). An

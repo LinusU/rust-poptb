@@ -63,12 +63,18 @@ impl Material for TerrainMaterial {
         "shaders/terrain.wesl".into()
     }
 
+    /// Only for the sun's shadow maps, which need the land displaced as
+    /// the main pass has it.
+    fn prepass_vertex_shader() -> ShaderRef {
+        "shaders/terrain_prepass.wesl".into()
+    }
+
     fn enable_prepass() -> bool {
         false
     }
 
     fn enable_shadows() -> bool {
-        false
+        true
     }
 }
 
