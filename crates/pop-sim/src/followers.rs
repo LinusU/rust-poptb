@@ -266,7 +266,8 @@ fn count_sharers(world: &mut World, me: &mut Thing, cell: (u8, u8)) {
 
 /// Going into a state that takes it away, a person gives up its spot,
 /// and those it shared the cell with close up. (They do not when it only
-/// goes back under orders with none to follow.) One who stands alone has
+/// goes back under orders with none in its queue, as when it is to fight
+/// first.) One who stands alone has
 /// none to give up.
 pub(crate) fn leave_spot(world: &mut World, thing: &mut Thing, state: State) {
     let alone = matches!(thing.class, ThingClass::Person(kind) if stands_alone(kind));
@@ -278,7 +279,9 @@ pub(crate) fn leave_spot(world: &mut World, thing: &mut Thing, state: State) {
     }
     person.has_spot = false;
     let cell = person.spot_cell;
-    if state != State::UNDER_ORDERS || person.order().is_some() {
+    // Only the queue is looked at, not an order before it (`0x4d47d0`).
+    let queued = person.orders[person.at as usize % person.orders.len()].is_some();
+    if state != State::UNDER_ORDERS || queued {
         count_sharers(world, thing, cell);
     }
 }
