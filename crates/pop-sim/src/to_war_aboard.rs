@@ -12,10 +12,10 @@
 //! (`0x28`), the model of the vehicles (`0x29`), and whether each keeps
 //! a driver aboard (`0x27`), who is not counted and stays in it.
 //!
-//! Going by the middle of its land first (with spell 6 or `0x13`,
-//! stages 5 to 10: the shaman's spells, `0x4d1bb0`, and spreading those
-//! held out over the cells, `0x4d1910`, are not ported) and by a marker
-//! (stages `0xd` and `0xe`) are ported only as far as the steps go.
+//! With spell 6 or `0x13` it goes by the middle of its land first
+//! (stages 5 to 10), where those held spread out (its shaman's spells,
+//! `0x4d1bb0`, are not ported). Going by a marker (stages `0xd` and `0xe`) is ported
+//! only as far as the steps go.
 
 use pop_world::{Order, PersonKind, State, ThingClass, ThingId, Tribe, VehicleKind, World};
 
@@ -297,12 +297,8 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
             task.set_i32(field::TIME, 0);
         }
         stage::MARCHING => crate::to_war::march(world, tribe, index, stage::OVER),
-        // (Those held are spread out over the cells they stand in,
-        // `0x4d1910`: not ported.)
         stage::SPREADING => {
-            let task = task_mut(world, tribe, index);
-            task.stage = stage::MARCHING;
-            task.then = stage::SPELLS;
+            crate::to_war::spread_out(world, tribe, index, stage::MARCHING, stage::SPELLS)
         }
         // (The shaman's spells, `0x4d1bb0`: not ported.)
         stage::SPELLS => {

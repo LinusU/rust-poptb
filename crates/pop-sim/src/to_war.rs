@@ -38,6 +38,7 @@ mod stage {
     pub const FIGHT: u16 = 0xf;
     pub const FIGHTING: u16 = 0x10;
     pub const SPELLS_OR_ON: u16 = 0x12;
+    pub const SPREADING: u16 = 0x13;
     pub const SPELLS_ON: u16 = 0x14;
     pub const WAITING: u16 = 0x16;
     pub const OVER: u16 = 0x17;
@@ -446,7 +447,8 @@ pub(crate) fn gather_then(world: &mut World, tribe: Tribe, index: usize, then: u
 ///   and it goes on to 4, or with bit 2 of its how at once to 7.
 /// * 4, 5: they walk to the middle of the land; 6, and then `0x12`.
 /// * 6: on their way (see [`march`]).
-/// * `0x12`: with spell 6 or `0x13`, `0x13` (not ported), else 7.
+/// * `0x12`: with spell 6 or `0x13`, `0x13`, else 7.
+/// * `0x13`: see [`spread_out`]; then 6 and on to `0x14`.
 /// * 7: by a marker yet to go by, gathers again: with way 3, `0xf`;
 ///   with 1, 9; else 8, which sends them there, then 6 and 7 again.
 ///   Else, with a first spell from 2 to `0x11` and a marker to cast
@@ -459,8 +461,8 @@ pub(crate) fn gather_then(world: &mut World, tribe: Tribe, index: usize, then: u
 ///   where they came near, then 6 and on to `0xe`, which gathers for
 ///   `0xf`.
 /// * `0xf`: see [`fight`]; it gives up the flag, and `0x10`.
-/// * `0x10`: see [`fighting`]. (`0xd`, `0x11`, `0x13` and `0x15` are
-///   not ported.)
+/// * `0x10`: see [`fighting`]. (`0xd`, `0x11` and `0x15` are not
+///   ported.)
 /// * `0x14`: `0xd`, then 7.
 /// * `0x16`: after `0x2e` steps, on to the stage to go on to.
 /// * `0x17`: those held are let go, the script is told it is over
@@ -502,8 +504,13 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
         stage::MARCHING => march(world, tribe, index, stage::OVER),
         stage::SPELLS_OR_ON => {
             let task = task_mut(world, tribe, index);
-            task.stage = if spells(task) { 0x13 } else { stage::ONWARD };
+            task.stage = if spells(task) {
+                stage::SPREADING
+            } else {
+                stage::ONWARD
+            };
         }
+        stage::SPREADING => spread_out(world, tribe, index, stage::MARCHING, stage::SPELLS_ON),
         stage::ONWARD => {
             if task.i16_at(field::BY) == -1 {
                 if first_spell(&task) && task.u8_at(field::CAST_AT) != 0xff {
@@ -605,6 +612,82 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
         }
         _ => {}
     }
+}
+
+/// Those held are spread out over the cells they stand in (`0x4d1910`),
+/// and it goes on to a stage, and then to another. Of the first ten cells
+/// they stand in (by the tribe's people, each new one in the last slot
+/// still empty), from those with five down to those with one: to each
+/// such cell, `6 −` its count times over, every other with people and
+/// no more than it, nor than five, gives one up: the first in that cell
+/// held and at ease (if any) walks to it.
+pub(crate) fn spread_out(world: &mut World, tribe: Tribe, index: usize, stage: u16, then: u16) {
+    let held = index as u8 + 1;
+    let is_held = |world: &World, id: ThingId| {
+        world
+            .things
+            .get(id)
+            .and_then(|thing| thing.person)
+            .is_some_and(|person| person.held == held)
+    };
+    let mut cells = [0u32; 10];
+    let mut counts = [0i32; 10];
+    for id in tasks::people_of(world, tribe) {
+        if !is_held(world, id) {
+            continue;
+        }
+        let Some(pos) = world.things.get(id).map(|thing| thing.pos) else {
+            continue;
+        };
+        let cell = ((pos.z >> 9) as u32 & 0x7f) << 7 | (pos.x >> 9) as u32 & 0x7f;
+        match cells.iter().position(|&at| at == cell) {
+            Some(at) => counts[at] += 1,
+            None => {
+                if let Some(free) = (0..10).rev().find(|&at| cells[at] == 0 && counts[at] == 0) {
+                    cells[free] = cell;
+                    counts[free] = 1;
+                }
+            }
+        }
+    }
+    for count in (1..=5).rev() {
+        for to in 0..10 {
+            if counts[to] != count {
+                continue;
+            }
+            let at = pop_world::WorldPos::new(
+                ((cells[to] & 0x7f) << 9) as u16,
+                ((cells[to] >> 7 & 0x7f) << 9) as u16,
+            );
+            for _ in 0..6 - count {
+                for from in 0..10 {
+                    let there = counts[from];
+                    if from == to || there == 0 || there > 5 || there > counts[to] {
+                        continue;
+                    }
+                    let (cx, cz) = ((cells[from] & 0x7f) as usize, (cells[from] >> 7) as usize);
+                    let one = world.things.in_cell(cx, cz).find(|&id| {
+                        world.things.get(id).is_some_and(|thing| {
+                            matches!(thing.class, ThingClass::Person(_))
+                                && thing.tribe == Some(tribe)
+                                && thing.person.is_some_and(|person| {
+                                    person.held == held && person.state.looks_up()
+                                })
+                        })
+                    });
+                    if let Some(id) = one {
+                        let walk = crate::vehicles::walk_to(world, at);
+                        huts::tell(world, id, Order::Walk(walk));
+                    }
+                    counts[from] -= 1;
+                    counts[to] += 1;
+                }
+            }
+        }
+    }
+    let task = task_mut(world, tribe, index);
+    task.stage = stage;
+    task.then = then;
 }
 
 /// Whether its spells include 6 or `0x13` (`0x4f5020`).
