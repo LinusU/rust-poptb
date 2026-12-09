@@ -3031,7 +3031,8 @@ flag 2 of `0x14`). `0x08` counts its steps. By stage:
   held, among the first nine tasks of a computer player, as it struck
   in a melee (`0x4a39c0`) or by a shot (`0x514410`, not ported), what
   the kind is worth, byte `0x1a` of its row at `0x5a7064`: 0, 0, 1, 2,
-  2, 2, 3, 5, 0 by model), `0x2e` `0x21` or
+  2, 2, 3, 5, 0 by model; and one for each log a building loses
+  as one held wrecks it, `0x4092a0`), `0x2e` `0x21` or
   more, fewer kept than `0x2b` hundredths of the count, or `0x2c` set
   and the player on guard (flag 4 of `0x596`), all held walk to the
   corner of the middle's cell (`0x43b2a0`), `0x04` 0, stage 6, then

@@ -262,6 +262,7 @@ fn wear(world: &mut World, id: ThingId, kind: BuildingKind, age: u8) {
             pieces::How::Gently,
         );
     }
+    credit_wreckers(world, id);
     let smoulders_for = world.rules.smoulders_for;
     let Some(site) = world
         .things
@@ -282,6 +283,51 @@ fn wear(world: &mut World, id: ThingId, kind: BuildingKind, age: u8) {
     if site.wood <= 0 {
         build::take_away(world, shape, &site);
         downfall::remove(world, id);
+    }
+}
+
+/// As a building loses a log, the first of each computer player's people
+/// held by a task who was wrecking it gives that task one (`0x4092a0`,
+/// `0x40ba20`, `0x4f2560`): the building lately fought at (bit `0x10` of
+/// `0x9c`), one under orders (state 10) to go and fight about a cell or to
+/// fight the enemies about one (kind `0x13` or `0x15`; kind `0x1c` is not
+/// ported), at the building's stage (3) beating at it (`0xa8` `0x17`,
+/// `0x1f`, `0x25`, `0x2e` or `0x35`), and at this building (`0x89`).
+fn credit_wreckers(world: &mut World, id: ThingId) {
+    if !world
+        .things
+        .get(id)
+        .and_then(|thing| thing.building)
+        .is_some_and(|record| record.attacked)
+    {
+        return;
+    }
+    for tribe in Tribe::ALL.into_iter().take(world.tribes.len()) {
+        let index = tribe.index();
+        if world.tribes[index].player != crate::build::COMPUTER {
+            continue;
+        }
+        let wrecker = crate::tasks::people_of(world, tribe)
+            .into_iter()
+            .find_map(|one| {
+                let person = world.things.get(one)?.person?;
+                let wrecks = person.held != 0
+                    && person.state == State::UNDER_ORDERS
+                    && matches!(
+                        person.order(),
+                        Some(Order::Attack { .. } | Order::Fight { .. })
+                    )
+                    && !person.order_cancelled()
+                    && person.stage == crate::fights::order_stage::BUILDING
+                    && matches!(person.activity, 0x17 | 0x1f | 0x25 | 0x2e | 0x35)
+                    && person.work == Some(id);
+                wrecks.then_some(person.held)
+            });
+        if let Some(held) = wrecker {
+            let data = &mut world.tribes[index].computer.tasks[held as usize - 1].data;
+            let count = u32::from_le_bytes([data[0], data[1], data[2], data[3]]) + 1;
+            data[..4].copy_from_slice(&count.to_le_bytes());
+        }
     }
 }
 
