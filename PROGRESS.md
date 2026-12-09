@@ -722,7 +722,7 @@ when it plays them, are not ported. Left:
   to hand, listen to a preacher, celebrate and struggle in an angel's
   claws as the original's animation groups have them, and a preacher
   kneels, preaches, raises his arms and waves as the simulation sets
-  his drawing (`pop-render::sprites`); a shaman casting and the wild
+  his drawing, and a shaman casts (`pop-render::sprites`); the wild
   doing anything but standing and walking are drawn as standing.
 
 ## Viewer: next

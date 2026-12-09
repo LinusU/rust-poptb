@@ -69,6 +69,9 @@ const ANIM_FOLLOWER_WAVE: usize = 184;
 const ANIM_SHAMAN_STAND: usize = 648;
 /// As with standing, the blue shaman's, then the others'.
 const ANIM_SHAMAN_WALK: usize = 616;
+/// Casting (state 22, row `0x6d` of `0x5a6858` as its entry sets), the
+/// same way round.
+const ANIM_SHAMAN_CAST: usize = 520;
 
 /// Who a sprite depicts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -146,6 +149,8 @@ impl Figure {
                     Action::Preach => ANIM_FOLLOWER_PREACH,
                     Action::Raise => ANIM_FOLLOWER_RAISE,
                     Action::Wave => ANIM_FOLLOWER_WAVE,
+                    // Only a shaman casts.
+                    Action::Cast => return None,
                 },
                 tribe,
                 outfit,
@@ -163,6 +168,10 @@ impl Figure {
                 | Action::Raise
                 | Action::Wave,
             ) => return None,
+            (Figure::Shaman { tribe }, Action::Cast) => {
+                (ANIM_SHAMAN_CAST + 8 * tribe as usize, 0, None)
+            }
+            (Figure::Wild, Action::Cast) => return None,
             (Figure::Shaman { tribe }, Action::Stand) => {
                 (ANIM_SHAMAN_STAND + 8 * tribe as usize, 0, None)
             }
@@ -192,10 +201,11 @@ pub enum Action {
     Preach,
     Raise,
     Wave,
+    Cast,
 }
 
 impl Action {
-    const ALL: [Action; 15] = [
+    const ALL: [Action; 16] = [
         Action::Stand,
         Action::Walk,
         Action::Hold,
@@ -211,6 +221,7 @@ impl Action {
         Action::Preach,
         Action::Raise,
         Action::Wave,
+        Action::Cast,
     ];
 
     /// At work on a building, as the original shows it, or else walking
@@ -231,6 +242,9 @@ impl Action {
                 State::CELEBRATING => return Action::Celebrate,
                 State::CARRIED => return Action::Carried,
                 State(23) => return Action::Listen,
+                State::CASTING if thing.class == ThingClass::Person(PersonKind::Shaman) => {
+                    return Action::Cast;
+                }
                 _ => {}
             }
             if !walking
