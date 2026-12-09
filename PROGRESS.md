@@ -620,8 +620,7 @@ Each step is checked against the oracle.
    turns its first boat hut has the sea before it counted, to tell
    whether it stands on a lake (`pop-sim::boat_sea`). On level 12
    its tribes match the
-   original on every turn of the first 1610 (of 3000 recorded), and on
-   all but 12 after. The script's attacks (`pop-sim::to_war`) gather,
+   original on all 3000 turns recorded. The script's attacks (`pop-sim::to_war`) gather,
    march and fight: on level 14 red's spy goes off disguised and comes
    back as in the original, and the tribes match on every turn of the
    first 3700 but one; from 3876 yellow attacks by balloon, which is
