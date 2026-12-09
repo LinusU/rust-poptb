@@ -14,7 +14,7 @@
 //! called home.
 
 use pop_world::computer::Task;
-use pop_world::{Order, PersonKind, State, ThingClass, ThingId, Tribe, World};
+use pop_world::{Order, PersonKind, State, Thing, ThingClass, ThingId, Tribe, World};
 
 use crate::{huts, people, tasks};
 
@@ -131,6 +131,32 @@ pub(crate) struct Orders {
 
 pub(crate) fn task_mut(world: &mut World, tribe: Tribe, index: usize) -> &mut Task {
     &mut world.tribes[tribe.index()].computer.tasks[index]
+}
+
+/// What killing one of each kind is worth to a task (byte 0x1a of the
+/// kind's row at `0x5a7064`), by model.
+const WORTH: [u32; 9] = [0, 0, 1, 2, 2, 2, 3, 5, 0];
+
+/// One of a computer player's people held by a task (one of the first
+/// nine) killed someone: the task's count of what its people did
+/// (`0x00`) goes up by what that one was worth (`0x4f3190`).
+pub(crate) fn killed(world: &mut World, killer: &Thing, victim: &Thing) {
+    let (Some(tribe), Some(person), ThingClass::Person(_)) =
+        (killer.tribe, killer.person, killer.class)
+    else {
+        return;
+    };
+    let ThingClass::Person(kind) = victim.class else {
+        return;
+    };
+    let tribe = &mut world.tribes[tribe.index()];
+    if tribe.player != crate::build::COMPUTER || !(1..=9).contains(&person.held) {
+        return;
+    }
+    let data = &mut tribe.computer.tasks[person.held as usize - 1].data;
+    let done = u32::from_le_bytes([data[0], data[1], data[2], data[3]])
+        .wrapping_add(WORTH[kind as usize + 1]);
+    data[..4].copy_from_slice(&done.to_le_bytes());
 }
 
 /// Tells the script how it went, in the variable it named.

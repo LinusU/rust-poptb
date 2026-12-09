@@ -698,13 +698,21 @@ fn damage(world: &World, thing: &Thing) -> i32 {
 }
 
 /// One strikes another, which is hurt, and unless `clean` strikes back
-/// (`0x4a39c0`). (The original also keeps count of who killed whom.)
-fn hurt_each_other(world: &World, struck: &mut Thing, striker: &mut Thing, clean: bool) {
+/// (`0x4a39c0`); one killing the other gives its task credit for it
+/// (`0x4f3190`). (The original also keeps count of who killed whom,
+/// `0x41b550`.)
+fn hurt_each_other(world: &mut World, struck: &mut Thing, striker: &mut Thing, clean: bool) {
     let to_struck = damage(world, striker);
     let to_striker = damage(world, struck);
     hurt(&world.rules, struck, striker.tribe, to_struck, false);
     if !clean {
         hurt(&world.rules, striker, struck.tribe, to_striker, false);
+        if striker.person.is_some_and(|person| person.life <= 0) {
+            crate::to_war::killed(world, struck, striker);
+        }
+    }
+    if struck.person.is_some_and(|person| person.life < 1) {
+        crate::to_war::killed(world, striker, struck);
     }
 }
 
