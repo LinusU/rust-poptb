@@ -2773,7 +2773,10 @@ And of those that do more:
 * `0x3f` (`0x48ff60`): an entry, two markers and four counts. The entry
   (8 bytes at `0x476 + 8 × entry`, ten of them, set to markers -1 as the
   level begins) gets the markers and the counts of braves, warriors,
-  firewarriors and preachers, each held to 0 to 100.
+  firewarriors and preachers, each held to 0 to 100. The entry is not
+  checked: one past the tenth writes into the spells at `0x4c6` that
+  follow, as level 11's script does with entry 10, which leaves spell
+  entry 0 with no spell but bytes in its `0x00` to `0x05`.
 * `0x50` (`0x4902e0`): an entry and five values. The entry (`0xc` bytes
   at `0x4c6 + 0xc × entry`, eight of them) of the spells the shaman
   casts where she finds enemies (see "Its shaman's spells") gets the

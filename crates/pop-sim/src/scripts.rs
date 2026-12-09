@@ -4,7 +4,7 @@
 //! script's table. See "The computer players' scripts" in
 //! `docs/original-engine.md`.
 
-use pop_world::computer::{BEGIN, END, END_OF_SCRIPT, flags};
+use pop_world::computer::{BEGIN, END, END_OF_SCRIPT, MarkerEntry, SpellEntry, flags};
 use pop_world::{BuildingKind, ThingClass, Tribe, World};
 
 use crate::census;
@@ -31,6 +31,31 @@ const AND: u16 = 0x3fc;
 const OR: u16 = 0x3fd;
 
 /// The operands that switch something.
+/// Sets a byte of the spells a computer player's shaman may cast, as
+/// they lie in the original's record from `0x4c6`, `0xc` bytes each.
+fn set_spell_byte(spells: &mut [SpellEntry], at: usize, byte: u8) {
+    let Some(entry) = spells.get_mut(at / 0xc) else {
+        return;
+    };
+    match at % 0xc {
+        at @ 0..=3 => {
+            let mut keep = entry.keep.to_le_bytes();
+            keep[at] = byte;
+            entry.keep = i32::from_le_bytes(keep);
+        }
+        at @ 4..=5 => {
+            let mut unread = entry.unread.to_le_bytes();
+            unread[at - 4] = byte;
+            entry.unread = u16::from_le_bytes(unread);
+        }
+        8 => entry.spell = byte,
+        9 => entry.reach = byte,
+        0xa => entry.least = byte,
+        0xb => entry.at_home = byte,
+        _ => {}
+    }
+}
+
 const ON: u16 = 0x3fe;
 const OFF: u16 = 0x3ff;
 
@@ -882,9 +907,30 @@ impl Run<'_> {
                 ];
                 self.at += 1;
                 let computer = &mut self.world.tribes[tribe].computer;
-                if let Some(entry) = computer.entries.get_mut(entry as usize) {
-                    entry.markers = markers.map(|marker| marker as i8);
-                    entry.people = people.map(|count| count.clamp(0, 100) as u8);
+                let markers = markers.map(|marker| marker as i8);
+                let people = people.map(|count| count.clamp(0, 100) as u8);
+                match usize::try_from(entry) {
+                    Ok(index) if index < computer.entries.len() => {
+                        computer.entries[index] = MarkerEntry { markers, people };
+                    }
+                    // Past the last, the original writes on into the
+                    // spells that follow (`0x4c6`), as level 11's script
+                    // does with entry 10.
+                    Ok(index) => {
+                        let from = 8 * (index - computer.entries.len());
+                        let bytes = [
+                            markers[0] as u8,
+                            markers[1] as u8,
+                            people[0],
+                            people[1],
+                            people[2],
+                            people[3],
+                        ];
+                        for (at, byte) in (from..).zip(bytes) {
+                            set_spell_byte(&mut computer.spells, at, byte);
+                        }
+                    }
+                    Err(_) => {}
                 }
             }
             // An attack (`0x48fc50`): a task of kind `0x14`, made with
