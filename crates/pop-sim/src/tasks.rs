@@ -534,6 +534,122 @@ fn in_guard_tower(world: &World, thing: &pop_world::Thing) -> bool {
         })
 }
 
+/// Picks one of the tribe's people to send to a half cell, the nearest
+/// way (`0x4f7dc0` with `a4` 1). Those of the least busy first, but none
+/// busy in the ways 2 to 5 with flag `0x20`, nor in way 5 with flag 8;
+/// of the kinds asked for, if any; not the shaman, nor a ghost, nor one
+/// in a vehicle, nor with flag `0x40` one in a guard tower, nor one
+/// inside the building given; with flag 4 one building may be, else
+/// none building is. Of those, one at ease and not held, or kept; with
+/// flag 2 also one guarding, or one preaching (not held, and near the
+/// middle of its tribe's land) unless flag `0x10`; with flag 4 one
+/// building. The first within `0x12` half cells each way, the short
+/// way round, or else the nearest by both added; it is no longer kept.
+/// (Without flag 1 one with bit 4 or `0x800` of `0x76` is not picked,
+/// and with it is; nor one in a full boat or balloon hut, `0x4f61f0`:
+/// not ported.)
+pub(crate) fn pick_one(
+    world: &mut World,
+    tribe: Tribe,
+    kinds: Option<[PersonKind; 2]>,
+    not_in: Option<ThingId>,
+    at: u16,
+    flags: u32,
+) -> Option<ThingId> {
+    const NEAR_ENOUGH: i32 = 0x12;
+    let list = people_of(world, tribe);
+    let mut nearest = None;
+    let mut best = 0x10000;
+    'busy: for busy in 0..7u8 {
+        if (flags & 0x20 != 0 && (2..=5).contains(&busy)) || (flags & 8 != 0 && busy == 5) {
+            continue;
+        }
+        for &id in &list {
+            let Some(thing) = world.things.get(id) else {
+                continue;
+            };
+            let (ThingClass::Person(kind), Some(person)) = (thing.class, thing.person) else {
+                continue;
+            };
+            let under = person
+                .inside
+                .then(|| {
+                    world
+                        .land
+                        .built((thing.pos.x >> 9) as i32, (thing.pos.z >> 9) as i32)
+                        .map(|built| built.building)
+                })
+                .flatten();
+            let in_tower = under.and_then(|id| world.things.get(id)).is_some_and(|it| {
+                it.class == ThingClass::Building(pop_world::BuildingKind::GuardTower)
+            });
+            if person.busy != busy
+                || (flags & 0x40 != 0 && in_tower)
+                || person.ghost
+                || thing.vehicle.is_some()
+                || kinds.is_some_and(|kinds| !kinds.contains(&kind))
+                || (not_in.is_some() && under == not_in)
+                || kind == PersonKind::Shaman
+                || (flags & 4 == 0 && building(person))
+            {
+                continue;
+            }
+            let guarding = matches!(person.state, State::UNDER_ORDERS | State(33))
+                && matches!(person.order(), Some(Order::Guard { .. }))
+                && !person.order_cancelled();
+            let preaching = crate::preach::preaching(thing)
+                && person.held == 0
+                && near_the_middle(world, tribe, thing);
+            let may = (crate::ideas::at_ease(thing) && person.held == 0)
+                || (flags & 2 != 0 && (guarding || (flags & 0x10 == 0 && preaching)))
+                || (flags & 4 != 0 && building(person))
+                || person.kept;
+            if !may {
+                continue;
+            }
+            let apart = |a: u8, b: u8| {
+                let d = (a as i32 - b as i32).abs();
+                if d >= 0x81 { 0x100 - d } else { d }
+            };
+            let x = apart((thing.pos.x >> 8) as u8 & 0xfe, at as u8);
+            let z = apart((thing.pos.z >> 8) as u8 & 0xfe, (at >> 8) as u8);
+            if x <= NEAR_ENOUGH && z <= NEAR_ENOUGH {
+                nearest = Some(id);
+                break 'busy;
+            }
+            if x + z < best {
+                best = x + z;
+                nearest = Some(id);
+            }
+        }
+    }
+    let id = nearest?;
+    if let Some(person) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.person.as_mut())
+    {
+        person.kept = false;
+    }
+    Some(id)
+}
+
+/// Whether one stands within the reach of its tribe's land from the
+/// middle (`0x4f55d0`, `0x49c720`): in whole cells each way, the short
+/// way round, squared and added.
+fn near_the_middle(world: &World, tribe: Tribe, thing: &pop_world::Thing) -> bool {
+    let computer = &world.tribes[tribe.index()].computer;
+    let middle = crate::to_build::middle(computer);
+    let at = ((thing.pos.x >> 8) as u16 & 0xfe) | ((thing.pos.z >> 8) as u16 & 0xfe) << 8;
+    let apart = |a: u16, b: u16| {
+        let d = (a as i32 - b as i32).abs();
+        (if d >= 0x81 { 0x100 - d } else { d }) >> 1
+    };
+    let (x, z) = (apart(at & 0xff, middle & 0xff), apart(at >> 8, middle >> 8));
+    let reach = computer.reach as i32;
+    x * x + z * z <= reach * reach
+}
+
 /// Building, its order not cancelled (`0x4f62c0` with kind 6).
 pub(crate) fn building(person: pop_world::Person) -> bool {
     matches!(person.state, State::UNDER_ORDERS | State(33))

@@ -76,96 +76,16 @@ fn preaching_at(world: &World, tribe: Tribe, at: u16) -> bool {
 }
 
 /// Picks a preacher of the tribe's to send to a half cell (`0x4f7dc0`, as
-/// this task asks): of the least busy first, one at ease and not held,
-/// guarding, preaching (not held, and near the middle of its tribe's
-/// land), or kept; not a ghost, not in a vehicle, not in a
-/// guard tower; the first within `0x12` half cells each way, the short
-/// way round, or else the nearest by both added. The one picked is no
-/// longer kept. (Nor one with bit 4 or `0x800` of `0x76`, nor one in a
-/// full boat or balloon hut, `0x4f61f0`: not ported.)
+/// this task asks): see [`tasks::pick_one`], with flags `0x47`.
 fn pick(world: &mut World, tribe: Tribe, at: u16) -> Option<ThingId> {
-    const NEAR_ENOUGH: i32 = 0x12;
-    let list = tasks::people_of(world, tribe);
-    let mut nearest = None;
-    let mut best = 0x10000;
-    'busy: for busy in 0..7 {
-        for &id in &list {
-            let Some(thing) = world.things.get(id) else {
-                continue;
-            };
-            let Some(person) = thing.person else {
-                continue;
-            };
-            let in_tower = person.inside
-                && world
-                    .land
-                    .built((thing.pos.x >> 9) as i32, (thing.pos.z >> 9) as i32)
-                    .and_then(|built| world.things.get(built.building))
-                    .is_some_and(|it| {
-                        it.class == ThingClass::Building(pop_world::BuildingKind::GuardTower)
-                    });
-            if person.busy != busy
-                || thing.class != ThingClass::Person(PersonKind::Preacher)
-                || person.ghost
-                || thing.vehicle.is_some()
-                || in_tower
-            {
-                continue;
-            }
-            let guarding = matches!(person.state, State::UNDER_ORDERS | State(33))
-                && matches!(person.order(), Some(Order::Guard { .. }))
-                && !person.order_cancelled();
-            let may = (ideas::at_ease(thing) && person.held == 0)
-                || guarding
-                || (crate::preach::preaching(thing)
-                    && person.held == 0
-                    && near_the_middle(world, tribe, thing))
-                || tasks::building(person)
-                || person.kept;
-            if !may {
-                continue;
-            }
-            let apart = |a: u8, b: u8| {
-                let d = (a as i32 - b as i32).abs();
-                if d >= 0x81 { 0x100 - d } else { d }
-            };
-            let x = apart((thing.pos.x >> 8) as u8 & 0xfe, at as u8);
-            let z = apart((thing.pos.z >> 8) as u8 & 0xfe, (at >> 8) as u8);
-            if x <= NEAR_ENOUGH && z <= NEAR_ENOUGH {
-                nearest = Some(id);
-                break 'busy;
-            }
-            if x + z < best {
-                best = x + z;
-                nearest = Some(id);
-            }
-        }
-    }
-    let id = nearest?;
-    if let Some(person) = world
-        .things
-        .get_mut(id)
-        .and_then(|thing| thing.person.as_mut())
-    {
-        person.kept = false;
-    }
-    Some(id)
-}
-
-/// Whether one stands within the reach of its tribe's land from the
-/// middle (`0x4f55d0`, `0x49c720`): in whole cells each way, the short
-/// way round, squared and added.
-fn near_the_middle(world: &World, tribe: Tribe, thing: &pop_world::Thing) -> bool {
-    let computer = &world.tribes[tribe.index()].computer;
-    let middle = crate::to_build::middle(computer);
-    let at = ((thing.pos.x >> 8) as u16 & 0xfe) | ((thing.pos.z >> 8) as u16 & 0xfe) << 8;
-    let apart = |a: u16, b: u16| {
-        let d = (a as i32 - b as i32).abs();
-        (if d >= 0x81 { 0x100 - d } else { d }) >> 1
-    };
-    let (x, z) = (apart(at & 0xff, middle & 0xff), apart(at >> 8, middle >> 8));
-    let reach = computer.reach as i32;
-    x * x + z * z <= reach * reach
+    tasks::pick_one(
+        world,
+        tribe,
+        Some([PersonKind::Preacher; 2]),
+        None,
+        at,
+        0x47,
+    )
 }
 
 /// A step of the task.
