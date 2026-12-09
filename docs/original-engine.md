@@ -2824,6 +2824,10 @@ And of those that do more:
   about its land on its first turn. (Things of other types use `0x7f`
   for other ends; creatures, `0x446b60`, `0x447580`, read the same
   bit.)
+* `0xa5` takes no values and does for the player's tribe (tribe 0)
+  what `0x88` off does for the script's own: bit `0x10000` of its flags
+  is set and the cells about its site are made nobody's. Level 15's
+  script does so on the first turn, its shaman being held in a prison.
 * `0x6e` (`0x4919e0`): a tribe (as for `0x57`) and a value. The value
   is added to the mana the tribe has come by this turn (`0x955`,
   `0x41a4f0`), to be shared out with the rest. Level 5's red is given

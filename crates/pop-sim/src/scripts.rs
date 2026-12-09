@@ -680,6 +680,15 @@ impl Run<'_> {
                     _ => {}
                 }
             }
+            // The player's shaman is not to make a site of her own, and
+            // the cells about the player's site are nobody's.
+            0xa5 => {
+                self.at += 1;
+                let state = &mut self.world.tribes[0];
+                state.no_site = true;
+                let site = state.site;
+                crate::site::mark(&mut self.world.land, site, None);
+            }
             // Whether fights are quick: off, they are.
             0xb0 => {
                 let on = self.next();
