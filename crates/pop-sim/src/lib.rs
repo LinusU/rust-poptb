@@ -543,6 +543,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     groups::turns(world);
     wood::turn(world);
     fights::turns(world);
+    let late = shots::late(world);
     // What is made during a turn waits for the next to take its own.
     let mut order = world.things.turn_order();
     let mut index = 0;
@@ -580,7 +581,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
             index = at;
         }
     }
-    guard::after_things(world);
+    guard::after_things(world, &late);
     // Then those only shown, among them any made in the turn.
     for id in world.things.shown_order() {
         take_turn(world, id);

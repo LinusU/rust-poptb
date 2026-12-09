@@ -291,10 +291,18 @@ fn face(thing: &mut Thing, angle: i32) {
 /// `0x89c669` is set), and the rings of the guards are laid out (step 3 of
 /// a turn).
 ///
+/// A firewarrior's shot is on that list too, and moves there
+/// ([`crate::shots::fire_turn`]): the list is made anew as everything is
+/// counted at the end of a turn (`0x4ecac0`, model 6 of type 8 at
+/// `0x4ed1e5`), so a shot moves first in the turn after the one it was
+/// made in. `late` are the shots there were before the things' turns,
+/// newest first. (Where they come among the posts and vaults is not
+/// known.)
+///
 /// A post goes once nobody holds the order it is the post of any more
 /// (the order's record let go by its last holder, `0x4364d0`, takes the
 /// thing at its `0x04` with it, `0x4ef180`).
-pub fn after_things(world: &mut World) {
+pub fn after_things(world: &mut World, late: &[ThingId]) {
     for id in world.things.turn_order() {
         if world
             .things
@@ -311,6 +319,11 @@ pub fn after_things(world: &mut World) {
         }) {
             crate::huts::turn(world, id);
         }
+    }
+    // The list is made going through the things newest first, each put
+    // at its head: so the oldest shot moves first.
+    for &id in late.iter().rev() {
+        crate::shots::fire_turn(world, id);
     }
     turns(world);
 }

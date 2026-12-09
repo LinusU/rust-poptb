@@ -124,7 +124,8 @@ In order, as far as it has been read:
    through the pointer at 4 of each, and a new thing goes to its head: so
    the newest is updated first, and one made during the pass waits for
    the next turn.
-3. The list at `0x890360`, by type (`0x4eca7e`: buildings `0x403280`,
+3. The list at `0x890360`, made anew as the turn before ended (its
+   count, `0x4ecac0`), by type (`0x4eca7e`: buildings `0x403280`,
    effects `0x478ee0`, type 8 `0x4bbf30`, guard posts `0x5028b0`);
    `0x4ef7f0`; `0x4f0460`. In step 2 bit `0x40` of `0x89c669` is set,
    and a vault of knowledge's turn (`0x403280`) ends at once while it
@@ -6618,10 +6619,11 @@ stage:
   for the kind), not celebrating, not inside or held and not moving get
   flag `0x400000` of `0x10` (not ported). Arrived, at a place it plays a
   sound and is gone; at a thing it is put at its head first and
-  `0x514410` does what it does to it (not ported). In `celebrate-fire` every turn
-  of every shot comes out the same, but the two pieces of debris a
-  pair of shots leaves in a turn are given each other's slots: the
-  first to move takes the second slot (not understood).
+  `0x514410` does what it does to it (not ported). The shot takes this
+  turn in step 3 of the turn loop, not with the things: the end of
+  turn count (`0x4ecac0`) puts it on the list at `0x890360`
+  (`0x4ed1e5`), so it first moves in the turn after it is made, after
+  every thing's turn, and the oldest shot moves first.
 * 3, a ring. As it begins, a count of a draw `& 0x1f` and 40, a way
   `0x70` of a draw `& 0x7ff`, and a speed drawn. Each turn those of its
   tribe celebrating in its cell in stages 3 and 4, it too, are spread

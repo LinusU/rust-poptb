@@ -375,13 +375,29 @@ fn glow(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16) -> O
     Some(thing.id)
 }
 
+/// The firewarriors' shots there are, newest first, to move after the
+/// things' turns ([`crate::guard::after_things`]).
+pub fn late(world: &World) -> Vec<ThingId> {
+    world
+        .things
+        .turn_order()
+        .into_iter()
+        .filter(|&id| {
+            world
+                .things
+                .get(id)
+                .is_some_and(|thing| thing.class == ThingClass::Marker(8, shot::FIRE))
+        })
+        .collect()
+}
+
 /// Takes a shot through one turn.
 pub fn update(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
     };
+    // A firewarrior's shot moves after the things' turns.
     if thing.class == ThingClass::Marker(8, shot::FIRE) {
-        fire_turn(world, id);
         return;
     }
     if let Some(Effect::Lobbed { .. }) = thing.effect {
@@ -543,7 +559,7 @@ pub(crate) fn fire(world: &mut World, shooter: &Thing, to: WorldPos, to_height: 
 ///
 /// (Those of its tribe it passes near are marked, flag `0x400000` of
 /// `0x10`, which is not ported; nor is the sound as it arrives.)
-fn fire_turn(world: &mut World, id: ThingId) {
+pub(crate) fn fire_turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
     };

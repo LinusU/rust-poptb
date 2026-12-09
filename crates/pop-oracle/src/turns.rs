@@ -1914,6 +1914,7 @@ pub fn turns(
         pop_sim::groups::turns(&mut world);
         pop_sim::wood::turn(&mut world);
         pop_sim::fights::turns(&mut world);
+        let late = pop_sim::shots::late(&world);
         if let Some(&(_, seed, _)) = was.turns_taken.first() {
             seeds.0 += 1;
             seeds.1 += (seed != world.random.seed) as usize;
@@ -1983,7 +1984,7 @@ pub fn turns(
                 took_turn.push((id, key));
             }
         }
-        pop_sim::guard::after_things(&mut world);
+        pop_sim::guard::after_things(&mut world, &late);
         // Then what is only shown takes its turn, what was made in this
         // one too; the recording lists none of those that were there.
         for id in world.things.shown_order() {
