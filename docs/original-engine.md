@@ -6731,7 +6731,8 @@ add-on, a medium or large hut draws for one as a level's huts do (six in
 sixteen). The hut is then removed (`0x403860`, which removes what stands
 at `0x82`, `0x84`, `0x92` and `0x94`): unless it was crowded, those
 inside come out first, and its cells are freed. The new building's shape
-is made (`0x498140`) with its workers stirred, its yard marked, the cells
+is made (`0x498140`) with its workers not stirred (on level 5 red's
+hut 593 grows on turn 2643 with nobody inside), its yard marked, the cells
 are the building's, and it has a log to begin with. The shape's set-up
 is handed the footprint, first cell, model and the way it faces, but
 leaves its own angle (`0x26`) at 0, as every shape's is, whichever way

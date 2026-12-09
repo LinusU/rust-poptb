@@ -3394,8 +3394,8 @@ const GROWN_WITH: i16 = 100;
 
 /// Makes the shape of a building (in `0x498140`), with its yard marked,
 /// at the level its ground would be brought to, and gives it to the
-/// building. A hut that grows has the workers of its shape stirred.
-fn make_shape(world: &mut World, id: ThingId, stirred: bool) -> Option<ThingId> {
+/// building.
+fn make_shape(world: &mut World, id: ThingId) -> Option<ThingId> {
     let thing = world.things.get(id)?;
     let ThingClass::Building(kind) = thing.class else {
         return None;
@@ -3404,7 +3404,6 @@ fn make_shape(world: &mut World, id: ThingId, stirred: bool) -> Option<ThingId> 
         (thing.tribe, thing.look, thing.angle, thing.building?.corner);
     let mut site = shape_of(world, kind, tribe, look, corner, angle)?;
     site.building = Some(id);
-    site.stirred = stirred;
     let print = world.shapes.footprints.get(site.footprint as usize)?;
     let middle = WorldPos::new(
         (((site.origin.0 & 0xfe) as u16) << 8).wrapping_add((print.width as u16) << 8),
@@ -3617,7 +3616,7 @@ pub(crate) fn reshape(world: &mut World, id: ThingId) -> Option<ThingId> {
     {
         return Some(shape);
     }
-    let shape = make_shape(world, id, false)?;
+    let shape = make_shape(world, id)?;
     let all = world.rules.wood_for(kind);
     if let Some(site) = world
         .things
@@ -3802,7 +3801,7 @@ pub(crate) fn grow_hut(world: &mut World, id: ThingId, next: BuildingKind) {
         }
     }
     world.things.remove(id);
-    let Some(shape) = make_shape(world, new, true) else {
+    let Some(shape) = make_shape(world, new) else {
         return;
     };
     // Going under way, the building has its cells again, those the hut
