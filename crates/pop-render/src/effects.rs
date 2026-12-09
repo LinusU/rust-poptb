@@ -1,5 +1,6 @@
 //! Effects, shots and fires, drawn with the sprites of the effects bank
-//! (`HFX20-0`).
+//! (`HFX20-0`); and plants, with sprites of the bank of the interface and
+//! things of the world (`hfx0-0`).
 //!
 //! The original gives each effect an animation of its own; which frames
 //! of the bank each one plays is not yet known, so each kind is drawn
@@ -37,6 +38,9 @@ struct Look {
     scale: f32,
     /// Its middle at the point, rather than its foot.
     centred: bool,
+    /// Drawn solid and lit, from `hfx0-0`, with a frame chosen per thing
+    /// rather than played; else glowing, from `HFX20-0`.
+    solid: bool,
 }
 
 const fn look(first: usize, count: usize, scale: f32, centred: bool) -> Look {
@@ -45,6 +49,17 @@ const fn look(first: usize, count: usize, scale: f32, centred: bool) -> Look {
         count,
         scale,
         centred,
+        solid: false,
+    }
+}
+
+const fn solid(first: usize, count: usize) -> Look {
+    Look {
+        first,
+        count,
+        scale: 1.0,
+        centred: false,
+        solid: true,
     }
 }
 
@@ -59,8 +74,14 @@ const DEBRIS: Look = look(231, 9, 1.0, true);
 const SPLASH: Look = look(199, 19, 1.0, false);
 const LIGHTNING: Look = look(224, 7, 2.0, false);
 const TWISTER: Look = look(280, 15, 1.5, false);
+/// The two kinds of plant (scenery models 7 and 8). Which frame the
+/// original shows for which plant is not known; each plant is given one.
+const PLANT_TALL: Look = solid(537, 7);
+const PLANT_SMALL: Look = solid(544, 5);
+/// The sprites of `hfx0-0` that are drawn in the world.
+const SOLID_SPRITES: std::ops::Range<usize> = 537..549;
 
-/// How a thing is drawn from the effects bank, if it is.
+/// How a thing is drawn from the sprite banks, if it is.
 fn look_of(thing: &Thing) -> Option<Look> {
     if thing
         .building
@@ -70,6 +91,8 @@ fn look_of(thing: &Thing) -> Option<Look> {
     }
     Some(match thing.class {
         ThingClass::Scenery(SceneryKind::Fire) => FLAMES,
+        ThingClass::Scenery(SceneryKind::Plant(0)) => PLANT_TALL,
+        ThingClass::Scenery(SceneryKind::Plant(_)) => PLANT_SMALL,
         ThingClass::Marker(8, model) => match model {
             shot::BLAST | shot::BOMB => FIREBALL,
             shot::CINDER => SMALL_FLAME,
@@ -93,29 +116,29 @@ fn look_of(thing: &Thing) -> Option<Look> {
     })
 }
 
-#[derive(Resource)]
-pub struct EffectAtlas {
+/// One bank's sprites packed into a texture, with what draws them.
+struct Sheet {
     material: Handle<StandardMaterial>,
-    /// Every sprite of the bank, by its number.
+    /// The sprites by their numbers in the bank; none for those not
+    /// packed.
     cells: Vec<Option<Cell>>,
 }
 
-impl EffectAtlas {
-    /// The bank's colours are those of the base palette (`pal0-0`),
-    /// not the level's.
-    pub fn build(
-        game: &GameDir,
+impl Sheet {
+    fn build(
+        bank: &SpriteBank,
+        palette: &Palette,
+        wanted: impl Fn(usize) -> bool,
+        material: StandardMaterial,
         images: &mut Assets<Image>,
         materials: &mut Assets<StandardMaterial>,
-    ) -> pop_assets::Result<Self> {
-        let palette = Palette::parse(&game.read("data/pal0-0.dat")?)?;
-        let bank = SpriteBank::load_with_table(game, "data/hfx20-0.dat", "data/hfx20-0.tab")?;
+    ) -> Self {
         let mut packer = Packer::default();
         let mut cells = Vec::with_capacity(bank.len());
         for index in 0..bank.len() {
             let Some(image) = bank
                 .decode(index)
-                .filter(|image| image.width * image.height > 0)
+                .filter(|image| wanted(index) && image.width * image.height > 0)
             else {
                 cells.push(None);
                 continue;
@@ -158,27 +181,94 @@ impl EffectAtlas {
         image.sampler = ImageSampler::nearest();
         let material = materials.add(StandardMaterial {
             base_color_texture: Some(images.add(image)),
-            // Fire and light give off their own, and glow over what is
-            // behind them.
-            alpha_mode: AlphaMode::Add,
-            unlit: true,
-            double_sided: true,
-            cull_mode: None,
-            ..default()
+            ..material
         });
-        Ok(Self { material, cells })
+        Self { material, cells }
     }
 }
 
-#[derive(Component)]
-pub struct EffectBatch;
+/// How a thing is drawn from the sprite banks, if it is.
+#[derive(Resource)]
+pub struct EffectAtlas {
+    glowing: Sheet,
+    solid: Sheet,
+}
 
-pub fn spawn_effect_batch(
+impl EffectAtlas {
+    /// Both banks' colours are those of the base palette (`pal0-0`),
+    /// not the level's.
+    pub fn build(
+        game: &GameDir,
+        images: &mut Assets<Image>,
+        materials: &mut Assets<StandardMaterial>,
+    ) -> pop_assets::Result<Self> {
+        let palette = Palette::parse(&game.read("data/pal0-0.dat")?)?;
+        let effects = SpriteBank::load_with_table(game, "data/hfx20-0.dat", "data/hfx20-0.tab")?;
+        let glowing = Sheet::build(
+            &effects,
+            &palette,
+            |_| true,
+            StandardMaterial {
+                // Fire and light give off their own, and glow over what
+                // is behind them.
+                alpha_mode: AlphaMode::Add,
+                unlit: true,
+                double_sided: true,
+                cull_mode: None,
+                ..default()
+            },
+            images,
+            materials,
+        );
+        let world = SpriteBank::load(game, "data/hfx0-0.dat")?;
+        let solid = Sheet::build(
+            &world,
+            &palette,
+            |index| SOLID_SPRITES.contains(&index),
+            StandardMaterial {
+                alpha_mode: AlphaMode::Mask(0.5),
+                perceptual_roughness: 1.0,
+                reflectance: 0.0,
+                double_sided: true,
+                cull_mode: None,
+                ..default()
+            },
+            images,
+            materials,
+        );
+        Ok(Self { glowing, solid })
+    }
+}
+
+/// The quads of one sheet: solid or glowing.
+#[derive(Component)]
+pub struct EffectBatch {
+    solid: bool,
+}
+
+pub fn spawn_effect_batches(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     atlas: &EffectAtlas,
-) -> Entity {
-    crate::sprites::spawn_batch(commands, meshes, atlas.material.clone(), EffectBatch)
+) -> [Entity; 2] {
+    [false, true].map(|solid| {
+        let sheet = if solid { &atlas.solid } else { &atlas.glowing };
+        crate::sprites::spawn_batch(
+            commands,
+            meshes,
+            sheet.material.clone(),
+            EffectBatch { solid },
+        )
+    })
+}
+
+/// The quads of one batch, as they are built.
+#[derive(Default)]
+struct Quads {
+    positions: Vec<[f32; 3]>,
+    normals: Vec<[f32; 3]>,
+    uvs: Vec<[f32; 2]>,
+    indices: Vec<u32>,
 }
 
 /// Rebuilds the quads of every effect, shot and fire.
@@ -189,23 +279,30 @@ pub fn update_effects(
     atlas: Option<Res<EffectAtlas>>,
     time: Res<Time>,
     camera: Query<&Transform, With<Camera3d>>,
-    batch: Query<&Mesh3d, With<EffectBatch>>,
+    batches: Query<(&Mesh3d, &EffectBatch)>,
     mut meshes: ResMut<Assets<Mesh>>,
 ) {
-    let (Some(atlas), Ok(camera), Ok(batch)) = (atlas, camera.single(), batch.single()) else {
+    let (Some(atlas), Ok(camera)) = (atlas, camera.single()) else {
         return;
     };
-    let mut positions: Vec<[f32; 3]> = Vec::new();
-    let mut normals: Vec<[f32; 3]> = Vec::new();
-    let mut uvs: Vec<[f32; 2]> = Vec::new();
-    let mut indices: Vec<u32> = Vec::new();
+    let mut glowing = Quads::default();
+    let mut solid = Quads::default();
 
     for thing in world.0.things().filter(|thing| !thing.dormant) {
         let Some(look) = look_of(thing) else {
             continue;
         };
-        let clock = time.elapsed_secs() * FRAMES_PER_SECOND + scatter(thing.id.0, 5) * 64.0;
-        let Some(Some(cell)) = atlas.cells.get(look.first + clock as usize % look.count) else {
+        let (sheet, quads) = if look.solid {
+            (&atlas.solid, &mut solid)
+        } else {
+            (&atlas.glowing, &mut glowing)
+        };
+        let frame = if look.solid {
+            (scatter(thing.id.0, 9) * look.count as f32) as usize
+        } else {
+            (time.elapsed_secs() * FRAMES_PER_SECOND + scatter(thing.id.0, 5) * 64.0) as usize
+        };
+        let Some(Some(cell)) = sheet.cells.get(look.first + frame % look.count) else {
             continue;
         };
         let cells = cells_of(thing.pos);
@@ -225,25 +322,42 @@ pub fn update_effects(
         );
         // A little towards the camera, so that a fire on a building is not
         // hidden inside it.
-        let point = point + to_camera * 0.2;
-        let base = positions.len() as u32;
+        let point = if look.solid {
+            point
+        } else {
+            point + to_camera * 0.2
+        };
+        let base = quads.positions.len() as u32;
         for (x, y, uv) in [
             (left, top, cell.uv_min),
             (left + size.x, top, Vec2::new(cell.uv_max.x, cell.uv_min.y)),
             (left + size.x, top - size.y, cell.uv_max),
             (left, top - size.y, Vec2::new(cell.uv_min.x, cell.uv_max.y)),
         ] {
-            positions.push((point + right * x + up * y).to_array());
-            normals.push(to_camera.to_array());
-            uvs.push(uv.to_array());
+            quads
+                .positions
+                .push((point + right * x + up * y).to_array());
+            // What is lit faces up, as the ground under it does.
+            let normal = if look.solid { up } else { to_camera };
+            quads.normals.push(normal.to_array());
+            quads.uvs.push(uv.to_array());
         }
-        indices.extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
+        quads
+            .indices
+            .extend_from_slice(&[base, base + 2, base + 1, base, base + 3, base + 2]);
     }
 
-    if let Some(mut mesh) = meshes.get_mut(&batch.0) {
-        mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, positions);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, normals);
-        mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, uvs);
-        mesh.insert_indices(Indices::U32(indices));
+    for (handle, batch) in &batches {
+        let quads = std::mem::take(if batch.solid {
+            &mut solid
+        } else {
+            &mut glowing
+        });
+        if let Some(mut mesh) = meshes.get_mut(&handle.0) {
+            mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, quads.positions);
+            mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, quads.normals);
+            mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, quads.uvs);
+            mesh.insert_indices(Indices::U32(quads.indices));
+        }
     }
 }

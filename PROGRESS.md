@@ -736,11 +736,11 @@ when it plays them, are not ported. Left:
    more by a volcano or a crack, as the original's glowing `cliff0` rows
    go by steepness over four) chars the terrain and glows through
    crawling cracks as it cools (`pop-render/src/terrain.rs`).
-4. Remaining things: plants, wood piles, discoveries, triggers (as
-   editor markers), creatures. Plants and piles are sprites whose
-   sequences are not in `VSTART` (see "How a thing looks" in
-   `docs/original-engine.md`); found where they are, they can join the
-   effects' atlas. Fires and working animations are drawn.
+4. Remaining things: wood piles, discoveries, triggers (as editor
+   markers), creatures. Plants are drawn with sprites of `hfx0-0` (see
+   "How a thing looks" in `docs/original-engine.md`), one frame of their
+   kind's chosen per plant; piles' sprites are not found yet. Fires and
+   working animations are drawn.
 5. Sounds (`Sound/`): played by what is seen to happen (see "The front
    end"), not yet by the original's own sound numbers.
 6. Grass close up: a finer ring of tufts within 5 cells of where the

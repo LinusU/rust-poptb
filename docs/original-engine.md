@@ -404,8 +404,10 @@ not name sequences of the animation file (`VSTART`, whose 792 are all
 people), so where their sprites are is not known yet. Nor are they
 among the frames of `VFRA` that no sequence of `VSTART` reaches (189
 rings, all of people too); the effects' sequences (such as `0x442`) and
-a discovery's glow (`0x589`) lie past the 792 as well. `hfx0-0.dat`
-(about a megabyte, not yet read) is the likeliest place. With bit `0x20`
+a discovery's glow (`0x589`) lie past the 792 as well. `hfx0-0.dat`,
+a bank of 1615 sprites mostly of the interface, holds a plant's sprites
+too: seven of a taller one (537 to 543) and five of a smaller (544 to
+548); how its indices 2 and 3 lead there is not known. With bit `0x20`
 of the byte at `0x5a79c5` + 24 × model, the index is chosen among four
 by the thing's cell.
 
