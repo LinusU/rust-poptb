@@ -11,6 +11,7 @@ mod orders;
 mod overlay;
 mod panel;
 mod saves;
+mod spells;
 
 use std::path::PathBuf;
 
@@ -121,6 +122,7 @@ fn main() {
     .add_plugins(overlay::OverlayPlugin)
     .add_plugins(panel::PanelPlugin)
     .add_plugins(saves::SavesPlugin)
+    .add_plugins(spells::SpellsPlugin)
     .insert_resource(hud::HudVisible(args.screenshot.is_none()))
     .insert_resource(GameFiles(game))
     .insert_resource(GameWorld(world))

@@ -41,6 +41,23 @@ struct DragBox;
 #[derive(Resource, Default)]
 pub struct ScriptedClicks(pub Vec<(u32, Vec2, Vec2)>);
 
+/// Where the left button was clicked this frame, if it was: by the mouse,
+/// or by a scripted click (where it comes up), on the frames counted as
+/// [`point_and_click`] counts them.
+pub(crate) fn left_click(
+    window: &Window,
+    mouse: &ButtonInput<MouseButton>,
+    scripted: &ScriptedClicks,
+    frame: &bevy::diagnostic::FrameCount,
+) -> Option<Vec2> {
+    let now = frame.0 + 1;
+    match scripted.0.iter().find(|(at, ..)| *at == now) {
+        Some(&(_, _, to)) => Some(to),
+        None if mouse.just_pressed(MouseButton::Left) => window.cursor_position(),
+        None => None,
+    }
+}
+
 pub struct OrdersPlugin;
 
 impl Plugin for OrdersPlugin {
@@ -101,6 +118,7 @@ pub(crate) fn point_and_click(
     land: Res<RenderLand>,
     scripted: Res<ScriptedClicks>,
     laying: Res<Laying>,
+    casting: Res<crate::spells::Casting>,
     over_overlay: Res<OverOverlay>,
     mut orders: ResMut<Orders>,
     mut pressed: ResMut<Pressed>,
@@ -117,9 +135,13 @@ pub(crate) fn point_and_click(
     if buttons.just_released(MouseButton::Right) && *turned < STILL {
         orders.0.push(Command::Deselect { tribe: PLAYER });
     }
-    // A click while a building is laid out is for that, and one on the
-    // map or a panel for that.
-    if buttons.just_pressed(MouseButton::Left) && laying.0.is_none() && !over_overlay.0 {
+    // A click while a building is laid out or a spell picked is for
+    // that, and one on the map or a panel for that.
+    if buttons.just_pressed(MouseButton::Left)
+        && laying.0.is_none()
+        && casting.0.is_none()
+        && !over_overlay.0
+    {
         pressed.0 = window.cursor_position();
     }
     let scripted = scripted.0.iter().find(|(at, ..)| *at == *frame);

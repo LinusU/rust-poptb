@@ -16,7 +16,7 @@ use crate::overlay::{TakesClicks, across};
 const SCALE: usize = 2;
 const SIDE: usize = MAP_SIZE * SCALE;
 /// How large it is drawn, in pixels of the window.
-const SHOWN: f32 = 256.0;
+pub(crate) const SHOWN: f32 = 256.0;
 /// Frames between redrawing it.
 const EVERY: u32 = 6;
 

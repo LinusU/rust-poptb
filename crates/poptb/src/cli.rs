@@ -37,7 +37,8 @@ click the ground to send
 them there, right-click to let them go. B, or a button in the panel at
 the top left, picks a building to lay out (B again for the next), T turns it, Escape puts it away; a click
 where it shows green lays it out for the people picked to build. A
-click on the map in the corner looks there.";
+click on the map in the corner looks there. A click on a spell in the
+panel below it, then on the land, has the shaman cast it there.";
 
 /// A click or drag to make: the frame, the pixel where the button goes
 /// down and the one where it comes up.

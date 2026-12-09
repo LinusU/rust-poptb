@@ -699,7 +699,10 @@ shows the land, the people and buildings, and where the camera looks,
 kept in its middle; a click on it looks there. A building is laid out
 with B (or a button of the panel, `poptb/src/panel.rs`), T and a click,
 the cells it
-would cover shown green where it may stand (`poptb/src/laying.rs`). Left:
+would cover shown green where it may stand (`poptb/src/laying.rs`). A
+panel below the map lists the spells the tribe has with their charges;
+a click on one with a charge and then on the land has the shaman cast
+it there (`poptb/src/spells.rs`). Left:
 
 * a shape (a building laid out and not yet begun) is only outlined on
   its cells in its tribe's colour, and a building under way is drawn
@@ -707,7 +710,7 @@ would cover shown green where it may stand (`poptb/src/laying.rs`). Left:
   burning buildings are drawn with the effects bank's sprites
   (`pop-render::effects`), but each kind with the run of frames that
   looks most like it, not yet the original's own animation for it;
-* the spell panel, sounds; of working animations, braves carry wood in
+* sounds; of working animations, braves carry wood in
   their arms, swing at a tree or a building under way and crouch to dig
   as the original shows them (`pop-render::sprites`), but the rest of
   what people do (fighting, preaching, praying, celebrating) is drawn
