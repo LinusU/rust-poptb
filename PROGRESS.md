@@ -636,7 +636,8 @@ Each step is checked against the oracle.
    is fetched home by boat (kind `0x11`, `pop-sim::to_fetch`) as in the
    original. Its second attack, by boat, spreads its people out by the
    middle of the land and has its shaman cast over them as the
-   original's does, the tribes matching until 5369. On level 9 the script has wood brought to the middle
+   original's does; of all 6000 turns recorded the tribes differ on
+   three, each for a turn. On level 9 the script has wood brought to the middle
    of the land (idea `0xb`) and people sent to worship a stone head
    (kind `0x1a`, `pop-sim::to_worship`); and guard towers built where it
    says; its tribes match on all 3000 turns recorded.
