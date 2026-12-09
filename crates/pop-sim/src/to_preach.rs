@@ -1,6 +1,7 @@
 //! A task of kind 11 (`0x4c8c50`): a preacher is sent to preach at a
-//! place. It was made with the preacher and the place, as a half cell. Its
-//! record keeps whether those it sends are to fight there first (`0x00`).
+//! place. It was made with the preacher and the place, as a half cell;
+//! or, by watching the land, with neither, and it picks them. Its record
+//! keeps whether those it sends are to fight there first (`0x00`).
 
 use pop_world::{Order, PersonKind, State, ThingClass, ThingId, Tribe, World};
 
@@ -8,6 +9,8 @@ use crate::{ideas, people, tasks};
 
 mod stage {
     pub const BEGIN: u16 = 0;
+    pub const PLACING: u16 = 2;
+    pub const PICKING: u16 = 3;
     pub const GATHERING: u16 = 4;
     pub const GATHERED: u16 = 5;
     pub const SENDING: u16 = 6;
@@ -36,7 +39,7 @@ pub(crate) fn preach_at(world: &mut World, tribe: Tribe, marker: i16) {
     if preaching_at(world, tribe, at) {
         return;
     }
-    let Some(preacher) = pick(world, tribe, at) else {
+    let Some(preacher) = pick(world, tribe, at, 0x47) else {
         return;
     };
     let Some(slot) = ideas::free_task(&world.tribes[tribe.index()].computer) else {
@@ -76,37 +79,63 @@ fn preaching_at(world: &World, tribe: Tribe, at: u16) -> bool {
 }
 
 /// Picks a preacher of the tribe's to send to a half cell (`0x4f7dc0`, as
-/// this task asks): see [`tasks::pick_one`], with flags `0x47`.
-fn pick(world: &mut World, tribe: Tribe, at: u16) -> Option<ThingId> {
+/// this task asks): see [`tasks::pick_one`], with flags `0x47`, or `0x44`
+/// as watching the land asks.
+fn pick(world: &mut World, tribe: Tribe, at: u16, flags: u32) -> Option<ThingId> {
     tasks::pick_one(
         world,
         tribe,
         Some([PersonKind::Preacher; 2]),
         None,
         at,
-        0x47,
+        flags,
     )
 }
 
 /// A step of the task.
 ///
-/// * With its preacher gone, or given up, it lets go of those it has and
-///   is over.
+/// * Made by watching the land, it first picks a place (stage 2, see
+///   [`crate::watch::place_about`]; tried again the next step if none will do), then a
+///   preacher for it, who is not to fight there first; with none the
+///   task is over.
+/// * Otherwise with its preacher gone, or given up, it lets go of those
+///   it has and is over.
 /// * Gathering, once it has the flag, its preacher waits for it (state
 ///   14), and the player waits [`AFTER_GATHERING`].
 /// * Then the preacher is told to preach at the place (to fight about it
 ///   first, if the task says so), and is let go.
-/// * (Made by watching the land, it first picks a place about the middle
-///   of its land, and a preacher: not ported.)
 pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
     let task = world.tribes[tribe.index()].computer.tasks[index];
     let id = ThingId(task.made_with[0] as u16 as u32);
     let preacher = world.things.get(id).filter(|_| id.0 != 0).map(|it| it.id);
-    if preacher.is_none() || task.flags & GIVEN_UP != 0 || !matches!(task.stage, 0 | 4..=7) {
+    if !matches!(task.stage, stage::PLACING | stage::PICKING)
+        && (preacher.is_none() || task.flags & GIVEN_UP != 0)
+    {
         over(world, tribe, index);
         return;
     }
     match task.stage {
+        stage::PLACING => {
+            world.tribes[tribe.index()].computer.tasks[index].made_with[0] = 1;
+            if let Some(at) = crate::watch::place_about(world, tribe, 0x18) {
+                let task = &mut world.tribes[tribe.index()].computer.tasks[index];
+                task.made_with[1] = at as u32;
+                task.stage = stage::PICKING;
+            }
+        }
+        stage::PICKING => {
+            let flags = if task.made_with[2] == 0 { 0x47 } else { 0x44 };
+            let found = pick(world, tribe, task.made_with[1] as u16, flags);
+            let task = &mut world.tribes[tribe.index()].computer.tasks[index];
+            task.set_i32(field::FIGHT_FIRST, (task.made_with[0] == 0) as i32);
+            match found {
+                Some(preacher) => {
+                    task.stage = stage::GATHERING;
+                    task.made_with[0] = preacher.0;
+                }
+                None => task.stage = stage::DONE,
+            }
+        }
         stage::BEGIN | stage::GATHERING => {
             let computer = &mut world.tribes[tribe.index()].computer;
             if task.stage == stage::BEGIN {
@@ -149,7 +178,9 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
             tasks::let_go(world, tribe, None);
             world.tribes[tribe.index()].computer.tasks[index].stage = stage::DONE;
         }
-        _ => over(world, tribe, index),
+        stage::DONE => over(world, tribe, index),
+        // Any other stage does nothing.
+        _ => {}
     }
 }
 

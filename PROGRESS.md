@@ -600,24 +600,23 @@ Each step is checked against the oracle.
    wild men, `pop-sim::to_wild`), 6 (training people,
    `pop-sim::to_train`, also made by the script's command `0x43`), 11
    (a preacher sent to preach at a marker, `pop-sim::to_preach`, made by
-   the command `0x2e`) and 8 (sending people after an enemy found on
-   its land, `pop-sim::to_attack`) and `0x10` (braves into its boat
+   the command `0x2e`, or about its land by watching it) and 8 (sending
+   people after an enemy found on its land, `pop-sim::to_attack`) and `0x10` (braves into its boat
    huts to come out with boats, `pop-sim::to_crew`) and `0x13` (its boats
    sent home over the water, also every 16 turns, `pop-sim::to_sail`),
    and its shaman goes
    to defend where the script says (`pop-sim::defend`). Its people
    standing idle go into its huts, and every 64 turns its huts' people
    are shared out among them (`pop-sim::huts::share_out`). On level 12
-   its tribes match the original on every turn of the first 718 (of
-   3000 recorded); then a task of kind 11 made by watching the land picks
-   its preacher (stage 2, not ported).
+   its tribes match the original on every turn of the first 1165 (of
+   3000 recorded); then a task of kind `0xf` made by watching the land
+   sends warriors to guard (not ported).
    A level's own buildings are set up as it loads. On level 1 `turns`
    and `play` match the original on all 1000 turns, and on level 3, with
    two computer players, `turns` has the tribes, the seed and the routes
    the same on all 4000 turns recorded (four people differ for a turn
    now and then, without it spreading). Not ported: the steps of the
-   other 12 kinds of task, and of kind 11 the place and preacher picked
-   when watching the land made it (next), the other commands that act
+   other 12 kinds of task (next, kind `0xf`), the other commands that act
    (attacking, messages), and the rest of the player's turn
    (`0x4c6a20`, `0x4c6680`, its shaman's spells `0x4d0860` and the
    people sent to tasks of kind `0x11` every 16 turns).

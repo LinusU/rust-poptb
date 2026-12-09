@@ -213,3 +213,36 @@ fn found(world: &mut World, tribe: Tribe, index: usize) {
     }
     task_mut(world, tribe, index).stage = stage::DONE;
 }
+
+/// How many tries at a place a step of a task sent about the land makes.
+const PLACE_TRIES: u32 = 23;
+
+/// Picks a place about the middle of the tribe's land for a task that
+/// watching it made, by the seed (kind 11, `0x4c8c50`, and `0xf`,
+/// `0x4c8fe0`): a half cell up to half the span either way of it along x
+/// and z, the span four times what its land reaches beyond attribute
+/// `0xe`, or the task's own if that is nothing; then of the square rings
+/// round that, the first of 23 cells free to rest in (`0x518200`) that
+/// the tribe may build on (`0x4f3ef0`).
+pub(crate) fn place_about(world: &mut World, tribe: Tribe, span: i32) -> Option<u16> {
+    let computer = &world.tribes[tribe.index()].computer;
+    let middle = crate::to_build::middle(computer);
+    let beyond = computer.reach as i32 - computer.attributes[0xe] as i32;
+    let span = if beyond != 0 { beyond * 4 } else { span };
+    let (along_x, along_z) = (world.random.next(), world.random.next());
+    // As the original reckons it, without a sign.
+    let off = |draw: u32| (draw % span as u32) as u8 as i32 - (span >> 1);
+    let x = (middle as u8).wrapping_add(off(along_x) as u8);
+    let z = ((middle >> 8) as u8).wrapping_add(off(along_z) as u8);
+    (0..PLACE_TRIES).find_map(|index| {
+        let (dx, dz) = crate::rings::square(index);
+        let x = x.wrapping_add((dx * 2) as u8);
+        let z = z.wrapping_add((dz * 2) as u8);
+        let (cx, cz) = ((x >> 1) as i32, (z >> 1) as i32);
+        let middle =
+            pop_world::WorldPos::new(((x & 0xfe) as u16 + 1) << 8, ((z & 0xfe) as u16 + 1) << 8);
+        (crate::followers::free_to_rest(world, middle)
+            && world.land.builders(cx, cz) & 1 << tribe.index() != 0)
+            .then_some((z as u16) << 8 | x as u16)
+    })
+}

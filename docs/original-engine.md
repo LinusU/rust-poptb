@@ -3023,7 +3023,8 @@ middle of their land.
 
 **Kind 11, to preach** (`0x4c8c50`), made with a preacher and a half
 cell. But at stages 2 and 3, with the preacher gone or the task given up
-(flag 2), `0x4f6840`, and it ends. By stage:
+(flag 2), `0x4f6840`, and it ends; a stage not below does nothing. By
+stage:
 
 * 0: `0x00` is 0 (fight there first: no); on to 4.
 * 4: with the flag (`0x4f63a0`), stage 5, `0x5b1` 20, and the preacher
@@ -3033,9 +3034,18 @@ cell. But at stages 2 and 3, with the preacher gone or the task given up
   kind `0x11`; first to fight about it, kind `0x13` reach 2, if `0x00`
   is set) and let go (`0x4f6440`, `0x4359b0`, `0x418ce0`); stage 7.
 * 7: `0x4f6840`, and the task ends.
-* 2 and 3 (a task of kind 9 makes it at stage 2): a place about the
-  middle is drawn, and a preacher picked as for `0x2e` (flags `0x44`
-  with `0x3a` set): not ported.
+* 2 (a task of kind 9 makes it so, with `0x3a` 1): `0x32` is 1. A
+  place about the middle of the land (`0x4f6020`): the span is
+  `(0x36c - attribute 0xe) * 4`, or `0x18` if that is 0; two draws from
+  the game's seed, the first for x and the second for z, each `% span`
+  less half the span, offset the middle. Of the square rings about that
+  (`0x49c890`, from index 0), the first of 23 cells free to rest in
+  (`0x518200`) that the tribe may build on (`0x4f3ef0`, bit `tribe + 4`
+  of the cell's `0x0f`) is `0x36` and stage 3; with none, stage 2 again
+  next time.
+* 3: `0x00` is 1 unless `0x32` is set; a preacher picked as for `0x2e`
+  (`0x4f7dc0`, flags `0x44` with `0x3a` set, else `0x47`) is `0x32` and
+  stage 4, or with none stage 7.
 
 In level 3 the computer's script sends its preacher to a marker
 at turn 1403, and he preaches there from 1550; the tribes match on all
