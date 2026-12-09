@@ -7788,7 +7788,13 @@ no care for where the footprint ends.
 
 ### The guard tower
 
-A guard tower calls nobody in, but one sent to it goes in as into a hut
+A guard tower of a human player calls nobody in. A computer player's
+does (`0x4055f0`, its own branch for model 4): on every sixteenth turn
+of its own, with room, it looks only in the cell its yard is in (not
+moved beyond it, as a hut's look is) and calls in the first of its
+tribe's people there that is not a brave, on the same terms as a hut
+calls a brave. On level 22 green's tower calls in a firewarrior
+standing at ease by it on turn 31. One sent to it goes in as into a hut
 (`0x407150`), and it holds one. That one is not taken off its cell: as its
 orders are taken away (`0x4d80e0`), a person standing in a cell of a
 guard tower (`0x40a3f0` with model 4) is moved (`0x4ee580`) to the

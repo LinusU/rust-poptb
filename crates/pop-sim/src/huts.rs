@@ -148,6 +148,8 @@ pub fn turn(world: &mut World, id: ThingId) {
         }
         grow(world, id, kind);
         sprog(world, id, kind);
+    } else if kind == BuildingKind::GuardTower && age % CALLS_EVERY == 0 {
+        call_to_tower(world, id, kind);
     }
     if age % SMOKES_EVERY == 0 {
         smoke(world, id);
@@ -544,20 +546,59 @@ fn call_in(world: &mut World, id: ThingId, kind: BuildingKind) {
     }
 }
 
+/// Every sixteenth turn a computer player's guard tower with room calls
+/// in the first of its tribe's people standing in its yard's cell with
+/// nothing to do, but a brave (`0x4055f0`).
+fn call_to_tower(world: &mut World, id: ThingId, kind: BuildingKind) {
+    let Some(tower) = world.things.get(id) else {
+        return;
+    };
+    let Some(record) = tower.building else {
+        return;
+    };
+    if record.people_inside() + record.coming.max(0) as usize >= room(kind) || record.crowded {
+        return;
+    }
+    let Some(tribe) = tower.tribe else {
+        return;
+    };
+    if world.tribes[tribe.index()].player != COMPUTER {
+        return;
+    }
+    let Some(yard) = building_yard(world, id) else {
+        return;
+    };
+    let (cx, cz) = yard.cell();
+    let called = world
+        .things
+        .in_cell(cx as usize, cz as usize)
+        .find(|&other| {
+            world.things.get(other).is_some_and(|thing| {
+                thing.tribe == Some(tribe)
+                    && !matches!(thing.class, ThingClass::Person(PersonKind::Brave))
+                    && stands_free(thing)
+            })
+        });
+    if let Some(person) = called {
+        call(world, person, id);
+    }
+}
+
 /// Whether a person may be called into a hut: a brave standing about
 /// with nothing to do, and long enough.
 fn callable(thing: &Thing) -> bool {
+    thing.class == ThingClass::Person(PersonKind::Brave) && stands_free(thing)
+}
+
+/// Whether a person stands about with nothing to do, and long enough.
+fn stands_free(thing: &Thing) -> bool {
     let (Some(person), Some(motion)) = (thing.person, thing.motion) else {
         return false;
     };
-    thing.class == ThingClass::Person(PersonKind::Brave)
-        && !thing.dormant
-        && free(person.state)
-        && motion.speed == 0
-        && person.idle > IDLE_ENOUGH
+    !thing.dormant && free(person.state) && motion.speed == 0 && person.idle > IDLE_ENOUGH
 }
 
-/// Calls a brave into a hut.
+/// Calls one into a hut or a tower.
 fn call(world: &mut World, brave: ThingId, hut: ThingId) {
     tell(world, brave, Order::Enter(hut));
 }
