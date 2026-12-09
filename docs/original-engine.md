@@ -8499,7 +8499,12 @@ The vehicle's turn (`0x463780`):
    height), and everyone aboard is put in their seat again. `0x9a`
    counts down. Then (`0x463e80`) the driver is looked for: those gone
    from the seats are let go, and with the first seat empty, the next
-   one sitting moves up to it (`0x466760`, `0x4668b0`). With a driver
+   one sitting moves up to it (`0x466760`, `0x4668b0`). Then the first
+   aboard with an order of its own (`0x8b` + 2 × `0xa6`), but for one
+   to get into this vehicle (kind `0x16`, its vehicle `0x9f` that of
+   the order, `0x72`), or a shaman in state 38, takes the helm: it
+   changes seats with the one in the first, and with no route asks the
+   way (flag `0x80000000`). With a driver
    that has a speed and is not fidgeting, `0x9a` counts down once more,
    and at 0 the vehicle goes into state 3, unless someone of its side
    is walking to get in within 6 rings (`0x465c50`; not ported), when
@@ -8652,9 +8657,8 @@ down.
 * Being beached (state 8), sinking and rising (5, 6), going to pieces;
   the dust or spray where a thrown vehicle scrapes along the ground.
 * A balloon going anywhere.
-* Waiting for others walking to get in (`0x465c50`); handing the helm
-  to one with an order of its own (`0x466760`); getting in and out on
-  the way.
+* Waiting for others walking to get in (`0x465c50`); getting in and
+  out on the way.
 * Those aboard shown as they go (`0x4d3ea0`) and bobbing (`0xa0`).
 * A second boat from the same hut, with the first still lying off the
   shore: the original sends it to the cell beside where ours does, by a

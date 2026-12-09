@@ -575,8 +575,10 @@ fn short_way(from: i32, to: i32) -> i32 {
 
 /// Who drives it: the one in the first seat, the first of the others
 /// moving up to it if it is empty (`0x466760`, `0x4668b0`). Those gone
-/// from it are let go. (Handing the helm to another with an order of
-/// its own is not ported.)
+/// from it are let go. The first aboard with an order of its own, other
+/// than to get into this vehicle (or a shaman in state 38), takes the
+/// helm, changing seats with the one in the first; with no route, it
+/// asks the way.
 fn driver(world: &mut World, id: ThingId) -> Option<ThingId> {
     let aboard = world.things.get(id)?.vehicle?.aboard;
     let mut fidgeting = false;
@@ -605,7 +607,37 @@ fn driver(world: &mut World, id: ThingId) -> Option<ThingId> {
     {
         record.aboard[0] = record.aboard[seat + 1].take();
     }
-    record.aboard[0]
+    let aboard = record.aboard;
+    let own_order = |person: ThingId| {
+        world.things.get(person).is_some_and(|thing| {
+            let Some(record) = thing.person else {
+                return false;
+            };
+            let shaman = thing.class == ThingClass::Person(pop_world::PersonKind::Shaman)
+                && record.state == pop_world::State(38);
+            let order = record.order().filter(|&order| {
+                !matches!(order, pop_world::Order::Board(vehicle, _) if record.vehicle == Some(vehicle))
+            });
+            order.is_some() || shaman
+        })
+    };
+    let helm = aboard
+        .iter()
+        .position(|&person| person.is_some_and(own_order));
+    if let Some(seat) = helm.filter(|&seat| seat != 0) {
+        let record = record_of(world, id)?;
+        record.aboard.swap(0, seat);
+        let driver = record.aboard[0];
+        if let Some(motion) = driver
+            .and_then(|driver| world.things.get_mut(driver))
+            .and_then(|thing| thing.motion.as_mut())
+            .filter(|motion| motion.route == 0)
+        {
+            motion.asks_again = true;
+        }
+        return driver;
+    }
+    aboard[0]
 }
 
 /// The vehicle goes into a state (`0x463370`).
