@@ -451,8 +451,9 @@ Each step is checked against the oracle.
    at the door, beating at it from spots about it, its being beset and
    marked as fought at, and setting on one who stands among its cells,
    who is shoved off them first. `turns` and `play` match on every
-   turn. Left: pulling someone out of a building to
-   fight, a prison, fights in vehicles, the shaman's own way of
+   turn. A building lets one of those inside out to fight one waiting
+   at its door, who sets on it (`fight-trainer`, 400 turns). Left: a
+   prison, fights in vehicles, the shaman's own way of
    fighting and watching. A firewarrior fights from afar
    (`pop-sim::fights`, `fire-hut`): it watches for what it may shoot at
    as far as its height lets it, stops where it may, and shoots, the

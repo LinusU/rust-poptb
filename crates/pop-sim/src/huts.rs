@@ -97,6 +97,11 @@ pub fn turn(world: &mut World, id: ThingId) {
         .get_mut(id)
         .and_then(|thing| thing.building.as_mut())
     {
+        // Every 32 turns of its age it may let one out to fight again
+        // (`0x403280`).
+        if age & 0x1f == 0 {
+            record.lets_out = true;
+        }
         record.next_in = record.next_in.saturating_sub(1);
     }
     build::set_ground(world, id);
@@ -1371,6 +1376,7 @@ pub(crate) fn leave(world: &mut World, thing: &mut Thing, building: ThingId) {
         return;
     };
     *place = None;
+    record.lets_out = false;
     // A hut that is to grow looks for wood again.
     record.no_wood = false;
     record.next_in = NEXT_IN_AFTER_LEAVING;

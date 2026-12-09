@@ -5938,9 +5938,15 @@ kind 21 is not. Its stages (`0x2d`, newly begun by flag
   * `0x25`, at the door: countdown `0x10` and speed 0, shown standing
     to fight (`0x4d50d0`: row 6 of `0x5a6d50`, which is `0x58` for
     every kind but the shaman's `0x1a8`), then waits for
-    the building to be empty, to go to `0x17`. (With bit 4 of the
-    building's `0x9c` the original pulls someone out to fight,
-    `0x407490`; not ported.)
+    the building to be empty, to go to `0x17`. With someone inside and
+    bit 4 of the building's `0x9c` set (the building's turn,
+    `0x403280`, sets it on every turn of its age that is a multiple of
+    32; letting anyone out clears it), the building lets the first
+    inside out (`0x407490`), which loses its new order (flag `0x10`),
+    and it is set on there and then (`0x51e150` mode 1: both at stage 3
+    of the fight, the one let out shoved off the building's cells
+    first). In `fight-trainer` a brave being trained is let out so on
+    turn 182.
   * `0x17`, to a spot: the building's front (`0x404420`) moved by an
     angle drawn up to its spread (`0x5a724a` of its row; the shaman
     goes to the front itself), gone to straight, facing that angle at

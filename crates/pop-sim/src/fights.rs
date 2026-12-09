@@ -1263,10 +1263,14 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
         return done;
     }
     if person.stage == order_stage::BUILDING {
-        if let crate::siege::Siege::GiveUp = crate::siege::turn(world, thing) {
-            let person = thing.person.as_mut().unwrap();
-            person.stage = order_stage::BEGIN;
-            person.entered = true;
+        match crate::siege::turn(world, thing) {
+            crate::siege::Siege::Going => {}
+            crate::siege::Siege::GiveUp => {
+                let person = thing.person.as_mut().unwrap();
+                person.stage = order_stage::BEGIN;
+                person.entered = true;
+            }
+            crate::siege::Siege::SetOn(out) => start(world, thing, out, Setting::LetOut),
         }
         return done;
     }
@@ -1375,7 +1379,12 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
         return done || gives_up_order;
     }
     if let Some(defender) = set_on {
-        start(world, thing, defender, on_building);
+        let mode = if on_building {
+            Setting::AtBuilding
+        } else {
+            Setting::Open
+        };
+        start(world, thing, defender, mode);
     }
     done
 }
@@ -2244,6 +2253,17 @@ pub(crate) fn forget_attackers(thing: &mut Thing) {
     }
 }
 
+/// How one sets on another (the mode of `0x51e150`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Setting {
+    /// In the open (0).
+    Open,
+    /// One let out of a building to fight (1).
+    LetOut,
+    /// One standing among a building's cells (2).
+    AtBuilding,
+}
+
 /// One sets on another (`0x51e150`): the fight between them is made
 /// where the other is, and both are in it. The one set on stops and
 /// stands to take it, and the other runs at it. The fight takes its
@@ -2251,7 +2271,10 @@ pub(crate) fn forget_attackers(thing: &mut Thing) {
 ///
 /// At a building (mode 2), the one set on stands among its cells: the
 /// fight is the building's too, and both begin by going to its front.
-fn start(world: &mut World, attacker: &mut Thing, defender: ThingId, at_building: bool) {
+/// Let out of a building to fight (mode 1), the one set on is first
+/// shoved off its cells.
+pub(crate) fn start(world: &mut World, attacker: &mut Thing, defender: ThingId, mode: Setting) {
+    let at_building = mode != Setting::Open;
     let Some(mut other) = world.things.get(defender).cloned() else {
         return;
     };
@@ -2287,7 +2310,11 @@ fn start(world: &mut World, attacker: &mut Thing, defender: ThingId, at_building
     if at_building {
         for one in [&mut *attacker, &mut other] {
             let person = one.person.as_mut().unwrap();
-            person.stage = stage::TO_FRONT;
+            person.stage = if mode == Setting::LetOut {
+                stage::SHOVE
+            } else {
+                stage::TO_FRONT
+            };
             person.entered = true;
         }
     } else {

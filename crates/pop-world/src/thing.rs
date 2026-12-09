@@ -1428,6 +1428,10 @@ pub struct Building {
     /// Someone has lately been fighting at it (bit `0x10` of `0x9c`):
     /// its own people who see it go to fight there.
     pub attacked: bool,
+    /// It may let one out to fight one waiting at its door (bit 4 of
+    /// `0x9c`), as it may again every 32 turns of its age; letting
+    /// anyone out takes that away.
+    pub lets_out: bool,
 }
 
 /// The models a vault of knowledge shows (`0x33`).
@@ -1516,6 +1520,7 @@ impl Building {
             beset: false,
             beset_by_fire: false,
             attacked: false,
+            lets_out: false,
         }
     }
 

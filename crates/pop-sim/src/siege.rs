@@ -207,6 +207,8 @@ pub(crate) fn look_over(world: &mut World, id: ThingId) {
 pub(crate) enum Siege {
     Going,
     GiveUp,
+    /// One let out of the building to fight, to be set on.
+    SetOn(ThingId),
 }
 
 /// Takes a turn of one under an order to fight that goes for a building
@@ -283,10 +285,24 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> Siege {
                 person.countdown -= 1;
             } else if !someone_there(&building) {
                 set(thing, step::TO_SPOT);
+            } else if building.building.is_some_and(|record| record.lets_out) {
+                // The building, when it may, lets the first inside out
+                // to fight (`0x407490`), and it is set on as it comes
+                // out, no longer with a new order.
+                let first = building
+                    .building
+                    .and_then(|record| record.inside.into_iter().flatten().next());
+                let Some(mut out) = first.and_then(|id| world.things.get(id)).cloned() else {
+                    return Siege::GiveUp;
+                };
+                crate::huts::leave(world, &mut out, building.id);
+                if let Some(person) = out.person.as_mut() {
+                    person.new_order = false;
+                }
+                let id = out.id;
+                world.things.put_back(out);
+                return Siege::SetOn(id);
             }
-            // With someone inside, the original may pull one out to
-            // fight (`0x407490`, by bit 4 of the building's `0x9c`); not
-            // ported.
         }
         step::TO_SPOT => {
             if fresh {

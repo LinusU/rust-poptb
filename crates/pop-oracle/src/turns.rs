@@ -845,6 +845,7 @@ impl Raw<'_> {
             beset: self.u32_at(0x10) & 0x10_0000 != 0,
             beset_by_fire: self.u32_at(0x10) & 0x20_0000 != 0,
             attacked: self.0[0x9c] & 0x10 != 0,
+            lets_out: self.0[0x9c] & 4 != 0,
         });
         let timber = matches!(
             class,
