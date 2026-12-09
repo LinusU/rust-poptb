@@ -4,6 +4,7 @@
 //! flies in a straight line at the place, many small steps a turn,
 //! trailing puffs, and does what it was sent to do where it lands.
 
+use pop_world::PersonKind;
 use pop_world::computer::flags;
 use pop_world::thing::{TRAIL, effect, shot};
 use pop_world::{
@@ -47,6 +48,8 @@ pub fn call(
         brings: Some(brings),
         target: None,
         follows: false,
+        by: None,
+        fierce: false,
         flight: None,
     });
 }
@@ -97,6 +100,8 @@ pub fn send(
             brings: None,
             target,
             follows: follows && target.is_some(),
+            by: None,
+            fierce: false,
             flight: None,
         });
         return Some(thing.id);
@@ -123,6 +128,8 @@ pub fn send(
         brings: None,
         target,
         follows: follows && target.is_some(),
+        by: None,
+        fierce: false,
         flight: Some(Flight {
             speed: BLAST_SPEED,
             arrived: false,
@@ -549,6 +556,8 @@ pub(crate) fn fire(
             brings: None,
             target,
             follows: hand == 1 && target.is_some(),
+            by: Some(shooter.id),
+            fierce: shooter.person.is_some_and(|person| person.bloodlust != 0),
             flight: Some(Flight {
                 speed: FIRE_SPEED,
                 arrived: false,
@@ -574,49 +583,197 @@ pub(crate) fn fire(
     second
 }
 
-/// What a firewarrior's shot does to the thing it went for as it gets
-/// there (`0x514410`): a building of the shot's cell, if it is that one,
-/// takes [`Rules::fire_damage`] (`0x409200`) and is marked as the
-/// shooter's tribe's doing.
+/// What a firewarrior's shot does as it gets to the thing it went for
+/// (`0x514410`), in the shot's cell:
 ///
-/// (What it does to the people, vehicles and trees in the cell, to a
-/// person it went for, a computer player's notice of it (`0x4f1d00`),
-/// more damage from a guard tower (`0x5aa478`) or in a bloodlust
-/// (`0x5aa5ac`), the building's mark at `0x61` and `0x65`, and what the
-/// shooter's tribe learns (`0x431ea0`) are not ported.)
+/// * Each enemy person there loses [`SHOT_HURT`] life (`0x4da080`),
+///   twice as much from one in a bloodlust (`0x5aa5ac`), as the
+///   shooter's tribe's doing; a computer player notices it
+///   ([`noticed`]), and the shooter's task gets credit for one killed
+///   (`0x4f3190`). Its own and allied people are passed over.
+/// * A vehicle of another tribe's loses as much (`0x466f00`).
+/// * The person it went for, if it is there and an enemy, loses besides
+///   [`Rules::fire_damage`] by its kind ([`shot_hurts`]).
+/// * The building it went for, if it stands in the cell, takes
+///   [`Rules::fire_damage`] (`0x409200`), and is marked as the shooter's
+///   tribe's doing.
+///
+/// Then each person hurt is thrown off its feet, pushed `0x40` the way
+/// from the shooter to it and `0x6e` faster up, unless it is a warrior
+/// or a shaman still alive, who only goes `0x24` up; and is posed.
+///
+/// (Trees set alight, `0x61` and `0x65`; more damage from a guard tower,
+/// `0x5aa478`; the building's mark at `0x61` and `0x65`; a shaman in a
+/// vehicle hurt by her life; one killed in a vehicle getting out,
+/// `0x466c80`; a firewarrior or spy turning on the shooter, `0x520610`
+/// and `0x4de570`; and what the shooter's tribe learns, `0x431ea0`, are
+/// not ported.)
 ///
 /// [`Rules::fire_damage`]: pop_world::Rules::fire_damage
 fn hit(world: &mut World, id: ThingId, tribe: Option<Tribe>, target: ThingId) {
-    let Some(at) = world.things.get(id).map(|thing| thing.pos) else {
+    let Some((at, shot)) = world
+        .things
+        .get(id)
+        .and_then(|thing| Some((thing.pos, thing.shot?)))
+    else {
         return;
     };
     let (cx, cz) = at.cell();
-    let built = world
-        .land
-        .built(cx as i32, cz as i32)
-        .map(|built| built.building);
-    let damage = world.rules.fire_damage as i16;
-    if built == Some(target)
-        && world
-            .things
-            .get(target)
-            .is_some_and(|thing| thing.building.is_some())
-    {
-        let owner = world.things.get(target).and_then(|thing| thing.tribe);
-        if let Some(owner) = owner {
-            noticed(world, owner, target, at);
-        }
-        if let Some(building) = world
-            .things
-            .get_mut(target)
-            .and_then(|thing| thing.building.as_mut())
-        {
-            building.damage = building.damage.wrapping_add(damage);
-            if tribe.is_some() {
-                building.burned_by = tribe;
+    let times = if shot.fierce {
+        world.rules.bloodlust_damage
+    } else {
+        1
+    };
+    let shooter = shot.by.filter(|&by| world.things.get(by).is_some());
+    let mut struck = Vec::new();
+    let mut target_here = false;
+    let here: Vec<ThingId> = world.things.in_cell(cx as usize, cz as usize).collect();
+    for other_id in here {
+        let Some(mut other) = world.things.get(other_id).cloned() else {
+            continue;
+        };
+        match other.class {
+            ThingClass::Person(_) => {
+                if other.tribe.is_none()
+                    || tribe.is_none()
+                    || world.allied(tribe.unwrap(), other.tribe)
+                {
+                    continue;
+                }
+                crate::melee::hurt(&world.rules, &mut other, tribe, SHOT_HURT * times, false);
+                let (owner, dead) = (
+                    other.tribe,
+                    other.person.is_some_and(|person| person.life <= 0),
+                );
+                world.things.put_back(other);
+                if let Some(owner) = owner {
+                    noticed(world, owner, other_id, at);
+                }
+                struck.push(other_id);
+                if dead {
+                    killed_by(world, shooter, other_id);
+                }
             }
+            ThingClass::Vehicle(_) => {
+                if other.tribe != tribe
+                    && let Some(vehicle) = world
+                        .things
+                        .get_mut(other_id)
+                        .and_then(|thing| thing.vehicle.as_mut())
+                {
+                    vehicle.life -= SHOT_HURT as i16;
+                }
+            }
+            _ => {}
+        }
+        if other_id == target {
+            target_here = true;
         }
     }
+    let damage = world.rules.fire_damage;
+    match world.things.get(target).map(|thing| thing.class) {
+        Some(ThingClass::Person(kind)) if target_here => {
+            let Some(mut them) = world.things.get(target).cloned() else {
+                return;
+            };
+            let hurts = (damage * shot_hurts(kind)) >> 8;
+            crate::melee::hurt(&world.rules, &mut them, tribe, hurts * times, false);
+            let (owner, dead) = (
+                them.tribe,
+                them.person.is_some_and(|person| person.life <= 0),
+            );
+            world.things.put_back(them);
+            if let Some(owner) = owner {
+                noticed(world, owner, target, at);
+            }
+            if dead {
+                killed_by(world, shooter, target);
+            }
+        }
+        Some(ThingClass::Building(_))
+            if world
+                .land
+                .built(cx as i32, cz as i32)
+                .is_some_and(|built| built.building == target) =>
+        {
+            if let Some(owner) = world.things.get(target).and_then(|thing| thing.tribe) {
+                noticed(world, owner, target, at);
+            }
+            if let Some(building) = world
+                .things
+                .get_mut(target)
+                .and_then(|thing| thing.building.as_mut())
+            {
+                building.damage = building.damage.wrapping_add((damage * times) as i16);
+                if tribe.is_some() {
+                    building.burned_by = tribe;
+                }
+            }
+        }
+        _ => {}
+    }
+    let from = shooter
+        .and_then(|by| world.things.get(by))
+        .map_or(at, |thing| thing.pos);
+    let here: Vec<ThingId> = world.things.in_cell(cx as usize, cz as usize).collect();
+    for other_id in here.into_iter().filter(|id| struck.contains(id)) {
+        let Some(mut other) = world.things.get(other_id).cloned() else {
+            continue;
+        };
+        let stands = matches!(
+            other.class,
+            ThingClass::Person(PersonKind::Warrior | PersonKind::Shaman)
+        ) && other.person.is_some_and(|person| person.life >= 1);
+        if stands {
+            if let Some(motion) = other.motion.as_mut() {
+                motion.velocity[1] = SHOT_LIFT_STANDING;
+            }
+        } else {
+            if let Some(motion) = other.motion.as_mut() {
+                motion.thrown = true;
+                motion.lost_footing = true;
+            }
+            let (dx, dz) = from.delta_to(other.pos);
+            crate::fights::push(world, &mut other, SHOT_PUSH, bearing(dx, dz) & 0x7ff);
+            if let Some(motion) = other.motion.as_mut() {
+                motion.velocity[1] += SHOT_LIFT;
+            }
+        }
+        crate::fights::pose(&mut other);
+        world.things.put_back(other);
+    }
+}
+
+/// How much life a firewarrior's shot takes from each enemy in its cell
+/// (`0x514410`), and how hard it throws them along the ground and up:
+/// `0x24` up for one it does not throw.
+const SHOT_HURT: i32 = 100;
+const SHOT_PUSH: i32 = 0x40;
+const SHOT_LIFT: i32 = 0x6e;
+const SHOT_LIFT_STANDING: i32 = 0x24;
+
+/// How hard a shot at a person of a kind hurts, in 256ths of
+/// [`Rules::fire_damage`] (`0x1c` of the people table's row): the angel
+/// of death a tenth, the rest fully.
+///
+/// [`Rules::fire_damage`]: pop_world::Rules::fire_damage
+fn shot_hurts(kind: PersonKind) -> i32 {
+    match kind {
+        PersonKind::Wild => 0,
+        PersonKind::AngelOfDeath => 25,
+        _ => 256,
+    }
+}
+
+/// The shooter's task gets credit for one its shot killed (`0x4f3190`).
+fn killed_by(world: &mut World, shooter: Option<ThingId>, victim: ThingId) {
+    let (Some(killer), Some(victim)) = (
+        shooter.and_then(|by| world.things.get(by)).cloned(),
+        world.things.get(victim).cloned(),
+    ) else {
+        return;
+    };
+    crate::to_war::killed(world, &killer, &victim);
 }
 
 /// A computer player's tribe has something of its hit (`0x4f1d00`): its

@@ -1020,6 +1020,10 @@ pub struct Shot {
     /// (bit 4 of `0x6e`).
     pub target: Option<ThingId>,
     pub follows: bool,
+    /// For a firewarrior's, who shot it (`0x88`), and whether in a
+    /// bloodlust (bit `0x80000` of `0x14`).
+    pub by: Option<ThingId>,
+    pub fierce: bool,
     /// For a shot that flies at a speed of its own with things following
     /// it, as Blast's does.
     pub flight: Option<Flight>,

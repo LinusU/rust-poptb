@@ -678,6 +678,8 @@ impl Raw<'_> {
             // What it goes for, and whether it hits it as it gets there.
             target: self.id_at(0x8a),
             follows: self.0[0x7c] == 1,
+            by: self.id_at(0x88),
+            fierce: self.u32_at(0x14) & 0x8_0000 != 0,
             flight: Some(Flight {
                 speed: self.i16_at(0x5f),
                 arrived: false,
@@ -714,6 +716,8 @@ impl Raw<'_> {
                 },
                 target: self.id_at(0x98),
                 follows: self.0[0x6e] & 4 != 0,
+                by: None,
+                fierce: false,
                 flight,
             })
         });

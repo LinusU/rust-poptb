@@ -6690,9 +6690,28 @@ stage:
   (`0x4f1d00`): its shaman hit sets flag `0x1000` of `0x596`, and
   anything hit on its land (the tribe's bit of the cell's `0x0f`) with
   `0x80000` not yet set sets it and keeps the half cells, made even, of
-  what was hit (`0x5bf`) and of the shot (`0x5c1`). The people,
-  vehicles and trees of the cell, and a person it went for, are not
-  ported. The shot takes this
+  what was hit (`0x5bf`) and of the shot (`0x5c1`). Before that, each
+  person of an enemy tribe in the cell (`0x416d70`: not of none, not
+  allied) loses 100 life (`0x4da080`; twice in a bloodlust, `0x5aa5ac`,
+  bit `0x80000` of the shot's `0x14`) as the shooter's tribe's doing, is
+  noticed by its computer player, and is marked (flag `0x10` of `0x0c`);
+  one killed gives the shooter's task credit (`0x4f3190`). A vehicle of
+  another tribe's loses 100 (`0x466f00`, but not with bit 4 of
+  `0x895da7`); a tree (flag 4 of its row at `0x5a79c6`) not yet so gets
+  `0x65` 1 and `0x61` the cell (not ported). A person it went for, if
+  found there so, loses besides `0x5aa470` (`0x5aa478` from a guard
+  tower) times its kind's 256ths (the short at `0x1c` of its row,
+  `0x5a708c`: 256, but 25 for the angel of death; a shaman in a vehicle
+  by her `0x6c` times `0x5aa5e8`, not ported), over 256, twice in a
+  bloodlust, is noticed, gets out of a vehicle it dies in (`0x466c80`),
+  and as a firewarrior or spy turns on the shooter (`0x520610`,
+  `0x4de570`; not ported). Last, each one marked, the mark taken off,
+  if it may be pushed (bit `0x100` of `0x10`) is thrown, unless it is
+  alive and its kind has flag 2 at `0x5a7091` (the warrior and the
+  shaman), when its upward speed is only set to `0x24`: flags `0x2000`
+  and `0x80000` of `0x0c`, `0x8` of `0x14`, pushed `0x40` (`0x4e93f0`)
+  the way from the shooter (`0x88`; or the shot) to it, `0x6e` faster
+  up; and it is posed (`0x4d3ea0`). The shot takes this
   turn in step 3 of the turn loop, not with the things: the end of
   turn count (`0x4ecac0`) puts it on the list at `0x890360`
   (`0x4ed1e5`), so it first moves in the turn after it is made, after
