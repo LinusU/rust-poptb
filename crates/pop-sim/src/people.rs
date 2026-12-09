@@ -423,13 +423,14 @@ fn drown(world: &mut World, thing: &mut Thing) -> Option<State> {
 }
 
 /// Whether a person drowns (`0x4eeff0`): on its feet, no higher than the
-/// ground, where there is no ground to stand on. (The original spares
+/// ground, where there is no ground to stand on by the cell as it was
+/// last set up (`0x44f980`). (The original spares
 /// one in a boat, `0x9f`, and one with flag `0x1000000` of `0x10` on the
 /// shore, which no recording has shown.)
 fn drowns(world: &World, thing: &Thing) -> bool {
     thing.motion.is_some_and(|motion| !motion.lost_footing)
         && thing.height <= world.land.height_at(thing.pos)
-        && !world.land.is_ground(thing.pos)
+        && !world.land.is_set_up_ground(thing.pos)
 }
 
 /// A person looks to its life (`0x4d43a0`): in the sea it drowns (state
