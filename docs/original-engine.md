@@ -4620,7 +4620,10 @@ computer player sends its people after an enemy (`0x4c5f70`), is
 taken by the same turn with the order's cell (bytes 6 and 7) and
 reaches (8 and 9), but as for a guard: finding no one about the cell it
 is done at once, without looking about itself, and it does not look in
-its own cell every fourth turn. Its stages (`0x2d`, newly begun by flag
+its own cell every fourth turn. Taking up kind 19 (`0x432df0`, flag
+`0x800` of its row without `0x200000`) it is first sent to the corner
+of the order's cell, the half cells made even and times `0x100`, which
+kind 21 is not. Its stages (`0x2d`, newly begun by flag
 `0x40000000` of `0x0c`):
 
 * Newly at any stage, it may go into no building (flags 7 and `0x10000`
@@ -4715,8 +4718,8 @@ The order is given up, back to stage 0 and newly begun, when what it goes
 for is gone, of its own tribe or dead, or when going for it fails. Done,
 the person rests in the cell the order named (flag `0x20` of kind 21).
 
-**Choosing** (`0x51c4c0`, through `0x51c3c0`; preachers and firewarriors
-have their own) goes over a square of cells as watching does: up to 64
+**Choosing** (`0x51c4c0`, through `0x51c3c0`; firewarriors have their
+own, `0x51d0b0`, not ported) goes over a square of cells as watching does: up to 64
 things, every melee (type 10, model 8) and every enemy person (as
 watching sees them) who is not fighting hand to hand nor off the ground
 (flag `0x400` of `0x10`). They are sorted by
@@ -4731,6 +4734,11 @@ beset; failing any, the same again beset or not. With neither joinable melees no
 first other melee not beset, or with flag `0x10` of the order the first
 of them. The orders it chooses with about itself and in its own cell
 carry no flags.
+
+A preacher chooses his own way (`0x51ce50`): over the same square, the
+nearest enemy preacher or shaman (by `0x450450`, the first of equals)
+not off the ground, in no fight and no vehicle. Nothing is counted for
+him coming, and no melee is looked at.
 
 What is chosen counts one more coming for it. A person (`0x51fe40`): for
 a firewarrior's choosing, `0x32` is `0x30` and it is beset by fire (flag
