@@ -13,7 +13,7 @@ use pop_assets::palette::Palette;
 use pop_world::{FULL_TURN, SceneryKind, Thing, ThingClass, ThingId, VehicleKind};
 
 use crate::GameWorld;
-use crate::globe::{ViewFocus, cells_of};
+use crate::globe::{HEIGHT_UNITS_PER_CELL, ViewFocus, cells_of};
 use crate::land_field::RenderLand;
 use crate::models::model_mesh;
 
@@ -99,6 +99,12 @@ pub fn place_things(
         let mut height = land.height_at(cells);
         if view.floats {
             height = height.max(0.0);
+        }
+        // A standing stone rising out of the ground, or sinking back, is
+        // as far below it as the simulation has it.
+        if thing.stone.is_some() {
+            let below = thing.height - world.0.land.height_at(thing.pos);
+            height += below as f32 / HEIGHT_UNITS_PER_CELL;
         }
         let (position, upright) = focus.place(cells, height);
         let turn = Quat::from_rotation_y(-(thing.angle as f32) / FULL_TURN as f32 * TAU);

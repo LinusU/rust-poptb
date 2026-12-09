@@ -669,8 +669,7 @@ faces go to `TribeState::view` and `view_angle` every turn
 change. A building is laid out with B, T and a click, the cells it
 would cover shown green where it may stand (`poptb/src/laying.rs`). Left:
 
-* effects and shots are not drawn, a stone is drawn at its full height
-  while it is still rising, a shape (a building laid out and not yet
+* effects and shots are not drawn, a shape (a building laid out and not yet
   begun) is only outlined on its cells in its tribe's colour, and a
   building under way is drawn only squashed to how far it has come;
 * walking and working animations (people slide for now), the spell and building panels, minimap, sounds.
