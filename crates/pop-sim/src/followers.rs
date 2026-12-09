@@ -365,6 +365,20 @@ pub fn cancel_orders(world: &mut World) {
     }
 }
 
+/// One in a vehicle beginning an order, cancelled or not, has the
+/// vehicle no longer taken to be sent home (`0x432df0`, flag `0x200` of
+/// its `0x92`).
+fn unsend_vehicle(world: &mut World, thing: &Thing) {
+    if let Some(record) = thing
+        .person
+        .and_then(|person| person.vehicle)
+        .and_then(|vehicle| world.things.get_mut(vehicle))
+        .and_then(|vehicle| vehicle.vehicle.as_mut())
+    {
+        record.flags &= !pop_world::vehicle::flag::SENT;
+    }
+}
+
 /// What going into a state sets up, for the states of followers.
 pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {
@@ -397,6 +411,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 person.fresh = true;
                 person.work = None;
                 huts::leave_for_order(world, thing);
+                unsend_vehicle(world, thing);
                 return None;
             }
             let motion = thing.motion.as_mut()?;
@@ -459,6 +474,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 Order::MakeSite(_) | Order::Fight { .. } | Order::Disguise(_) => {}
             }
             huts::leave_for_order(world, thing);
+            unsend_vehicle(world, thing);
             None
         }
         State::TO_REST => {
