@@ -63,7 +63,7 @@ pub(crate) fn ask(world: &mut World, tribe: Tribe, spell: i32, marker: i32, unre
 }
 
 /// Whether the tribe has a charge of a spell, or the mana it costs.
-fn affordable(world: &World, tribe: Tribe, spell: u8) -> bool {
+pub(crate) fn affordable(world: &World, tribe: Tribe, spell: u8) -> bool {
     shaman_spells::has(world, tribe, spell) == Has::Charged
         || world.tribes[tribe.index()].mana_pool >= world.rules.spells[spell as usize].cost
 }

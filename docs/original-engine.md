@@ -3063,8 +3063,25 @@ flag 2 of `0x14`). `0x08` counts its steps. By stage:
   cell that is a person of the tribe, held and at ease (flag 8 at
   `0x5a6f79`), if any, walks to this cell's corner (`0x43b2a0`).
   Stage 6, then `0x14`.
-* `0xd` (`0x4d1bb0`), `0x11` and `0x15`, the shaman's spells and going
-  after a shaman, are not ported.
+* `0xd` (`0x4d1bb0`, `sim::to_war::shaman_casts`), given the stage to
+  go on to: without a shaman (`0x89d`), the stage to go on to at once.
+  While she may cast (`0x4c2d80`) and `0x08` & 7 is 0, the first of
+  its spells that is 6 or `0x13` (`0x4f5020`) is struck off
+  (`0x4f4ff0`): unless it has a charge of it (`0x4c29a0` 3) or the
+  mana (`0x94d`) for its cost, it is passed over; else she casts it at
+  a crowd (`0x4f5070`): with the tribe's buckets (flag 4 of `0x89d760`)
+  not once it has cast it as many times as it may hold charges
+  (`0x4c2d50`), and at the first of the 25 cells about her (from her
+  half cell less 4 each way, 2 apart, x within z) with the most of the
+  tribe's people (type 1, `0x2f`) other than her that are not
+  invisible (6: `0x11` bit `0x10`) or shielded (`0x13`: `0x15` bit
+  `0x80`), if any, by `0x4f4de0`; cast, it stops for now. With no such
+  spell left: with no other spell among its three, or the mana less
+  than the cheapest (nothing for one charged), she walks to the corner
+  of the middle of the land's cell (`0x43b2a0`) and is let go
+  (`0x4f2440`); either way, on to the stage.
+* `0x11` and `0x15`, going after a shaman and casting at a marker,
+  are not ported.
 
 By vehicle (`0x4cceb0`), with the same record and besides: `0x14` the
 count it may take, `0x16` where its vehicles are brought back to,
@@ -3106,8 +3123,8 @@ drivers sent home, `0x29` the model. `0x08` counts its steps. By stage:
 * 5: 6. 6: those gathered walk to the middle of the land and are let
   go; 7, then 8, `0x04` 0. 7 (`0x4d14f0`): as 6 on foot, `0x12` when
   lost. 8 (`0x4d1910`): those held are spread out as in `0x13` on
-  foot, then 7 and 9. 9 (`0x4d1bb0`): the shaman's spells (not
-  ported), then 10. 10: with the flag, `0xb`; `0x04` 0, `0x5b1` 20.
+  foot, then 7 and 9. 9 (`0x4d1bb0`): the shaman's spells as in `0xd`
+  on foot, then 10. 10: with the flag, `0xb`; `0x04` 0, `0x5b1` 20.
 * `0xb`: `0x04` goes up by the tasks in use; loading (`0x4d1d90`)
   not done, `0xc`; done, `0xf`, or with a marker to go by, `0xd`.
 * `0xc`: `0x04` as `0xb`; waiting (`0x4d21e0`, given `0xb`) done,

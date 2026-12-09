@@ -37,6 +37,7 @@ mod stage {
     pub const TO_FIGHT: u16 = 0xe;
     pub const FIGHT: u16 = 0xf;
     pub const FIGHTING: u16 = 0x10;
+    pub const SPELLS: u16 = 0xd;
     pub const SPELLS_OR_ON: u16 = 0x12;
     pub const SPREADING: u16 = 0x13;
     pub const SPELLS_ON: u16 = 0x14;
@@ -461,8 +462,8 @@ pub(crate) fn gather_then(world: &mut World, tribe: Tribe, index: usize, then: u
 ///   where they came near, then 6 and on to `0xe`, which gathers for
 ///   `0xf`.
 /// * `0xf`: see [`fight`]; it gives up the flag, and `0x10`.
-/// * `0x10`: see [`fighting`]. (`0xd`, `0x11` and `0x15` are not
-///   ported.)
+/// * `0xd`: see [`shaman_casts`], then the stage to go on to.
+/// * `0x10`: see [`fighting`]. (`0x11` and `0x15` are not ported.)
 /// * `0x14`: `0xd`, then 7.
 /// * `0x16`: after `0x2e` steps, on to the stage to go on to.
 /// * `0x17`: those held are let go, the script is told it is over
@@ -510,6 +511,7 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
                 stage::ONWARD
             };
         }
+        stage::SPELLS => shaman_casts(world, tribe, index, task.then),
         stage::SPREADING => spread_out(world, tribe, index, stage::MARCHING, stage::SPELLS_ON),
         stage::ONWARD => {
             if task.i16_at(field::BY) == -1 {
@@ -582,7 +584,7 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
         stage::FIGHTING => fighting(world, tribe, index, false),
         stage::SPELLS_ON => {
             let task = task_mut(world, tribe, index);
-            task.stage = 0xd;
+            task.stage = stage::SPELLS;
             task.then = stage::ONWARD;
         }
         stage::WAITING => {
@@ -688,6 +690,112 @@ pub(crate) fn spread_out(world: &mut World, tribe: Tribe, index: usize, stage: u
     let task = task_mut(world, tribe, index);
     task.stage = stage;
     task.then = then;
+}
+
+/// Its shaman casts spell 6 or `0x13` over those on the way
+/// (`0x4d1bb0`), and then it goes on to a stage. Without her it goes on
+/// to the stage to go on to at once. Every eighth step, while she may
+/// cast, the first of its spells that is 6 or `0x13` is struck off: one
+/// it cannot pay for is passed over, and she casts the other where most
+/// of her tribe's people are without it (see [`cast_at_crowd`]), and
+/// stops there for now. With none such left, she walks back to the
+/// middle of the land and is let go, unless she has another spell to
+/// cast that it can pay for; either way it goes on.
+pub(crate) fn shaman_casts(world: &mut World, tribe: Tribe, index: usize, then: u16) {
+    let Some(shaman) = crate::spells::shaman(world, tribe) else {
+        let task = task_mut(world, tribe, index);
+        task.stage = task.then;
+        return;
+    };
+    let none_left = loop {
+        let task = world.tribes[tribe.index()].computer.tasks[index];
+        let may_cast = world
+            .things
+            .get(shaman)
+            .is_some_and(|me| crate::spells::may_cast(world, tribe, me));
+        if !may_cast || task.u8_at(field::STEPS) & 7 != 0 {
+            break false;
+        }
+        let Some(at) = (0..3).find(|&at| matches!(task.u8_at(field::SPELLS + at), 6 | 0x13)) else {
+            break true;
+        };
+        let spell = task.u8_at(field::SPELLS + at);
+        let cast = crate::to_cast::affordable(world, tribe, spell)
+            && cast_at_crowd(world, tribe, shaman, spell);
+        task_mut(world, tribe, index).set_u8(field::SPELLS + at, 0);
+        if cast {
+            break false;
+        }
+    };
+    if !none_left {
+        return;
+    }
+    let task = world.tribes[tribe.index()].computer.tasks[index];
+    let cheapest = (0..3)
+        .map(|at| task.u8_at(field::SPELLS + at))
+        .filter(|&spell| !matches!(spell, 0 | 6 | 0x13))
+        .map(|spell| {
+            if crate::shaman_spells::has(world, tribe, spell) == crate::shaman_spells::Has::Charged
+            {
+                0
+            } else {
+                world.rules.spells[spell as usize].cost
+            }
+        })
+        .min();
+    if cheapest.is_none_or(|cost| world.tribes[tribe.index()].mana_pool < cost) {
+        home(world, tribe, shaman);
+    }
+    task_mut(world, tribe, index).stage = then;
+}
+
+/// The shaman casts a spell, 6 or `0x13`, at the cell of the 25 about
+/// her (two half cells apart, from four back each way) where most of
+/// her tribe's people other than her are not invisible, or shielded,
+/// as the spell is, the first of the most (`0x4f5070`); not with none
+/// such, nor once the tribe has cast it as often as its buckets allow.
+fn cast_at_crowd(world: &mut World, tribe: Tribe, shaman: ThingId, spell: u8) -> bool {
+    if !crate::spells::may_cast_more(world, tribe, spell) {
+        return false;
+    }
+    let Some(me) = world.things.get(shaman) else {
+        return false;
+    };
+    let here = crate::shaman_spells::half_cell(me);
+    let (x0, z0) = (
+        (here as u8).wrapping_sub(4),
+        ((here >> 8) as u8).wrapping_sub(4),
+    );
+    let (mut most, mut best) = (0, 0u16);
+    for dz in 0..5u8 {
+        for dx in 0..5u8 {
+            let (x, z) = (x0.wrapping_add(dx * 2), z0.wrapping_add(dz * 2));
+            let count = world
+                .things
+                .in_cell((x >> 1) as usize, (z >> 1) as usize)
+                .filter(|&id| {
+                    id != shaman
+                        && world.things.get(id).is_some_and(|thing| {
+                            matches!(thing.class, ThingClass::Person(_))
+                                && thing.tribe == Some(tribe)
+                                && thing.person.is_some_and(|person| match spell {
+                                    6 => person.invisible == 0,
+                                    _ => person.shielded == 0,
+                                })
+                        })
+                })
+                .count();
+            if count > most {
+                most = count;
+                best = (z as u16) << 8 | x as u16;
+            }
+        }
+    }
+    if most == 0 {
+        return false;
+    }
+    crate::spells::computer_cast(world, tribe, spell, best);
+    true
 }
 
 /// Whether its spells include 6 or `0x13` (`0x4f5020`).

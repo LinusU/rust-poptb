@@ -13,8 +13,8 @@
 //! a driver aboard (`0x27`), who is not counted and stays in it.
 //!
 //! With spell 6 or `0x13` it goes by the middle of its land first
-//! (stages 5 to 10), where those held spread out (its shaman's spells,
-//! `0x4d1bb0`, are not ported). Going by a marker (stages `0xd` and `0xe`) is ported
+//! (stages 5 to 10), where those held spread out and its shaman casts the
+//! spells over them. Going by a marker (stages `0xd` and `0xe`) is ported
 //! only as far as the steps go.
 
 use pop_world::{Order, PersonKind, State, ThingClass, ThingId, Tribe, VehicleKind, World};
@@ -300,11 +300,7 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
         stage::SPREADING => {
             crate::to_war::spread_out(world, tribe, index, stage::MARCHING, stage::SPELLS)
         }
-        // (The shaman's spells, `0x4d1bb0`: not ported.)
-        stage::SPELLS => {
-            let task = task_mut(world, tribe, index);
-            task.stage = stage::REGATHERING;
-        }
+        stage::SPELLS => crate::to_war::shaman_casts(world, tribe, index, stage::REGATHERING),
         stage::REGATHERING => {
             crate::to_war::gather_then(world, tribe, index, stage::LOADING);
             task_mut(world, tribe, index).set_i32(field::TIME, 0);

@@ -634,9 +634,9 @@ Each step is checked against the oracle.
    people's kills and the logs they knock off buildings count for the
    attack, and a brave left stranded there (state 33, `pop-sim::stuck`)
    is fetched home by boat (kind `0x11`, `pop-sim::to_fetch`) as in the
-   original. Not ported of it: going by the middle of the land first,
-   the shaman's spells and spreading out on the way (stages 8 and 9),
-   where the second attack, from 5179, parts from the original. On level 9 the script has wood brought to the middle
+   original. Its second attack, by boat, spreads its people out by the
+   middle of the land and has its shaman cast over them as the
+   original's does, the tribes matching until 5369. On level 9 the script has wood brought to the middle
    of the land (idea `0xb`) and people sent to worship a stone head
    (kind `0x1a`, `pop-sim::to_worship`); and guard towers built where it
    says; its tribes match on all 3000 turns recorded.
