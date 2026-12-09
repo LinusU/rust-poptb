@@ -144,6 +144,9 @@ pub mod packet {
     /// in the high half of the packet's first argument (the order goes by
     /// the cell, given as for a walk).
     pub const SABOTAGE: u32 = 15;
+    /// The kind of order to go and fight about a cell, given as for a
+    /// walk; the reach is 0.
+    pub const ATTACK: u32 = 19;
 }
 
 /// An order from a player, applied at the start of a tick.
@@ -196,6 +199,13 @@ pub enum Command {
     Worship {
         tribe: Tribe,
         head: ThingId,
+        keep_picked: bool,
+    },
+    /// Sends the picked people to fight about a cell, in half cells
+    /// (kind 19); picked after as with [`Command::Enter`].
+    Attack {
+        tribe: Tribe,
+        cell: (u8, u8),
         keep_picked: bool,
     },
     /// Sends the picked shaman to pray at a vault of knowledge; picked
@@ -321,6 +331,11 @@ impl Command {
                 head: ThingId(a >> 16),
                 keep_picked: b & 0x20000 != 0,
             }),
+            packet::ORDER if a & 0xffff == packet::ATTACK => Some(Self::Attack {
+                tribe,
+                cell: (b as u8, (b >> 8) as u8),
+                keep_picked: b & 0x20000 != 0,
+            }),
             packet::ORDER if a & 0xffff == packet::PRAY => Some(Self::Pray {
                 tribe,
                 vault: ThingId(a >> 16),
@@ -403,6 +418,16 @@ impl Command {
                 packet::ORDER,
                 packet::GET_OUT,
                 (to.x >> 8) as u32 | ((to.z >> 8) as u32) << 8 | keep(keep_picked),
+            ),
+            Self::Attack {
+                tribe,
+                cell,
+                keep_picked,
+            } => (
+                tribe,
+                packet::ORDER,
+                packet::ATTACK,
+                cell.0 as u32 | (cell.1 as u32) << 8 | keep(keep_picked),
             ),
             Self::Worship {
                 tribe,
@@ -760,6 +785,16 @@ pub fn apply(world: &mut World, command: &Command) {
             keep_picked,
         } => {
             tell(world, tribe, Order::Worship(head));
+            if !keep_picked {
+                followers(world, tribe).for_each(|follower| follower.selected = false);
+            }
+        }
+        Command::Attack {
+            tribe,
+            cell,
+            keep_picked,
+        } => {
+            tell(world, tribe, Order::Attack { cell, reach: (0, 0) });
             if !keep_picked {
                 followers(world, tribe).for_each(|follower| follower.selected = false);
             }
