@@ -1192,9 +1192,16 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
             // buildings there too.
             let building = building
                 || kind == PersonKind::Firewarrior && matches!(order, Order::Attack { .. });
-            let found =
-                choose(world, thing, kind, cell, reach, buildings, building).or_else(|| {
-                    (!guarding).then(|| choose(world, thing, kind, own, around, false, false))?
+            // A firewarrior aboard a vehicle told to fight (kind 21)
+            // looks where it was told only for the angel of death,
+            // shamans and firewarriors (`0x51a2a0`).
+            let aboard = kind == PersonKind::Firewarrior
+                && matches!(order, Order::Fight { .. })
+                && person.vehicle.is_some();
+            let found = choose(world, thing, kind, cell, reach, buildings, building, aboard)
+                .or_else(|| {
+                    (!guarding)
+                        .then(|| choose(world, thing, kind, own, around, false, false, false))?
                 });
             match found {
                 Some(target) => {
@@ -1215,7 +1222,7 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
     // Now and then it looks for one in its own cell to go for instead.
     if thing.age & 3 == 0
         && !guarding
-        && let Some(target) = choose(world, thing, kind, own_cell(thing), 0, false, false)
+        && let Some(target) = choose(world, thing, kind, own_cell(thing), 0, false, false, false)
         && go_for(world, thing, target)
     {
         let person = thing.person.as_mut().unwrap();
@@ -1346,7 +1353,7 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
                 if again {
                     let own = own_cell(thing);
                     let around = (self::reach(thing, kind, world) & 0xfe) as u8;
-                    match choose(world, thing, kind, own, around, false, false) {
+                    match choose(world, thing, kind, own, around, false, false, false) {
                         Some(next) => give_up = go_for(world, thing, next),
                         None => give_up = true,
                     }
@@ -1864,6 +1871,10 @@ enum Chosen {
 /// for, or with `any_melee` any. It counts as one more coming for what
 /// it chose. People off the ground are passed over. (Buildings, and what
 /// is in them, are not ported.)
+///
+/// A firewarrior `aboard` a vehicle chooses only among the angel of
+/// death, shamans and firewarriors (see [`fire_chooses`]).
+#[allow(clippy::too_many_arguments)]
 fn choose(
     world: &mut World,
     thing: &Thing,
@@ -1872,13 +1883,14 @@ fn choose(
     reach: u8,
     any_melee: bool,
     buildings: bool,
+    aboard: bool,
 ) -> Option<Chosen> {
     let tribe = thing.tribe?;
     if kind == PersonKind::Preacher {
         return preacher_chooses(world, thing, tribe, (x, z), reach);
     }
     if kind == PersonKind::Firewarrior {
-        let chosen = fire_chooses(world, thing, tribe, (x, z), reach, buildings)?;
+        let chosen = fire_chooses(world, thing, tribe, (x, z), reach, buildings, aboard)?;
         mark_chosen(world, chosen, true);
         return Some(chosen);
     }
@@ -2039,8 +2051,9 @@ fn mark_chosen(world: &mut World, chosen: Chosen, fire: bool) {
 /// vehicles, other people, buildings and shapes that no other
 /// firewarrior is set on yet, or failing that the first of them at all.
 ///
-/// (One aboard a vehicle takes only the first three; people in vehicles
-/// are told apart by flag `0x2000000` of `0x10`, which is not ported.)
+/// With `aboard` it takes only the first three (bit 1 of its last
+/// argument). (People in vehicles are told apart by flag `0x2000000` of
+/// `0x10`, which is not ported.)
 fn fire_chooses(
     world: &World,
     thing: &Thing,
@@ -2048,8 +2061,8 @@ fn fire_chooses(
     (x, z): (u8, u8),
     reach: u8,
     buildings: bool,
+    aboard: bool,
 ) -> Option<Chosen> {
-    let aboard = thing.person.is_some_and(|person| person.vehicle.is_some());
     let inside = thing.person.is_some_and(|person| person.inside);
     let mut found: Vec<(ThingId, u32)> = Vec::new();
     'cells: for row in 0..=reach {
