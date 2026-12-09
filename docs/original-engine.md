@@ -1166,7 +1166,8 @@ where the people the shots hurt die otherwise.
   unless he is at it. With a candidate, the turns go back to 18
   (for a computer player too) and he is converted (`0x4d7fd0`): a brave of the tribe is made
   where he stands (`0x4ed8a0`), facing his way (`0x26`); unless bit 2 of
-  his `0x7f` is set (not seen), the brave gets flag `0x40000` of `0x10`;
+  his `0x7f` is set (he is spared, below), the brave gets flag `0x40000`
+  of `0x10`;
   a halo (model 58, of no tribe) is made there, with the brave at
   `0x72`; a record is noted for the interface; and he is removed
   (`0x4d4b50`, which counts the wild men down). With bit `0x40` of the
@@ -2565,6 +2566,16 @@ And of those that do more:
 * `0x57` (`0x490150`): a spell and a tribe (`0x45e` to `0x461` as 0 to
   3, else a value). The tribe has a charge more of the spell, up to the
   most it holds (`0x4c2cd0`, as for a spell found).
+* `0xa2` (`0x491350`, `0x4f1fe0`): a half cell (x, z) and a reach. Every
+  wild man in the cells of the square about the half cell, the reach
+  in cells each way, is spared: bit 2 of his `0x7f`. A hut making a
+  brave (`0x404c80`) does not take the wild man counted last for it
+  when he is spared (nor when he is in state 32, being won over, nor
+  with bit `0x10` of his `0x0e`, not ported), and one converting him
+  does not send the brave back. Level 5's red spares the wild men
+  about its land on its first turn. (Things of other types use `0x7f`
+  for other ends; creatures, `0x446b60`, `0x447580`, read the same
+  bit.)
 * `0x6e` (`0x4919e0`): a tribe (as for `0x57`) and a value. The value
   is added to the mana the tribe has come by this turn (`0x955`,
   `0x41a4f0`), to be shared out with the rest. Level 5's red is given
@@ -7244,8 +7255,8 @@ None of this has been read closely; the addresses are where to start.
   to look up turns to the first player, as the player at this machine.
 * The building's own turn (`0x403280`) but for a hut calling braves in
   and making them, and how it is set up (`0x402ec0`). Of a hut: a few checks before
-  it makes a brave (bit 2 of `0x7f`, bit `0x10` of `0x0e`, bit 4 of
-  `0x89c668`), and a wild man's soul making him again. Of the shape's turn once there is a building: the
+  it makes a brave (bit `0x10` of `0x0e`, bit 4 of `0x89c668`), and a
+  wild man's soul making him again. Of the shape's turn once there is a building: the
   countdown at `0x94`, the workers fleeing a building in state 4, and
   what is done with fewer workers than the model's fewest (`0x12` of
   its row: one for every building).

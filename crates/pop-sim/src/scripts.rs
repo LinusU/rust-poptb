@@ -612,6 +612,15 @@ impl Run<'_> {
                     state.mana_in = state.mana_in.wrapping_add(mana);
                 }
             }
+            // The wild men in the cells of a square about a half cell, so
+            // many cells each way, are spared (`0x491350`, `0x4f1fe0`).
+            0xa2 => {
+                let x = self.next_value();
+                let z = self.next_value();
+                let reach = self.next_value();
+                self.at += 1;
+                spare(self.world, (z as u8 as u16) << 8 | x as u8 as u16, reach);
+            }
             // Whether the shaman is to make the tribe a site of its own:
             // off, the cells about the site are nobody's.
             0x88 => {
@@ -794,6 +803,31 @@ impl Run<'_> {
             ON => computer.states |= bits,
             OFF => computer.states &= !bits,
             _ => {}
+        }
+    }
+}
+
+/// Spares the wild men in the cells of a square about a half cell,
+/// `reach` cells each way (`0x4f1fe0`).
+fn spare(world: &mut World, at: u16, reach: i32) {
+    let side = reach * 2 + 1;
+    let (x0, z0) = (
+        (at as u8).wrapping_sub((reach * 2) as u8),
+        ((at >> 8) as u8).wrapping_sub((reach * 2) as u8),
+    );
+    for dz in 0..side {
+        for dx in 0..side {
+            let x = x0.wrapping_add((dx * 2) as u8) >> 1;
+            let z = z0.wrapping_add((dz * 2) as u8) >> 1;
+            let there: Vec<_> = world.things.in_cell(x as usize, z as usize).collect();
+            for id in there {
+                if let Some(thing) = world.things.get_mut(id)
+                    && thing.class == ThingClass::Person(pop_world::PersonKind::Wild)
+                    && let Some(person) = thing.person.as_mut()
+                {
+                    person.spared = true;
+                }
+            }
         }
     }
 }

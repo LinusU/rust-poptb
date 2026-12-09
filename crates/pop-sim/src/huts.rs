@@ -473,13 +473,14 @@ fn make_brave(world: &mut World, id: ThingId, tribe: Tribe) {
         return;
     };
     // The wild man counted last dies for it, unless he is being won
-    // over by a tribe (state 32).
+    // over by a tribe (state 32) or the level spared him. (Nor with bit
+    // `0x10` of his `0x0e`: not ported.)
     if let Some(wild) = world.last_wild_man
         && world
             .things
             .get(wild)
             .and_then(|thing| thing.person)
-            .is_some_and(|person| person.state != State(32))
+            .is_some_and(|person| person.state != State(32) && !person.spared)
     {
         people::kill(world, wild);
     }

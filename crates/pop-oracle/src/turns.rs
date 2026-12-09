@@ -257,6 +257,7 @@ impl Raw<'_> {
             cancelled: 0,
             new_order: has(flag::NEW_ORDER),
             go_back: self.u32_at(0x10) & 0x4_0000 != 0,
+            spared: model == 1 && self.0[0x7f] & 2 != 0,
             // The angel of death keeps the height it flies at there.
             came_from_cell: if model == 8 { 0 } else { self.u16_at(0x83) },
             over: None,

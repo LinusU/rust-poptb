@@ -175,19 +175,19 @@ fn nearest(world: &mut World, at: WorldPos, reach: i32) -> Option<ThingId> {
 /// is gone. The brave walks back towards its tribe the first time it
 /// looks for something to do.
 ///
-/// The original also notes where it happened for the interface, and
-/// does not send the brave back with bit 2 of the wild man's `0x7f` set,
-/// which nothing seen sets.
+/// One the level's script spared does not send the brave back. (The
+/// original also notes where it happened for the interface.)
 pub(crate) fn convert(world: &mut World, wild: ThingId, tribe: Tribe) {
     let Some(man) = world.things.get(wild) else {
         return;
     };
     let (at, angle) = (man.pos, man.angle);
+    let spared = man.person.is_some_and(|person| person.spared);
     let Some(brave) = crate::people::make(world, PersonKind::Brave, tribe, at, angle) else {
         return;
     };
     if let Some(person) = world.things.get_mut(brave).and_then(|b| b.person.as_mut()) {
-        person.go_back = true;
+        person.go_back = !spared;
     }
     halo(world, None, at, Some(brave));
     world.things.remove(wild);
