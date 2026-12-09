@@ -9229,7 +9229,8 @@ its map cell's list. This goes for people, effects, discoveries, stone
 heads and other triggers alike. A person draws once when that happens. The links are ten thing numbers at offset 6 of the
 trigger's extra bytes, one more than the index in the file. Last, each
 shaman is given an order (kind 18, to its reincarnation site), which draws
-her speed.
+her speed: tribe by tribe, not in file order (on level 22 the two would
+otherwise swap speeds).
 
 `World::from_level` makes the same draws, and `pop-oracle check` compares
 the seed it ends with to the original's at turn 0: the same on all 38
