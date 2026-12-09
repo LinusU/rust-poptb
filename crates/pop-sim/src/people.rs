@@ -210,6 +210,15 @@ pub fn update(world: &mut World, id: ThingId) {
             None
         }
         Some(State::STRUCK) => struck(&mut thing),
+        Some(crate::preach::LISTENING) => match crate::listeners::turn(world, &mut thing) {
+            crate::listeners::Listened::On => None,
+            crate::listeners::Listened::Into(state) => Some(state),
+            crate::listeners::Listened::Gone => {
+                world.things.put_back(thing);
+                remove(world, id);
+                return;
+            }
+        },
         _ if kind == PersonKind::Wild => wild::turn(world, &mut thing),
         _ => followers::turn(world, &mut thing),
     };
@@ -707,6 +716,9 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     }
     if state == State::BURNING {
         crate::fire::catch_fire(world, thing);
+    }
+    if state == crate::preach::LISTENING {
+        crate::listeners::begin(world, thing);
     }
     followers::leave_spot(world, thing, state);
     let next = followers::begin(world, thing, state);

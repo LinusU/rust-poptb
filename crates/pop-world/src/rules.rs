@@ -45,6 +45,12 @@ pub struct Rules {
     pub smoulders_for: u16,
     /// How many turns Firestorm lasts (`0x5aa590`).
     pub firestorm_turns: i16,
+    /// About how many turns one drawn to listen to a preacher listens
+    /// before he may convert it (`PREACHEE_CONV_FREQ`, `0x5aa500`), and the
+    /// chance he then does, one in so many (`PREACHEE_CONV_CHANCE`,
+    /// `0x5aa504`).
+    pub listens_for: i16,
+    pub converts_one_in: u32,
     /// How many of a tribe's people Invisibility, Shield and Bloodlust
     /// each take at most, and how long each lasts, in eighths of their
     /// turns (`INVIS_NUM_PEOPLE` and so on, `INVISIBLE_COUNT_X8` and so
@@ -238,6 +244,8 @@ impl Default for Rules {
             swarm_hurt: 100,
             smoulders_for: 2000,
             firestorm_turns: 300,
+            listens_for: 500,
+            converts_one_in: 5,
             charm_people: [10; 3],
             charm_for: [180, 180, 90],
             bloodlust_damage: 2,
@@ -421,6 +429,12 @@ impl Rules {
         }
         if let Some(turns) = constants.get("SW_BLDG_DAMAGE_DELAY") {
             rules.smoulders_for = turns as u16;
+        }
+        if let Some(turns) = constants.get("PREACHEE_CONV_FREQ") {
+            rules.listens_for = turns as i16;
+        }
+        if let Some(chance) = constants.get("PREACHEE_CONV_CHANCE") {
+            rules.converts_one_in = (chance as u32).max(1);
         }
         for (index, (people, turns)) in [
             ("INVIS_NUM_PEOPLE", "INVISIBLE_COUNT_X8"),

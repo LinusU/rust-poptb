@@ -4443,11 +4443,71 @@ With any, bit `0x40` of `0x76` is set and he is seen if he was not
 cell at the corner only, `0xa9` times over: those of another tribe
 there, not shamans or preachers, in state 23, go to their default
 state. (The player is told when one of his is drawn, and the tribes
-count them, `0x431ea0`: not ported. What state 23 does is not ported.)
+count them, `0x431ea0`: not ported.)
+
+**Listening** (state 23, `0x4d83b0`). Going into it (`0x4d8300`) the
+countdown at `0x70` is half `PREACHEE_CONV_FREQ` (`0x5aa500`; 200 in the
+balance file, 500 before it is read; the whole of it with bit 4 of
+`0x89c668`, not seen), plus a draw below an eighth of that, less half
+the eighth; it is no longer picked (`0x445750`), turns at once and slows
+to a stop, and finds no way (flags `0x200000` and `0x200` of `0x0c` set,
+`0x2000000` cleared; flag `0x80` of `0x10` set, not ported). Each turn:
+
+* It goes back to its default state when its preacher (`0x89`) is gone,
+  when it is jolted (`0x2004` of `0x0c`), or when he is not in state 10
+  or 33 under an order (`0x9b`, or else his queue's) of kind 17, 31 or
+  32 that is not cancelled, or is jolted, or moves.
+* The countdown goes down. If it was below 0 (or bit `0x40` of its
+  tribe's `0x941` is set, not seen), a draw: one that leaves 1 over
+  `PREACHEE_CONV_CHANCE` (`0x5aa504`; 3, before it is read 5) converts
+  it, below; any other sets the countdown to the whole of
+  `PREACHEE_CONV_FREQ`, give or take a draw as before.
+* **0**: of 48 places about the preacher (`0x972ae8`, set up at
+  `0x429a00` by `0x49bb20`: 8 `0x100` from him, 16 at `0x200` and 24
+  at `0x300`, each ring evenly round from angle 0, x by the cosine), the
+  one nearest it, by the sum of the axes, the first of equals, that
+  nobody in state 23 stands just at (`0x49bc20`) and whose cell may be
+  rested in (`0x518200`) (`0x49bb60`). Its number is kept at `0xa8`, and
+  it is sent there (`0x4e9d80`); stage 1. With none, it stops where it
+  is (shown standing) and goes to stage 2.
+* **1**, on even turns, within `0x70` of where it goes on both axes: if
+  someone in state 23 stands at its place now, stage 0; else it is put
+  just there on the ground, stops, and goes to stage 2.
+* **2**: it faces the preacher there and then (`0x586074`), its route
+  given up, no longer turning at once; stage 3.
+* **3**: every sixteenth turn of its own a draw, even, has it cheer
+  (stage 4): it is shown so (`0x5a6e3a` by kind: animation 144 for
+  every follower), held, and `0xaa` is the animation's frames (6) times
+  one more than the byte at 2 of its row of `0x5a6af9` (1 for a
+  firewarrior, else 0).
+* **4**: `0xaa` goes down; at 0 it is held at the last frame (stage 5)
+  and puts down the wood it carries as piles where it stands (type 5,
+  model 11, made by `0x4ed8a0`; not ported).
+
+Converting one: a ghost (flag `0x800` of `0x10`) is only removed. Unless
+the preacher's tribe has 200 people or more (`0x91d`; then nothing
+happens, and the countdown stays as it is), one of the same kind is made
+in his tribe where it stands (`0x4ed8a0`). The tribe it was of counts it
+(`0xa1d`) and the player is told (`0x892443`), not ported. A draw `& 0x3f`
+picks a way of 64 round the preacher, `0x500` from him (`0x49bb20`); a
+building standing there makes it the building's yard (`0x4044b0`). The
+one made is sent there (`0x4e9d80`), is to rest in the middle of that
+cell (`0x68`), has its spot forgotten (`0x82`), walks (a speed drawn as
+`0x4d4f40` would), and is to walk back to its tribe first (flag
+`0x40000` of `0x10`; flag `0x1000000` of `0x14` is set too, not ported).
+A computer player's preacher may be given work (`0x4f2480`, `0x4f2560`;
+not ported). A halo (model 58, of no tribe) is made where it stood, over
+the one made, a sound is played, and the one converted is removed
+(`0x4d4b50`).
 
 In level 3 the computer's preacher is trained at turn 1330, comes to
 rest, and preaches by his temple until a task takes him at 1403; `turns`
 matches him on every turn (the shown frames not compared).
+With two of the blue tribe's preachers made among the yellow braves
+there at turns 1300 and 1302 (command `0x86`), the braves drawn to
+listen match on every turn until 1389, when the preachers look for
+enemies their own way (not ported); none is converted by then, so
+converting is not checked.
 
 ### The order to pray at a vault
 
