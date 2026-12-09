@@ -379,6 +379,16 @@ fn unsend_vehicle(world: &mut World, thing: &Thing) {
     }
 }
 
+/// One that found no way as it began an order stops trying for now
+/// (state 33, `0x432260`), its route given up (`0x4d9580`).
+fn no_way(world: &mut World, thing: &mut Thing) -> Option<State> {
+    if !thing.motion?.no_way {
+        return None;
+    }
+    routes::give_up(&mut world.routes, thing);
+    Some(crate::stuck::STUCK)
+}
+
 /// What going into a state sets up, for the states of followers.
 pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {
@@ -387,6 +397,8 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
     match state {
         State::UNDER_ORDERS => {
             let order = thing.person?.order()?;
+            // It has not yet found there is no way (`0x432260`).
+            thing.motion.as_mut()?.no_way = false;
             let speed = world.rules.roll_speed_for(
                 kind,
                 thing.person.is_some_and(|person| person.bloodlust != 0),
@@ -412,7 +424,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 person.work = None;
                 huts::leave_for_order(world, thing);
                 unsend_vehicle(world, thing);
-                return None;
+                return no_way(world, thing);
             }
             let motion = thing.motion.as_mut()?;
             motion.speed = speed;
@@ -479,7 +491,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             }
             huts::leave_for_order(world, thing);
             unsend_vehicle(world, thing);
-            None
+            no_way(world, thing)
         }
         State::TO_REST => {
             // In a vehicle it rests there (`0x4d6f90`).

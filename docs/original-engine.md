@@ -4660,6 +4660,12 @@ grows hungrier, `0x70` up by 7, and once that is `0x360` or more
 A computer player's in state 33 at stage 3, or 2 with `0xa8` 5 or
 more, is done (`0x4f39f0`).
 
+Going into state 10 with an order (`0x432260`) clears the flag and
+`0xaa` before the order is begun; if beginning it (whose search may
+find no way) sets the flag again, unless past saving, it goes on into
+state 33 at once. So one in state 33 sent back to its default state
+looks afresh for a way.
+
 ### What is not ported
 
 Buildings: their cells stop the search unless the searcher may go
