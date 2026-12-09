@@ -629,6 +629,7 @@ Each step is checked against the oracle.
    of the land (idea `0xb`) and people sent to worship a stone head
    (kind `0x1a`, `pop-sim::to_worship`); and guard towers built where it
    says; its tribes match on all 3000 turns recorded.
+   On level 6 too they match on all 3000.
    A level's own buildings are set up as it loads. On level 1 `turns`
    and `play` match the original on all 1000 turns, and on level 3, with
    two computer players, `turns` has the tribes, the seed and the routes
