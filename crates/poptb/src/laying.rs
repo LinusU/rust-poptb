@@ -70,7 +70,7 @@ fn lay_out(
     world: Res<GameWorld>,
     focus: Res<ViewFocus>,
     land: Res<RenderLand>,
-    over_map: Res<crate::minimap::OverMinimap>,
+    over_overlay: Res<crate::overlay::OverOverlay>,
     mut laying: ResMut<Laying>,
     mut orders: ResMut<Orders>,
     mut gizmos: Gizmos,
@@ -78,7 +78,7 @@ fn lay_out(
     let Some((kind, facing)) = laying.0 else {
         return;
     };
-    if over_map.0 {
+    if over_overlay.0 {
         return;
     }
     let (camera, camera_transform) = *camera;

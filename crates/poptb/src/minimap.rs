@@ -10,6 +10,7 @@ use pop_render::{GameWorld, ViewFocus};
 use pop_world::{MAP_SIZE, ThingClass};
 
 use crate::laying::colour_of;
+use crate::overlay::{TakesClicks, across};
 
 /// Pixels of the map to a cell.
 const SCALE: usize = 2;
@@ -23,26 +24,14 @@ pub struct MinimapPlugin;
 
 impl Plugin for MinimapPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<OverMinimap>()
-            .add_systems(Startup, spawn_minimap)
-            .add_systems(
-                Update,
-                (
-                    draw_minimap,
-                    look_there.before(crate::orders::point_and_click),
-                    toggle_minimap,
-                ),
-            );
+        app.add_systems(Startup, spawn_minimap)
+            .add_systems(Update, (draw_minimap, look_there, toggle_minimap));
     }
 }
 
 /// The map's node.
 #[derive(Component)]
 struct Minimap;
-
-/// Whether the pointer is over the map, so a click there is for it.
-#[derive(Resource, Default)]
-pub(crate) struct OverMinimap(pub bool);
 
 #[derive(Resource)]
 struct MinimapImage(Handle<Image>);
@@ -65,6 +54,7 @@ fn spawn_minimap(
     ));
     commands.spawn((
         Minimap,
+        TakesClicks,
         ImageNode::new(image.clone()),
         Node {
             position_type: PositionType::Absolute,
@@ -161,21 +151,15 @@ fn draw_minimap(
 /// pointer.
 fn look_there(
     window: Single<&Window>,
-    map: Single<(&ComputedNode, &UiGlobalTransform, &Visibility), With<Minimap>>,
+    map: Single<(&ComputedNode, &UiGlobalTransform, &InheritedVisibility), With<Minimap>>,
     buttons: Res<ButtonInput<MouseButton>>,
     focus: Option<ResMut<ViewFocus>>,
-    mut over: ResMut<OverMinimap>,
 ) {
-    let (node, transform, visibility) = *map;
-    let scale = node.inverse_scale_factor();
-    let middle = transform.translation * scale;
-    let size = node.size() * scale;
+    let (node, transform, visible) = *map;
     let across = window
         .cursor_position()
-        .map(|pointer| (pointer - (middle - size / 2.0)) / size)
-        .filter(|across| across.cmpge(Vec2::ZERO).all() && across.cmplt(Vec2::ONE).all());
-    over.0 = across.is_some() && *visibility != Visibility::Hidden;
-    let across = across.filter(|_| over.0);
+        .filter(|_| visible.get())
+        .and_then(|pointer| across(pointer, node, transform));
     if let (Some(across), Some(mut focus)) = (across, focus)
         && buttons.just_pressed(MouseButton::Left)
     {
