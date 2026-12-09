@@ -135,6 +135,14 @@ fn may_watch(thing: &Thing) -> bool {
         .then(|| person.order())
         .flatten()
         .filter(|_| !person.order_cancelled());
+    // Nor does one off its feet or in the air (flags `0x80000` of `0x0c`
+    // and `0x400` of `0x10`).
+    if thing
+        .motion
+        .is_some_and(|motion| motion.lost_footing || motion.airborne)
+    {
+        return false;
+    }
     // One told to fight or to guard already does not look for more; one
     // sent to fight about a cell not while it joins a melee, nor while
     // at a building it beats at it or goes to a prison.
