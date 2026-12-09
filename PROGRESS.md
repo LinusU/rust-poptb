@@ -720,10 +720,10 @@ when it plays them, are not ported. Left:
 * followers carry wood in their arms, swing at a tree or a building
   under way, crouch to dig, kneel to a head or at a vault, fight hand
   to hand, listen to a preacher, celebrate and struggle in an angel's
-  claws as the original's animation groups have them
-  (`pop-render::sprites`); a preacher preaching, a shaman casting and
-  the wild doing anything but standing and walking are drawn as
-  standing.
+  claws as the original's animation groups have them, and a preacher
+  kneels, preaches, raises his arms and waves as the simulation sets
+  his drawing (`pop-render::sprites`); a shaman casting and the wild
+  doing anything but standing and walking are drawn as standing.
 
 ## Viewer: next
 

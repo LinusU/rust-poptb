@@ -58,6 +58,13 @@ const ANIM_FOLLOWER_LISTEN: usize = 144;
 const ANIM_FOLLOWER_CELEBRATE: usize = 416;
 /// Struggling in an angel's claws (group 12, state 40, `0x4e0760`).
 const ANIM_FOLLOWER_CARRIED: usize = 152;
+/// A preacher kneeling, preaching, and now and then raising his arms or
+/// waving as he preaches (set by `0x43a4d0` straight from rows `0x5f`
+/// and `0x61` to `0x63` of `0x5a6858`).
+const ANIM_FOLLOWER_KNEEL: usize = 160;
+const ANIM_FOLLOWER_PREACH: usize = 168;
+const ANIM_FOLLOWER_RAISE: usize = 176;
+const ANIM_FOLLOWER_WAVE: usize = 184;
 /// Followed by the same for the red, yellow and green shamans.
 const ANIM_SHAMAN_STAND: usize = 648;
 /// As with standing, the blue shaman's, then the others'.
@@ -135,6 +142,10 @@ impl Figure {
                     Action::Listen => ANIM_FOLLOWER_LISTEN,
                     Action::Celebrate => ANIM_FOLLOWER_CELEBRATE,
                     Action::Carried => ANIM_FOLLOWER_CARRIED,
+                    Action::Kneel => ANIM_FOLLOWER_KNEEL,
+                    Action::Preach => ANIM_FOLLOWER_PREACH,
+                    Action::Raise => ANIM_FOLLOWER_RAISE,
+                    Action::Wave => ANIM_FOLLOWER_WAVE,
                 },
                 tribe,
                 outfit,
@@ -146,7 +157,11 @@ impl Figure {
                 | Action::Fight
                 | Action::Listen
                 | Action::Celebrate
-                | Action::Carried,
+                | Action::Carried
+                | Action::Kneel
+                | Action::Preach
+                | Action::Raise
+                | Action::Wave,
             ) => return None,
             (Figure::Shaman { tribe }, Action::Stand) => {
                 (ANIM_SHAMAN_STAND + 8 * tribe as usize, 0, None)
@@ -173,10 +188,14 @@ pub enum Action {
     Listen,
     Celebrate,
     Carried,
+    Kneel,
+    Preach,
+    Raise,
+    Wave,
 }
 
 impl Action {
-    const ALL: [Action; 11] = [
+    const ALL: [Action; 15] = [
         Action::Stand,
         Action::Walk,
         Action::Hold,
@@ -188,6 +207,10 @@ impl Action {
         Action::Listen,
         Action::Celebrate,
         Action::Carried,
+        Action::Kneel,
+        Action::Preach,
+        Action::Raise,
+        Action::Wave,
     ];
 
     /// At work on a building, as the original shows it, or else walking
@@ -216,6 +239,9 @@ impl Action {
             {
                 return Action::Worship;
             }
+            if let Some(action) = preaching(thing, person, walking) {
+                return action;
+            }
         }
         let wood = thing.person.as_ref().is_some_and(|person| person.wood > 0);
         match (walking, wood) {
@@ -225,6 +251,31 @@ impl Action {
             (false, true) => Action::Hold,
         }
     }
+}
+
+/// How a preacher kneeling or preaching is shown (`0x4df140`: under an
+/// order to preach, past going to his spot, standing still): as the
+/// simulation last set his drawing.
+fn preaching(thing: &Thing, person: &Person, walking: bool) -> Option<Action> {
+    let ThingClass::Person(PersonKind::Preacher) = thing.class else {
+        return None;
+    };
+    if walking
+        || !matches!(person.state, State::UNDER_ORDERS | State(33))
+        || !matches!(
+            person.order(),
+            Some(Order::Preach(_) | Order::PreachFrom(_) | Order::PreachHere(_))
+        )
+        || person.stage <= 1
+    {
+        return None;
+    }
+    Some(match person.anim as usize {
+        ANIM_FOLLOWER_KNEEL => Action::Kneel,
+        ANIM_FOLLOWER_RAISE => Action::Raise,
+        ANIM_FOLLOWER_WAVE => Action::Wave,
+        _ => Action::Preach,
+    })
 }
 
 /// How one under an order to build is shown at work, by the stage and
