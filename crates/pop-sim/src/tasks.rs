@@ -502,7 +502,8 @@ pub(crate) fn people_of(world: &World, tribe: Tribe) -> Vec<ThingId> {
 }
 
 /// How [`pick`] picks (the flags `0x4f8490` is given): also those
-/// guarding (kind 11) and the like; also those building; and not those in
+/// guarding (kind 11) and the like, or preaching not held near the middle
+/// of the tribe's land (`0x4f55d0`); also those building; and not those in
 /// a guard tower. (Bit 1, also those with bit 4 or `0x800` of `0x76`, and
 /// bits 8, `0x10` and `0x20` are not ported.)
 pub(crate) mod picking {
@@ -566,8 +567,11 @@ pub(crate) fn pick_of(
             {
                 continue;
             }
+            let preaching = crate::preach::preaching(thing)
+                && person.held == 0
+                && near_the_middle(world, tribe, thing);
             let free = (person.state.looks_up() && person.held == 0)
-                || (how & picking::GUARDING != 0 && guarding(person))
+                || (how & picking::GUARDING != 0 && (guarding(person) || preaching))
                 || (how & picking::BUILDING != 0 && builds)
                 || person.kept;
             if !free {
