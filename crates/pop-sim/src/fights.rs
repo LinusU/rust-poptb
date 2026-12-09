@@ -95,13 +95,30 @@ fn reach(thing: &Thing, kind: PersonKind, world: &World) -> i32 {
 }
 
 /// How far a firewarrior shoots or watches from its height (`0x5aa558`):
-/// so many 256ths of `reach` for each 128 units of it, up to 7.
-///
-/// (A third more from a guard tower, `0x40a3f0`, is not ported.)
+/// so many 256ths of `reach` for each 128 units of it, up to 7; and 4
+/// half cells more in a guard tower's cells (`0x40a3f0`).
 fn by_height(world: &World, thing: &Thing, reach: i32) -> i32 {
     let height = thing.height as i32;
     let band = ((height + ((height >> 31) & 0x7f)) >> 7).clamp(0, 7);
-    (world.rules.fire_reach_by_height[band as usize] * reach) >> 8
+    let reach = (world.rules.fire_reach_by_height[band as usize] * reach) >> 8;
+    if in_a_tower(world, thing) {
+        reach + TOWER_REACH
+    } else {
+        reach
+    }
+}
+
+/// How much further a firewarrior shoots and watches from a guard tower.
+const TOWER_REACH: i32 = 4;
+
+/// Whether one stands in a guard tower's cells (`0x40a3f0` with 4).
+pub(crate) fn in_a_tower(world: &World, thing: &Thing) -> bool {
+    let (cx, cz) = thing.pos.cell();
+    world
+        .land
+        .built(cx as i32, cz as i32)
+        .and_then(|built| world.things.get(built.building))
+        .is_some_and(|it| it.class == ThingClass::Building(pop_world::BuildingKind::GuardTower))
 }
 
 /// Whether a person may watch for enemies now (`0x4d44e0`).
@@ -1462,8 +1479,7 @@ fn go_for(world: &mut World, thing: &mut Thing, chosen: Chosen) -> bool {
 /// its height: land more than [`SIGHT_CLEAR`] above the line at any step
 /// is in the way.
 ///
-/// (Further from a guard tower, `0x40a3f0`, and in some mode of the
-/// game, bit 2 of `0x89d17c`, it is not ported.)
+/// (In some mode of the game, bit 2 of `0x89d17c`, it is not ported.)
 fn may_shoot(world: &World, thing: &Thing, at: &Thing) -> bool {
     let cells = by_height(world, thing, REACH[PersonKind::Firewarrior as usize][0]);
     let reach = (cells | 1) * 0x200 / 2 + 0x38;
