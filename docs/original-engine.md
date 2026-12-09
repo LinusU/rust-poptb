@@ -2830,6 +2830,16 @@ let go of those gathered, end. By stage:
   ported). Stage 3.
 * 3: the task is done and ends.
 
+**Kind 5, going back** (`0x4c8070`), made by the idea of `0x4e58b0`
+when some of its people are to go back (flag `0x40000` of `0x10`). By
+stage: 0, stage 2; 2, with the flag to gather people (`0x4f63a0`),
+stage 3; 3, each of the tribe's people (`0x881`) to go back is no longer
+to, and unless past saving (flag `0x100000` of `0x0c`) goes into state
+14; stage 4, and `0x5b1` is 20; 4, stage 5; 5, those in state 14 are
+given an order to walk (kind 3) to the middle of the tribe's land
+(`0x4f6020`) and let go, and the flag is given up; stage 6; 6,
+`0x4f6840`, and the task ends.
+
 **Kind 6, to train** (`0x4c8490`), made by the idea of `0x4e59a0` or
 the script's command `0x43`, with a trainer and a count. With the
 building gone or bit 2 of its flags, it lets go and ends. By stage:

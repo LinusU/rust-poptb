@@ -3,8 +3,12 @@
 //! that gathers people does so alone: it holds the player's flag
 //! [`flags::GATHERING`] while it does.
 //!
-//! Of the kinds of task only the one that sends people to markers is
-//! ported ([`TO_MARKERS`], `0x4cedd0`).
+//! The kinds ported are 0 (laying out a building), 1 (bringing it
+//! wood), 2 (the shaman after wild men), 3 (someone idle into a hut), 5
+//! (people going back home), 6 (training), 8 (after an enemy found on
+//! the land), 9 (watching the land), `0xb` (preaching at a marker) and
+//! [`TO_MARKERS`] (`0x4cedd0`);
+//! a task of another kind takes no steps.
 
 use pop_world::computer::{Computer, TASKS, TO_MARKERS, Task, flags};
 use pop_world::{Order, PersonKind, State, ThingClass, ThingId, Tribe, World, WorldPos};
@@ -153,6 +157,7 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
             1 => crate::to_wood::step(world, tribe, index),
             2 => crate::to_wild::step(world, tribe, index),
             3 => crate::to_hut::step(world, tribe, index),
+            5 => crate::to_home::step(world, tribe, index),
             6 => crate::to_train::step(world, tribe, index),
             8 => crate::to_attack::step(world, tribe, index),
             9 => crate::watch::step(world, tribe, index),
