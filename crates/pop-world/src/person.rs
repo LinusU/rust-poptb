@@ -295,6 +295,9 @@ pub struct Person {
     /// Sent on by its player's attack, once there (flag `0x40` of
     /// `0x10`).
     pub sent_on: bool,
+    /// Kept aboard a vehicle by its player's attack, to take it there
+    /// (bit 1 of `0x7f`, `0x4f3b10`); cleared as it is held anew.
+    pub stays_aboard: bool,
     /// A spy's disguise (`0xb2`): the tribe it is disguised as in the top
     /// two bits, and in the rest the turns left until it is on; until
     /// then it looks like one of its own. (What it looks like is not

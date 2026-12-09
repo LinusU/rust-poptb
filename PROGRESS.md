@@ -627,8 +627,12 @@ Each step is checked against the oracle.
    original on all 3000 turns recorded. The script's attacks (`pop-sim::to_war`) gather,
    march and fight: on level 14 red's spy goes off disguised and comes
    back as in the original, and the tribes match on every turn of the
-   first 3700 but one; from 3876 yellow attacks by balloon, which is
-   not ported. On level 9 the script has wood brought to the middle
+   first 3700 but one; from 3876 yellow attacks by boat
+   (`pop-sim::to_war_aboard`): it takes a boat, has a driver kept
+   aboard, picks its people, loads them and sends them over, and the
+   tribes match the original until 4471 but for a turn of mana. Not
+   ported of it: going by the middle of the land first, the shaman's
+   spells and spreading out on the way (stages 8 and 9). On level 9 the script has wood brought to the middle
    of the land (idea `0xb`) and people sent to worship a stone head
    (kind `0x1a`, `pop-sim::to_worship`); and guard towers built where it
    says; its tribes match on all 3000 turns recorded.
@@ -642,9 +646,9 @@ Each step is checked against the oracle.
    times she has cast. Not ported: the steps of the
    other 4 kinds of task (4, `0xd`, `0x11`, `0x12`; none of the
    levels' recordings reaches them but `0x11`, on level 14 after the
-   balloon), of an
+   boats), of an
    attack (`0x14`, `pop-sim::to_war`) its spells, its preachers, its
-   spies going after buildings and going by vehicle, what a spy's
+   spies going after buildings, what a spy's
    disguise does, the other commands that act (messages), and the
    rest of the player's turn: every 16 turns, those done fighting let go or sent
    home over the water (kind `0x11`, which no recording reaches); a

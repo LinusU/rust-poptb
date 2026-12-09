@@ -360,6 +360,7 @@ impl Raw<'_> {
             in_line: self.u32_at(0x14) & 0x20 != 0,
             disguise: if spy { self.0[0xb2] } else { 0 },
             sent_on: self.u32_at(0x10) & 0x40 != 0,
+            stays_aboard: model != 1 && self.0[0x7f] & 1 != 0,
             behind: self.id_at(0x85),
             moving_up: self.0[0xa9],
             // The bit is the boat and balloon huts' only while one works

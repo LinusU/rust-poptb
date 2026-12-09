@@ -82,7 +82,7 @@ fn at_ease(world: &World, id: ThingId) -> bool {
 /// Whether a vehicle is at rest by the tribe's own land (`0x4f3b20`):
 /// any of the eight cells round its own the tribe may build on. (A
 /// balloon must besides be on land.)
-fn home(world: &World, tribe: Tribe, id: ThingId) -> bool {
+pub(crate) fn home(world: &World, tribe: Tribe, id: ThingId) -> bool {
     if !crate::drive::at_rest(world, id) {
         return false;
     }

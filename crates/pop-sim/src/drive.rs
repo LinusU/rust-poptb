@@ -1063,7 +1063,7 @@ fn ask_again(world: &mut World, id: ThingId, driver: &mut Thing) {
 /// Whether a vehicle may land in a cell (`0x4650d0`): one no building
 /// stands on, with no other vehicle in it, of open sea or of shallows
 /// with one or two corners near land.
-fn lands_at(world: &World, id: ThingId, cx: i32, cz: i32) -> bool {
+pub(crate) fn lands_at(world: &World, id: ThingId, cx: i32, cz: i32) -> bool {
     if world.land.standing(cx, cz) {
         return false;
     }

@@ -44,7 +44,7 @@ mod stage {
 }
 
 /// Where in its record the task keeps what it keeps.
-mod field {
+pub(crate) mod field {
     /// How long it has been on its way, by the tasks in use each step.
     pub const TIME: usize = 0x04;
     /// How many steps it has taken.
@@ -86,7 +86,7 @@ mod field {
 /// Where its shares of each kind are, in the bytes after the step to go
 /// on to (`0x48` on): braves, warriors, preachers, spies,
 /// firewarriors, and whether its shaman goes.
-const SHARES: usize = 2;
+pub(crate) const SHARES: usize = 2;
 
 /// How long the player waits once it has its people.
 const AFTER_GATHERING: u8 = 20;
@@ -98,7 +98,7 @@ const LONG_ENOUGH: i32 = 0x708;
 const NEAR_ENOUGH: i32 = 20;
 
 /// What the script is told.
-mod told {
+pub(crate) mod told {
     pub const MADE: i32 = 0;
     pub const NOT_WANTED: i32 = 1;
     pub const NO_TASK: i32 = 2;
@@ -129,12 +129,12 @@ pub(crate) struct Orders {
     pub last: u8,
 }
 
-fn task_mut(world: &mut World, tribe: Tribe, index: usize) -> &mut Task {
+pub(crate) fn task_mut(world: &mut World, tribe: Tribe, index: usize) -> &mut Task {
     &mut world.tribes[tribe.index()].computer.tasks[index]
 }
 
 /// Tells the script how it went, in the variable it named.
-fn tell(world: &mut World, tribe: Tribe, number: u16, what: i32) {
+pub(crate) fn tell(world: &mut World, tribe: Tribe, number: u16, what: i32) {
     let computer = &mut world.tribes[tribe.index()].computer;
     if let Some(variable) = computer.variables.get_mut(number as usize) {
         *variable = what;
@@ -301,7 +301,7 @@ pub(crate) fn make(world: &mut World, tribe: Tribe, orders: Orders) {
 }
 
 /// Those of the tribe's people held to the task, in its list's order.
-fn held(world: &World, tribe: Tribe, index: usize) -> Vec<ThingId> {
+pub(crate) fn held(world: &World, tribe: Tribe, index: usize) -> Vec<ThingId> {
     let held = index as u8 + 1;
     tasks::people_of(world, tribe)
         .into_iter()
@@ -316,7 +316,7 @@ fn held(world: &World, tribe: Tribe, index: usize) -> Vec<ThingId> {
 }
 
 /// Puts one into state 14 to wait for the task, unless past saving.
-fn to_wait(world: &mut World, id: ThingId) {
+pub(crate) fn to_wait(world: &mut World, id: ThingId) {
     let Some(mut thing) = world.things.get(id).cloned() else {
         return;
     };
@@ -333,7 +333,13 @@ fn to_wait(world: &mut World, id: ThingId) {
 /// knew of going round things (`0x4e9b40`), and rests where another
 /// stands (`0x4044b0`), in its default state or in `state`, unless past
 /// saving.
-fn let_go(world: &mut World, id: ThingId, state: Option<State>, rest_by: ThingId, settle: bool) {
+pub(crate) fn let_go(
+    world: &mut World,
+    id: ThingId,
+    state: Option<State>,
+    rest_by: ThingId,
+    settle: bool,
+) {
     let Some(rest) = world
         .things
         .get(rest_by)
@@ -364,9 +370,18 @@ fn let_go(world: &mut World, id: ThingId, state: Option<State>, rest_by: ThingId
     world.things.put_back(thing);
 }
 
-/// Those held to the task wait for it again, unless past saving.
+/// Those held to the task wait for it again, unless past saving, or
+/// kept aboard a vehicle to drive it (`0x4f3b00`).
 fn wait_again(world: &mut World, tribe: Tribe, index: usize) {
     for id in held(world, tribe, index) {
+        let stays = world
+            .things
+            .get(id)
+            .and_then(|thing| thing.person)
+            .is_some_and(|person| person.stays_aboard);
+        if stays {
+            continue;
+        }
         to_wait(world, id);
     }
 }
@@ -380,7 +395,7 @@ fn walk_to(world: &mut World, tribe: Tribe, index: usize, at: u16) {
 }
 
 /// Takes the flag to gather with and goes on to a stage (`0x4f5c80`).
-fn gather_then(world: &mut World, tribe: Tribe, index: usize, then: u16) {
+pub(crate) fn gather_then(world: &mut World, tribe: Tribe, index: usize, then: u16) {
     let computer = &mut world.tribes[tribe.index()].computer;
     if tasks::gather(computer, index) {
         computer.tasks[index].stage = then;
@@ -389,7 +404,7 @@ fn gather_then(world: &mut World, tribe: Tribe, index: usize, then: u16) {
 
 /// A step of the task.
 ///
-/// With vehicles it goes another way (`0x4cceb0`, not ported). From
+/// With vehicles it goes another way ([`crate::to_war_aboard`]). From
 /// stage 6 on, one of those held who listens to a preacher (state 23)
 /// has the task's preacher, or else its shaman, go and fight about
 /// where it stands. Then, by the stage:
@@ -427,6 +442,7 @@ fn gather_then(world: &mut World, tribe: Tribe, index: usize, then: u16) {
 pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
     let task = world.tribes[tribe.index()].computer.tasks[index];
     if task.u8_at(field::VEHICLES) != 0 {
+        crate::to_war_aboard::step(world, tribe, index);
         return;
     }
     if task.stage >= stage::MARCHING {
@@ -457,7 +473,7 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
             task.then = stage::SPELLS_OR_ON;
             task.set_i32(field::TIME, 0);
         }
-        stage::MARCHING => march(world, tribe, index),
+        stage::MARCHING => march(world, tribe, index, stage::OVER),
         stage::SPELLS_OR_ON => {
             let task = task_mut(world, tribe, index);
             task.stage = if spells(task) { 0x13 } else { stage::ONWARD };
@@ -530,7 +546,7 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
             tasks::done_gathering(&mut world.tribes[tribe.index()].computer, index);
             task_mut(world, tribe, index).stage = stage::FIGHTING;
         }
-        stage::FIGHTING => fighting(world, tribe, index),
+        stage::FIGHTING => fighting(world, tribe, index, false),
         stage::SPELLS_ON => {
             let task = task_mut(world, tribe, index);
             task.stage = 0xd;
@@ -566,7 +582,7 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
 }
 
 /// Whether its spells include 6 or `0x13` (`0x4f5020`).
-fn spells(task: &Task) -> bool {
+pub(crate) fn spells(task: &Task) -> bool {
     (0..3).any(|at| matches!(task.u8_at(field::SPELLS + at), 6 | 0x13))
 }
 
@@ -702,7 +718,7 @@ fn picking(world: &mut World, tribe: Tribe, index: usize) {
 }
 
 /// How many of the player's tasks are in use (`0x462750`).
-fn in_use(world: &World, tribe: Tribe) -> i32 {
+pub(crate) fn in_use(world: &World, tribe: Tribe) -> i32 {
     let computer = &world.tribes[tribe.index()].computer;
     computer.tasks.iter().filter(|task| task.in_use()).count() as i32
 }
@@ -714,7 +730,7 @@ fn in_use(world: &World, tribe: Tribe) -> i32 {
 /// goes on to the stage to go on to; with nobody held, the script is
 /// told they were lost and it is over. (With a marker for its shaman to
 /// cast at, she casts on the way: not ported.)
-fn march(world: &mut World, tribe: Tribe, index: usize) {
+pub(crate) fn march(world: &mut World, tribe: Tribe, index: usize, over: u16) {
     let in_use = in_use(world, tribe);
     let task = task_mut(world, tribe, index);
     task.set_i32(field::TIME, task.i32_at(field::TIME).wrapping_add(in_use));
@@ -761,7 +777,7 @@ fn march(world: &mut World, tribe: Tribe, index: usize) {
     let task = task_mut(world, tribe, index);
     if nobody {
         let number = task.i16_at(field::NUMBER) as u16;
-        task.stage = stage::OVER;
+        task.stage = over;
         tell(world, tribe, number, told::LOST);
         return;
     }
@@ -933,7 +949,7 @@ fn send_kinds(world: &mut World, tribe: Tribe, kinds: &[PersonKind], orders: &[O
 /// tribe 0: the order's tribe is not where the order looks) and then
 /// do so; preachers preach there; and the shaman walks there. (By
 /// vehicle, those in one stay: not ported.)
-fn fight(world: &mut World, tribe: Tribe, index: usize) {
+pub(crate) fn fight(world: &mut World, tribe: Tribe, index: usize) {
     wait_again(world, tribe, index);
     let task = *task_mut(world, tribe, index);
     let at = task.i16_at(field::AT) as u16;
@@ -1010,23 +1026,36 @@ fn within(a: u16, b: u16, reach: i32) -> bool {
 /// all held walk home, the script is told they are called home, and
 /// once they are there it is over. (So it is once `0x00` is past what
 /// it was made with, which nothing sets but going by vehicle.)
-fn fighting(world: &mut World, tribe: Tribe, index: usize) {
+///
+/// Going by vehicle (`0x4cceb0`, stage `0x11`), the place moves up to
+/// 14 half cells each way (`% 0x1c`); once lost or called home it is
+/// over at once (stage `0x12`); and those kept aboard to drive are not
+/// counted, but sent home ([`crate::to_war_aboard::send_driver_home`]).
+pub(crate) fn fighting(world: &mut World, tribe: Tribe, index: usize, aboard: bool) {
+    const ABOARD_OVER: u16 = 0x12;
     let at = task_mut(world, tribe, index).i16_at(field::AT) as u16;
     let (buildings, enemies) = crate::to_attack::enemies_about(world, tribe, at);
     let left = keep_at(world, tribe, index, &buildings, &enemies);
     let task = task_mut(world, tribe, index);
     let number = task.i16_at(field::NUMBER) as u16;
     if left == 0 {
-        task.stage = stage::OVER;
+        task.stage = if aboard { ABOARD_OVER } else { stage::OVER };
         tell(world, tribe, number, told::LOST);
         return;
     }
     if buildings.is_empty() && enemies.is_empty() {
         let first = task_mut(world, tribe, index).i16_at(field::FIRST_AT) as u16;
-        let dx = (world.random.next() & 0x3f) as u8;
-        let dz = (world.random.next() & 0x3f) as u8;
-        let x = (first as u8).wrapping_add(dx).wrapping_sub(0x20);
-        let z = ((first >> 8) as u8).wrapping_add(dz).wrapping_sub(0x20);
+        let (dx, dz, half) = if aboard {
+            let dx = (world.random.next() % 0x1c) as u8;
+            let dz = (world.random.next() % 0x1c) as u8;
+            (dx, dz, 0xe)
+        } else {
+            let dx = (world.random.next() & 0x3f) as u8;
+            let dz = (world.random.next() & 0x3f) as u8;
+            (dx, dz, 0x20)
+        };
+        let x = (first as u8).wrapping_add(dx).wrapping_sub(half);
+        let z = ((first >> 8) as u8).wrapping_add(dz).wrapping_sub(half);
         let task = task_mut(world, tribe, index);
         task.set_i16(field::AT, ((z as u16) << 8 | x as u16) as i16);
         task.set_u8(0x2e, task.u8_at(0x2e).wrapping_add(1));
@@ -1045,9 +1074,13 @@ fn fighting(world: &mut World, tribe: Tribe, index: usize) {
             huts::tell(world, id, Order::Walk(corner(middle)));
         }
         let task = task_mut(world, tribe, index);
-        task.set_i32(field::TIME, 0);
-        task.stage = stage::MARCHING;
-        task.then = stage::OVER;
+        if aboard {
+            task.stage = ABOARD_OVER;
+        } else {
+            task.set_i32(field::TIME, 0);
+            task.stage = stage::MARCHING;
+            task.then = stage::OVER;
+        }
         tell(world, tribe, number, told::CALLED_HOME);
     }
 }
@@ -1068,8 +1101,8 @@ fn fighting(world: &mut World, tribe: Tribe, index: usize) {
 ///   let go. (Sent at a building, order kind 15, `0x43b8e0`, is not
 ///   ported.)
 ///
-/// (Preachers, those in a vehicle, and the shaman's spells are not
-/// ported; preachers are counted.)
+/// (Preachers and the shaman's spells are not ported; preachers are
+/// counted.)
 fn keep_at(
     world: &mut World,
     tribe: Tribe,
@@ -1094,7 +1127,8 @@ fn keep_at(
         let (Some(person), ThingClass::Person(kind)) = (thing.person, thing.class) else {
             continue;
         };
-        if person.vehicle.is_some() {
+        if person.stays_aboard {
+            crate::to_war_aboard::send_driver_home(world, tribe, index, id);
             continue;
         }
         let here = half_cell(thing.pos);

@@ -2948,8 +2948,8 @@ with a person its shaman, else as for a building; nothing, it is told
 (the shares in hundredths of braves, warriors, preachers, spies,
 firewarriors, and whether the shaman goes); `0x1e` the tribe, `0x1f`
 to `0x21` the spells, `0x22`, `0x23` what and which, `0x26` how (1
-also against a shaman in something, `0x9f`), `0x29` 1 by balloon, 3
-by boat, `0x2a` attribute `0x1a` (then 0), `0x2b`, `0x2c`, `0x2d`
+also against a shaman in something, `0x9f`), `0x29` 1 by boat (`0x26` 1), 3
+by balloon, `0x2a` attribute `0x1a` (then 0), `0x2b`, `0x2c`, `0x2d`
 attributes `0x1c`, `0x1d`, `0x22`, `0x2e` 0, `0x0e` the marker to go
 by's place or -1, `0x18` the number of the variable, which is told 0;
 bits 1 and 2 of `0x31` are attributes `0x16` and `0x2a` set (both then
@@ -2962,7 +2962,7 @@ with (`0x4f2290`) while one of these is at stage 2, 7, `0xb` or `0xe`
 (or 3 or `0xf` when the other's byte `0x26` is set). It takes the flag
 regardless of that.
 
-With `0x26` set it goes by vehicle (`0x4cceb0`, not ported). From stage
+With `0x26` set it goes by vehicle (`0x4cceb0`, below). From stage
 6 on, for each held (`0xaf` its index + 1) in state 23, the last held
 preacher, else shaman, is told to fight about its cell (`0x43b540`,
 flag 2 of `0x14`). `0x08` counts its steps. By stage:
@@ -3035,9 +3035,92 @@ flag 2 of `0x14`). `0x08` counts its steps. By stage:
 * `0xd` (`0x4d1bb0`), `0x11`, `0x13` (`0x4d1910`) and `0x15`, the
   shaman's spells and going after a shaman, are not ported.
 
-`0x4ce2c0` goes through those held, not gone. One in a vehicle (`0x7f`
-bit 1) at ease leaves it, if that is a balloon (`0x9e` 1), for the
-places `0x4cec10` finds about `0x16` (not ported), and is not counted.
+By vehicle (`0x4cceb0`), with the same record and besides: `0x14` the
+count it may take, `0x16` where its vehicles are brought back to,
+`0x24` the vehicles it needs, `0x27` whether each keeps a driver
+aboard (`0x4f3af0`), who has a seat but is not counted, `0x28` the
+drivers sent home, `0x29` the model. `0x08` counts its steps. By stage:
+
+* 0: the seats for those it takes are the model's (`0x5a7940`), one
+  fewer with `0x27`; `0x14` is the count (`0x36`), `0x24` it over the
+  seats, rounded up. With fewer vehicles of the model (the tribe's
+  count at `0xba5`), told 6, stage `0x12`. Else stage 2, `0x00`,
+  `0x08`, `0x28` 0, and `0x16` the middle of the land (`0x4f6020`),
+  or by boat, with a boat hut (model 13, the first of `0x885`), its
+  corner's half cell (`0x7a`, `0x7c`) six half cells the way it faces
+  (`0x26 >> 9`: +z, +x, -z, -x), and up to twice two more while the
+  cell is sea (flag 2 of `0x5aa328`; facing -x the step is -2 x and +2
+  z).
+* 2: by the list of things, up to `0x24`: the tribe's (`0x2f`) of the
+  model, either sent (`0x92` bit `0x200`) and at rest (`0x465650`) or
+  at rest by the tribe's land (`0x4f3b20`), held by no task (`0xa2`)
+  and `0xa3` 0. With someone aboard: if its driver is at ease and not
+  held (`0x4f25b0`), it is held (`0xa2` the index + 1), counted, and
+  all aboard get out (`0x4659d0` with none, the first aboard) towards
+  the place by it (`0x466190`), but with `0x27` the last, the driver,
+  who is held and kept aboard (`0x4f3b10`); each out is to rest in the
+  middle of the place's cell (by the yard of a building there), its
+  spot none, a new order waiting (`0x0c` bit `0x10`). Empty: held and
+  counted, and with `0x27` a brave near it (`0x4f7dc0` with 2, 2, -1,
+  1, flags 4) is sent into it (`0x43ba10`), held and kept aboard. With
+  all, `0x14` is at most the seats times those taken, stage 3, `0x25`
+  and `0x0c` 0; else told 6, stage `0x12`.
+* 3: with the flag (`0x4f5c80`), 4.
+* 4: as stage 3 on foot, but shares of `0x14`, each picked held at
+  once, flag `0x40` of `0x10` cleared, and in state 14 (unless `0x0e`
+  bit `0x10`). At step 7, those gathered are let go of (`0x4f6840`);
+  with nobody, the vehicles and people held are let go, told 4, stage
+  `0x12`. Else `0x5b1` 20, and with spell 6 or `0x13` (`0x4f5020`) 5,
+  else `0xb`, `0x04` 0.
+* 5: 6. 6: those gathered walk to the middle of the land and are let
+  go; 7, then 8, `0x04` 0. 7 (`0x4d14f0`): as 6 on foot, `0x12` when
+  lost. 8 (`0x4d1910`): those held are spread over the cells about
+  (not ported), then 7 and 9. 9 (`0x4d1bb0`): the shaman's spells (not
+  ported), then 10. 10: with the flag, `0xb`; `0x04` 0, `0x5b1` 20.
+* `0xb`: `0x04` goes up by the tasks in use; loading (`0x4d1d90`)
+  not done, `0xc`; done, `0xf`, or with a marker to go by, `0xd`.
+* `0xc`: `0x04` as `0xb`; waiting (`0x4d21e0`, given `0xb`) done,
+  as `0xb` done.
+* `0xd`: the half cells about the marker (`0x4cec10`); none, `0x0e`
+  -1 and `0xf`. Else the driver of each held vehicle walks to the
+  middle of the next of them not -1, in turn; `0x0e` -1, `0xe`, `0x04`
+  0. `0xe`: `0x04` up; once the drivers of all held vehicles are at
+  ease, or `0x04` is past `0x708`: with `0x2a` and model 3, all aboard
+  each get out by it (with `0x27` but those kept aboard, then flag
+  `0x2000` of `0x14`); `0xf`.
+* `0xf`: with the flag, `0x10`. `0x10`: as `0xf` on foot (those kept
+  aboard do not wait); `0x11`.
+* `0x11`: as `0x10` on foot, but the place moves `% 0x1c` less `0xe`,
+  lost is told `0x33` and called home `0x34`, both then `0x12`.
+* `0x12`: those held let go (`0x4f2520`, which clears `0x7f` bit 1),
+  the vehicles held too; told 5 if not told; `0x4f6840`; over.
+
+Loading (`0x4d1d90`), by the list of things, for each held vehicle:
+at rest, those aboard not held to the task get out by it (rest as in
+2); then for each seat free, the next of the tribe's people (`0x881`,
+carried on from vehicle to vehicle) held to the task, not under an
+order of kind `0x16` (`0x4f62c0`), and either in a vehicle not held to
+the task or in none and not in state 23 (`0x4f25e0`), is sent into it
+(`0x43ba10`). Not at rest: its driver walks to the corner of the
+cell of the middle of the land, by boat to that of the place after
+the last over water of a way there (`0x4f3a70`, `0x4ea920`; with none,
+it is let go); with no driver it is let go. Once all held are full,
+those held in no vehicle are let go, and it is done.
+
+Waiting (`0x4d21e0`): the first held in no vehicle, if in state 33 at
+stage 3, or 2 with `0xa8` 5 or more (`0x4f39f0`), is let go of the
+task and its orders and rests where it stands in its default state;
+otherwise, not under an order of kind `0x16`, the stage is the one
+given. With one so and `0x04` no more than `0x708`, not done; else
+those held in no vehicle are let go, and it is done.
+
+`0x4ce2c0` goes through those held, not gone. One kept aboard (`0x7f`
+bit 1) is not counted; at ease, alone in its vehicle (`0x9e` 1) and
+with places about `0x16` (`0x4cec10`), it walks (`0x43b2a0`) to the
+middle of the cell of the place after the `0x28`th there that is not
+-1 (the first, past the last), `0x28` goes up, and it and the vehicle
+are let go (`0x4f2440`, `0x4f24c0`). Those in a vehicle otherwise are
+counted and dealt with as the rest (state 30 counts as at ease).
 For the first of the rest, every fourth step, the place may move as in
 10. Each other is counted, and by kind:
 

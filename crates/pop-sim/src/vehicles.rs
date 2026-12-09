@@ -459,7 +459,7 @@ fn launch(world: &mut World, hut: ThingId, kind: VehicleKind, driver: ThingId, a
 /// Where an order to walk somewhere has one go (`0x438730`, kind 3):
 /// into a cell along the shore, 0x200 out over the water from its
 /// middle; into a building's cell, to its yard.
-fn walk_to(world: &World, at: WorldPos) -> WorldPos {
+pub(crate) fn walk_to(world: &World, at: WorldPos) -> WorldPos {
     let (cx, cz) = at.cell();
     let (cx, cz) = (cx as i32, cz as i32);
     let mut to = at;
@@ -708,7 +708,7 @@ fn may_board(world: &World, id: ThingId, person: &Thing) -> bool {
 /// land side, as the cell was last set up; otherwise out from it the way
 /// it faces. Failing that, out from it each eighth of a turn on in
 /// turn, further; failing all, where it is.
-fn place_by(world: &World, id: ThingId) -> (WorldPos, bool) {
+pub(crate) fn place_by(world: &World, id: ThingId) -> (WorldPos, bool) {
     let Some(vehicle) = world.things.get(id) else {
         return (WorldPos::default(), false);
     };
@@ -925,24 +925,29 @@ pub(crate) fn get_out_toward(
 /// getting in, for as long. The vehicle bobs, has those aboard put in
 /// their seats again, and with the first seat left empty and others
 /// aboard, the next one sitting moves up to it.
-fn get_out(world: &mut World, person: &mut Thing, id: ThingId, toward: WorldPos) {
+pub(crate) fn get_out(
+    world: &mut World,
+    person: &mut Thing,
+    id: ThingId,
+    toward: WorldPos,
+) -> bool {
     let Some(vehicle) = world.things.get_mut(id) else {
-        return;
+        return false;
     };
     let ThingClass::Vehicle(kind) = vehicle.class else {
-        return;
+        return false;
     };
     let Some(record) = vehicle.vehicle.as_mut() else {
-        return;
+        return false;
     };
     if record.got_in == 0 {
-        return;
+        return false;
     }
     let Some(seat) = record.aboard[..vehicle::seats(kind)]
         .iter()
         .position(|&aboard| aboard == Some(person.id))
     else {
-        return;
+        return false;
     };
     record.got_in -= 1;
     record.aboard[seat] = None;
@@ -956,10 +961,10 @@ fn get_out(world: &mut World, person: &mut Thing, id: ThingId, toward: WorldPos)
         record.aboard[0] = record.aboard[next + 1].take();
     }
     let ThingClass::Person(kind) = person.class else {
-        return;
+        return true;
     };
     let Some(record) = person.person.as_mut() else {
-        return;
+        return true;
     };
     record.vehicle = None;
     let bloodlust = record.bloodlust != 0;
@@ -975,7 +980,7 @@ fn get_out(world: &mut World, person: &mut Thing, id: ThingId, toward: WorldPos)
     let (dx, dz) = person.pos.delta_to(toward);
     let way = crate::motion::bearing(dx, dz) & 0x7ff;
     let Some(motion) = person.motion.as_mut() else {
-        return;
+        return true;
     };
     motion.airborne = true;
     motion.held = false;
@@ -985,6 +990,7 @@ fn get_out(world: &mut World, person: &mut Thing, id: ThingId, toward: WorldPos)
         FLUNG_UP,
         (crate::motion::cosine(way) * FLUNG_OUT) >> 16,
     ];
+    true
 }
 
 /// How near where the driver is going one getting in behind it is to be
