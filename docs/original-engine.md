@@ -4234,7 +4234,9 @@ it (bit 1 of `0x14`) unless held for a task (`0xaf`), and goes to his
 default state, 10, where the order begins. See "The order to preach".
 
 **State 19, at ease** (`0x4d73e0`; going in, `0x4d7330`). Going in marks
-the person as having a spot (bit 0 of `0x76`). A shaman (the same bit
+the person as having a spot (bit 0 of `0x76`) and gives up its route
+(`0x4ea460`; on level 8 red's shaman, sent to a place in the quarter she
+is in, so walks no route on). A shaman (the same bit
 `0x400`) takes none, though: she goes in at stage 8 with speed 0 and
 stays in it, where she stands. She is not counted among those sharing a
 cell, and has no spot to give up when she leaves the state. Everyone

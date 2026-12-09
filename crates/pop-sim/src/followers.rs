@@ -520,6 +520,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             fights::begin(world, thing);
             None
         }
+        // At ease, its route is given up (`0x4d7330`, `0x4ea460`).
         State::AT_EASE => {
             let person = thing.person.as_mut()?;
             person.has_spot = true;
@@ -527,6 +528,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 person.stage = stage::ALONE;
                 thing.motion.as_mut()?.speed = 0;
             }
+            routes::give_up(&mut world.routes, thing);
             None
         }
         _ => None,
