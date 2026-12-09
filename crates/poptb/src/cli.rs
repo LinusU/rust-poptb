@@ -39,6 +39,10 @@ out (again for the next), T turns it, Escape puts it away; a click
 where it shows green lays it out for the people picked to build. A
 click on the map in the corner looks there.";
 
+/// A click or drag to make: the frame, the pixel where the button goes
+/// down and the one where it comes up.
+pub type Click = (u32, (f32, f32), (f32, f32));
+
 #[derive(Debug, Clone)]
 pub struct Args {
     pub game: PathBuf,
@@ -53,9 +57,7 @@ pub struct Args {
     pub turns: u32,
     pub screenshot: Option<PathBuf>,
     pub frames: u32,
-    /// Clicks and drags: the frame, where the button goes down and where
-    /// it comes up.
-    pub clicks: Vec<(u32, (f32, f32), (f32, f32))>,
+    pub clicks: Vec<Click>,
 }
 
 impl Args {
