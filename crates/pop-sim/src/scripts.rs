@@ -66,6 +66,7 @@ pub fn turn(world: &mut World) {
             continue;
         }
         before(world, tribe);
+        crate::tasks::mark_gone(world, tribe);
         run(world, tribe);
         // Then a task takes a step, but on two turns in 64: on one the
         // player has its ideas for new tasks, and on the other, with a

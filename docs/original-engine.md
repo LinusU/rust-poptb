@@ -2387,7 +2387,16 @@ whole computer player. In order:
    bucket starts over.
 3. `0x461f90` looks through its ten tasks (`0x52` bytes each from
    `0x74`; bit 1 of the first `u32` in use) and marks those whose thing
-   is gone (not ported).
+   is gone given up (flag 2), by the kind's entry at `0x4623bf`. A thing
+   is gone when its slot holds nothing alive (bit 1 of `0x0c`) with a
+   class; in the first of `made_with` (`0x32`) 0 counts as gone too.
+   Kinds 1: `0x06`; 3: `0x06` and `0x32`; 6, 7 and `0x10`: `0x32`; 8:
+   `0x32` up to stage 2; 9: `0x0a`, cleared rather than given up; `0xb`:
+   `0x32` but at stages 2 and 3; `0xd`: `0x00` and `0x32`; `0xe`: by
+   `0x4f25a0` (not ported); `0xf`: `0x32` from stage 5; `0x11`: `0x18`,
+   `0x16` and `0x32`; `0x12`: `0x18` and `0x32` if set; `0x13`: `0x18`
+   and `0x16`; `0x14`: `0x32`, cleared rather than given up. Fields
+   other than `0x32` count only when set.
 4. Its script runs (`0x48c6b0`; below).
 5. The rest: a step of one of its tasks (`0x4623e0`, see "Tasks"), but
    on two turns in 64 its ideas for new tasks (`0x4625e0`, see "Ideas
@@ -3067,6 +3076,9 @@ kind 9 at stage 2. From stage 5, with `0x32` gone or the task given up,
 * 6: it is told to guard six half cells about `0x36` (kind `0xb`,
   `0x606`), let go, and stage 7.
 * 7: `0x4f6840`, and the task ends.
+
+On level 12, with both kinds and `0x461f90`, the tribes match the
+original on the first 1610 turns.
 
 **Kind 9, watching the land** (`0x4c5cf0`), made by the watch idea with
 how far (`n`) and where. By stage:

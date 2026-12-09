@@ -609,10 +609,10 @@ Each step is checked against the oracle.
    and its shaman goes
    to defend where the script says (`pop-sim::defend`). Its people
    standing idle go into its huts, and every 64 turns its huts' people
-   are shared out among them (`pop-sim::huts::share_out`). On level 12
-   its tribes match the original on every turn of the first 1196 (of
-   3000 recorded); then a task is not given up when its thing is gone
-   (`0x461f90`, not ported).
+   are shared out among them (`pop-sim::huts::share_out`). Before its
+   script runs, its tasks whose things are gone are given up
+   (`pop-sim::tasks::mark_gone`). On level 12 its tribes match the
+   original on every turn of the first 1610 (of 3000 recorded).
    A level's own buildings are set up as it loads. On level 1 `turns`
    and `play` match the original on all 1000 turns, and on level 3, with
    two computer players, `turns` has the tribes, the seed and the routes

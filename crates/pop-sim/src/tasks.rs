@@ -138,6 +138,59 @@ pub(crate) fn end(task: &mut Task) {
     task.flags &= !3;
 }
 
+/// Marks the player's tasks whose things are gone as given up (bit 2 of
+/// their flags), before its script runs (`0x461f90`, by the kind's entry
+/// at `0x4623bf`). A thing is gone when nothing is there by its number;
+/// one asked for by `made_with[0]` is gone at number 0 too.
+pub(crate) fn mark_gone(world: &mut World, tribe: Tribe) {
+    let there = |id: u32| id & 0xffff != 0 && world.things.get(ThingId(id & 0xffff)).is_some();
+    let mut tasks = world.tribes[tribe.index()].computer.tasks;
+    for task in tasks.iter_mut().filter(|task| task.in_use()) {
+        // A field naming a thing: gone, if it names one at all.
+        let gone_at = |task: &Task, at: usize| {
+            let id = task.i16_at(at) as u16 as u32;
+            id != 0 && !there(id)
+        };
+        let first_gone = |task: &Task| !there(task.made_with[0]);
+        let gone = match task.kind {
+            1 => gone_at(task, 0x06),
+            3 => gone_at(task, 0x06) || first_gone(task),
+            6 | 7 | 0x10 => first_gone(task),
+            8 => task.stage <= 2 && first_gone(task),
+            9 => {
+                if gone_at(task, 0x0a) {
+                    task.set_i16(0x0a, 0);
+                }
+                false
+            }
+            0xb => !matches!(task.stage, 2 | 3) && first_gone(task),
+            0xd => {
+                let id = task.i32_at(0x00) as u32;
+                (id != 0 && !there(id)) || first_gone(task)
+            }
+            // (Kind `0xe` asks `0x4f25a0`; not ported.)
+            0xf => task.stage >= 5 && first_gone(task),
+            0x11 => gone_at(task, 0x18) || gone_at(task, 0x16) || first_gone(task),
+            0x12 => {
+                let id = task.made_with[0];
+                gone_at(task, 0x18) || (id != 0 && !there(id))
+            }
+            0x13 => gone_at(task, 0x18) || gone_at(task, 0x16),
+            0x14 => {
+                if first_gone(task) {
+                    task.made_with[0] = 0;
+                }
+                false
+            }
+            _ => false,
+        };
+        if gone {
+            task.flags |= 2;
+        }
+    }
+    world.tribes[tribe.index()].computer.tasks = tasks;
+}
+
 /// The player's turn at its tasks: the next in use, from where it left
 /// off, takes a step.
 pub(crate) fn turn(world: &mut World, tribe: Tribe) {
