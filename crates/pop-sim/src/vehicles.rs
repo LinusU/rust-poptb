@@ -657,8 +657,10 @@ fn sea_or_shallows(world: &World, id: ThingId, at: WorldPos) -> WorldPos {
 
 /// How a person is shown getting into a vehicle (`0x4d4040` with the
 /// rows of `0x5a6dce`, or with wood `0x5a6d98`, then `0x5a6858`), and
-/// for how many turns: a shaman alike either way. (Only one with nothing
-/// carried has been seen; the turns are taken to be the same for all.)
+/// for how many turns, a firewarrior twice as many
+/// ([`crate::fights::shown_for`]): a shaman alike either way. (Only one
+/// with nothing carried has been seen; the turns are taken to be the
+/// same for all.)
 const GETS_IN: u16 = 96;
 const GETS_IN_CARRYING: u16 = 80;
 const SHAMAN_GETS_IN: u16 = 424;
@@ -890,7 +892,7 @@ pub(crate) fn board(world: &mut World, person: &mut Thing, id: ThingId) -> bool 
             _ if record.wood != 0 => GETS_IN_CARRYING,
             _ => GETS_IN,
         };
-        record.fidgeting = GETTING_IN;
+        record.fidgeting = crate::fights::shown_for(person.class, GETTING_IN as i16) as u8;
     }
     if seat != 0 {
         take_up_drivers_route(world, person, id);
@@ -983,7 +985,7 @@ pub(crate) fn get_out(
         _ if record.wood != 0 => GETS_IN_CARRYING,
         _ => GETS_IN,
     };
-    record.fidgeting = GETTING_IN;
+    record.fidgeting = crate::fights::shown_for(person.class, GETTING_IN as i16) as u8;
     let speed = world
         .rules
         .roll_speed_for(kind, bloodlust, &mut world.random);
