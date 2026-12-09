@@ -434,6 +434,20 @@ use them:
 | 21 | 384 | fidgeting while new (`0x4d4da0`) |
 | 25 | 416 | celebrating (`0x4e0af0`), dying (`0x4d8fc0`) |
 
+**Shaken.** A tree or building marked by a firewarrior's shot or a
+Blast's wave (`0x65` set, the cell at `0x61`) is drawn shaken: drawing
+it (`0x4708d0`, `0x471c40`) counts `0x65` up (`0x4762b0`), and at 5
+clears it and draws it as it stands. Otherwise each point of its shape
+higher than its foot (`0x41`), by `h` up to `0x100`, is pushed away
+from the middle of the marked cell (the bearing `0x586074`, the
+sines at `0x5ddde8` and `0x5de5e8`) by `(h × 20 / 256) × (0x100000 −
+d²) / 0x100000`, `d²` (capped at `0x100000`) the square of how far
+across the point is from half the offset of the cell's middle from
+where the view is about (`0x74a350`'s `0x24` and `0x26`); halved on the second draw,
+quartered on the third and an eighth on the fourth. As it is drawing
+that counts, how long it shakes goes by the frames drawn, not the
+turns.
+
 ### Things in a cell
 
 The things standing in a cell are a list from the cell record's slot at
@@ -799,9 +813,9 @@ speed gains `0x62 × near / 0x500`. A person who may be hurt is posed
 and the wave has `0x7d`, it is set burning for `(r & 0xf) + 16` turns
 (`0xa4`, one draw; see "Burning" under "Life"); then it loses 50 life
 (`0x4da080`, `0x5aa510`). A building among the things of a cell,
-and some scenery, is marked (`0x65` set, the wave's cell at `0x61`;
-not ported), and on the wave's first turn (`0x7c` clear) the building
-is damaged unless the last thing in the wave's reach that could be
+and some scenery, is marked (`0x65` set, the wave's cell at `0x61`,
+to be drawn shaken, see "How a thing looks"; not ported), and on the
+wave's first turn (`0x7c` clear) the building is damaged unless the last thing in the wave's reach that could be
 thrown was friendly: the original asks that of the thrown thing and
 keeps the answer, so a building with nothing before it is damaged
 even by its own tribe's wave. Then the building standing on the cell
@@ -6738,7 +6752,8 @@ stage:
   one killed gives the shooter's task credit (`0x4f3190`). A vehicle of
   another tribe's loses 100 (`0x466f00`, but not with bit 4 of
   `0x895da7`); a tree (flag 4 of its row at `0x5a79c6`) not yet so gets
-  `0x65` 1 and `0x61` the cell (not ported). A person it went for, if
+  `0x65` 1 and `0x61` the cell, to be drawn shaken (see "How a thing
+  looks"; not ported). A person it went for, if
   found there so, loses besides `0x5aa470` (`0x5aa478` from a guard
   tower) times its kind's 256ths (the short at `0x1c` of its row,
   `0x5a708c`: 256, but 25 for the angel of death; a shaman in a vehicle

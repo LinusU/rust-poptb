@@ -461,8 +461,9 @@ Each step is checked against the oracle.
    enemy people about the one shot at, and hurt vehicles, and a computer
    player notices its things hit on its land. Its drawings take twice as
    long. A computer player hit on its land sends four firewarriors
-   there (`pop-sim::attacked`). Left: trees set alight by a shot, and
-   shooting from a guard tower. A preacher preaches where he
+   there (`pop-sim::attacked`). Left: shooting from a guard tower. (What
+   a shot marks on a tree or building only makes it wobble as drawn; see
+   "Viewer: next".) A preacher preaches where he
    comes to rest (`pop-sim::preach`), kneeling, preaching and drawing
    enemies about him to listen; those who listen gather round him
    (`pop-sim::listeners`) and now and then one is converted. He watches
@@ -759,3 +760,7 @@ when it plays them, are not ported. Left:
    end"), not yet by the original's own sound numbers.
 6. Grass close up: a finer ring of tufts within 5 cells of where the
    camera looks fills it out (`pop-render/src/grass.rs`).
+7. Not yet: trees and buildings shaken by a shot or a Blast's wave, as
+   the original bends their drawn points away from the marked cell for
+   four draws (`0x4762b0`; see "How a thing looks" in
+   `docs/original-engine.md`).
