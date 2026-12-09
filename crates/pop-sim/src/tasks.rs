@@ -5,8 +5,8 @@
 //!
 //! The kinds ported are 0 (laying out a building), 1 (bringing it
 //! wood), 2 (the shaman after wild men), 3 (someone idle into a hut), 5
-//! (people going back home), 6 (training), 8 (after an enemy found on
-//! the land), 9 (watching the land), `0xb` (preaching at a marker) and
+//! (people going back home), 6 (training), 7 (someone into a guard
+//! tower), 8 (after an enemy found on the land), 9 (watching the land), `0xb` (preaching at a marker) and
 //! [`TO_MARKERS`] (`0x4cedd0`);
 //! a task of another kind takes no steps.
 
@@ -159,6 +159,7 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
             3 => crate::to_hut::step(world, tribe, index),
             5 => crate::to_home::step(world, tribe, index),
             6 => crate::to_train::step(world, tribe, index),
+            7 => crate::to_tower::step(world, tribe, index),
             8 => crate::to_attack::step(world, tribe, index),
             9 => crate::watch::step(world, tribe, index),
             0xb => crate::to_preach::step(world, tribe, index),

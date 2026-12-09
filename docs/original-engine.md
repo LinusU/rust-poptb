@@ -2566,6 +2566,13 @@ And of those that do more:
 * `0x57` (`0x490150`): a spell and a tribe (`0x45e` to `0x461` as 0 to
   3, else a value). The tribe has a charge more of the spell, up to the
   most it holds (`0x4c2cd0`, as for a spell found).
+* `0x45` (`0x4925e0`, `0x4e67b0`): a kind of person (its model, or 0)
+  and a half cell (x, z). With a task free, the first of the tribe's
+  guard towers not under way in the cells of the square of three about
+  the half cell (`0x4f33d0`, each cell's things the latest first) gets
+  a task of kind 7 at stage 0, made with the tower and the kind, unless
+  someone of that kind, or the shaman, is inside it already. Level 5's
+  red puts a preacher in its tower so.
 * `0xa2` (`0x491350`, `0x4f1fe0`): a half cell (x, z) and a reach. Every
   wild man in the cells of the square about the half cell, the reach
   in cells each way, is spared: bit 2 of his `0x7f`. A hut making a
@@ -2948,6 +2955,31 @@ how far (`n`) and where. By stage:
   bit a task of kind `0xb` (made with 0, 0, 1) or `0xf` (0, 0, 0), at
   stage 2, if wanted. Stage 5.
 * 5: `0x4f6840`, and the task ends.
+
+**Kind 7, into a guard tower** (`0x4c8910`), made by the script's
+command `0x45` with a tower and a kind of person (0 for either a
+firewarrior or a preacher). With the tower gone (bit 1 of its `0x0c`)
+or bit 2 of its flags, it lets go and ends (`0x4f6840`). By stage:
+
+* 0: `0x00` 0, stage 2; `0x04` and `0x08` the kinds it takes, the one
+  made with or 6 and 4. If anyone inside the tower is of one of those
+  kinds, or the shaman, stage 7; anyone else inside is put out
+  (`0x407490`). Then on as stage 2.
+* 2: once it has the player's flag to gather with (`0x4f5c80`), stage 3.
+* 3: the one to send is picked (`0x4f7dc0` with flags `0x4a`, the
+  nearest way, to the tower's half cell, none inside the tower
+  already); with none, the flag is given up and stage 7. Else, unless
+  it has bit `0x10` of `0x0e`, it goes into state 14; stage 4, and the
+  player waits 20.
+* 4: stage 5.
+* 5: with the tower no longer the tribe's, or under way, the flag is
+  given up, those gathered let go (`0x4f65e0`), stage 7. Else everyone
+  in state 14 is kept (bit 1 of `0x14`) and given an order of kind 8
+  into the tower (`0x435730`, `0x4359b0`), the flag is given up and
+  they are let go (`0x418ce0`); stage 6, and those inside not of the
+  kinds, nor the shaman, are put out.
+* 6: stage 7.
+* 7: those it has are let go, and the task ends.
 
 **Kind 8, sending people after an enemy** (`0x4c5f70`), made by the
 watch with the enemy and its half cell. In its record: `0x00` how many

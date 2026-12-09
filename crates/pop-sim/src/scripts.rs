@@ -612,6 +612,16 @@ impl Run<'_> {
                     state.mana_in = state.mana_in.wrapping_add(mana);
                 }
             }
+            // One of a kind into the player's guard tower about a half
+            // cell (`0x4925e0`).
+            0x45 => {
+                let kind = self.next_value();
+                let x = self.next_value();
+                let z = self.next_value();
+                self.at += 1;
+                let at = (z as u8 as u16) << 8 | x as u8 as u16;
+                crate::to_tower::send_to(self.world, self.tribe, kind, at);
+            }
             // The wild men in the cells of a square about a half cell, so
             // many cells each way, are spared (`0x491350`, `0x4f1fe0`).
             0xa2 => {

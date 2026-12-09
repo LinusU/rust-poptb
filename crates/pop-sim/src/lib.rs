@@ -67,6 +67,7 @@ mod to_build;
 mod to_home;
 mod to_hut;
 mod to_preach;
+mod to_tower;
 mod to_train;
 mod to_wild;
 mod to_wood;
