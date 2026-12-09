@@ -583,7 +583,7 @@ fn idle(world: &mut World, tribe: Tribe, slot: usize) -> bool {
         // (Nor one with bit `0x800` of `0x76`, set going into a building
         // under some orders, not ported.)
         !person.ghost
-            && thing.vehicle.is_none()
+            && !crate::tasks::with_vehicle(world, thing)
             && at_ease(thing)
             && !person.inside
             && thing.class != ThingClass::Person(PersonKind::Shaman)

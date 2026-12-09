@@ -2867,6 +2867,13 @@ task at `0x5b3` (10 for none). A task takes it if nobody has it
 unless a task of kind `0x14`, not ported, stands in the way,
 `0x4f2290`), and gives it up with `0x4f6440`.
 
+Taken up with a vehicle (`0x4f7720`), as picking people for a task
+asks: in one (`0x9f`) that is there, and either its driver (its `0x7a`
+the person's number) and a brave, or with a driver whose state is not
+at ease or the like (flag 8 of its row at `0x5a6f79`); one in a vehicle
+whose driver is at ease is not. (Whether the vehicle is on the water,
+`0x465650`, makes no difference.)
+
 **Kind `0x14`, an attack** (`0x4cb400`), made by command `0x1f`
 (`0x4e5fd0`). Not wanted (`0x4627f0`: its bit in `0x59a`, fewer than
 attribute `0x19` in use), the variable numbered at `0x5a8` is told 1
@@ -3619,7 +3626,8 @@ only if it wants one:
   kind `0x10` was made with, stands finished (`0x2c` 2), is not full
   (`0x43d690`) and has nobody inside (`0xa6`). Made with the building.
 * 5 (`0x4e5950`), kind 3: someone with nothing to do (`0x4f8cb0`), of
-  its people one not a ghost, not in a vehicle, at ease and not held,
+  its people one not a ghost, not taken up with a vehicle (`0x4f7720`),
+  at ease and not held,
   outside, without bit `0x800` of `0x76`, not its shaman; or else one
   inside a hut that is large or has one inside. Made with the person.
 * 6 (`0x4e5ee0`), kind `0x11`: one of its people in state 33 (not

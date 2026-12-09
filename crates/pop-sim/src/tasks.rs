@@ -556,7 +556,7 @@ pub(crate) fn pick_of(
             if person.busy != busy
                 || !of_kind(thing.class)
                 || (how & picking::NOT_IN_TOWERS != 0 && in_guard_tower(world, thing))
-                || thing.vehicle.is_some()
+                || with_vehicle(world, thing)
                 || (how & picking::BUILDING == 0 && builds)
                 || not_in.is_some_and(|building| inside(world, thing, building))
             {
@@ -612,6 +612,30 @@ fn guarding(person: pop_world::Person) -> bool {
     matches!(person.state, State::UNDER_ORDERS | State(33))
         && matches!(person.order(), Some(Order::Guard { .. }))
         && !person.order_cancelled()
+}
+
+/// Whether one is taken up with a vehicle (`0x4f7720`): in one that is
+/// there, and a brave who drives it, or with its driver not at ease or
+/// the like (flag 8 of the state's row).
+pub(crate) fn with_vehicle(world: &World, thing: &pop_world::Thing) -> bool {
+    let Some(vehicle) = thing
+        .person
+        .and_then(|person| person.vehicle)
+        .and_then(|id| world.things.get(id))
+    else {
+        return false;
+    };
+    let Some(driver) = vehicle.vehicle.and_then(|record| record.aboard[0]) else {
+        return false;
+    };
+    if driver == thing.id && thing.class == ThingClass::Person(PersonKind::Brave) {
+        return true;
+    }
+    world
+        .things
+        .get(driver)
+        .and_then(|driver| driver.person)
+        .is_some_and(|person| !person.state.looks_up())
 }
 
 /// Inside a guard tower (`0x4f3200`).
@@ -681,7 +705,7 @@ pub(crate) fn pick_one(
             if person.busy != busy
                 || (flags & 0x40 != 0 && in_tower)
                 || person.ghost
-                || thing.vehicle.is_some()
+                || with_vehicle(world, thing)
                 || kinds.is_some_and(|kinds| !kinds.contains(&kind))
                 || (not_in.is_some() && under == not_in)
                 || kind == PersonKind::Shaman

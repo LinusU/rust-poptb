@@ -345,7 +345,7 @@ fn pick_one(world: &mut World, tribe: Tribe, at: u16) -> Option<ThingId> {
             if person.busy != busy
                 || thing.class != ThingClass::Person(PersonKind::Brave)
                 || person.ghost
-                || thing.vehicle.is_some()
+                || tasks::with_vehicle(world, thing)
                 || tasks::building(person)
                 || !(ideas::at_ease(thing) || person.kept)
             {

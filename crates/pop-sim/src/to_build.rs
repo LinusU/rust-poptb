@@ -167,7 +167,8 @@ fn look(world: &mut World, tribe: Tribe, index: usize) -> Look {
         world
             .things
             .get(id)
-            .is_some_and(|thing| thing.vehicle.is_none())
+            .and_then(|thing| thing.person)
+            .is_some_and(|person| person.vehicle.is_none())
     });
     let Some(walker) = walker else {
         return Look::Never;
