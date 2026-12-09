@@ -2434,6 +2434,14 @@ and if she may cast (`0x4c2d80`) and the tribe may cast Blast more
 it from the one beside, so the blast throws them towards the water. The
 look goes on to the last ring. On level 12 she never does.
 
+**An attack on the shaman of tribe 0** (`0x4c6680`). With a half cell
+at `0x59e` (not -1) and no task of kind 8 within `0x19` of it
+(`0x4f3fa0`), a free task, the shaman of tribe 0 (`0x89d1c8 + 0x89d`),
+and a task of kind 8 wanted (`0x4627f0`), one is made against her at
+that half cell (`0x462790`, `0x4f4030`); `0x59e` goes back to -1 in any
+case. Nothing but the player's setting up (`0x461d9f`) writes
+`0x59e`, and that sets it to -1, so this never acts.
+
 **Its huts shared out** (`0x4c6760`). On turns when the tribe's index,
 the turn (`0x89d188`) and 3 make a multiple of 64, the tribe's
 buildings (`0x885`) are gone through to the first finished one (state

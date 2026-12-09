@@ -622,8 +622,9 @@ Each step is checked against the oracle.
    now and then, without it spreading). Not ported: the steps of the
    other 11 kinds of task, the other commands that act
    (attacking, messages), and the rest of the player's turn
-   (`0x4c6680`, its shaman's spells `0x4d0860` and the
-   people sent to tasks of kind `0x11` every 16 turns).
+   (its shaman's spells `0x4d0860` and the people sent to tasks of kind
+   `0x11` every 16 turns; `0x4c6680`, an attack on tribe 0's shaman,
+   never acts).
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
    nobody's, its ghosts and its shaman's soul go), and a shaman's death

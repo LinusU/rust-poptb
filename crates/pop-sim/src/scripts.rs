@@ -83,8 +83,8 @@ pub fn turn(world: &mut World) {
         crate::shore_blast::turn(world, tribe);
         crate::huts::share_out(world, tribe);
         crate::territory::turn(world, tribe);
-        // (`0x4c6680` and `0x4d0860` are not ported, nor every 16 turns
-        // the tasks of kind `0x11`.)
+        // (`0x4c6680` never acts, and `0x4d0860` is not ported, nor every
+        // 16 turns the tasks of kind `0x11`.)
         crate::to_sail::now_and_then(world, tribe);
     }
 }
