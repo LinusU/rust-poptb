@@ -108,6 +108,29 @@ pub(crate) fn to_markers(world: &mut World, tribe: Tribe, entries: [i32; 4], hol
     task.set_i32(field::TARGET, -1);
 }
 
+/// Makes a task send firewarriors to a half cell (at the end of
+/// `0x4615f0`): as many as asked, as for the first marker, but to the
+/// half cell instead.
+pub(crate) fn firewarriors_to(task: &mut Task, at: u16, count: u8) {
+    begin(task, TO_MARKERS, [0; 3], stage::BEGIN);
+    task.set_i32(field::TARGET, at as i32);
+    for entry in 0..4 {
+        task.set_i16(field::FIRST + 2 * entry, -1);
+    }
+    task.set_i16(field::FIRST, 0);
+    task.set_i16(field::SECOND, -1);
+    for (kind, &person) in KINDS.iter().enumerate() {
+        let count = if person == PersonKind::Firewarrior {
+            count
+        } else {
+            0
+        };
+        set_wanted(task, kind, 0, count);
+    }
+    task.set_u8(field::ENTRY, 0);
+    task.set_u8(field::HOLD, 0);
+}
+
 /// Puts a task to use as a kind (`0x462790`), made with three numbers
 /// and at a stage. What it had is left, but for a field or two by its
 /// kind (`0x462ca0`).

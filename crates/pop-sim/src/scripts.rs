@@ -159,6 +159,7 @@ pub fn turn(world: &mut World) {
         crate::to_fetch::now_and_then(world, tribe);
         crate::to_sail::now_and_then(world, tribe);
         crate::boat_sea::now_and_then(world, tribe);
+        crate::attacked::turn(world, tribe);
     }
 }
 

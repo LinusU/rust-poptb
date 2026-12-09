@@ -2493,12 +2493,21 @@ whole computer player. In order:
    closes the hut (bit `0x80` of `0x9d`), sends those making for it
    elsewhere and turns out those inside (not ported). On level 12 the
    count runs from turn 1001 and fills the list each time.
-7. With flag `0x80000` (set by `0x4f1d00` as a person of the tribe is
-   struck on its land, which keeps where at `0x5bf` and the striker's
-   place at `0x5c1`; not ported) and fewer than 5 enemies about `0x5bf`
-   (`0x4f3fa0`, `0x4f5400`, 4 cells): with no task of kind `0x18` and
-   one free, one is made for the half cells about `0x5bf` (`0x4f1bb0`,
-   5), and the flag is cleared; else the flag is cleared.
+7. With flag `0x80000` (set by `0x4f1d00` as something of the tribe's
+   is hit by a firewarrior's shot on its land, which keeps where at
+   `0x5bf` and the shot's place at `0x5c1`), unless a task of kind 8 in
+   use has its half cell (`0x10` of its record) within `0x19` of `0x5bf`
+   by `0x49c720` (`0x4f3fa0`), when the flag is kept: with a task of
+   kind `0x18` in use, or 5 or more of the tribe's firewarriors in the
+   9 by 9 cells about `0x5bf` (`0x4f5400` with 4), the flag is cleared.
+   Otherwise, of the 80 cells of the square rings about `0x5bf`
+   (`0x49c890`), the first free to rest in (`0x518200`, at its middle)
+   nearest `0x5c1` is taken (`0x4f1bb0` with 5; `0x5bf` itself with
+   none), and with a task free the flag is cleared and it is made of
+   kind `0x18`, stage 0, made with 0: going to that half cell (`0x00`)
+   by marker 0 with no second (`0x08`, the other three -1; `0x10`), 4
+   firewarriors and none of the others for it, at entry 0, not held. With
+   none free the flag is kept for the next turn (`pop-sim::attacked`).
 
 **People sent home after a fight** (in `0x4615f0`, every 16 turns as
 above). Each of the tribe's people (`0x881`) done fighting

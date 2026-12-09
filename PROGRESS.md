@@ -460,8 +460,9 @@ Each step is checked against the oracle.
    way (`fight-fire`); its shots do a building damage, hurt and throw the
    enemy people about the one shot at, and hurt vehicles, and a computer
    player notices its things hit on its land. Its drawings take twice as
-   long. Left: trees set alight by a shot, shooting from a guard tower,
-   and a computer player's defence against it. A preacher preaches where he
+   long. A computer player hit on its land sends four firewarriors
+   there (`pop-sim::attacked`). Left: trees set alight by a shot, and
+   shooting from a guard tower. A preacher preaches where he
    comes to rest (`pop-sim::preach`), kneeling, preaching and drawing
    enemies about him to listen; those who listen gather round him
    (`pop-sim::listeners`) and now and then one is converted. He watches
