@@ -223,7 +223,7 @@ fn most_wild(world: &World, at: &mut u16, near: i32, far: i32) -> bool {
 
 /// The half cell itself if its cell is free to rest in, or else the
 /// first of the 24 round it that is (`0x4f5d30`).
-fn free_near(world: &World, at: u16) -> Option<u16> {
+pub(crate) fn free_near(world: &World, at: u16) -> Option<u16> {
     if crate::followers::free_to_rest(world, tasks::middle_of(at)) {
         return Some(at);
     }

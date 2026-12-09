@@ -74,7 +74,7 @@ fn building(world: &World, tribe: Tribe, index: usize) -> Option<ThingId> {
 /// How many the player's other tasks of this kind are to train at
 /// buildings of a kind, and how many of its people are on their way
 /// into one (`0x4f2ac0`).
-fn being_trained(world: &World, tribe: Tribe, kind: BuildingKind, index: usize) -> i32 {
+pub(crate) fn being_trained(world: &World, tribe: Tribe, kind: BuildingKind, index: usize) -> i32 {
     let of_kind = |id: u32| {
         world
             .things

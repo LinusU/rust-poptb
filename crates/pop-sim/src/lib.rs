@@ -61,6 +61,7 @@ pub mod swarm;
 mod tasks;
 pub mod teleport;
 mod territory;
+mod to_attack;
 mod to_build;
 mod to_hut;
 mod to_preach;

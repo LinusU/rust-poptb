@@ -2902,12 +2902,84 @@ how far (`n`) and where. By stage:
   last, `0x11` is 0 and the next pass begins.
 * 3: with an enemy, flag 4 of `0x596` with attribute `0xf`, flag 8, and
   if a task is free and the player wants one, a task of kind 8 with the
-  enemy and its half cell, counting the enemies about it (`0x4f4030`,
-  not ported), and ended at once with none. Without flag 8, flag 4 is
+  enemy and its half cell (`0x462790`, at stage 0), counting the
+  enemies about it (`0x4f4030`, below), and ended at once with none. Without flag 8, flag 4 is
   cleared, and with attribute `0x1f` and a task free, by the seed's low
   bit a task of kind `0xb` (made with 0, 0, 1) or `0xf` (0, 0, 0), at
   stage 2, if wanted. Stage 5.
 * 5: `0x4f6840`, and the task ends.
+
+**Kind 8, sending people after an enemy** (`0x4c5f70`), made by the
+watch with the enemy and its half cell. In its record: `0x00` how many
+it picked, `0x04` the enemies' strength, `0x0c` whether the place is
+still the first, `0x10` the half cell, `0x12`, `0x14`, `0x16` and
+`0x18` the enemy braves and spies, warriors and shamans, firewarriors,
+and preachers, `0x1a` to `0x20` how many of its own braves, warriors,
+firewarriors and preachers it wants, `0x22` how many enemies, `0x24`
+the kind it picks next and `0x25` whether it may try again.
+
+*Counting* (`0x4f4030`, with 4 cells each way and preachers to be met)
+goes through the cells of the square about the half cell for people of
+another tribe (allies left out), not invisible and without flag
+`0x10000` of `0x0c` (not ported), counting each by kind and adding its
+kind's strength (the byte at `0x1f` of its row at `0x5a7064`: brave 2,
+warrior 12, preacher 2, spy 1, firewarrior 10, shaman 8). With enemy
+preachers and none of its own (`0xa2f` of the tribe), they count as
+firewarriors if it has firewarriors (`0xa33`), else the count of
+enemies is 0; and unless attribute `0x2e` is set, with fewer preachers
+than they have it trains the shortfall, less the preachers already on
+their way to be trained at temples (`0x4f2ac0`), twice over but no
+more than its braves past 10 (`0x4e6640`). It wants no braves,
+`(braves / 4 + warriors) × 133 / 100` warriors, `firewarriors × 133 /
+100` firewarriors, and `(firewarriors + warriors) / 4 + preachers × 133
+/ 100` preachers, in whole numbers.
+
+By stage, after it is made to be over (stage 7) if, before stage 3,
+the enemy is gone, or after, it is given up (flag 2):
+
+* 0: the place from how it was made, `0x0c` 1, `0x25` 1; on as 2.
+* 2: once it has the flag (`0x4f63a0`), `0x00` 0, `0x08` -1, `0x24` 0,
+  stage 3. (With attribute `0x20` and the tribe's mana over a spell's
+  cost and 50000, `0x4f25a0` and on have its shaman cast at the enemy;
+  not ported.)
+* 3: `0x24` counts up, and for each of braves, warriors, firewarriors
+  and preachers (models 2, 3, 6, 4) it wants, up to 100 of them are
+  picked (`0x4f8490` with `0x47`), counted at `0x00`, put to wait for
+  the task (state 14, the state they were in kept at `0x7d`) and held
+  to it (`0xaf` the task's place plus one); a kind wanted none of is
+  passed over in the same turn, and after a kind picked from the step
+  ends. Those found are taken off what it wants, but for firewarriors,
+  which are added to it. At `0x24` 5: if it may try again and wants any
+  left, `0x24`, `0x1a` and `0x20` are 0 and all it wants goes to
+  firewarriors if it wants none of them, or else warriors if it wants
+  none of them, and it goes through once more; else it may not. Then
+  with nobody picked it gives the flag up and is over; else stage 4,
+  and the player waits 20 (`0x5b1`).
+* 4: stage 5.
+* 5: with a free place by the half cell (`0x4f5d30`), its preachers are
+  told to walk there and let go; then the rest are told to fight about
+  the half cell (kind 19, flags `0x808`), the flag given up, and all
+  let go. Stage 6.
+* 6: up to 10 enemy buildings and 10 enemy people (not wild men, not in
+  state 23, not invisible, not a spy in disguise) are looked for about
+  the half cell, in its cell and then the square rings to 7 out
+  (`0x4f5950`). Each of the tribe's people held to it: the first found
+  in state 25 or 29 while `0x0c` is set clears it, and the half cell
+  becomes where it is, all held to it told to fight about there
+  (`0x43b540`: kind 19, 4 each way, in place of what they were doing).
+  One done fighting (`0x4f39f0`: state 33 at stage 3, or at stage 2
+  with `0xa8` 5 or more) is let go: not held, its orders taken away,
+  in its default state. One at rest (flag 8 of its state's row) is told
+  to fight about the first enemy person found, or else the front of the
+  first building (`0x404420`). With nobody held to it, stage 7; with no
+  enemy found, all held to it walk to the middle of its land
+  (`0x4f6020`, `0x43b2a0`), stage 7.
+* 7: those held to it are no longer (`0x4f2520`), those it gathered are
+  let go (`0x4f6840`), and the task ends.
+
+In level 3 with a blue brave put on yellow's land at turn 500, yellow's
+watch makes this task at 512, wants nobody for one brave, and gives up;
+the tribes match on all 2000 turns.
 
 **Picking people** (`0x4f8490`: of a model, the nearest to a half
 cell, up to a count, by flags; this task gives `0x47`, kind 0 gives 0

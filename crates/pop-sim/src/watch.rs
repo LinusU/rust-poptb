@@ -190,9 +190,9 @@ fn found(world: &mut World, tribe: Tribe, index: usize) {
             computer.flags |= flags::ON_GUARD;
         }
         computer.flags |= flags::ENEMY_FOUND;
-        // A task to send people after it (kind 8, made by `0x462790`
-        // with the enemy and its half cell and counting the enemies
-        // about it, `0x4f4030`) is not ported.
+        // A task to send people after it.
+        let (enemy, at) = (task.i16_at(field::ENEMY), task.i16_at(field::ENEMY_AT));
+        crate::to_attack::send_after(world, tribe, enemy as u16, at as u16);
     }
     let computer = &mut world.tribes[tribe.index()].computer;
     if computer.flags & flags::ENEMY_FOUND == 0 {
