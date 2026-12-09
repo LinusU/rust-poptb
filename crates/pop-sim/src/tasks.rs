@@ -208,13 +208,14 @@ fn to_markers_step(world: &mut World, tribe: Tribe, index: usize) {
     match task.stage {
         stage::BEGIN => {
             let at = marker(world, first(&task, entry));
+            let then = (second(&task, entry) != -1).then(|| marker(world, second(&task, entry)));
             let task = &mut world.tribes[tribe.index()].computer.tasks[index];
             task.set_i32(field::GATHERED, 0);
             task.set_u8(field::TRIED, 0);
             task.stage = stage::WAITING;
             // Those already on their way there count against how many
             // are wanted.
-            let mut there = going_to(world, tribe, at);
+            let mut there = going_to(world, tribe, at, then);
             let task = &mut world.tribes[tribe.index()].computer.tasks[index];
             let all: i32 = (0..KINDS.len())
                 .map(|kind| wanted(task, kind, entry) as i32)
@@ -380,18 +381,27 @@ pub(crate) fn way_to(world: &mut World, id: ThingId, cell: u16) -> bool {
 }
 
 /// How many of the tribe's people are already guarding about a half
-/// cell (`0x4f3880`): those under orders (`0x4df1c0`; or in state 33,
-/// not ported) whose order is to guard (kind 11) with the half cell in
-/// the same cell. (Kind 25, which says where by a place and may be
-/// about the second marker too, is not ported.)
-fn going_to(world: &World, tribe: Tribe, at: u16) -> i32 {
+/// cell, or patrolling (`0x4f3880`): those under orders, or in state 33,
+/// whose order is to guard or patrol, not cancelled (`0x4df1c0`), and
+/// whose order at their place in the queue is about the same cell; for
+/// patrolling, the second marker's cell will do too.
+fn going_to(world: &World, tribe: Tribe, at: u16, then: Option<u16>) -> i32 {
+    let same = |a: u16, x: u8, z: u8| (x ^ a as u8) & 0xfe == 0 && (z ^ (a >> 8) as u8) & 0xfe == 0;
     people_of(world, tribe)
         .into_iter()
         .filter_map(|id| world.things.get(id)?.person)
         .filter(|person| {
-            person.state == State::UNDER_ORDERS
-                && matches!(person.order(), Some(Order::Guard { cell: (x, z), .. })
-                    if (x ^ at as u8) & 0xfe == 0 && (z ^ (at >> 8) as u8) & 0xfe == 0)
+            matches!(person.state, State::UNDER_ORDERS | State(33))
+                && matches!(person.order(), Some(Order::Guard { .. } | Order::Patrol(_)))
+                && !person.order_cancelled()
+                && match person.orders[person.at as usize % pop_world::person::ORDERS] {
+                    Some(Order::Guard { cell: (x, z), .. }) => same(at, x, z),
+                    Some(Order::Patrol(place)) => {
+                        let (x, z) = ((place.x >> 8) as u8, (place.z >> 8) as u8);
+                        same(at, x, z) || then.is_some_and(|then| same(then, x, z))
+                    }
+                    _ => false,
+                }
         })
         .count() as i32
 }

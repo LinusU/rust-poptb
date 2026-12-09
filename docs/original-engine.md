@@ -253,6 +253,15 @@ turn in state 10 the person takes a cancelled order for one done, and
 rests where an order of that kind would have it rest (a builder where
 it was to anyway).
 
+Whenever an order is put in a person's queue (`0x436d00`) with none
+before it, the first run of orders of kinds 11 and 25 in the queue from
+its first place, empty places passed over (`0x43b010`), if it is longer
+than one, becomes patrolling: each of kind 11 becomes kind 25 with the
+corner of the half cell it was about as its position, and the person
+is to drop what it is doing (flag `0x10` of `0x0c`). So a computer
+player's people sent to guard about one marker and then another
+patrol between the two.
+
 There are 35 kinds, in a table at `0x5a7dc4` (22 bytes each) that says
 which people may be given each and what its parameters mean. Seen so far:
 
@@ -262,6 +271,7 @@ which people may be given each and what its parameters mean. Seen so far:
 | 6 | Build the shape in the first parameter (braves only) |
 | 9 | Lay down the wood carried at a position: begun as a walk (flags `0x420039`, walked in groups, resting in the cell of the place); on an even turn (`0x2e`), within `0x70` of where the person is going (`0x4f`, `0x51`) on both axes, it lays the wood down (`0x4d58c0`) and is done (case 6 of `0x432590`) |
 | 18 (`0x12`) | Shaman only: make the tribe's reincarnation site at a position. Each shaman starts a level with one, for where she stands; see "The reincarnation site" |
+| 25 (`0x19`) | Patrol: walk to a position, as kind 3 does, watching as a guard does (the byte before its row 1); there (case `0x16` of `0x432590`) the first thing of type 10, model 16, in the cell has its `0x70` cleared (none such is ported), and it rests as after a walk. Flag `0x8000` (bit `0x80` at 7 of its row): done, it is not let go, and the person goes on to the next order of the same kind in its queue (below) |
 
 The flags of a kind (four bytes at 6 of its row) say among other things
 where a person rests when the order is done: with `0x20` in the cell of
@@ -2616,9 +2626,10 @@ and its four counts at `0x18 + n`, `0x1c + n`, `0x20 + n`, `0x24 + n`;
 * 0: `0x04` (how many gathered) and `0x28` (kinds tried) 0, stage 2.
   Those already going there (`0x4f3880`: people under orders, or in
   state 33, whose order is of kind 11 or 25 and not flagged 1 in its
-  second byte, `0x4df1c0`, with its place in the marker's cell; for
-  kind 25, flag 1 of its row at `0x5a7dca`, the place is a position
-  and may be in the second marker's cell instead) count
+  second byte, `0x4df1c0`, with the place of the order at their place
+  in the queue in the marker's cell; for kind 25, flag 1 of its row at
+  `0x5a7dca`, the place is a position and may be in the second
+  marker's cell instead) count
   against the four counts in turn; if they are as many as all four,
   stage 6. Else as stage 2.
 * 2: with the flag, stage 3.
@@ -4091,9 +4102,12 @@ it is at that place, begins it there and then as on going into the
 state (`0x432df0`: it forgets what it knew of going round things, the
 stage is 0 and just begun, and so on; but `0xaa` is kept, which going
 into the state, `0x432260`, clears) and draws a speed (`0x4d4f40`),
-and it stays in state 10. (Order kinds with bit `0x80` at 7 of their
-row go round their queue instead; none of the kinds seen does.) With
-none, two more searches are made. One who came out of a vehicle
+and it stays in state 10. An order of a kind with bit `0x80` at 7 of
+its row (patrolling, kind 25) is not let go: from the place after it,
+going round to it last, the first order of the same kind not cancelled
+is taken up (cancelled ones on the way are let go); with none, every
+order is let go, it is at place 0, and it rests. With none, two more
+searches are made. One who came out of a vehicle
 (`0xa1`) is sent back into it (`0x43d2f0`; not ported). Then, if it
 was sent to fight before its queue, the half cell it stood in then,
 plus one, is at `0x83` (`0x43d0e0`): where a building of its tribe's

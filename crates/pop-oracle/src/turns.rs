@@ -124,6 +124,7 @@ impl Raw<'_> {
             let thing = ThingId(u16::from_le_bytes([record[6], record[7]]) as u32);
             match record[0] {
                 3 => Some(Order::Walk(place)),
+                25 => Some(Order::Patrol(place)),
                 17 => Some(Order::Preach(place)),
                 32 => Some(Order::PreachHere(place)),
                 9 => Some(Order::LayWood(place)),

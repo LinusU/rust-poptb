@@ -372,6 +372,7 @@ impl Person {
         self.over = None;
         self.over_cancelled = false;
         self.came_from_cell = 0;
+        self.patrol();
     }
 
     /// Gives it an order before its queue (`0x436d00` with place -1,
@@ -388,6 +389,43 @@ impl Person {
         self.orders[at % ORDERS] = Some(order);
         self.cancelled &= !(1 << (at % ORDERS));
         self.came_from_cell = 0;
+        self.patrol();
+    }
+
+    /// With an order put in its queue (`0x43b010`, from `0x436d00`): if
+    /// none is before the queue, the first run of guarding or patrolling
+    /// in the queue from its first place (empty places passed over), if
+    /// it is more than one, becomes patrolling, each guarding the corner
+    /// of the half cell it was about, and it is to drop what it is doing.
+    fn patrol(&mut self) {
+        if self.over.is_some() {
+            return;
+        }
+        let watching =
+            |order: &Option<Order>| matches!(order, Some(Order::Guard { .. } | Order::Patrol(_)));
+        let Some(first) = self.orders.iter().position(watching) else {
+            return;
+        };
+        let mut last = first;
+        for at in first..ORDERS {
+            match self.orders[at] {
+                None => {}
+                Some(Order::Guard { .. } | Order::Patrol(_)) => last = at,
+                Some(_) => break,
+            }
+        }
+        if last == first {
+            return;
+        }
+        for order in &mut self.orders[first..=last] {
+            if let Some(Order::Guard { cell: (x, z), .. }) = *order {
+                *order = Some(Order::Patrol(WorldPos::new(
+                    ((x & 0xfe) as u16) << 8,
+                    ((z & 0xfe) as u16) << 8,
+                )));
+            }
+        }
+        self.new_order = true;
     }
 
     /// The first free place of its queue from the one it is at, going
@@ -421,10 +459,30 @@ impl Person {
     /// Lets the order it has carried out go, and goes on to the next in
     /// its queue, if there is one: the first after it, going round.
     /// Whether there was. With none, the queue is empty, and it stays at
-    /// the place it was at (for the kinds of order ported, none of which
-    /// has flag `0x8000`, `0x4366b0`).
+    /// the place it was at (`0x4366b0`). Patrolling goes round instead.
     pub fn next_order(&mut self) -> bool {
         let at = self.at as usize % ORDERS;
+        // Patrolling goes round its queue (flag `0x8000` of the kind):
+        // the order is kept, and the next patrolling after it, going
+        // round, is taken up; cancelled ones on the way are let go. With
+        // none, every order is let go.
+        if self.over.is_none() && matches!(self.orders[at], Some(Order::Patrol(_))) {
+            let next = (1..=ORDERS).map(|step| (at + step) % ORDERS).find(|&at| {
+                if self.cancelled & 1 << at != 0 {
+                    self.orders[at] = None;
+                    self.cancelled &= !(1 << at);
+                }
+                matches!(self.orders[at], Some(Order::Patrol(_)))
+            });
+            if let Some(next) = next {
+                self.at = next as u8;
+                return true;
+            }
+            self.orders = [None; ORDERS];
+            self.cancelled = 0;
+            self.at = 0;
+            return false;
+        }
         // One before the queue is let go, and the queue looked through
         // from the place after the one it is at, that one last.
         if self.over.take().is_some() {
@@ -456,6 +514,10 @@ impl Person {
 pub enum Order {
     /// Walk to a place.
     Walk(WorldPos),
+    /// Patrol (kind 25): walk to a place, as for a walk, and there go on
+    /// to the next patrolling in the queue, going round, keeping this
+    /// one. Two or more orders to guard in a row become it.
+    Patrol(WorldPos),
     /// What a shaman starts a level with: go to where her tribe's
     /// reincarnation site is to be and make it.
     MakeSite(WorldPos),
@@ -524,6 +586,7 @@ impl Order {
                 Some(thing)
             }
             Self::Walk(_)
+            | Self::Patrol(_)
             | Self::MakeSite(_)
             | Self::Fetch(..)
             | Self::LayWood(_)
@@ -552,6 +615,7 @@ impl Order {
             Self::MakeSite(_)
             | Self::Fight { .. }
             | Self::Guard { .. }
+            | Self::Patrol(_)
             | Self::Preach(_)
             | Self::PreachHere(_) => 1,
             Self::Worship(_) | Self::Pray(_) => 3,
@@ -569,7 +633,7 @@ impl Order {
     pub fn walks_in_groups(self) -> bool {
         matches!(
             self,
-            Self::Walk(_) | Self::Fetch(..) | Self::LayWood(_) | Self::Worship(_)
+            Self::Walk(_) | Self::Patrol(_) | Self::Fetch(..) | Self::LayWood(_) | Self::Worship(_)
         )
     }
 }

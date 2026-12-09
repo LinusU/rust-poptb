@@ -427,6 +427,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             );
             match order {
                 Order::Walk(to)
+                | Order::Patrol(to)
                 | Order::Fetch(to, _)
                 | Order::LayWood(to)
                 | Order::Preach(to)
@@ -596,7 +597,10 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         // Whether it is there yet is only looked at every fourth turn.
         // Done, it rests where it was sent, or by the yard of a building
         // that stands there (flag `0x20` of the kind, `0x432520`).
-        Order::Walk(to) => {
+        // Patrolling, it walks so too. (There, the first thing of type
+        // 10, model 16, in the cell has its `0x70` cleared: none such is
+        // ported.)
+        Order::Walk(to) | Order::Patrol(to) => {
             let (dx, dz) = thing.pos.delta_to(to);
             let there = thing.age & 3 == 0 && dx.abs() < reach(kind) && dz.abs() < reach(kind);
             (Some(huts::rest_at(world, to)), there)
