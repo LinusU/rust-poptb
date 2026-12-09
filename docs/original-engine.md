@@ -2480,7 +2480,7 @@ land all over it looks as from the water: not ported.) Its place
 Stage 3 asks for a balloon (`0x0e` 3, `0x0f` 4) and stage 4 for a boat
 (1, 2), stage 5. Stage 5 (`0x4f9050`) looks through the vehicles
 (`0x890324`) for one of the type and models, got into, held by no task
-(`0xa2`) and `0xa3` 0 (not kept), its driver (`0x7a`) of the tribe, at
+(`0xa2`) and `0xa3` 0, its driver (`0x7a`) of the tribe, at
 ease, not held, and a seat free, keeping its half cell (`0x02`) and
 number (`0x08`); with none, a balloon asked for with `0x22` 1 and
 boats goes to stage 4 (`0x0a` `0x1e`), else as by land. One found is
@@ -2497,7 +2497,9 @@ sea near that (`0x4f2d40`, 2) if any; with no such way those waiting
 are let go (`0x4f65e0`), the flag given up, stage `0xb`. With no driver,
 as by land but on to 10. Those waiting are let go (`0x4f6440`,
 `0x4359b0`, `0x418ce0` `0xe`), stage 10. Stage 10: either gone, `0xb`;
-the vehicle's `0xa3` is -1 (not kept), and once the driver is at ease
+the vehicle's `0xa3` is `0xff` (it counts down one each of the
+vehicle's turns, `0x463780`, and while set keeps the vehicle from
+being taken up by a task or sent home), and once the driver is at ease
 and the vehicle at rest (`0x465650`), it is let go, the person forgets
 going round things and is in its default state, stage `0xb`, which
 lets go of the tribe's vehicles held by it (`0x4f24d0`) and ends the

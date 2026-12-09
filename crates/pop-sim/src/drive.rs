@@ -51,6 +51,11 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
     let (ThingClass::Vehicle(kind), Some(record)) = (thing.class, thing.vehicle) else {
         return;
     };
+    if record.kept != 0
+        && let Some(record) = record_of(world, id)
+    {
+        record.kept -= 1;
+    }
     // A balloon's way of going is not ported.
     if kind != VehicleKind::Boat {
         return;

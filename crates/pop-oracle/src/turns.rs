@@ -1098,6 +1098,7 @@ impl Raw<'_> {
                 last_in: Tribe::from_owner(self.0[0xa1] as i8),
                 bob: self.0[0xa0],
                 task: self.0[0xa2],
+                kept: self.0[0xa3],
                 heading: self.u16_at(0x5d) as i32,
                 speed: self.i16_at(0x5f),
                 swing: self.i16_at(0x9c),

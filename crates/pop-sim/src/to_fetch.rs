@@ -263,8 +263,8 @@ fn ask_for(world: &mut World, tribe: Tribe, index: usize, model: u8, or_model: u
 /// models with someone aboard, held by no task, whose driver is of the
 /// tribe, at ease and not held, with a seat free. Found, it is held,
 /// stage 6. None: balloons asked for, with water between and boats,
-/// boats are asked for instead; else it is over. (Nor one with `0xa3`
-/// set: not kept.)
+/// boats are asked for instead; else it is over. Nor one still kept
+/// (`0xa3`).
 fn find(world: &mut World, tribe: Tribe, index: usize, person: ThingId) {
     let task = world.tribes[tribe.index()].computer.tasks[index];
     let (wanted, or_wanted) = (task.u8_at(field::MODEL), task.u8_at(field::OR_MODEL));
@@ -278,6 +278,7 @@ fn find(world: &mut World, tribe: Tribe, index: usize, person: ThingId) {
         if (wanted != 0xff && model(kind) != wanted && model(kind) != or_wanted)
             || record.got_in == 0
             || record.task != 0
+            || record.kept != 0
         {
             return false;
         }
@@ -414,8 +415,8 @@ fn send(world: &mut World, tribe: Tribe, index: usize, person: ThingId) {
 /// Stage 10: once the driver is at ease and the vehicle at rest
 /// (`0x465650`), the vehicle is let go and the person, its knowledge of
 /// going round things gone, is in its default state; it is over. With
-/// either gone, it is over. (The vehicle's `0xa3` is set to -1
-/// meanwhile: not kept.)
+/// either gone, it is over. Meanwhile the vehicle is kept (`0xa3`
+/// `0xff`).
 fn going(world: &mut World, tribe: Tribe, index: usize, person: ThingId) {
     let task = world.tribes[tribe.index()].computer.tasks[index];
     let driver = thing_at(world, task.i16_at(field::DRIVER));
@@ -424,6 +425,13 @@ fn going(world: &mut World, tribe: Tribe, index: usize, person: ThingId) {
         task_mut(world, tribe, index).stage = stage::DONE;
         return;
     };
+    if let Some(record) = world
+        .things
+        .get_mut(vehicle)
+        .and_then(|thing| thing.vehicle.as_mut())
+    {
+        record.kept = 0xff;
+    }
     let at_ease = world.things.get(driver).is_some_and(crate::ideas::at_ease);
     if !at_ease || !crate::drive::at_rest(world, vehicle) {
         return;

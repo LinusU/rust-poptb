@@ -118,15 +118,15 @@ pub(crate) fn home(world: &World, tribe: Tribe, id: ThingId) -> bool {
 }
 
 /// The first of the tribe's vehicles driven by one of its people at
-/// ease that has been got into, is not marked as sent, and is not at rest
-/// by its own land (`0x4f92b0`), by its people in turn.
+/// ease that has been got into, is not marked as sent, nor kept, and is
+/// not at rest by its own land (`0x4f92b0`), by its people in turn.
 pub(crate) fn to_send(world: &World, tribe: Tribe) -> Option<ThingId> {
     tasks::people_of(world, tribe).into_iter().find_map(|id| {
         let vehicle = world.things.get(id)?.person?.vehicle?;
         let record = world.things.get(vehicle)?.vehicle?;
-        // (Nor with `0xa3` set; not kept.)
         (at_ease(world, id)
             && record.task == 0
+            && record.kept == 0
             && record.aboard[0] == Some(id)
             && record.got_in >= 1
             && record.flags & SENT == 0
@@ -138,7 +138,7 @@ pub(crate) fn to_send(world: &World, tribe: Tribe) -> Option<ThingId> {
 /// How many of the tribe's vehicles are ready to be used (`0x4f2340`):
 /// sent home and at rest, or at rest by its own land, and either not got
 /// into or driven by one of its people at ease and not held to a task.
-/// Nor held to a task (`0xa2`). (Nor with `0xa3` set; not kept.)
+/// Nor held to a task (`0xa2`), nor kept (`0xa3`).
 pub(crate) fn ready(world: &World, tribe: Tribe) -> i32 {
     world
         .things
@@ -152,6 +152,7 @@ pub(crate) fn ready(world: &World, tribe: Tribe) -> i32 {
                 || home(world, tribe, thing.id);
             placed
                 && record.task == 0
+                && record.kept == 0
                 && (record.got_in == 0
                     || driver(world, thing.id).is_some_and(|driver| {
                         at_ease(world, driver)

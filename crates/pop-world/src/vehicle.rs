@@ -28,6 +28,10 @@ pub struct Vehicle {
     /// The task of a computer player's that holds it (`0xa2`), its index
     /// and 1, or 0.
     pub task: u8,
+    /// Turns it is still kept for a computer player that fetched someone
+    /// home in it (`0xa3`), counting down each of its turns: not to be
+    /// taken up or sent home meanwhile.
+    pub kept: u8,
     /// The tribe of the last to get in or out (`0xa1`), at first the tribe it
     /// was made for.
     pub last_in: Option<Tribe>,

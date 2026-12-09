@@ -404,8 +404,7 @@ fn begin(world: &mut World, tribe: Tribe, index: usize) {
 
 /// Stage 2: it takes up the vehicles it needs, of its model, by the list
 /// of things: each sent home and at rest by the shore, or at rest by the
-/// tribe's own land (`0x4f3b20`), held by no task (and `0xa3` clear,
-/// not kept). One with someone aboard is taken if its driver is at ease
+/// tribe's own land (`0x4f3b20`), held by no task, nor kept (`0xa3`). One with someone aboard is taken if its driver is at ease
 /// and not held; all get out by it (`0x466190`), but where a driver is
 /// kept aboard, the driver, who is held to the task and stays aboard.
 /// An empty one is taken, and where a driver is kept aboard, a brave
@@ -430,7 +429,7 @@ fn take_vehicles(world: &mut World, tribe: Tribe, index: usize) {
         let sent = record.flags & pop_world::vehicle::flag::SENT != 0;
         let ready = (sent && crate::drive::at_rest(world, vehicle))
             || crate::to_sail::home(world, tribe, vehicle);
-        if !ready || record.task != 0 {
+        if !ready || record.task != 0 || record.kept != 0 {
             continue;
         }
         if record.got_in != 0 {
