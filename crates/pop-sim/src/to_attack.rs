@@ -84,9 +84,9 @@ fn task_mut(world: &mut World, tribe: Tribe, index: usize) -> &mut Task {
 }
 
 /// Whether a thing is of a tribe the player's is at odds with: another
-/// tribe's (there are no alliances), and not nobody's.
-fn other_tribe(tribe: Tribe, thing: &pop_world::Thing) -> bool {
-    thing.tribe.is_some_and(|theirs| theirs != tribe)
+/// tribe's, not allied with it (`0x9608b6`), and not nobody's.
+fn other_tribe(world: &World, tribe: Tribe, thing: &pop_world::Thing) -> bool {
+    !world.allied(tribe, thing.tribe)
 }
 
 /// The enemies in the cells about a half cell (`0x4f4030`): braves and
@@ -124,7 +124,7 @@ pub(crate) fn count_about(world: &World, tribe: Tribe, at: u16, reach: i32) -> E
                 let ThingClass::Person(kind) = thing.class else {
                     continue;
                 };
-                if !other_tribe(tribe, thing)
+                if !other_tribe(world, tribe, thing)
                     || thing.person.is_some_and(|person| person.invisible != 0)
                 {
                     continue;
@@ -427,7 +427,7 @@ fn enemies_about(world: &World, tribe: Tribe, at: u16) -> (Vec<ThingId>, Vec<Thi
                     if matches!(kind, PersonKind::Wild | PersonKind::AngelOfDeath)
                         || person.state == State(23)
                         || person.invisible != 0
-                        || !other_tribe(tribe, thing)
+                        || !other_tribe(world, tribe, thing)
                     {
                         continue;
                     }
@@ -436,7 +436,7 @@ fn enemies_about(world: &World, tribe: Tribe, at: u16) -> (Vec<ThingId>, Vec<Thi
                     }
                 }
                 ThingClass::Building(_) => {
-                    if other_tribe(tribe, thing) && buildings.len() < LOOKS_FOR {
+                    if other_tribe(world, tribe, thing) && buildings.len() < LOOKS_FOR {
                         buildings.push(id);
                     }
                 }
