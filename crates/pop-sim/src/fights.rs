@@ -994,15 +994,27 @@ fn run(world: &mut World, thing: &mut Thing) {
 }
 
 /// Has one standing about fidget now and then (`0x4d4da0`): one in
-/// `every` turns, drawn, it does something idle for a while.
+/// `every` turns, drawn, it does something idle for a while. One not
+/// shown idle is shown first as it is: off its feet so
+/// ([`off_its_feet`]), otherwise walking or standing as it moves or not.
 pub(crate) fn fidget(world: &mut World, thing: &mut Thing, every: u32) {
+    let ThingClass::Person(kind) = thing.class else {
+        return;
+    };
+    if thing
+        .person
+        .is_some_and(|person| !anim::IDLE.contains(&person.anim))
+    {
+        let off = off_its_feet(thing, kind);
+        let moving = thing.motion.is_some_and(|motion| motion.speed != 0);
+        if let Some(person) = thing.person.as_mut() {
+            person.anim = off.unwrap_or(if moving { anim::WALK } else { anim::STAND });
+        }
+        return;
+    }
     let Some(person) = thing.person.as_mut() else {
         return;
     };
-    if !anim::IDLE.contains(&person.anim) {
-        person.anim = anim::STAND;
-        return;
-    }
     if world.random.next().is_multiple_of(every) {
         let which = (world.random.next() % 3) as usize;
         person.anim = anim::FIDGETS[which];
