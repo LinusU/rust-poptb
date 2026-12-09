@@ -593,21 +593,28 @@ Each step is checked against the oracle.
    kinds 3 (someone idle into a hut, `pop-sim::to_hut`) and 9 (watching
    its land for enemies, `pop-sim::watch`) take their steps, as do 0
    (laying a building out and building it, `pop-sim::to_build`), 1
-   (bringing wood to it, `pop-sim::to_wood`), 2 (its shaman after
+   (bringing wood to it, `pop-sim::to_wood`; boat huts too, tried
+   every way round by the water), 2 (its shaman after
    wild men, `pop-sim::to_wild`), 6 (training people,
    `pop-sim::to_train`, also made by the script's command `0x43`), 11
    (a preacher sent to preach at a marker, `pop-sim::to_preach`, made by
    the command `0x2e`) and 8 (sending people after an enemy found on
-   its land, `pop-sim::to_attack`), and its shaman goes to defend where the script
-   says (`pop-sim::defend`). Its people standing idle go into its huts.
+   its land, `pop-sim::to_attack`) and `0x10` (braves into its boat
+   huts to come out with boats, `pop-sim::to_crew`), and its shaman goes
+   to defend where the script says (`pop-sim::defend`). Its people
+   standing idle go into its huts, and every 64 turns its huts' people
+   are shared out among them (`pop-sim::huts::share_out`). On level 12
+   (600 turns) its tribes match the original on every turn.
    A level's own buildings are set up as it loads. On level 1 `turns`
    and `play` match the original on all 1000 turns, and on level 3, with
    two computer players, `turns` has the tribes, the seed and the routes
    the same on all 4000 turns recorded (four people differ for a turn
    now and then, without it spreading). Not ported: the steps of the
-   other 14 kinds of task, the other commands that act (attacking, messages), and the rest of the player's turn (`0x4c6a20`,
-   `0x4c6760`, `0x4c6680`, `0x4d0860` and the people sent to tasks every
-   16 turns).
+   other 13 kinds of task (next: `0x13`, sending its boats, which needs
+   ways over water), the other commands that act (attacking, messages),
+   and the rest of the player's turn (`0x4c6a20`, `0x4c6680`, its
+   shaman's spells `0x4d0860` and the people sent to tasks every 16
+   turns).
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
    nobody's, its ghosts and its shaman's soul go), and a shaman's death
