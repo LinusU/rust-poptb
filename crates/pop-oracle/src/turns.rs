@@ -2087,8 +2087,9 @@ pub fn turns(
             if world.tribes != theirs && shown < show {
                 shown += 1;
                 println!("turn {turn}: the tribes differ afterwards:");
-                for (ours, theirs) in world.tribes.iter().zip(&theirs) {
+                for (index, (ours, theirs)) in world.tribes.iter().zip(&theirs).enumerate() {
                     if ours != theirs {
+                        println!("    tribe {index}");
                         println!("    ours {ours:?}\n    original {theirs:?}");
                     }
                 }
