@@ -311,10 +311,21 @@ fn fire_search(
 /// Tells a person to fight, and everyone like it in its cell the same
 /// (`0x520480`): of its model and tribe, in its state, carrying out the
 /// same kind of order, not told to fight already.
-fn tell_all(world: &mut World, thing: &mut Thing, tribe: Tribe, order: Order) {
+///
+/// An order made for a cell along the shore is for the cell 0x200 out
+/// over the water from its middle instead ([`crate::vehicles::off_shore`]).
+fn tell_all(world: &mut World, thing: &mut Thing, tribe: Tribe, mut order: Order) {
     let Some(person) = thing.person else {
         return;
     };
+    if let Order::Fight { cell, .. } = &mut order {
+        let at = WorldPos {
+            x: (cell.0 as u16) << 8,
+            z: (cell.1 as u16) << 8,
+        };
+        let to = crate::vehicles::off_shore(world, at);
+        *cell = ((to.x >> 8) as u8 & 0xfe, (to.z >> 8) as u8 & 0xfe);
+    }
     let doing = doing(thing);
     tell(thing, order);
     let (cx, cz) = thing.pos.cell();

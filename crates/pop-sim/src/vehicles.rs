@@ -462,10 +462,7 @@ fn launch(world: &mut World, hut: ThingId, kind: VehicleKind, driver: ThingId, a
 pub(crate) fn walk_to(world: &World, at: WorldPos) -> WorldPos {
     let (cx, cz) = at.cell();
     let (cx, cz) = (cx as i32, cz as i32);
-    let mut to = at;
-    if matches!(world.land.land_corners(cx, cz), 1..=3) {
-        to = out_to_sea(&world.land, crate::people::cell_middle(at), 0x200);
-    }
+    let mut to = off_shore(world, at);
     if world.land.standing(cx, cz)
         && let Some(yard) = world
             .land
@@ -475,6 +472,18 @@ pub(crate) fn walk_to(world: &World, at: WorldPos) -> WorldPos {
         to = yard;
     }
     to
+}
+
+/// Where an order has one go in a cell along the shore (`0x438730`,
+/// unless its kind has flag `0x10000`): 0x200 out over the water from
+/// the cell's middle. Elsewhere, the place itself.
+pub(crate) fn off_shore(world: &World, at: WorldPos) -> WorldPos {
+    let (cx, cz) = at.cell();
+    if matches!(world.land.land_corners(cx as i32, cz as i32), 1..=3) {
+        out_to_sea(&world.land, crate::people::cell_middle(at), 0x200)
+    } else {
+        at
+    }
 }
 
 /// The way from the water to the land in a cell as it was last set up,
