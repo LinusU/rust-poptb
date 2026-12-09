@@ -420,13 +420,17 @@ fn tumble(
     bounce(thing, motion, land, pass);
     thing.height = kept_up(motion, height, land.height_at(thing.pos) as i32);
 
-    // Finding its feet (`0x4e9160`).
+    // Finding its feet (`0x4e9160`): on the ground where it may stand,
+    // and slow; or, knocked off them in a fight, near water, even in the
+    // air (`0x44ebe0`).
     let [along_x, _, along_z] = motion.velocity;
     let slow = along_x * along_x + along_z * along_z <= pace * pace + pace / 4;
-    if motion.airborne || land.is_too_steep(thing.pos, Pass::ANY) || !slow {
+    let stands = !motion.airborne && !land.is_too_steep(thing.pos, Pass::ANY) && slow;
+    if !stands && !(motion.fight_knock && near_water(land, thing.pos)) {
         return false;
     }
     motion.lost_footing = false;
+    motion.fight_knock = false;
     if motion.knocked {
         motion.knocked = false;
         thing.motion = Some(*motion);
@@ -434,6 +438,20 @@ fn tumble(
         return false;
     }
     true
+}
+
+/// Whether any of the cell about a place and the eight round it is not
+/// land all over (`0x44ebe0` with 1).
+fn near_water(land: &Land, at: WorldPos) -> bool {
+    let (cx, cz) = at.cell();
+    (-1..=1).any(|dz| {
+        (-1..=1).any(|dx| {
+            !land.is_all_land(
+                (cx as i32 + dx).rem_euclid(128),
+                (cz as i32 + dz).rem_euclid(128),
+            )
+        })
+    })
 }
 
 /// Where a person came down from the air, and how fast it fell, if it

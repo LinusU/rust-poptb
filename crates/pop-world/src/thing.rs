@@ -349,6 +349,9 @@ pub struct Motion {
     /// Knocked off its feet in a fight, it keeps to what it was doing
     /// when it finds them again (flag `0x2000` of `0x10`).
     pub knocked: bool,
+    /// Knocked off its feet in a fight or a melee, it finds them again
+    /// even in the air when near water (flag `0x8000000` of `0x14`).
+    pub fight_knock: bool,
     /// The ground under it has just changed. Lasts until its turn is over.
     pub shaken: bool,
     /// The hot ground under it has scorched it (flag 8 at `0x0c`). A
@@ -403,6 +406,7 @@ impl Motion {
             lost_footing: false,
             airborne: false,
             knocked: false,
+            fight_knock: false,
             shaken: false,
             scorched: false,
             thrown: false,

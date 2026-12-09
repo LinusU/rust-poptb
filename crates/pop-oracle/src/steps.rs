@@ -168,6 +168,7 @@ impl Recorded {
                 lost_footing: false,
                 airborne: false,
                 knocked: false,
+                fight_knock: false,
                 shaken: false,
                 scorched: false,
                 thrown: false,

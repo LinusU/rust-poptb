@@ -520,6 +520,7 @@ fn take_turn(
                 motion.thrown = true;
                 motion.lost_footing = true;
                 motion.knocked = true;
+                motion.fight_knock = true;
                 let force = (world.random.next() % 0x46 + 0x23) as i32;
                 let angle = (motion.heading + 0x400) & 0x7ff;
                 push(world, me, force, angle);

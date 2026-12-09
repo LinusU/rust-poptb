@@ -254,6 +254,7 @@ impl Raw<'_> {
             lost_footing: has(flag::LOST_FOOTING),
             airborne: self.u32_at(0x10) & 0x400 != 0,
             knocked: self.u32_at(0x10) & 0x2000 != 0,
+            fight_knock: self.u32_at(0x14) & 0x800_0000 != 0,
             shaken: has(flag::SHAKEN),
             scorched: has(flag::SCORCHED),
             thrown: has(flag::THROWN),

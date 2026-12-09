@@ -2467,6 +2467,7 @@ fn take_turns(
                     motion.thrown = true;
                     motion.lost_footing = true;
                     motion.knocked = true;
+                    motion.fight_knock = true;
                     let (dx, dz) = one.pos.delta_to(other_pos);
                     let angle = bearing(dx, dz) & 0x7ff;
                     face_now(one, angle);
@@ -2539,6 +2540,7 @@ fn shove(world: &mut World, defender: &mut Thing, attacker: &mut Thing, building
         let motion = defender.motion.as_mut().unwrap();
         motion.lost_footing = true;
         motion.knocked = true;
+        motion.fight_knock = true;
         defender.person.as_mut().unwrap().anim = anim::KNOCKED;
         defender.motion.as_mut().unwrap().faces_backwards = true;
         let force = defender.person.unwrap().settling as i32;
