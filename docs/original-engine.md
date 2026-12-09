@@ -2611,6 +2611,10 @@ And of those that do more:
   is added to the mana the tribe has come by this turn (`0x955`,
   `0x41a4f0`), to be shared out with the rest. Level 5's red is given
   150000 so on its first turn.
+* `0x39` (`0x492920`): a marker and a variable. Into the variable goes
+  the height of the land at the corner of the marker's cell (the word
+  at `0x04` of the cell, `0x8a03e8`). Level 8's red reads it on turn
+  199.
 * `0x67` (`0x491c30`): a half cell (x, z) and a variable. Into the
   variable goes the count at `0x6b` of the first trigger (type 6,
   model 6) in the cell's list of things (`0x4f2900`), how many times

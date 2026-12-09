@@ -738,6 +738,21 @@ impl Run<'_> {
                     *variable = count;
                 }
             }
+            // The height of the land at the corner of a marker's cell,
+            // into a variable (`0x492920`).
+            0x39 => {
+                let marker = self.next_value();
+                let to = self.next();
+                self.at += 1;
+                let at = crate::tasks::marker(self.world, marker as i16);
+                let (x, z) = ((at as u8 >> 1) as i32, ((at >> 8) as u8 >> 1) as i32);
+                let height = self.world.land.height(x, z) as i32;
+                let (_, which) = self.entry(to);
+                let computer = &mut self.world.tribes[tribe].computer;
+                if let Some(variable) = computer.variables.get_mut(which as usize) {
+                    *variable = height;
+                }
+            }
             // How many times more the trigger on a cell, given in half
             // cells, may go off, into a variable (`0x491c30`, `0x4f2900`;
             // 0 with no trigger there).
