@@ -1340,8 +1340,14 @@ pub(crate) fn smoke(world: &mut World, id: ThingId) {
 }
 
 /// How long one inside a building stands before it stands still: the
-/// length of its walking animation (`0x4d3250`), six turns for a brave.
-pub(crate) const SETTLING_IN: i16 = 6;
+/// length of its walking animation (`0x4d3250`), six turns for a
+/// follower (all walk alike, `0x5a6858`), five for a shaman.
+fn settling_in(class: ThingClass) -> i16 {
+    match class {
+        ThingClass::Person(PersonKind::Shaman) => 5,
+        _ => 6,
+    }
+}
 
 /// Going into state 21, of being inside a building. It is marked as
 /// having a spot, though it stands on none. A preacher in a guard tower
@@ -1354,7 +1360,7 @@ pub(crate) fn begin_inside(world: &mut World, thing: &mut Thing) -> Option<State
         motion.speed = 0;
     }
     if let Some(person) = thing.person.as_mut() {
-        person.countdown = SETTLING_IN;
+        person.countdown = settling_in(thing.class);
         person.has_spot = true;
     }
     if thing.class != ThingClass::Person(PersonKind::Preacher) {

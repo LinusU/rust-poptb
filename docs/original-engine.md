@@ -6132,7 +6132,10 @@ the yard's if a building stands there, and goes to state 17. One inside
 is turned from there to state 21 at once (`0x4d6f90`), with another draw
 for each of the two states. Going into state 21 marks it as having a
 spot (bit 0 of `0x76`), though it stands on none. In state 21 it stands, `0x70` set to the
-length of its walking animation (6 for a brave) and counted down to 0.
+length of its walking animation (`0x4d3250`: the frames of the sprite
+`0x5a6858` gives for the animation `0x5a6e3a` gives for its model; 6
+for every follower, whose walk is the same, and 5 for a shaman) and
+counted down to 0.
 One of a computer player's counts its turns inside at `0x83`, from
 whatever is there (where it kept the half cell it was sent to fight
 from); once that comes to `0x400` and its slot's low byte, the count is
