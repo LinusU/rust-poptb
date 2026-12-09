@@ -303,6 +303,8 @@ pub struct Person {
     /// then it looks like one of its own. (What it looks like is not
     /// ported.)
     pub disguise: u8,
+    /// A firewarrior's turns until it may shoot again (`0xb2`).
+    pub reload: u8,
 }
 
 /// One carrying out an order to preach (kind 17), in bytes other states

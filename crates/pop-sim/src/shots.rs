@@ -495,9 +495,14 @@ const FIRE_NEAR: i32 = 0x407;
 /// it, whichever is higher, and its head and `0x10` above that. Each
 /// faces the way it heads.
 ///
-/// (The light and sound of the second, the sound of each, and the
-/// firewarrior's wait before it shoots again, `0xb2`, are not ported.)
-pub(crate) fn fire(world: &mut World, shooter: &Thing, to: WorldPos, to_height: i16) {
+/// The firewarrior then waits [`Rules::fire_rate`] turns before it
+/// shoots again, a quarter of that in a bloodlust (`0x5aa5b4`).
+///
+/// (The light and sound of the second, the sound of each, and the wait
+/// in a guard tower, `0x5aa474`, are not ported.)
+///
+/// [`Rules::fire_rate`]: pop_world::Rules::fire_rate
+pub(crate) fn fire(world: &mut World, shooter: &mut Thing, to: WorldPos, to_height: i16) {
     let Some(heading) = shooter.motion.map(|motion| motion.heading) else {
         return;
     };
@@ -547,8 +552,19 @@ pub(crate) fn fire(world: &mut World, shooter: &Thing, to: WorldPos, to_height: 
         });
         let id = thing.id;
         world.things.move_to(id, from);
+        let mut wait = world.rules.fire_rate;
+        if let Some(person) = shooter.person.as_mut() {
+            if person.bloodlust != 0 {
+                wait >>= BLOODLUST_FIRE;
+            }
+            person.reload = wait;
+        }
     }
 }
+
+/// A firewarrior's shot in a bloodlust waits this much less, as a shift
+/// (`0x5aa5b4`).
+const BLOODLUST_FIRE: u8 = 2;
 
 /// A turn of a firewarrior's shot at a place (state 6, `0x4bbf30`). The
 /// place is raised to the ground if it lies below it. Within reach of

@@ -169,6 +169,9 @@ pub struct Rules {
     /// `ALT_BAND_n_SPELL_INCR`, a percentage in the file); between two it
     /// is worked out by the way from one to the next.
     pub reach_by_height: [i32; 8],
+    /// The turns a firewarrior waits after shooting before it shoots
+    /// again (`SW_FIRE_RATE`, `0x5aa46c`).
+    pub fire_rate: u8,
 }
 
 /// How many spell models there are, with the 0 that is none.
@@ -327,6 +330,7 @@ impl Default for Rules {
             near_buildings: 3,
             building_slope: [160, 160],
             reach_by_height: [0x100; 8],
+            fire_rate: 36,
         }
     }
 }
@@ -661,6 +665,9 @@ impl Rules {
             if let Some(percent) = constants.get(&format!("ALT_BAND_{band}_SPELL_INCR")) {
                 *reach = (percent * 0x100 / 100) as i32;
             }
+        }
+        if let Some(rate) = constants.get("SW_FIRE_RATE") {
+            rules.fire_rate = rate as u8;
         }
         for (band, row) in rules.sprog_bands.iter_mut().enumerate() {
             let name = format!("SPROG%_POP_BAND_{:02}_{:02}%", band * 5, band * 5 + 4);

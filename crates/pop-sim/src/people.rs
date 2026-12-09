@@ -87,6 +87,18 @@ pub fn update(world: &mut World, id: ThingId) {
     let ThingClass::Person(kind) = thing.class else {
         return;
     };
+    // A firewarrior's wait to shoot again runs down; its last turn only
+    // on every fourth (`0x4d42a0`).
+    if kind == PersonKind::Firewarrior
+        && let Some(person) = thing.person.as_mut()
+    {
+        match person.reload {
+            0 => {}
+            1 if thing.age & 3 != 0 => {}
+            1 => person.reload = 0,
+            _ => person.reload -= 1,
+        }
+    }
     fights::forget_attackers(&mut thing);
     // Jolted, or off its feet, it forgets what it knew of going round
     // things (`0x4eefd0`).

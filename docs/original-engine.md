@@ -6605,9 +6605,14 @@ stage:
   there and its `0x1c` and `0x10` higher, which is where it sets off
   from (`0x70`). The second has a light (`0x4010b0`) and `0x7c` says
   what it goes for (1 a thing, 2 a place); each plays a sound and goes
-  into state 6. The firewarrior then waits (`0xb2`, `0x5aa46c`, or
-  `0x5aa474` in a guard tower, less in a bloodlust) before it shoots
-  again; that wait is not ported.
+  into state 6. The firewarrior then waits (`0xb2`) before it shoots
+  again: `SW_FIRE_RATE` turns (`0x5aa46c`, 25 in the balance file as
+  the game comes), `0x5aa474` in a guard tower (36; the file's
+  `SW_BLAST_RATE_TOWER` is not its name), shifted down by `0x5aa5b4`
+  (2) in a bloodlust (bit 8 of `0x16`). At the start of each of its
+  turns (`0x4d42a0`, for kinds with flag `0x40` of `0x5a7090`: only
+  the firewarrior) the wait goes down by one; from 1 it goes to 0 only
+  on a turn whose age (`0x2e`) is a multiple of 4.
 
   Its turn (state 6, `0x4bbf30`): it follows the thing it goes for if
   that is still there; else the place is raised to the ground. Within
