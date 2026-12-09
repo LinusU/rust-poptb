@@ -3077,7 +3077,9 @@ and its four counts at `0x18 + n`, `0x1c + n`, `0x20 + n`, `0x24 + n`;
   stage 6. Else as stage 2.
 * 2: with the flag, stage 3.
 * 3: the kinds are tried in turn (`0x28` up to 5) for the first with a
-  count; those picked (`0x4f8490`) are counted at `0x04` and go into
+  count; those picked (`0x4f8490`, flags `0x40`: at ease or kept, not
+  those guarding or building, nor in a guard tower) are counted at
+  `0x04` and go into
   state 14 unless past saving, and with hold set are held to the task
   (`0x4f2440`: `0xaf` 99). Once all are tried: none gathered, stage 6;
   else stage 4, and `0x5b1` is 20. (With 1 at `0x32` it instead takes

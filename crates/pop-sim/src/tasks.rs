@@ -331,7 +331,7 @@ fn to_markers_step(world: &mut World, tribe: Tribe, index: usize) {
             if count != 0
                 && let Some(kind) = kind
             {
-                let how = picking::GUARDING | picking::BUILDING | picking::NOT_IN_TOWERS;
+                let how = picking::NOT_IN_TOWERS;
                 let picked = pick(world, tribe, kind, at, count, how, None);
                 let now = &mut world.tribes[tribe.index()].computer.tasks[index];
                 let gathered = now.i32_at(field::GATHERED) + picked.len() as i32;
