@@ -6156,9 +6156,10 @@ of its own after (`age & 0x1f` 0), right after its turning then:
 * A melee in a building's cell is first moved to the building (not
   ported).
 * It has room (`0x51e4b0`) at a place whose cell no building stands on
-  (and that neither scenery fills nor has flag 4; not ported), that is
+  and no scenery fills (flags `0x200` and 2; flag 4 too, not ported), as
+  a tree does where the melee of `fire-back` is made, that is
   land all over (none of bits `0x3c` of its kind's row at `0x5aa328`),
-  that has no other melee in it, and with ground to stand on (`0x5178d0`)
+  that has no other melee in it, and with ground to stand on and no building (`0x5178d0`, for the melee)
   `0xb4` out at its angle and at the other three quarters of a turn from
   it.
 * Without room where it is, the cells of rings 0 to 8 round its own are
