@@ -630,9 +630,13 @@ Each step is checked against the oracle.
    first 3700 but one; from 3876 yellow attacks by boat
    (`pop-sim::to_war_aboard`): it takes a boat, has a driver kept
    aboard, picks its people, loads them and sends them over, and the
-   tribes match the original until 4471 but for a turn of mana. Not
-   ported of it: going by the middle of the land first, the shaman's
-   spells and spreading out on the way (stages 8 and 9). On level 9 the script has wood brought to the middle
+   tribes match the original until 4471 but for a turn of mana. Its
+   people's kills and the logs they knock off buildings count for the
+   attack, and a brave left stranded there (state 33, `pop-sim::stuck`)
+   is fetched home by boat (kind `0x11`, `pop-sim::to_fetch`) as in the
+   original. Not ported of it: going by the middle of the land first,
+   the shaman's spells and spreading out on the way (stages 8 and 9),
+   where the second attack, from 5179, parts from the original. On level 9 the script has wood brought to the middle
    of the land (idea `0xb`) and people sent to worship a stone head
    (kind `0x1a`, `pop-sim::to_worship`); and guard towers built where it
    says; its tribes match on all 3000 turns recorded.
@@ -644,14 +648,12 @@ Each step is checked against the oracle.
    now and then, without it spreading). Level 10's green has its shaman
    cast at a marker (kind `0xe`, `pop-sim::to_cast`) and reads how many
    times she has cast. Not ported: the steps of the
-   other 4 kinds of task (4, `0xd`, `0x11`, `0x12`; none of the
-   levels' recordings reaches them but `0x11`, on level 14 after the
-   boats), of an
+   other 3 kinds of task (4, `0xd`, `0x12`; none of the levels'
+   recordings reaches them), of an
    attack (`0x14`, `pop-sim::to_war`) its spells, its preachers, its
    spies going after buildings, what a spy's
    disguise does, the other commands that act (messages), and the
-   rest of the player's turn: every 16 turns, those done fighting let go or sent
-   home over the water (kind `0x11`, which no recording reaches); a
+   rest of the player's turn: a
    task of kind `0x18` made as its people are struck on its land; a
    boat hut on a lake closed. (`0x4c6680`, an attack on tribe 0's
    shaman, never acts.)

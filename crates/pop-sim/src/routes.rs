@@ -1262,6 +1262,56 @@ pub fn end_turn(routes: &mut Routes) {
     }
 }
 
+/// What lies on the straight line from one half cell to another for a
+/// person, as `0x421da0` finds it, a half cell at a time: nothing (0), a
+/// building that bars it (1), ground it cannot walk on (3), or the first
+/// cell not land all over (4). (Starting from a boat in a cell not land
+/// all over it looks as from the water, `0x422020` with 1: not ported;
+/// it looks as from the land.)
+pub(crate) fn what_lies_between(world: &World, thing: &Thing, from: u16, to: u16) -> u8 {
+    let spot = |at: u16| Spot {
+        x: (at & 0xfe) as i32,
+        z: (at >> 8 & 0xfe) as i32,
+        afloat: false,
+    };
+    let (mut at, to) = (spot(from), spot(to));
+    let pass = people::pass(world, thing);
+    let mut line = Line::between(at, to);
+    let mut last: Option<((i32, i32), u8)> = None;
+    while at != to {
+        let way = line.next();
+        let next = at.step(way);
+        if !world.land.footing_for(next.quarter(), Slope::Any, pass) {
+            return 3;
+        }
+        let cell = next.cell();
+        let found = match last {
+            Some((last, found)) if last == cell => found,
+            _ => {
+                let (cx, cz) = cell;
+                let found = if !world.land.is_all_land(cx, cz) {
+                    4
+                } else if world
+                    .land
+                    .built(cx, cz)
+                    .is_some_and(|built| !pass.lets_in(built))
+                {
+                    1
+                } else {
+                    0
+                };
+                last = Some((cell, found));
+                found
+            }
+        };
+        if found != 0 {
+            return found;
+        }
+        at = next;
+    }
+    0
+}
+
 /// Looks again for a way from where a person stands to where it is going
 /// (`0x4ea920`), its asking again forgotten; found, it gives up the route
 /// it had and takes the new one, from its first place, and the search

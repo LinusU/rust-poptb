@@ -70,6 +70,7 @@ mod to_attack;
 mod to_build;
 mod to_cast;
 mod to_crew;
+mod to_fetch;
 mod to_guard;
 mod to_home;
 mod to_hut;

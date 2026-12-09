@@ -156,7 +156,7 @@ pub fn turn(world: &mut World) {
         if !blasted {
             crate::shaman_spells::turn(world, tribe);
         }
-        // (Every 16 turns the tasks of kind `0x11`: not ported.)
+        crate::to_fetch::now_and_then(world, tribe);
         crate::to_sail::now_and_then(world, tribe);
         crate::boat_sea::now_and_then(world, tribe);
     }

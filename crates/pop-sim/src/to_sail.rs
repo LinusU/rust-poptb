@@ -207,7 +207,7 @@ fn driven(world: &World, tribe: Tribe, kind: VehicleKind) -> i32 {
 /// The first cell of the sea, as last set up, in the square of half
 /// cells `reach` cells either side of one, row by row along x
 /// (`0x4f2d40`).
-fn sea_near(world: &World, at: u16, reach: i32) -> Option<u16> {
+pub(crate) fn sea_near(world: &World, at: u16, reach: i32) -> Option<u16> {
     let (x, z) = (at as u8, (at >> 8) as u8);
     let first = (
         x.wrapping_sub((reach * 2) as u8),
