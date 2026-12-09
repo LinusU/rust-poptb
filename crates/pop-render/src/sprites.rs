@@ -35,7 +35,11 @@ const PADDING: usize = 2;
 
 // First sequence of the eight (one per view direction) of each animation.
 const ANIM_WILD_STAND: usize = 8;
+const ANIM_WILD_WALK: usize = 0;
 const ANIM_FOLLOWER_STAND: usize = 80;
+/// The same for every kind of follower, as the original's table of
+/// animations by kind has it; the outfit is layered over it.
+const ANIM_FOLLOWER_WALK: usize = 40;
 /// Followed by the same for the red, yellow and green shamans.
 const ANIM_SHAMAN_STAND: usize = 648;
 
@@ -92,12 +96,43 @@ impl Figure {
         all
     }
 
-    /// (first sequence, tribe for layering, outfit).
-    fn animation(self) -> (usize, u8, Option<Outfit>) {
-        match self {
-            Figure::Wild => (ANIM_WILD_STAND, 0, None),
-            Figure::Follower { tribe, outfit } => (ANIM_FOLLOWER_STAND, tribe, outfit),
-            Figure::Shaman { tribe } => (ANIM_SHAMAN_STAND + 8 * tribe as usize, 0, None),
+    /// (first sequence, tribe for layering, outfit), or none for what it
+    /// is not drawn doing.
+    fn animation(self, action: Action) -> Option<(usize, u8, Option<Outfit>)> {
+        Some(match (self, action) {
+            (Figure::Wild, Action::Stand) => (ANIM_WILD_STAND, 0, None),
+            (Figure::Wild, Action::Walk) => (ANIM_WILD_WALK, 0, None),
+            (Figure::Follower { tribe, outfit }, Action::Stand) => {
+                (ANIM_FOLLOWER_STAND, tribe, outfit)
+            }
+            (Figure::Follower { tribe, outfit }, Action::Walk) => {
+                (ANIM_FOLLOWER_WALK, tribe, outfit)
+            }
+            (Figure::Shaman { tribe }, Action::Stand) => {
+                (ANIM_SHAMAN_STAND + 8 * tribe as usize, 0, None)
+            }
+            // Which of hers the original shows is not known yet.
+            (Figure::Shaman { .. }, Action::Walk) => return None,
+        })
+    }
+}
+
+/// What a figure is shown doing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Action {
+    Stand,
+    Walk,
+}
+
+impl Action {
+    const ALL: [Action; 2] = [Action::Stand, Action::Walk];
+
+    /// Walking while it moves under its own steam, else standing.
+    fn of(thing: &Thing) -> Self {
+        if thing.motion.is_some_and(|motion| motion.speed > 0) {
+            Action::Walk
+        } else {
+            Action::Stand
         }
     }
 }
@@ -117,8 +152,8 @@ struct Cell {
 #[derive(Resource)]
 pub struct SpriteAtlas {
     pub material: Handle<StandardMaterial>,
-    /// Frames per figure and view direction.
-    frames: HashMap<Figure, [Vec<Cell>; 8]>,
+    /// Frames per figure, what it does and view direction.
+    frames: HashMap<(Figure, Action), [Vec<Cell>; 8]>,
 }
 
 impl SpriteAtlas {
@@ -134,8 +169,13 @@ impl SpriteAtlas {
         let mut packer = Packer::default();
         let mut frames = HashMap::new();
 
-        for figure in Figure::all() {
-            let (first, tribe, outfit) = figure.animation();
+        for (figure, action) in Figure::all()
+            .into_iter()
+            .flat_map(|figure| Action::ALL.map(|action| (figure, action)))
+        {
+            let Some((first, tribe, outfit)) = figure.animation(action) else {
+                continue;
+            };
             let mut directions: [Vec<Cell>; 8] = Default::default();
             for (direction, cells) in directions.iter_mut().enumerate() {
                 let Some(sequence) = anims.sequences.get(first + direction) else {
@@ -155,7 +195,7 @@ impl SpriteAtlas {
                     }
                 }
             }
-            frames.insert(figure, directions);
+            frames.insert((figure, action), directions);
         }
 
         let (pixels, height) = packer.finish();
@@ -348,7 +388,11 @@ pub fn update_sprites(
         let Some(figure) = Figure::of(thing) else {
             continue;
         };
-        let Some(directions) = atlas.frames.get(&figure) else {
+        let Some(directions) = atlas
+            .frames
+            .get(&(figure, Action::of(thing)))
+            .or_else(|| atlas.frames.get(&(figure, Action::Stand)))
+        else {
             continue;
         };
         let cells = cells_of(thing.pos);

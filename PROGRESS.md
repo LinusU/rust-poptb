@@ -672,7 +672,8 @@ would cover shown green where it may stand (`poptb/src/laying.rs`). Left:
 * effects and shots are not drawn, a shape (a building laid out and not yet
   begun) is only outlined on its cells in its tribe's colour, and a
   building under way is drawn only squashed to how far it has come;
-* walking and working animations (people slide for now), the spell and building panels, minimap, sounds.
+* working animations, and the shaman's walk (followers and wild men
+  walk; she slides for now), the spell and building panels, minimap, sounds.
 
 ## Viewer: next
 
@@ -682,6 +683,6 @@ would cover shown green where it may stand (`poptb/src/laying.rs`). Left:
    sky image so that water and wet ground mirror the real clouds.
 3. Terrain state texture (scorched/lava rows of `cliff0`) for spells.
 4. Remaining things: plants, fires, wood piles, discoveries, triggers
-   (as editor markers), creatures; walking/working animations.
+   (as editor markers), creatures; working animations.
 5. Sounds (`Sound/`).
 6. Grass is thin close up; a denser near ring or textured cards would help.
