@@ -61,13 +61,16 @@ fn holds(kind: BuildingKind) -> Option<usize> {
 /// Chooses a hut for the person (`0x4f8b30`): of the tribe's finished
 /// huts with room, the one with room for just one more near enough, else
 /// the nearest that is near enough, but a large hut; else the last of
-/// them. Says whether there was one.
+/// them, going through the tribe's buildings oldest first (its list at
+/// `0x885`). Says whether there was one.
 fn choose(world: &World, tribe: Tribe, at: u16) -> Option<ThingId> {
     let mut nearest = None;
     let mut best = NEAR;
     let mut last = None;
     let mut last_but_one_room = None;
-    for id in world.things.turn_order() {
+    let mut list = world.things.turn_order();
+    list.reverse();
+    for id in list {
         let Some(thing) = world.things.get(id) else {
             continue;
         };

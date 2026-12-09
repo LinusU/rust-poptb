@@ -2855,7 +2855,9 @@ let go of those gathered, end. By stage:
   (`0x5a7248`), the last seen that is not a large hut, near (the squares
   of the whole cells apart along x and z, the short way round, add up to
   at most 100, `0x49c720`) and has one spot left; else the nearest near one that is
-  not a large hut; else the last one seen. None, or the person is in that
+  not a large hut; else the last one seen. They are seen in the order
+  of the tribe's list of buildings at `0x885`, the oldest first (on
+  level 5 that makes the newest the last seen). None, or the person is in that
   hut already, stage 3; else its number at `0x06`, stage 4.
 * 4: with the flag, stage 5.
 * 5: one free person (as picking people, of any model) goes into state
