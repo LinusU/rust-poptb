@@ -31,6 +31,48 @@ const AND: u16 = 0x3fc;
 const OR: u16 = 0x3fd;
 
 /// The operands that switch something.
+/// What command `0x5e` finds (`0x491db0`, `0x4f2c70`): the place of a
+/// marker, or of a tribe's building or shaman as an attack looks for it;
+/// with that, whether one of the player's people, picked as a task picks
+/// one with flags 7 near the middle of its land, finds a way from the
+/// middle of its cell to the middle of the place's (or of the first cell
+/// free to rest in about it, `0x4f5d30`). 1 if so, 0 if not, -1 with no
+/// thing or nobody. The place is kept for the next attack if asked and
+/// the way was found.
+fn reachable(world: &mut World, tribe: Tribe, whose: i32, what: u8, which: i32, keep: bool) -> i32 {
+    let computer = &mut world.tribes[tribe.index()].computer;
+    computer.target = None;
+    let (at, thing) = if what == 0 {
+        (crate::tasks::marker(world, which as i16), 0)
+    } else {
+        let found = Tribe::ALL
+            .get(whose as usize)
+            .and_then(|&whose| crate::to_war::find(world, whose, what, which));
+        let Some(found) = found else {
+            return -1;
+        };
+        let Some(at) = crate::to_war::place_of(world, found) else {
+            return -1;
+        };
+        (at, found.0 as u16)
+    };
+    let to = crate::to_wild::free_near(world, at).unwrap_or(at);
+    let middle = crate::to_build::middle(&world.tribes[tribe.index()].computer);
+    let Some(walker) = crate::tasks::pick_one(world, tribe, None, None, middle, 7) else {
+        return -1;
+    };
+    let Some(mut walker) = world.things.get(walker).cloned() else {
+        return -1;
+    };
+    let (from, to) = (crate::tasks::middle_of(middle), crate::tasks::middle_of(to));
+    let found = crate::routes::try_way_from(world, &mut walker, from, to);
+    world.things.put_back(walker);
+    if found && keep {
+        world.tribes[tribe.index()].computer.target = Some((at, thing));
+    }
+    found as i32
+}
+
 /// Sets a byte of the spells a computer player's shaman may cast, as
 /// they lie in the original's record from `0x4c6`, `0xc` bytes each.
 fn set_spell_byte(spells: &mut [SpellEntry], at: usize, byte: u8) {
@@ -598,6 +640,37 @@ impl Run<'_> {
                 let computer = &mut self.world.tribes[tribe].computer;
                 if let Some(variable) = computer.variables.get_mut(which as usize) {
                     *variable = casts as i32;
+                }
+            }
+            // Whether the next attack can get to something of a tribe's
+            // (`0x491db0`): a marker (token `0x42e`), a building of a
+            // kind (`0x42f`) or the shaman (`0x430`), as an attack looks
+            // for it. Into the variable goes 1 if one of the player's
+            // people can find a way there from the middle of its land, 0
+            // if not, -1 with nothing to go to or nobody to try. With the
+            // fourth value set and a way found, the next attack goes
+            // there.
+            0x5e => {
+                let operand = self.next();
+                let whose = if (0x45e..=0x461).contains(&operand) {
+                    operand as i32 - 0x45e
+                } else {
+                    self.value(operand)
+                };
+                let what = match self.next() {
+                    0x42f => 1,
+                    0x430 => 2,
+                    _ => 0,
+                };
+                let which = self.next_value();
+                let keep = self.next_value();
+                let to = self.next();
+                self.at += 1;
+                let told = reachable(self.world, self.tribe, whose, what, which, keep != 0);
+                let (_, number) = self.entry(to);
+                let computer = &mut self.world.tribes[tribe].computer;
+                if let Some(variable) = computer.variables.get_mut(number as usize) {
+                    *variable = told;
                 }
             }
             // Where to watch for enemies, and how far.

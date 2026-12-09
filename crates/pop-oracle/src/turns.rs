@@ -1543,6 +1543,7 @@ impl Row {
             computer.place = raw.u16_at(0x5a4);
             computer.marker = raw.u16_at(0x5a6);
             computer.number = raw.u16_at(0x5a8);
+            computer.target = (raw.0[0x5b0] != 0).then(|| (raw.u16_at(0x5aa), raw.u16_at(0x5ac)));
             computer.choice = raw.0[0x5ba];
             computer.limit = raw.0[0x5be];
             computer.defend_at = raw.u16_at(0x46e);

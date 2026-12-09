@@ -2749,6 +2749,25 @@ token. Those ported, which only set what the player keeps:
   for models below `0x16`, cleared as the level begins and counted up
   as a spell is set up, `0x4c14c0`). Level 10's green reads its own
   casts of spell 10 every 16 turns.
+* `0x5e` (`0x491db0`): an owner (a token `0x45e` to `0x461`, else a
+  value), what (token `0x42e` a marker, `0x42f` a building, `0x430` the
+  shaman), which (a marker's number, or a building's model, `0x4c7` for
+  any), a value and a variable. The place is the marker's, or the
+  thing's an attack would go for (see kind `0x14`: the first building
+  of the model, `0x4f5240`, or the shaman, `0x4f25a0`; else a building by
+  the seed, `0x4f6100`; else a person by the seed, `0x4f6180`), at a
+  building's front (`0x404420`). `0x5aa`, `0x5ac` and `0x5b0` are
+  cleared; with a thing or a marker and the value set, `0x5b0` is 1,
+  `0x5aa` the place and `0x5ac` the thing (0 for a marker). The place
+  is then moved to the first cell free to rest in about it
+  (`0x4f5d30`), and `0x4f2c70` picks one of the player's people as a
+  task does (`0x4f7dc0` with no kinds and flags 7) about the middle of
+  its land (`0x4f6020`) and tries a way for it (`0x4ea920`) from the
+  middle of the middle's cell to the middle of the place's: the
+  variable is told 1 if found, else 0; -1 with nothing to go for or
+  nobody picked. Unless 1, `0x5b0` is cleared again. Level 17's
+  computer players ask early on whether they can get to the player's
+  buildings.
 * `0x28` (`0x492680`): an owner (a token `0x45e` to `0x461` as tribes 0
   to 3, `0x422` as -1, wild men; else a value), a marker, a reach in
   cells and a variable. Into the variable goes how many people (type 1)
@@ -2911,8 +2930,8 @@ whose driver is at ease is not. (Whether the vehicle is on the water,
 (`0x4e5fd0`). Not wanted (`0x4627f0`: its bit in `0x59a`, fewer than
 attribute `0x19` in use), the variable numbered at `0x5a8` is told 1
 (`0x48c650`); with no task free, 2. The place (`0x10`, `0x1a`): with
-`0x5b0` set (by a command not looked into) `0x5aa`, and `0x5ac` its
-thing; else a marker's, or with a building the front (`0x404420`) of
+`0x5b0` set (by command `0x5e`, which it then clears) `0x5aa`, and
+`0x5ac` its thing; else a marker's, or with a building the front (`0x404420`) of
 the tribe's first of the kind (`0x4f5240`), else of one of its
 buildings by the seed (`0x4f6100`), else of its people (`0x4f6180`);
 with a person its shaman, else as for a building; nothing, it is told

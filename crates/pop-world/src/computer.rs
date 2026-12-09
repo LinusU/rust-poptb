@@ -211,6 +211,10 @@ pub struct Computer {
     pub marker: u16,
     /// A number the script sets (`0x5a8`), from a value's own number.
     pub number: u16,
+    /// A place for the next attack to go to, as the script found it
+    /// (`0x5b0` set): the half cell (`0x5aa`), x in the low byte, and
+    /// the thing there, or 0 (`0x5ac`).
+    pub target: Option<(u16, u16)>,
     /// A number the script sets (`0x5ba`).
     pub choice: u8,
     /// How far its tribe's buildings reach, for the land it may build on
@@ -383,6 +387,7 @@ impl Default for Computer {
             place: 0,
             marker: 0,
             number: 0,
+            target: None,
             choice: 0,
             limit: 0,
             defend_at: 0,
