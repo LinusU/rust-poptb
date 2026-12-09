@@ -6758,7 +6758,8 @@ stage:
   person of an enemy tribe in the cell (`0x416d70`: not of none, not
   allied) loses 100 life (`0x4da080`; twice in a bloodlust, `0x5aa5ac`,
   bit `0x80000` of the shot's `0x14`) as the shooter's tribe's doing, is
-  noticed by its computer player, and is marked (flag `0x10` of `0x0c`);
+  noticed by its computer player, and is marked (flag `0x10` of `0x0c`,
+  the bit that also says it has a new order);
   one killed gives the shooter's task credit (`0x4f3190`). A vehicle of
   another tribe's loses 100 (`0x466f00`, but not with bit 4 of
   `0x895da7`); a tree (flag 4 of its row at `0x5a79c6`) not yet so gets
@@ -6771,11 +6772,15 @@ stage:
   bloodlust, is noticed, gets out of a vehicle it dies in (`0x466c80`),
   and turns on the shooter as a firewarrior (`0x520610`, below) or the
   angel of death does (`0x4de570`; not ported). A firewarrior of an
-  enemy tribe struck in the cell turns on it too. Last, each one
-  marked, the mark taken off, if it may be pushed (bit `0x100` of
-  `0x10`) is thrown, unless it is alive and its kind has flag 2 at
-  `0x5a7091` (the warrior and the shaman), when its upward speed is
-  only set to `0x24`: flags `0x2000`
+  enemy tribe struck in the cell turns on it too. Last, everyone in the
+  cell with the mark, struck or with a new order it has not begun, has
+  it taken off: one whose new order so loses it goes on as it was, and
+  until it begins the order (`0xa7` still 0) counts as idle for its
+  tribe's mana. One that may be pushed (bit `0x100` of `0x10`: all but
+  those inside a building) is thrown, unless it is alive and in a
+  vehicle (which is marked shaken, `0xa0` 1, not ported) or of a kind
+  with flag 2 at `0x5a7091` (the warrior and the shaman), when its
+  upward speed is only set to `0x24`: flags `0x2000`
   and `0x80000` of `0x0c`, `0x8` of `0x14`, pushed `0x40` (`0x4e93f0`)
   the way from the shooter (`0x88`; or the shot) to it, `0x6e` faster
   up; and it is posed (`0x4d3ea0`). The shot takes this
