@@ -1077,6 +1077,10 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
             // Failing any about where it was told, it looks about itself.
             let own = own_cell(thing);
             let around = (self::reach(thing, kind, world) & 0xfe) as u8;
+            // A firewarrior sent to fight about a cell looks at
+            // buildings there too.
+            let building = building
+                || kind == PersonKind::Firewarrior && matches!(order, Order::Attack { .. });
             let found =
                 choose(world, thing, kind, cell, reach, buildings, building).or_else(|| {
                     (!guarding).then(|| choose(world, thing, kind, own, around, false, false))?
@@ -1748,6 +1752,11 @@ fn choose(
     if kind == PersonKind::Preacher {
         return preacher_chooses(world, thing, tribe, (x, z), reach);
     }
+    if kind == PersonKind::Firewarrior {
+        let chosen = fire_chooses(world, thing, tribe, (x, z), reach, buildings)?;
+        mark_chosen(world, chosen, true);
+        return Some(chosen);
+    }
     let mut found: Vec<(ThingId, u32)> = Vec::new();
     'cells: for row in 0..=reach {
         let hz = z.wrapping_sub(reach).wrapping_add(2 * row);
@@ -1861,12 +1870,24 @@ fn choose(
                 .0;
             Chosen::Melee(id)
         };
+    mark_chosen(world, chosen, fire);
+    Some(chosen)
+}
+
+/// What is chosen is set on by one more (`0x51fe40`): by fire, or by
+/// hand, when three set on it at once.
+fn mark_chosen(world: &mut World, chosen: Chosen, fire: bool) {
     match chosen {
         Chosen::Melee(id) => count_coming(world, id),
         Chosen::Building(id) | Chosen::Shape(id) => crate::siege::count_coming(world, id, fire),
         Chosen::Person(id) => {
-            let person = world.things.get_mut(id)?.person.as_mut()?;
-            // Set on by one more (`0x51fe40`).
+            let Some(person) = world
+                .things
+                .get_mut(id)
+                .and_then(|thing| thing.person.as_mut())
+            else {
+                return;
+            };
             if fire {
                 person.attacked_for = 0x30;
                 person.beset_by_fire = true;
@@ -1879,7 +1900,132 @@ fn choose(
             }
         }
     }
-    Some(chosen)
+}
+
+/// What a firewarrior chooses to shoot at about a place (`0x51d0b0`, from
+/// `0x51c3c0`), through the cells about it as [`choose`] goes, the first
+/// 64 found: enemy people it may shoot at ([`may_shoot`]), not listening
+/// to a preacher, never a melee; and with `buildings` (an order of kind
+/// 19, or one with flag 2, a building seen) an enemy's building in a cell
+/// of theirs, or the shape of one, that it may shoot at, once each.
+///
+/// The nearest person within `0x480` it takes. Otherwise, by how far,
+/// the first of the angel of death, shamans, firewarriors, people in
+/// vehicles, other people, buildings and shapes that no other
+/// firewarrior is set on yet, or failing that the first of them at all.
+///
+/// (One aboard a vehicle takes only the first three; people in vehicles
+/// are told apart by flag `0x2000000` of `0x10`, which is not ported.)
+fn fire_chooses(
+    world: &World,
+    thing: &Thing,
+    tribe: Tribe,
+    (x, z): (u8, u8),
+    reach: u8,
+    buildings: bool,
+) -> Option<Chosen> {
+    let aboard = thing.person.is_some_and(|person| person.vehicle.is_some());
+    let inside = thing.person.is_some_and(|person| person.inside);
+    let mut found: Vec<(ThingId, u32)> = Vec::new();
+    'cells: for row in 0..=reach {
+        let hz = z.wrapping_sub(reach).wrapping_add(2 * row);
+        for column in 0..=reach {
+            let hx = x.wrapping_sub(reach).wrapping_add(2 * column);
+            let (cx, cz) = ((hx >> 1) as usize, (hz >> 1) as usize);
+            for id in world.things.in_cell(cx, cz) {
+                let Some(other) = world.things.get(id) else {
+                    continue;
+                };
+                if is_enemy(world, PersonKind::Firewarrior, tribe, other)
+                    && other
+                        .person
+                        .is_some_and(|their| their.state != crate::preach::LISTENING)
+                    && may_shoot(world, thing, other)
+                {
+                    found.push((id, distance(thing.pos, other.pos)));
+                    if found.len() >= 64 {
+                        break 'cells;
+                    }
+                }
+            }
+            if !buildings {
+                continue;
+            }
+            let (cx, cz) = (cx as i32, cz as i32);
+            let at = match world.land.built(cx, cz) {
+                Some(built) => built
+                    .tribe
+                    .filter(|&owner| owner != tribe && !world.allied(tribe, Some(owner)))
+                    .map(|_| built.building),
+                None => crate::siege::shape_seen(world, tribe, cx, cz, inside).filter(|&id| {
+                    world
+                        .things
+                        .get(id)
+                        .is_some_and(|site| !world.allied(tribe, site.tribe))
+                }),
+            };
+            if let Some(id) = at
+                && let Some(at) = world.things.get(id)
+                && may_shoot(world, thing, at)
+                && !found.iter().any(|&(seen, _)| seen == id)
+            {
+                found.push((id, distance(thing.pos, at.pos)));
+                if found.len() >= 64 {
+                    break 'cells;
+                }
+            }
+        }
+    }
+    found.sort_by_key(|&(_, far)| far);
+    let kind_of = |id: ThingId| world.things.get(id).map(|other| other.class);
+    if let Some(&(id, _)) = found
+        .iter()
+        .take_while(|&&(_, far)| far <= 0x480)
+        .find(|&&(id, _)| matches!(kind_of(id), Some(ThingClass::Person(_))))
+    {
+        return Some(Chosen::Person(id));
+    }
+    // Which it goes for first, from 0.
+    let rank = |id: ThingId| -> Option<u8> {
+        let other = world.things.get(id)?;
+        let rank = match other.class {
+            ThingClass::Person(PersonKind::AngelOfDeath) => 0,
+            ThingClass::Person(PersonKind::Shaman) => 1,
+            ThingClass::Person(PersonKind::Firewarrior) => 2,
+            ThingClass::Person(_) if other.person.is_some_and(|their| their.vehicle.is_some()) => 4,
+            ThingClass::Person(_) => 5,
+            _ if other.building.is_some() => 6,
+            _ if other.shape.is_some() => 7,
+            _ => return None,
+        };
+        (!aboard || rank <= 2).then_some(rank)
+    };
+    let beset = |id: ThingId| {
+        world
+            .things
+            .get(id)
+            .is_some_and(|other| match other.person {
+                Some(person) => person.beset_by_fire,
+                None => crate::siege::beset(other, true),
+            })
+    };
+    let first = |free: bool| {
+        (0..8).find_map(|which| {
+            found
+                .iter()
+                .find(|&&(id, _)| rank(id) == Some(which) && !(free && beset(id)))
+                .map(|&(id, _)| id)
+        })
+    };
+    let id = first(true).or_else(|| first(false))?;
+    let other = world.things.get(id)?;
+    Some(if other.building.is_some() {
+        Chosen::Building(id)
+    } else if other.shape.is_some() {
+        Chosen::Shape(id)
+    } else {
+        Chosen::Person(id)
+    })
 }
 
 /// What a preacher chooses to go for about a place (`0x51ce50`, from

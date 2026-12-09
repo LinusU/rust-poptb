@@ -6002,9 +6002,25 @@ above the line at a step is.
 Under an order to fight it is sent nowhere as stage 0 begins when the
 order is of kind 21 (it looks from where it stands); under the others
 it is sent to the order's cell (`0x4e9d80`) and, not about it, draws a
-speed of its own (`0x89d178`, not ported). What it chooses (`0x51c3c0`)
-it goes for at stage 10 (a person) or 11 (a building) where others go
-to 2 or 3. Going for it (`0x520300`) it turns to it there and then; if
+speed of its own (`0x89d178`, not ported). It chooses in its own way
+(`0x51d0b0`, from `0x51c3c0`), through the same cells as the others,
+the first 64 found: enemy people it may shoot at, not listening to a
+preacher (state 23), never a melee; and under an order of kind 19 or
+with flag 2 of the order (a building seen), in a cell of an enemy's
+(its owner, `0x0f` of the cell, less 1), an enemy's building (flag
+`0x200` of the cell) or the shape of one it would go for (`0x400`,
+`0x4baab0`) that it may shoot at, once each. Sorted by how far
+(`0x4503f0`, a bubble sort, equals kept in order), the first person
+within `0x480` it takes; otherwise it takes the first, by how far, of
+the angel of death, shamans, firewarriors, people in vehicles with
+flag `0x2000000` of `0x10`, other people in vehicles, other people,
+buildings and shapes, in that order, that no firewarrior is set on
+(flag `0x200000` of `0x10`; its row at `0x5a7090` has `0x40`), and
+failing that the first of them at all. Aboard a vehicle under an order
+of kind 21 (`0x51a2a0`'s fourth argument, 1) it takes only the first
+three. What it takes is set on by one more (`0x51fe40`). (The angel of
+death chooses with it too, otherwise.) It goes for a person at stage 10,
+a building at 11, where others go to 2 or 3. Going for it (`0x520300`) it turns to it there and then; if
 it may shoot from there it stops and is sent to where it stands; if not,
 within `0x238` of its goal (`0x4f`) along each axis it gives up, else
 it walks. Giving up anything, a firewarrior under any order but kind 19
