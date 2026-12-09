@@ -10,7 +10,7 @@
 //! is ported are noted where they are.
 
 use pop_world::computer::{Computer, IDEAS, TASKS, Task, flags};
-use pop_world::{BuildingKind, PersonKind, Thing, ThingClass, ThingId, Tribe, World};
+use pop_world::{BuildingKind, PersonKind, Thing, ThingClass, ThingId, Tribe, VehicleKind, World};
 
 use crate::{census, tasks};
 
@@ -24,6 +24,7 @@ mod kind {
     pub const TOWER: u8 = 7;
     pub const WATCH: u8 = 9;
     pub const RAID: u8 = 0xd;
+    pub const CREW: u8 = 0x10;
 }
 
 /// How far a player watches about where its shaman began, without the
@@ -287,11 +288,12 @@ fn try_idea(world: &mut World, tribe: Tribe, which: u8, slot: usize) -> bool {
         1 => build(world, tribe, slot),
         2 => tower(world, tribe, slot),
         3 => train(world, tribe, slot),
+        4 => crew(world, tribe, slot),
         5 => idle(world, tribe, slot),
         9 => raid(world, tribe, slot),
         0xa => go_back(world, tribe, slot),
-        // Kind `0x10` (`0x4e5ca0`), `0x11` (`0x4e5ee0`: people in state
-        // 33, which is not ported), `0x12` (`0x4e5f30`, `0x4f9180`),
+        // Kind `0x11` (`0x4e5ee0`: people in state 33, which is not
+        // ported), `0x12` (`0x4e5f30`, `0x4f9180`),
         // `0x13` (`0x4e5f80`, `0x4f92b0`) and 1 (`0x4e5810`, with flag
         // `0x20000`) are not ported: they make nothing.
         _ => false,
@@ -451,6 +453,77 @@ fn train(world: &mut World, tribe: Tribe, slot: usize) -> bool {
         return false;
     };
     begin(world, tribe, slot, kind::TRAIN, [building.0, 0, 0]);
+    true
+}
+
+/// Sends braves into a boat or balloon hut (`0x4e5ca0`): of the boat and
+/// balloon huts, models 13 to 16 (`0x5d5518`), those the tribe may build,
+/// has one of finished (models 13 and 14, or 15 and 16, `0x4f6a90`), whose
+/// attribute (20 for boats, 21 for balloons) is not 0, and with no more
+/// boats or balloons than everyone over that attribute (`0x4f6af0`); one
+/// of them by the seed, if those at ease are at least as many as it
+/// holds; and the first of that model standing finished, with nobody
+/// inside and no task of this kind made with it. Made with the building.
+fn crew(world: &mut World, tribe: Tribe, slot: usize) -> bool {
+    if !wants(world, tribe, kind::CREW) {
+        return false;
+    }
+    const HUTS: [(u8, usize, VehicleKind); 4] = [
+        (13, 20, VehicleKind::Boat),
+        (14, 20, VehicleKind::Boat),
+        (15, 21, VehicleKind::Balloon),
+        (16, 21, VehicleKind::Balloon),
+    ];
+    let everyone = census::everyone(world, tribe);
+    let state = &world.tribes[tribe.index()];
+    let vehicles = |kind: VehicleKind| {
+        world
+            .things
+            .iter()
+            .filter(|thing| thing.class == ThingClass::Vehicle(kind) && thing.tribe == Some(tribe))
+            .count() as i32
+    };
+    let can: Vec<u8> = HUTS
+        .iter()
+        .filter(|&&(model, attribute, kind)| {
+            let first = if model <= 14 { 13 } else { 15 };
+            let attribute = state.computer.attributes[attribute] as i32;
+            may_build(world, tribe, model)
+                && state.finished[first as usize] + state.finished[first as usize + 1] != 0
+                && attribute != 0
+                && everyone / attribute >= vehicles(kind)
+        })
+        .map(|&(model, _, _)| model)
+        .collect();
+    if can.is_empty() {
+        return false;
+    }
+    let model = can[(world.random.next() % can.len() as u32) as usize];
+    let holds = BuildingKind::from_number(model).map_or(0, crate::huts::room) as i32;
+    if free_people(world, tribe) < holds {
+        return false;
+    }
+    let computer = &world.tribes[tribe.index()].computer;
+    let taken = |id: ThingId| {
+        computer
+            .tasks
+            .iter()
+            .any(|task| task.in_use() && task.kind == kind::CREW && task.made_with[0] == id.0)
+    };
+    let Some(building) = buildings_of(world, tribe)
+        .into_iter()
+        .find(|thing| {
+            model_of(thing) == Some(model)
+                && thing.building.is_some_and(|record| {
+                    !record.under_way && record.inside.iter().all(Option::is_none)
+                })
+                && !taken(thing.id)
+        })
+        .map(|thing| thing.id)
+    else {
+        return false;
+    };
+    begin(world, tribe, slot, kind::CREW, [building.0, 0, 0]);
     true
 }
 

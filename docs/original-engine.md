@@ -2949,6 +2949,24 @@ building gone or bit 2 of its flags, it lets go and ends. By stage:
   building full (`0xa6`) or `0x0c` over 300, stage 8.
 * 8: `0x4f6840`, and the task ends.
 
+**Kind `0x10`, to crew** (`0x4c9920`), made with a boat or balloon hut.
+With the building gone or the task given up, `0x4f6840` and it ends.
+`0x00` counts those gathered.
+* 0: `0x00` 0 and stage 2, then as 2.
+* 2: stage 3 once it has the flag to gather (`0x4f5c80`).
+* 3: as many as the building has room for (its row of `0x5a7248` less
+  `0xa6`) less `0x00`, at most 100, of its braves are picked as by kind
+  6 but with no flags (`0x4f8490`), and go into state 14 with bit 8 of
+  `0x77`; `0x00` goes up by them, and with it at the room or more, stage
+  4 and `0x5b1` 20. With none picked: with any at `0x00` the same, else
+  the flag is given up, they are let go (`0x4f65e0`) and stage 7.
+* 4: stage 5.
+* 5: the flag is given up; with the building the tribe's and not under
+  way (`0x2c` not 1) those gathered are told to go into it (kind 8);
+  they are let go, and stage 7.
+* 6: stage 7.
+* 7: `0x4f6840`, and the task ends.
+
 **Kind 11, to preach** (`0x4c8c50`), made with a preacher and a half
 cell. But at stages 2 and 3, with the preacher gone or the task given up
 (flag 2), `0x4f6840`, and it ends. By stage:
@@ -3176,7 +3194,16 @@ only if it wants one:
   finished (`0xb7d` and `0x4f36d0`); one of them by the seed, if those
   at ease and those building (`0x4f6730`) are at least as many as it
   holds (1 in the game, though the row says 5). Made with the building.
-* 4 (`0x4e5ca0`), kind `0x10`; not ported.
+* 4 (`0x4e5ca0`), kind `0x10`, to crew boats and balloons: of the boat
+  and balloon huts, models 13 to 16 (`0x5d5518`), those the tribe may
+  build, of whose sort (13 and 14, or 15 and 16) it has one finished
+  (`0x4f6a90`, `0xb97` to `0xb9d`), with attribute 20 for boats or 21
+  for balloons (`0x5d5520`) not 0, and no more boats or balloons
+  (`0x4f6af0`) than everyone (`0x91d`) over that attribute; one of them
+  by the seed, if those at ease (`0x4f67b0`) are at least as many as it
+  holds; then the first of its buildings of that model that no task of
+  kind `0x10` was made with, stands finished (`0x2c` 2), is not full
+  (`0x43d690`) and has nobody inside (`0xa6`). Made with the building.
 * 5 (`0x4e5950`), kind 3: someone with nothing to do (`0x4f8cb0`), of
   its people one not a ghost, not in a vehicle, at ease and not held,
   outside, without bit `0x800` of `0x76`, not its shaman; or else one
