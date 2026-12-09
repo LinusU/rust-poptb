@@ -42,8 +42,8 @@ const GRAVITY: i32 = 32;
 /// How much a person in the air slows along each axis every turn.
 const DRAG: i32 = 2;
 /// How much a person sliding over the ground slows along each axis every
-/// turn, in a cell all of land and in one of the shore (columns 10 and 11
-/// of its row of movement).
+/// turn, in a cell all of land and in any other, the sea among them
+/// (`0x14` and `0x16` of its row of movement).
 const FRICTION: i32 = 28;
 const SHORE_FRICTION: i32 = 72;
 /// How far either side a person off its feet feels for the bottom of a
@@ -384,11 +384,11 @@ fn tumble(
         let (down_x, down_z) = downhill(land, thing.pos);
         motion.velocity[0] += down_x;
         motion.velocity[2] += down_z;
-        // Where it may stand; harder on the shore.
+        // Where it may stand; harder off land all over, at sea too.
         if !land.is_too_steep(thing.pos, Pass::ANY) {
             let (cx, cz) = thing.pos.cell();
             let (cx, cz) = (cx as i32, cz as i32);
-            let friction = if land.is_all_land(cx, cz) || land.is_sea(cx, cz) {
+            let friction = if land.is_all_land(cx, cz) {
                 FRICTION
             } else {
                 SHORE_FRICTION

@@ -6249,8 +6249,10 @@ rises where it was (debris, type 7 model 3, set up at `0x50c380` with 4
 on the count and speed 20, so it rises 10 a turn and draws nothing from
 the game's seed). Then it is pushed down the slope (`0x4ebc20`, the slope of
 `0x4ebd10`, nothing within `0x4c` of level), slowed, where it may stand
-(the bitmap at `0x96aa74`, which knows of no buildings), by 28 in a cell of land or sea and by 72 in
-one of the shore (columns 10 and 11 of its row, by the cell's kind), and moved, heading the way it moves (or the other
+(the bitmap at `0x96aa74`, which knows of no buildings), by 28 in a cell of land all over and by 72 in
+any other, the sea among them (the `i16`s at `0x14` and `0x16` of its row of movement, by
+whether the cell's kind has any of flags `0x3e` at `0x5aa328`; red's shaman thrown into the sea in
+`celebrate-fire` shows it), and moved, heading the way it moves (or the other
 way, shown back to front). In the air it falls, slows by 2, moves and
 spins by `0x93`. It finds its feet (`0x4e9160`) on the ground where it
 may stand (the bitmap at `0x96aa74`, which takes in the sea, and a
