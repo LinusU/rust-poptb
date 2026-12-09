@@ -8227,6 +8227,13 @@ out on the way, at places over land (where the vehicle lands and those
 aboard get out), is not ported: the vehicle heads for a place on land
 as for one over the water.
 
+Aboard a vehicle, an order to walk (kind 3, `0x4336c0`) is looked at
+every fourth turn as ever, but is done with the vehicle within `0x160`
+(on both axes) of the goal (`0x4f`), taken to the middle of its cell
+for the driver (bit 2 of `0x13`) or a goal in a cell that was sea all
+over as last set up. (Bit 4 of `0x13` instead asks `0x237` of the
+person itself: not ported.)
+
 With the route done the driver's order is done as ever, and it rests:
 going into state 17 one in a vehicle goes on to state 30 (`0x4d6f90`),
 in which it has its spot (bit 1 of `0x76`), a speed of 0 and no route,

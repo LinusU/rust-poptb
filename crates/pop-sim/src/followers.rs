@@ -599,6 +599,29 @@ pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
     }
 }
 
+/// How near a vehicle is to be to where one aboard walks.
+const AFLOAT_NEAR: i32 = 0x160;
+
+/// Whether one aboard a vehicle and sent to walk is there (`0x4336c0`):
+/// the vehicle near its goal, taken to the middle of its cell for the
+/// driver, or for a goal on a cell of the sea as last set up. `None` for
+/// one not aboard.
+fn afloat_at(world: &World, thing: &Thing) -> Option<bool> {
+    let person = thing.person?;
+    let vehicle = world.things.get(person.vehicle?)?;
+    let driving = vehicle
+        .vehicle
+        .is_some_and(|record| record.aboard[0] == Some(thing.id));
+    let (cx, cz) = person.goal.cell();
+    let goal = if driving || world.land.is_set_up_sea(cx as i32, cz as i32) {
+        cell_middle(person.goal)
+    } else {
+        person.goal
+    };
+    let (dx, dz) = vehicle.pos.delta_to(goal);
+    Some(dx.abs() <= AFLOAT_NEAR && dz.abs() <= AFLOAT_NEAR)
+}
+
 /// A turn of doing what it was told.
 fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {
@@ -628,8 +651,14 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         // 10, model 16, in the cell has its `0x70` cleared: none such is
         // ported.)
         Order::Walk(to) | Order::Patrol(to) => {
-            let (dx, dz) = thing.pos.delta_to(to);
-            let there = thing.age & 3 == 0 && dx.abs() < reach(kind) && dz.abs() < reach(kind);
+            let there = thing.age & 3 == 0
+                && match afloat_at(world, thing).filter(|_| matches!(order, Order::Walk(_))) {
+                    Some(there) => there,
+                    None => {
+                        let (dx, dz) = thing.pos.delta_to(to);
+                        dx.abs() < reach(kind) && dz.abs() < reach(kind)
+                    }
+                };
             (Some(huts::rest_at(world, to)), there)
         }
         Order::MakeSite(at) => (Some(huts::rest_at(world, at)), site::make(world, thing, at)),
