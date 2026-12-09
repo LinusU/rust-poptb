@@ -2403,7 +2403,7 @@ whole computer player. In order:
    for new tasks") or a reach worked out from its people;
    `0x45ff30` (its shaman defending, below), `0x4c6a20`, `0x4c6760`,
    `0x4f6c20` (the land it may build on, see below), `0x4c6680`,
-   `0x4d0860`; and every 16 turns,
+   `0x4d0860` (only if `0x4c6a20` did not cast); and every 16 turns,
    people sent to tasks (not ported, but the steps of tasks of kind
    `0x18`, the ideas and the land). Of those: when twice the tribe's
    index, the turn and 3 make a multiple of 16, with a task of kind

@@ -80,11 +80,15 @@ pub fn turn(world: &mut World) {
             crate::tasks::turn(world, tribe);
         }
         crate::defend::turn(world, tribe);
-        crate::shore_blast::turn(world, tribe);
+        let blasted = crate::shore_blast::turn(world, tribe);
         crate::huts::share_out(world, tribe);
         crate::territory::turn(world, tribe);
         // (`0x4c6680` never acts.)
-        crate::shaman_spells::turn(world, tribe);
+        // Its shaman casts at enemies but on a turn she blasted some into
+        // the sea.
+        if !blasted {
+            crate::shaman_spells::turn(world, tribe);
+        }
         // (Every 16 turns the tasks of kind `0x11`: not ported.)
         crate::to_sail::now_and_then(world, tribe);
     }

@@ -44,22 +44,23 @@ fn lie(world: &World, cx: i32, cz: i32) -> Lie {
     }
 }
 
-/// Her turn at it, on a computer player's turn.
-pub(crate) fn turn(world: &mut World, tribe: Tribe) {
+/// Her turn at it, on a computer player's turn. Whether she cast.
+pub(crate) fn turn(world: &mut World, tribe: Tribe) -> bool {
     if (world.tick + tribe.index() as u64 + 7) & 0x1f != 0 {
-        return;
+        return false;
     }
     let Some(shaman) = spells::shaman(world, tribe) else {
-        return;
+        return false;
     };
     if !mana_to_spare(world, tribe) {
-        return;
+        return false;
     }
     let Some(me) = world.things.get(shaman) else {
-        return;
+        return false;
     };
     let x = (me.pos.x >> 8) as u8 & 0xfe;
     let z = (me.pos.z >> 8) as u8 & 0xfe;
+    let mut cast = false;
     for index in RINGS {
         let (dx, dz) = crate::rings::square(index);
         let x = x.wrapping_add((dx * 2) as u8);
@@ -93,8 +94,10 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
             && spells::may_cast_more(world, tribe, BLAST);
         if may {
             spells::computer_cast(world, tribe, BLAST, (at_z as u16) << 8 | at_x as u16);
+            cast = true;
         }
     }
+    cast
 }
 
 /// Whether the tribe has mana enough for Blast (`0x4f4d40`): more than its
