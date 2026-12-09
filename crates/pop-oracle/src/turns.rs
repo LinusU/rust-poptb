@@ -1633,6 +1633,7 @@ impl Row {
             computer.middle = (raw.0[0x5b4] != 0).then(|| raw.u16_at(0x36a));
             computer.reach = raw.0[0x36c];
             computer.side = raw.0[0x5b2];
+            computer.attacked = (raw.u16_at(0x5bf), raw.u16_at(0x5c1));
             computer.defence = pop_world::computer::Defence {
                 stage: raw.0[0x474],
                 about: raw.u16_at(0x45e),

@@ -4,6 +4,7 @@
 //! flies in a straight line at the place, many small steps a turn,
 //! trailing puffs, and does what it was sent to do where it lands.
 
+use pop_world::computer::flags;
 use pop_world::thing::{TRAIL, effect, shot};
 use pop_world::{
     Brings, Drift, Effect, Flight, Shot, Thing, ThingClass, ThingId, Tribe, World, WorldPos,
@@ -596,15 +597,50 @@ fn hit(world: &mut World, id: ThingId, tribe: Option<Tribe>, target: ThingId) {
         .map(|built| built.building);
     let damage = world.rules.fire_damage as i16;
     if built == Some(target)
-        && let Some(building) = world
+        && world
+            .things
+            .get(target)
+            .is_some_and(|thing| thing.building.is_some())
+    {
+        let owner = world.things.get(target).and_then(|thing| thing.tribe);
+        if let Some(owner) = owner {
+            noticed(world, owner, target, at);
+        }
+        if let Some(building) = world
             .things
             .get_mut(target)
             .and_then(|thing| thing.building.as_mut())
-    {
-        building.damage = building.damage.wrapping_add(damage);
-        if tribe.is_some() {
-            building.burned_by = tribe;
+        {
+            building.damage = building.damage.wrapping_add(damage);
+            if tribe.is_some() {
+                building.burned_by = tribe;
+            }
         }
+    }
+}
+
+/// A computer player's tribe has something of its hit (`0x4f1d00`): its
+/// shaman, and it knows; or anything on its land, when it knows of
+/// nothing else hit, and it keeps where it stood and where what hit it
+/// was.
+fn noticed(world: &mut World, tribe: Tribe, hit: ThingId, by: WorldPos) {
+    if world.tribes[tribe.index()].player != crate::build::COMPUTER {
+        return;
+    }
+    let Some(thing) = world.things.get(hit) else {
+        return;
+    };
+    let at = thing.pos;
+    let shaman = thing.class == ThingClass::Person(pop_world::PersonKind::Shaman);
+    let (cx, cz) = at.cell();
+    let on_its_land = world.land.builders(cx as i32, cz as i32) & (1 << tribe.index()) != 0;
+    let computer = &mut world.tribes[tribe.index()].computer;
+    if shaman {
+        computer.flags |= flags::SHAMAN_HIT;
+    }
+    if computer.flags & flags::ATTACKED == 0 && on_its_land {
+        computer.flags |= flags::ATTACKED;
+        computer.attacked = (crate::to_war::half_cell(at), crate::to_war::half_cell(by));
     }
 }
 

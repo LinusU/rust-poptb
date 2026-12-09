@@ -6686,7 +6686,11 @@ stage:
   `0x514410` does what it does to it: a building of the shot's cell
   that is the thing takes `SW_BLAST_DAMAGE` (`0x5aa470`, 100 as the game
   comes; `0x5aa478` from a guard tower) by `0x409200`, as the
-  shooter's tribe's doing. The people,
+  shooter's tribe's doing; a computer player's tribe notices it first
+  (`0x4f1d00`): its shaman hit sets flag `0x1000` of `0x596`, and
+  anything hit on its land (the tribe's bit of the cell's `0x0f`) with
+  `0x80000` not yet set sets it and keeps the half cells, made even, of
+  what was hit (`0x5bf`) and of the shot (`0x5c1`). The people,
   vehicles and trees of the cell, and a person it went for, are not
   ported. The shot takes this
   turn in step 3 of the turn loop, not with the things: the end of

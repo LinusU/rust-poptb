@@ -258,6 +258,10 @@ pub struct Computer {
     /// buildings out on (`0x5b2`), as the script sets it: 0 any, and 1 to
     /// 8 a side (see `to_build` in `pop-sim`).
     pub side: u8,
+    /// With [`flags::ATTACKED`], where what was hit stood and where what
+    /// hit it was (`0x5bf`, `0x5c1`), as half cells made even, x in the
+    /// low byte.
+    pub attacked: (u16, u16),
     /// How its shaman goes to defend where it is to (see `defend` in
     /// `pop-sim`).
     pub defence: Defence,
@@ -326,6 +330,11 @@ pub mod flags {
     pub const WOOD: u32 = 0x20000;
     /// The buckets are counted down.
     pub const BUCKETS: u32 = 0x40000;
+    /// Its shaman was hit by a firewarrior's shot (`0x4f1d00`).
+    pub const SHAMAN_HIT: u32 = 0x1000;
+    /// Something of its was hit on its land: [`super::Computer::attacked`]
+    /// (`0x4f1d00`). (What reads and clears it is not ported.)
+    pub const ATTACKED: u32 = 0x80000;
 }
 
 /// A spell's bucket (see [`Computer::buckets`]).
@@ -403,6 +412,7 @@ impl Default for Computer {
             middle: None,
             reach: 0,
             side: 0,
+            attacked: (0, 0),
             defence: Defence::default(),
             spells: [SpellEntry::default(); SPELL_ENTRIES],
             look_at: 0,

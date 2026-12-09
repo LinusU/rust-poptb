@@ -456,8 +456,10 @@ Each step is checked against the oracle.
    fighting and watching. A firewarrior fights from afar
    (`pop-sim::fights`, `fire-hut`): it watches for what it may shoot at
    as far as its height lets it, stops where it may, and shoots, the
-   others in its cell taking turns; its shots do a building damage.
-   Left: what a shot does to people, vehicles and trees. A preacher preaches where he
+   others in its cell taking turns; its shots do a building damage, and
+   a computer player notices its things hit on its land. Left: what a
+   shot does to people, vehicles and trees, and a computer player's
+   defence against it. A preacher preaches where he
    comes to rest (`pop-sim::preach`), kneeling, preaching and drawing
    enemies about him to listen; those who listen gather round him
    (`pop-sim::listeners`) and now and then one is converted. He watches
