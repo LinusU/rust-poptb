@@ -708,7 +708,7 @@ pub(crate) fn lands_fit(world: &World, id: ThingId, cx: i32, cz: i32) -> bool {
 }
 
 /// Those in a vehicle are put in their seats (`0x465ea0`), facing the
-/// way it does.
+/// way it does, and one turning to a way turns to that.
 pub(crate) fn seat(world: &mut World, id: ThingId) {
     let Some(vehicle) = world.things.get(id) else {
         return;
@@ -731,6 +731,10 @@ pub(crate) fn seat(world: &mut World, id: ThingId) {
         thing.height = height + up;
         thing.angle = angle;
         if let Some(motion) = thing.motion.as_mut() {
+            // One turning to a way turns to the vehicle's.
+            if let pop_world::Aim::Facing(_) = motion.aim {
+                motion.aim = pop_world::Aim::Facing(angle);
+            }
             motion.heading = angle;
             motion.held = true;
         }

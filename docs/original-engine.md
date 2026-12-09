@@ -7501,7 +7501,9 @@ person's. The person is in the air (`0x10` and `0x400`), held (`0x4000`
 of `0x0c`, `0x4d8250`), with `0x9f` the vehicle; its fidget `0x7e`
 ends. Everyone aboard is put in their seat (`0x465ea0`): from the
 vehicle along its facing by the seat's second number, then a quarter
-turn on by its first, and up by its third, facing as the vehicle does.
+turn on by its first, and up by its third, facing as the vehicle does
+(`0x5d`, and `0x26`, half a turn on for one facing backwards); one
+turning to a way (flag `0x80` of `0x0c`) turns to that way (`0x57`).
 The seats (`0x5a89e0`) of a boat are at (-40, -128, 48), (-40, -64, 48),
 (-40, -16, 48), (-40, 64, 48) and (-40, 128, 48); of a balloon at
 (0, -64, 60) and (0, 64, 60).
