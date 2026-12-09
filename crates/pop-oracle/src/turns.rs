@@ -357,6 +357,7 @@ impl Raw<'_> {
             busy: (self.u16_at(0x76) >> 12) as u8 & 7,
             kept: self.u32_at(0x14) & 1 != 0,
             watch_now: self.u32_at(0x14) & 0x800 != 0,
+            turned_on: self.u32_at(0x14) & 0x1_0000 != 0,
             // Not kept by the original, which has instead the kind of
             // order it carries out (`0xa7`): an order before its queue
             // with that 0 and no new order is not begun. See

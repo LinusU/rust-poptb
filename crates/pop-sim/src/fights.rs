@@ -613,6 +613,76 @@ mod shooting {
     pub const WAIT: u8 = 0x2d;
 }
 
+/// A firewarrior that turned on its shooter finds its feet (`0x4e9160`):
+/// it forgets that it did, and if it may shoot the shooter from there,
+/// with 2 half cells more, is not waiting to shoot again and is not past
+/// saving, it goes to shoot back (state 36). Otherwise it goes on in the
+/// state it was in.
+pub(crate) fn found_feet_turned_on(world: &mut World, thing: &mut Thing) {
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    person.turned_on = false;
+    let (state, reload, target) = (person.state, person.reload, person.target);
+    let Some(at) = target.and_then(|by| world.things.get(by)).cloned() else {
+        return;
+    };
+    if !may_shoot_further(world, thing, &at, 2) || reload != 0 {
+        return;
+    }
+    if crate::people::past_saving(state) {
+        return;
+    }
+    enter(world, thing, State::SHOOTING_BACK);
+}
+
+/// A firewarrior's turn shooting back at its shooter (state 36,
+/// `0x4df220`): it turns to face it, then shoots once, shown shooting,
+/// and when that is shown goes to its default state, as it does at once
+/// with the shooter gone.
+pub(crate) fn shoot_back(world: &mut World, thing: &mut Thing) -> Option<State> {
+    let ThingClass::Person(kind) = thing.class else {
+        return None;
+    };
+    let person = thing.person?;
+    let at = person.target.and_then(|by| world.things.get(by)).cloned();
+    let Some(at) = at else {
+        return Some(crate::people::default_state(world, kind));
+    };
+    match person.stage {
+        0 => {
+            let (dx, dz) = thing.pos.delta_to(at.pos);
+            let way = bearing(dx, dz) & 0x7ff;
+            if let Some(motion) = thing.motion.as_mut() {
+                motion.aim = Aim::Facing(way);
+            }
+            turn_at_once(thing, way);
+            let person = thing.person.as_mut()?;
+            person.stage = 1;
+            person.entered = true;
+            None
+        }
+        1 => {
+            melee::show(thing, SHOOTING);
+            if let Some(motion) = thing.motion.as_mut() {
+                motion.speed = 0;
+            }
+            thing.person.as_mut()?.countdown = SHOOTING_TURNS;
+            crate::shots::fire(world, thing, at.pos, at.height, Some(at.id));
+            let person = thing.person.as_mut()?;
+            person.stage = 2;
+            person.entered = true;
+            None
+        }
+        2 => {
+            let person = thing.person.as_mut()?;
+            person.countdown -= 1;
+            (person.countdown <= 0).then(|| crate::people::default_state(world, kind))
+        }
+        _ => None,
+    }
+}
+
 /// How a firewarrior is shown shooting (group 15 of `0x5a6d50`).
 const SHOOTING: u16 = 56;
 /// The turns it shoots for (its drawing's frames), it waits after, and
@@ -1501,8 +1571,14 @@ fn go_for(world: &mut World, thing: &mut Thing, chosen: Chosen) -> bool {
 ///
 /// (In some mode of the game, bit 2 of `0x89d17c`, it is not ported.)
 fn may_shoot(world: &World, thing: &Thing, at: &Thing) -> bool {
+    may_shoot_further(world, thing, at, 0)
+}
+
+/// [`may_shoot`], with so many half cells more (`0x51f990`'s third
+/// number, 2 for 1).
+fn may_shoot_further(world: &World, thing: &Thing, at: &Thing, more: i32) -> bool {
     let cells = by_height(world, thing, REACH[PersonKind::Firewarrior as usize][0]);
-    let reach = (cells | 1) * 0x200 / 2 + 0x38;
+    let reach = ((cells | 1) + more) * 0x200 / 2 + 0x38;
     let place = match at.class {
         ThingClass::Building(_) => {
             crate::build::building_front_and_yard(world, at.id).map_or(at.pos, |(front, _)| front)

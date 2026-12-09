@@ -6761,11 +6761,13 @@ stage:
   `0x5a708c`: 256, but 25 for the angel of death; a shaman in a vehicle
   by her `0x6c` times `0x5aa5e8`, not ported), over 256, twice in a
   bloodlust, is noticed, gets out of a vehicle it dies in (`0x466c80`),
-  and as a firewarrior or spy turns on the shooter (`0x520610`,
-  `0x4de570`; not ported). Last, each one marked, the mark taken off,
-  if it may be pushed (bit `0x100` of `0x10`) is thrown, unless it is
-  alive and its kind has flag 2 at `0x5a7091` (the warrior and the
-  shaman), when its upward speed is only set to `0x24`: flags `0x2000`
+  and turns on the shooter as a firewarrior (`0x520610`, below) or the
+  angel of death does (`0x4de570`; not ported). A firewarrior of an
+  enemy tribe struck in the cell turns on it too. Last, each one
+  marked, the mark taken off, if it may be pushed (bit `0x100` of
+  `0x10`) is thrown, unless it is alive and its kind has flag 2 at
+  `0x5a7091` (the warrior and the shaman), when its upward speed is
+  only set to `0x24`: flags `0x2000`
   and `0x80000` of `0x0c`, `0x8` of `0x14`, pushed `0x40` (`0x4e93f0`)
   the way from the shooter (`0x88`; or the shot) to it, `0x6e` faster
   up; and it is posed (`0x4d3ea0`). The shot takes this
@@ -6773,6 +6775,25 @@ stage:
   turn count (`0x4ecac0`) puts it on the list at `0x890360`
   (`0x4ed1e5`), so it first moves in the turn after it is made, after
   every thing's turn, and the oldest shot moves first.
+
+  A firewarrior **turns on its shooter** (`0x520610`) if it is alive,
+  not waiting to shoot again (`0xb2` 0) and in a state with bit 8 at
+  `0x5a6f7a` of its row (10, 17, 18, 19 and 43), in state 10 under an
+  order whose kind has flag `0x40` at 8 of its row (walking, building,
+  fetching wood, going in, laying wood, guarding, attacking, fighting,
+  boarding and patrolling): it gets bit `0x10000` of `0x14` and the
+  shooter at `0x72`. At the start of its turn it forgets both once the
+  shooter is gone (`0x4d32b0`). When it finds its feet from the shot's
+  throw (`0x4e9160`) the bit goes, and if it may shoot the shooter from
+  there with two half cells more than its reach (`0x51f990` with 1),
+  is not waiting to shoot again and is not past saving (`0x51fcd0`),
+  it goes into state 36 instead of its default state; otherwise it
+  stays in the state it was in. State 36 (`0x4df220`): with the
+  shooter gone it goes to its default state; at stage 0 it turns at
+  once to face it; at stage 1 it stops, is shown shooting and shoots
+  at it once as when it fights; at stage 2 it waits as long as that is
+  shown, then goes to its default state. In `fire-back` red's
+  firewarrior, shot and thrown on turn 7, shoots back on turn 14.
 * 3, a ring. As it begins, a count of a draw `& 0x1f` and 40, a way
   `0x70` of a draw `& 0x7ff`, and a speed drawn. Each turn those of its
   tribe celebrating in its cell in stages 3 and 4, it too, are spread

@@ -695,6 +695,11 @@ fn hit(world: &mut World, id: ThingId, tribe: Option<Tribe>, target: ThingId) {
             };
             let hurts = (damage * shot_hurts(kind)) >> 8;
             crate::melee::hurt(&world.rules, &mut them, tribe, hurts * times, false);
+            if kind == PersonKind::Firewarrior
+                && let Some(by) = shooter
+            {
+                turn_on(&mut them, by);
+            }
             let (owner, dead) = (
                 them.tribe,
                 them.person.is_some_and(|person| person.life <= 0),
@@ -782,6 +787,22 @@ fn hit(world: &mut World, id: ThingId, tribe: Option<Tribe>, target: ThingId) {
         }
         crate::fights::pose(&mut other);
         world.things.put_back(other);
+    }
+}
+
+/// A firewarrior shot at turns on its shooter (`0x520610`): alive, in a
+/// state it may (under an order that lets it), and not waiting to shoot
+/// again, it keeps the shooter as its target.
+fn turn_on(them: &mut Thing, by: ThingId) {
+    let Some(person) = them.person.as_mut() else {
+        return;
+    };
+    let may = person.state.turns_on_shooter()
+        && (person.state != pop_world::State::UNDER_ORDERS
+            || person.order().is_some_and(|order| order.turns_on_shooter()));
+    if person.life >= 1 && may && person.reload == 0 {
+        person.turned_on = true;
+        person.target = Some(by);
     }
 }
 

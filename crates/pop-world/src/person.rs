@@ -68,6 +68,9 @@ impl State {
     /// Stopped to look at the player, a building having been laid out
     /// near it.
     pub const LOOKING_UP: State = State(35);
+    /// A firewarrior shot at and knocked off its feet, shooting back
+    /// as it finds them (see `fights` in `pop-sim`).
+    pub const SHOOTING_BACK: State = State(36);
     /// A shaman told to cast a spell, going until she is near enough.
     pub const TO_CAST: State = State(38);
     /// In Armageddon's arena (see `armageddon` in `pop-sim`).
@@ -106,6 +109,13 @@ impl State {
             self.0,
             2 | 3 | 4 | 7 | 10 | 13 | 18 | 20 | 23 | 24 | 25 | 26 | 27 | 29 | 43 | 44
         )
+    }
+
+    /// Whether a firewarrior in the state turns on one who shoots it
+    /// (bit 8 at `0x5a6f7a` of the state's row): under orders, or
+    /// resting, at ease or the like.
+    pub fn turns_on_shooter(self) -> bool {
+        matches!(self.0, 10 | 17 | 18 | 19 | 43)
     }
 
     /// Whether going into the state leaves [`Person::work`] as it was.
@@ -235,6 +245,10 @@ pub struct Person {
     /// order (`0xa7` still 0). The original keeps no such flag; it is
     /// what its `0xa7` tells apart.
     pub unbegun: bool,
+    /// A firewarrior shot at, turned on its shooter, kept as its
+    /// [`Person::target`] (bit `0x10000` of `0x14`). Forgotten as the
+    /// shooter is gone.
+    pub turned_on: bool,
     /// Held to a task of its player's (`0xaf`, 99 when it is sent on
     /// one): while it is not 0 the person never counts as free.
     pub held: u8,
@@ -670,6 +684,24 @@ impl Order {
             | Self::Disguise(_) => 1,
             Self::Worship(_) | Self::Pray(_) => 3,
         }
+    }
+
+    /// Whether a firewarrior carrying it out turns on one who shoots it
+    /// (flag `0x40` at 8 of the kind's row).
+    pub fn turns_on_shooter(self) -> bool {
+        matches!(
+            self,
+            Self::Walk(_)
+                | Self::Build(_)
+                | Self::Fetch(..)
+                | Self::Enter(_)
+                | Self::LayWood(_)
+                | Self::Guard { .. }
+                | Self::Attack { .. }
+                | Self::Fight { .. }
+                | Self::Board(..)
+                | Self::Patrol(_)
+        )
     }
 
     /// Whether only a shaman may be given it (the first byte of the

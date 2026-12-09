@@ -167,8 +167,13 @@ pub fn update(world: &mut World, id: ThingId) {
             came_down(world, &mut thing, landing);
         }
         let found_feet = moved.found_feet;
-        // On its feet again after a fall, it starts afresh.
-        if found_feet
+        let turned_on = found_feet && thing.person.is_some_and(|person| person.turned_on);
+        // On its feet again after a fall, it starts afresh; but one that
+        // turned on its shooter shoots back if it may, and otherwise goes
+        // on as it was (`0x4e9160`).
+        if turned_on {
+            fights::found_feet_turned_on(world, &mut thing);
+        } else if found_feet
             && thing
                 .person
                 .is_some_and(|person| !past_saving(person.state))
@@ -185,6 +190,17 @@ pub fn update(world: &mut World, id: ThingId) {
     world.things.move_to(id, thing.pos);
     if kind == PersonKind::Shaman {
         followers::draw_a_look(world, &thing);
+    }
+    // A firewarrior that turned on its shooter forgets it once it is
+    // gone (`0x4d32b0`).
+    if let Some(person) = thing.person.as_mut()
+        && person.turned_on
+        && person
+            .target
+            .is_none_or(|by| world.things.get(by).is_none())
+    {
+        person.target = None;
+        person.turned_on = false;
     }
     // A spy's disguise takes a turn more to put on (`0x4d32b0`).
     if kind == PersonKind::Spy
@@ -229,6 +245,7 @@ pub fn update(world: &mut World, id: ThingId) {
             None
         }
         Some(State::STRUCK) => struck(&mut thing),
+        Some(State::SHOOTING_BACK) => fights::shoot_back(world, &mut thing),
         Some(crate::preach::LISTENING) => match crate::listeners::turn(world, &mut thing) {
             crate::listeners::Listened::On => None,
             crate::listeners::Listened::Into(state) => Some(state),
