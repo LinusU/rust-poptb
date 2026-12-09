@@ -576,8 +576,11 @@ Each step is checked against the oracle.
    is ported too (`cast-whirlwind-boat`, 400 turns): a whirlwind over a
    boat sends waves out from it, which hurt it and throw it; it flies,
    spinning, and comes down, and empty it drifts off and looks for a
-   place by the shore. `turns` and `play` match on every turn. Left of
-   vehicles: being beached, sinking, going to pieces, and balloons.
+   place by the shore. `turns` and `play` match on every turn. People
+   sent into a boat (order kind `0x16`, `board-boat`, 500 turns) walk
+   to it, get in and are seated as in the original on every turn. Left
+   of vehicles: getting out, being beached, sinking, going to pieces,
+   and balloons.
 9. The computer players' script interpreter (`cpscr`/`cpatr`). Each
    player's record and script are loaded by the number the header gives
    it, and the script runs every turn (`pop-sim::scripts`): its blocks,

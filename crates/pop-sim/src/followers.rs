@@ -449,6 +449,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 | Order::PreachHere(to) => go_to(world, thing, to),
                 Order::Build(shape)
                 | Order::Enter(shape)
+                | Order::Board(shape, _)
                 | Order::Worship(shape)
                 | Order::Pray(shape) => thing.person.as_mut()?.target = Some(shape),
                 // Told to preach from a building, he is put at its front
@@ -554,9 +555,20 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
 /// Whether the cell a place is in is free to rest in (`0x518200`): on
 /// land, none of its four quarters too steep, with no building.
 pub(crate) fn free_to_rest(world: &World, at: WorldPos) -> bool {
+    free_to_rest_on(world, at, false)
+}
+
+/// [`free_to_rest`], but with `shore` also a cell part land and part sea
+/// (`0x518200` with 1).
+pub(crate) fn free_to_rest_on(world: &World, at: WorldPos, shore: bool) -> bool {
     let (cx, cz) = at.cell();
     let corner = WorldPos::new(at.x & 0xfe00, at.z & 0xfe00);
-    world.land.is_all_land(cx as i32, cz as i32)
+    let land = if shore {
+        world.land.land_corners(cx as i32, cz as i32) != 0
+    } else {
+        world.land.is_all_land(cx as i32, cz as i32)
+    };
+    land
         && [(0, 0), (256, 0), (0, 256), (256, 256)]
             .iter()
             .all(|&(dx, dz)| !world.land.is_too_steep(corner.offset(dx, dz), Pass::ANY))
@@ -684,6 +696,12 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         // Done, it rests where it stands, or by the building it is in.
         Order::Enter(building) => {
             let done = huts::go_in(world, thing, building);
+            (done.then(|| huts::rest_after(world, thing)), done)
+        }
+        // Done, it rests where it stands, or by the building it stands
+        // in.
+        Order::Board(vehicle, cell) => {
+            let done = crate::vehicles::board_order(world, thing, vehicle, cell);
             (done.then(|| huts::rest_after(world, thing)), done)
         }
         // Done, it rests where the order said (flag `0x100` of the

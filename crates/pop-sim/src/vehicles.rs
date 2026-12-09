@@ -646,9 +646,207 @@ fn sea_or_shallows(world: &World, id: ThingId, at: WorldPos) -> WorldPos {
         })
 }
 
+/// How a person is shown getting into a vehicle (`0x4d4040` with the
+/// rows of `0x5a6dce`, or with wood `0x5a6d98`, then `0x5a6858`), and
+/// for how many turns: a shaman alike either way. (Only one with nothing
+/// carried has been seen; the turns are taken to be the same for all.)
+const GETS_IN: u16 = 96;
+const GETS_IN_CARRYING: u16 = 80;
+const SHAMAN_GETS_IN: u16 = 424;
+const GETTING_IN: u8 = 4;
+
+/// How near one is to come to a balloon to get in.
+const BALLOON_REACH: i32 = 0x38;
+/// How near to the place by a boat one is to come to get in.
+const BOAT_REACH: i32 = 0x137;
+/// How far apart, squared in half cells, a vehicle may have gone from
+/// where it was when one was told to go into it.
+const GONE_FAR: i32 = 100;
+/// How far a place to get in by is out from a vehicle not by the shore,
+/// and how far the next tried are: a boat's and a balloon's.
+const BY_BOAT: (i32, i32) = (0x200, 0x300);
+const BY_BALLOON: i32 = 0x400;
+
+/// How far apart two half cells are, squared, each way the short way
+/// round (`0x450590`).
+fn half_cells_apart(a: u16, b: u16) -> i32 {
+    let along = |a: u8, b: u8| {
+        let d = (b as i32 - a as i32).abs();
+        if d >= 0x81 { 0x100 - d } else { d }
+    };
+    let (x, z) = (
+        along(a as u8, b as u8),
+        along((a >> 8) as u8, (b >> 8) as u8),
+    );
+    x * x + z * z
+}
+
+/// Whether a person may get into a vehicle (`0x4666f0`): it is not full,
+/// at rest, and empty or driven by one of the person's tribe. (Nor with
+/// flag `0x10000`.)
+fn may_board(world: &World, id: ThingId, person: &Thing) -> bool {
+    let Some(vehicle) = world.things.get(id) else {
+        return false;
+    };
+    let (Some(record), ThingClass::Vehicle(kind)) = (vehicle.vehicle, vehicle.class) else {
+        return false;
+    };
+    if record.flags & 0x1_0000 != 0
+        || record.got_in as usize >= vehicle::seats(kind)
+        || !crate::drive::at_rest(world, id)
+    {
+        return false;
+    }
+    record.got_in == 0
+        || record.aboard[0]
+            .and_then(|driver| world.things.get(driver))
+            .is_some_and(|driver| driver.tribe == person.tribe)
+}
+
+/// The place by a vehicle to get in or out at (`0x466190`), and whether
+/// it is one free to rest in. By the shore, a corner of its cell on the
+/// land side, as the cell was last set up; otherwise out from it the way
+/// it faces. Failing that, out from it each eighth of a turn on in
+/// turn, further; failing all, where it is.
+fn place_by(world: &World, id: ThingId) -> (WorldPos, bool) {
+    let Some(vehicle) = world.things.get(id) else {
+        return (WorldPos::default(), false);
+    };
+    let balloon = vehicle.class == ThingClass::Vehicle(VehicleKind::Balloon);
+    let pos = vehicle.pos;
+    let mut angle = vehicle.angle;
+    let first = match world_shore(&world.land, pos) {
+        Some(shore) => {
+            let (x, z) = (pos.x & 0xfe00, pos.z & 0xfe00);
+            let (dx, dz): (i32, i32) = match shore.towards_water >> 8 & 7 {
+                1 => (-0x80, -0x80),
+                2 => (-0x80, 0x100),
+                3 => (-0x80, 0x280),
+                4 => (0x100, 0x280),
+                5 => (0x280, 0x280),
+                6 | 7 => (0x280, 0x100),
+                _ => (0x100, -0x80),
+            };
+            let dz = if shore.towards_water >> 8 & 7 == 7 {
+                -0x80
+            } else {
+                dz
+            };
+            angle = shore_way(Some(shore), 0);
+            WorldPos::new(x.wrapping_add(dx as u16), z.wrapping_add(dz as u16))
+        }
+        None => moved(pos, angle, if balloon { BY_BALLOON } else { BY_BOAT.0 }),
+    };
+    if crate::followers::free_to_rest_on(world, first, true) {
+        return (first, true);
+    }
+    for _ in 0..7 {
+        angle = (angle + 0x100) & 0x7ff;
+        let next = moved(pos, angle, if balloon { BY_BALLOON } else { BY_BOAT.1 });
+        if crate::followers::free_to_rest_on(world, next, true) {
+            return (next, true);
+        }
+    }
+    (pos, false)
+}
+
+/// A turn of going into a vehicle (order kind `0x16`, `0x435160`).
+/// Whether it is done: the vehicle gone, gone far from where it was, one
+/// not to get into, or got into, once it is in its seat. One of a human
+/// player's already in a vehicle of its kind is done too. First it walks
+/// to the place by it ([`place_by`]), or for a balloon on land fit to
+/// rest on, to the balloon itself; near enough it gets in, and those of
+/// a human player's give up their other orders to go into vehicles of
+/// the kind (`0x43dc20`). (One aboard another vehicle changes into it
+/// when near: not ported.)
+pub(crate) fn board_order(world: &mut World, thing: &mut Thing, id: ThingId, cell: u16) -> bool {
+    let done = board_turn(world, thing, id, cell);
+    if done && let Some(motion) = thing.motion.as_mut() {
+        motion.speed = 0;
+    }
+    done
+}
+
+fn board_turn(world: &mut World, thing: &mut Thing, id: ThingId, cell: u16) -> bool {
+    let Some(vehicle) = world.things.get(id) else {
+        return true;
+    };
+    let ThingClass::Vehicle(kind) = vehicle.class else {
+        return true;
+    };
+    let vehicle_pos = vehicle.pos;
+    let here = ((vehicle_pos.z & 0xff00) | (vehicle_pos.x >> 8)) & 0xfffe;
+    if half_cells_apart(cell, here) >= GONE_FAR {
+        return true;
+    }
+    let Some(person) = thing.person else {
+        return true;
+    };
+    let human = thing
+        .tribe
+        .is_some_and(|tribe| world.tribes[tribe.index()].player != 1);
+    if human
+        && person
+            .vehicle
+            .and_then(|aboard| world.things.get(aboard))
+            .is_some_and(|aboard| aboard.class == ThingClass::Vehicle(kind))
+    {
+        return true;
+    }
+    if !may_board(world, id, thing) {
+        return true;
+    }
+    let balloon = kind == VehicleKind::Balloon;
+    if person.entered {
+        thing.person.as_mut().unwrap().entered = false;
+        crate::fights::walk(world, thing);
+        let to = if balloon && crate::followers::free_to_rest_on(world, vehicle_pos, true) {
+            vehicle_pos
+        } else {
+            place_by(world, id).0
+        };
+        crate::people::go_to(world, thing, to);
+    }
+    let person = thing.person.unwrap();
+    let near = if balloon {
+        let (dx, dz) = thing.pos.delta_to(vehicle_pos);
+        dx.abs() < BALLOON_REACH && dz.abs() < BALLOON_REACH
+    } else {
+        let (dx, dz) = thing.pos.delta_to(person.goal);
+        dx.abs() <= BOAT_REACH && dz.abs() <= BOAT_REACH
+    };
+    if near && person.vehicle.is_none() && person.fidgeting == 0 {
+        board(world, thing, id);
+        if human {
+            give_up_boarding(world, thing, kind);
+        }
+    }
+    let person = thing.person.unwrap();
+    person.vehicle == Some(id) && person.fidgeting == 0
+}
+
+/// One of a human player's that got into a vehicle gives up the other
+/// orders in its queue to go into one of the kind (`0x43dc20`).
+fn give_up_boarding(world: &World, thing: &mut Thing, kind: VehicleKind) {
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    let at = person.at as usize % pop_world::person::ORDERS;
+    for step in 1..pop_world::person::ORDERS {
+        let place = (at + step) % pop_world::person::ORDERS;
+        if let Some(Order::Board(other, _)) = person.orders[place]
+            && world.things.get(other).map(|thing| thing.class) == Some(ThingClass::Vehicle(kind))
+        {
+            person.orders[place] = None;
+        }
+    }
+}
+
 /// A person gets into a vehicle, at its first free seat (`0x4657d0`):
 /// it is off the ground and held there, and the vehicle is its tribe's.
-/// (What it is shown doing changes too.)
+/// It is shown getting in for a few turns. (Flags `0x80` of `0x76`,
+/// `0x2000000` of `0x10` for a balloon, and taking up the driver's route
+/// for one not in the first seat, are not ported.)
 fn board(world: &mut World, person: &mut Thing, id: ThingId) {
     let Some(vehicle) = world.things.get_mut(id) else {
         return;
@@ -678,6 +876,66 @@ fn board(world: &mut World, person: &mut Thing, id: ThingId) {
     }
     if let Some(record) = person.person.as_mut() {
         record.vehicle = Some(id);
+        record.anim = match person.class {
+            ThingClass::Person(pop_world::PersonKind::Shaman) => SHAMAN_GETS_IN,
+            _ if record.wood != 0 => GETS_IN_CARRYING,
+            _ => GETS_IN,
+        };
+        record.fidgeting = GETTING_IN;
+    }
+    if seat != 0 {
+        take_up_drivers_route(world, person, id);
+    }
+}
+
+/// How near where the driver is going one getting in behind it is to be
+/// going, along each axis, to take up the driver's route.
+const SAME_WAY: i32 = 0x1b7;
+
+/// One getting in behind the driver (`0x4668b0`, the first aboard moving
+/// up to the first seat if it is empty), with a route of its own other
+/// than the driver's and going near where the driver is, gives up its
+/// route and takes up the driver's, as far along it as the driver is
+/// (`0x4ea460`, `0x4ea3b0`), even if the driver has none.
+fn take_up_drivers_route(world: &mut World, person: &mut Thing, id: ThingId) {
+    let Some(record) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.vehicle.as_mut())
+    else {
+        return;
+    };
+    if record.aboard[0].is_none()
+        && let Some(seat) = record.aboard[1..].iter().position(Option::is_some)
+    {
+        record.aboard[0] = record.aboard[seat + 1].take();
+    }
+    let Some(driver) = record.aboard[0].filter(|&driver| driver != person.id) else {
+        return;
+    };
+    let Some(driver) = world.things.get(driver) else {
+        return;
+    };
+    let (Some(theirs), Some(goal)) = (driver.motion, driver.person.map(|record| record.goal))
+    else {
+        return;
+    };
+    let (Some(mine), Some(my_goal)) = (person.motion, person.person.map(|record| record.goal))
+    else {
+        return;
+    };
+    let (dx, dz) = (
+        goal.x as i16 as i32 - my_goal.x as i16 as i32,
+        goal.z as i16 as i32 - my_goal.z as i16 as i32,
+    );
+    if mine.route == 0 || theirs.route == mine.route || dx.abs() > SAME_WAY || dz.abs() > SAME_WAY {
+        return;
+    }
+    crate::routes::give_up(&mut world.routes, person);
+    world.routes.join(theirs.route);
+    if let Some(motion) = person.motion.as_mut() {
+        motion.route = theirs.route;
+        motion.route_at = theirs.route_at;
     }
 }
 
@@ -724,18 +982,82 @@ pub(crate) fn seat(world: &mut World, id: ThingId) {
         let (side, along, up) = vehicle::seat(kind, index);
         let place = crate::angel::along(at, angle, along);
         let place = crate::angel::along(place, angle + 0x200, side);
+        let seat_height = height as i32 + up as i32;
+        let Some(thing) = world.things.get(person) else {
+            continue;
+        };
+        let getting_in = thing.person.map_or(0, |person| person.fidgeting) as i32;
+        let (place, up) = if getting_in != 0 {
+            // One still getting in comes a share of the way to its seat
+            // and turns a share of the way to the vehicle's facing,
+            // leaping as it goes, and is on the ground again half way.
+            if let Some(record) = world
+                .things
+                .get_mut(id)
+                .and_then(|thing| thing.vehicle.as_mut())
+            {
+                record.flags |= flag::GOT_IN;
+            }
+            let Some(thing) = world.things.get_mut(person) else {
+                continue;
+            };
+            let (dx, dz) = thing.pos.delta_to(place);
+            let way = crate::motion::bearing(dx, dz) & 0x7ff;
+            let far = crate::fights::distance(thing.pos, place) as i32;
+            let to = moved(thing.pos, way, far / getting_in);
+            let rise = (seat_height - thing.height as i32) / getting_in;
+            let leap = match getting_in {
+                1 => 0x28,
+                2 | 3 => 100,
+                4 => 0x14,
+                _ => 0,
+            };
+            if let Some(motion) = thing.motion.as_mut() {
+                let turn = crate::angel::apart(angle, motion.heading) / getting_in
+                    * crate::angel::side(angle, motion.heading);
+                let facing = (turn + motion.heading) & 0x7ff;
+                if let pop_world::Aim::Facing(_) = motion.aim {
+                    motion.aim = pop_world::Aim::Facing(facing);
+                }
+                motion.heading = facing;
+                thing.angle = if motion.faces_backwards {
+                    (facing + 0x400) & 0x7ff
+                } else {
+                    facing
+                };
+                if getting_in == 3 {
+                    motion.airborne = false;
+                }
+            }
+            if getting_in <= 1
+                && let Some(record) = world
+                    .things
+                    .get_mut(id)
+                    .and_then(|thing| thing.vehicle.as_mut())
+            {
+                record.bob = 1;
+            }
+            (to, seat_height + rise + leap)
+        } else {
+            let Some(thing) = world.things.get_mut(person) else {
+                continue;
+            };
+            thing.angle = angle;
+            if let Some(motion) = thing.motion.as_mut() {
+                // One turning to a way turns to the vehicle's.
+                if let pop_world::Aim::Facing(_) = motion.aim {
+                    motion.aim = pop_world::Aim::Facing(angle);
+                }
+                motion.heading = angle;
+            }
+            (place, seat_height)
+        };
         world.things.move_to(person, place);
         let Some(thing) = world.things.get_mut(person) else {
             continue;
         };
-        thing.height = height + up;
-        thing.angle = angle;
+        thing.height = up as i16;
         if let Some(motion) = thing.motion.as_mut() {
-            // One turning to a way turns to the vehicle's.
-            if let pop_world::Aim::Facing(_) = motion.aim {
-                motion.aim = pop_world::Aim::Facing(angle);
-            }
-            motion.heading = angle;
             motion.held = true;
         }
     }

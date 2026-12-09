@@ -270,6 +270,7 @@ which people may be given each and what its parameters mean. Seen so far:
 | 3 | Walk to a position |
 | 6 | Build the shape in the first parameter (braves only) |
 | 9 | Lay down the wood carried at a position: begun as a walk (flags `0x420039`, walked in groups, resting in the cell of the place); on an even turn (`0x2e`), within `0x70` of where the person is going (`0x4f`, `0x51`) on both axes, it lays the wood down (`0x4d58c0`) and is done (case 6 of `0x432590`) |
+| 22 (`0x16`) | Go into a vehicle (the thing at 6), told while it was in the half cell at 8; flags `0x4414014`: walked in groups, resting in the cell one ends in. See "Going into a vehicle" |
 | 16 (`0x10`) | Spies only (`0x20` the mask): disguise itself (`0x4de760`) as the tribe at byte 6 of the order, at once; done, it rests where it stands. See "A spy's disguise" |
 | 18 (`0x12`) | Shaman only: make the tribe's reincarnation site at a position. Each shaman starts a level with one, for where she stands; see "The reincarnation site" |
 | 25 (`0x19`) | Patrol: walk to a position, as kind 3 does, watching as a guard does (the byte before its row 1); there (case `0x16` of `0x432590`) the first thing of type 10, model 16, in the cell has its `0x70` cleared (none such is ported), and it rests as after a walk. Flag `0x8000` (bit `0x80` at 7 of its row): done, it is not let go, and the person goes on to the next order of the same kind in its queue (below) |
@@ -8204,6 +8205,66 @@ hut sets up (see "The vehicle a hut makes"):
 
 The row of the movement table is `0x30`: 12 for a boat, 13 for a
 balloon; a boat's top speed is 110 and its least 12.
+
+### Going into a vehicle
+
+A packet `0x57` with order kind `0x16` and a vehicle's slot, and its
+half cell in `b`, sends those picked into it. A turn of the order
+(`0x435160`, case `0x16` of `0x432590`) is done, and the person's speed
+0, when the vehicle is gone, or has gone 10 half cells or more from
+where it was told (squared distance 100, `0x450590`), or for a human
+player's person already in a vehicle of the same model, or once the
+vehicle may not be got into (`0x4666f0`: flag `0x1_0000`, full, not at
+rest by `0x465650`, or with someone in it whose first seat is not one
+of the person's tribe). Otherwise:
+
+* Begun anew (flag `0x4000_0000` of `0x0c`, cleared), it walks
+  (`0x4d4f40`) to the place by the vehicle (`0x466190`), or for a
+  balloon (bit 1 at `0x0d` of the vehicle's row at `0x5a7940`) on a
+  cell free to rest in by `0x518200` with 1, to the balloon itself.
+  `0x466190`: in a cell part land and part sea as last set up, a place
+  by the corner of its cell (`x & 0xfe00`, `z & 0xfe00`) by the byte at
+  1 of the cell kind's row at `0x5aa328`, the way to the water: 1
+  (-`0x80`, -`0x80`), 2 (-`0x80`, `0x100`), 3 (-`0x80`, `0x280`), 4
+  (`0x100`, `0x280`), 5 (`0x280`, `0x280`), 6 (`0x280`, `0x100`), 7
+  (`0x280`, -`0x80`), 0 (`0x100`, -`0x80`), facing (that and 4) `& 7`
+  eighths; elsewhere `0x200` (a balloon `0x400`) out the way the
+  vehicle faces. Not free to rest in (`0x518200` with 1, which takes a
+  cell part land too), each next eighth of a turn round it is tried,
+  `0x300` (`0x400`) out; with none, where the vehicle is.
+* Near enough (a balloon within its size, the `i16` at 9 of its row,
+  and `0x38`, of the balloon; otherwise within `0x137` of where it is
+  going on both axes), not in a vehicle and not fidgeting (`0x7e`), it
+  gets in (`0x4657d0`), and one of a human player's gives up the other
+  orders of kind `0x16` in its queue for a vehicle of the same model
+  (`0x43dc20`).
+* In a vehicle (`0x9f`) other than this one and within `0x237` of it,
+  it gets out (`0x4659d0`) at a place `0x300` out towards it (or by
+  `0x466190` where that is not free) and gets in (not ported).
+* In this vehicle and done fidgeting, it is done.
+
+Getting in (`0x4657d0`) takes the first free seat: besides what
+"Made by a hut" says, it is shown getting in (`0x4d4040` with the row
+of `0x5a6dce` for its model, 96 for those but the shaman, or `0x5a6d98`
+carrying wood, 80; the shaman 424), its `0x7e` is that drawing's
+frames times a byte of its row at `0x5a6afb` and 1 (4 for a brave),
+flag `0x80` of `0x76` is set, a balloon gives it flag `0x200_0000` of
+`0x10`, and `0x1000_0000` is cleared. One not in the first seat, with
+the driver (`0x4668b0`, the first aboard moved up to the first seat if
+it is empty) another, a route of its own (`0x63`) other than the
+driver's and going within `0x1b7` of where the driver goes on both
+axes, gives up its route and takes up the driver's (`0x4ea460`,
+`0x4ea3b0`, which counts a walker on it even when that is 0, no route)
+as far along as the driver is (`0x67`).
+
+While its `0x7e` is not 0 one getting in is not put in its seat but
+brought towards it (`0x465ea0`), and the vehicle gets flag 2: it goes
+the way to the seat by the distance (`0x4503f0`) over `0x7e`, turns
+from the way it faces towards the vehicle's by the angle between
+(`0x4e9b70`, `0x4e9ba0`) over `0x7e`, and is as high as the seat and
+the height between over `0x7e`, and `0x14`, 100, 100 and `0x28` more
+at `0x7e` 4 to 1. At 3 it is no longer in the air (`0x400` of `0x10`),
+and at 1 or less the vehicle bobs (`0xa0` 1).
 
 ### Its turn
 

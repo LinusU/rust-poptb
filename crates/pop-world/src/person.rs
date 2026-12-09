@@ -538,6 +538,9 @@ pub enum Order {
     /// Go into a building. A hut gives its own braves this order to call
     /// them in.
     Enter(ThingId),
+    /// Go into a vehicle (kind `0x16`), and the cell, in half cells, it
+    /// was in when told: one gone far from there is no longer gone after.
+    Board(ThingId, u16),
     /// Go to a stone head and worship it (kind 27), until it is gone.
     Worship(ThingId),
     /// A shaman's: go to a vault of knowledge and pray there until it
@@ -600,9 +603,11 @@ impl Order {
     /// thing is gone (flags `0x246` of the kind's row at `0x5a7dc4`).
     pub fn about(self) -> Option<ThingId> {
         match self {
-            Self::Build(thing) | Self::Enter(thing) | Self::Worship(thing) | Self::Pray(thing) => {
-                Some(thing)
-            }
+            Self::Build(thing)
+            | Self::Enter(thing)
+            | Self::Board(thing, _)
+            | Self::Worship(thing)
+            | Self::Pray(thing) => Some(thing),
             Self::Walk(_)
             | Self::Patrol(_)
             | Self::MakeSite(_)
@@ -629,6 +634,7 @@ impl Order {
             Self::Walk(_)
             | Self::Build(_)
             | Self::Enter(_)
+            | Self::Board(..)
             | Self::Fetch(..)
             | Self::LayWood(_)
             | Self::Attack { .. } => 2,
@@ -655,7 +661,12 @@ impl Order {
     pub fn walks_in_groups(self) -> bool {
         matches!(
             self,
-            Self::Walk(_) | Self::Patrol(_) | Self::Fetch(..) | Self::LayWood(_) | Self::Worship(_)
+            Self::Walk(_)
+                | Self::Patrol(_)
+                | Self::Board(..)
+                | Self::Fetch(..)
+                | Self::LayWood(_)
+                | Self::Worship(_)
         )
     }
 }

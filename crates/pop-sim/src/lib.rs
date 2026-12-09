@@ -119,6 +119,10 @@ pub mod packet {
     /// The kind of order to go into a building, whose slot is in the
     /// high half of the packet's first argument.
     pub const ENTER: u32 = 8;
+    /// The kind of order to go into a vehicle, whose slot is in the high
+    /// half of the packet's first argument and whose cell, in half cells,
+    /// is in the low half of its second.
+    pub const BOARD: u32 = 0x16;
     /// The kind of order to worship a stone head, whose slot is in the
     /// high half of the packet's first argument.
     pub const WORSHIP: u32 = 27;
@@ -154,6 +158,14 @@ pub enum Command {
     Enter {
         tribe: Tribe,
         building: ThingId,
+        keep_picked: bool,
+    },
+    /// Sends the picked people into a vehicle, in the cell it is in;
+    /// picked after as with [`Command::Enter`].
+    Board {
+        tribe: Tribe,
+        vehicle: ThingId,
+        cell: u16,
         keep_picked: bool,
     },
     /// Sends the picked people to worship a stone head; picked after as
@@ -255,6 +267,12 @@ impl Command {
                 building: ThingId(a >> 16),
                 keep_picked: b & 0x20000 != 0,
             }),
+            packet::ORDER if a & 0xffff == packet::BOARD => Some(Self::Board {
+                tribe,
+                vehicle: ThingId(a >> 16),
+                cell: b as u16,
+                keep_picked: b & 0x20000 != 0,
+            }),
             packet::ORDER if a & 0xffff == packet::WORSHIP => Some(Self::Worship {
                 tribe,
                 head: ThingId(a >> 16),
@@ -310,6 +328,17 @@ impl Command {
                 packet::ORDER,
                 building.0 << 16 | packet::ENTER,
                 keep(keep_picked),
+            ),
+            Self::Board {
+                tribe,
+                vehicle,
+                cell,
+                keep_picked,
+            } => (
+                tribe,
+                packet::ORDER,
+                vehicle.0 << 16 | packet::BOARD,
+                cell as u32 | keep(keep_picked),
             ),
             Self::Worship {
                 tribe,
@@ -605,6 +634,17 @@ pub fn apply(world: &mut World, command: &Command) {
             keep_picked,
         } => {
             tell(world, tribe, Order::Enter(building));
+            if !keep_picked {
+                followers(world, tribe).for_each(|follower| follower.selected = false);
+            }
+        }
+        Command::Board {
+            tribe,
+            vehicle,
+            cell,
+            keep_picked,
+        } => {
+            tell(world, tribe, Order::Board(vehicle, cell));
             if !keep_picked {
                 followers(world, tribe).for_each(|follower| follower.selected = false);
             }

@@ -133,6 +133,10 @@ impl Raw<'_> {
                 18 => Some(Order::MakeSite(place)),
                 6 => Some(Order::Build(thing)),
                 8 => Some(Order::Enter(thing)),
+                0x16 => Some(Order::Board(
+                    thing,
+                    u16::from_le_bytes([record[8], record[9]]),
+                )),
                 27 => Some(Order::Worship(thing)),
                 33 => Some(Order::Pray(thing)),
                 21 => Some(Order::Fight {
@@ -1244,11 +1248,14 @@ fn in_use(mut finder: WoodFinder) -> WoodFinder {
 }
 
 /// What of the routes two games have to agree on: those that are walked,
-/// and what decides the slot of the next and who shares which.
+/// and what decides the slot of the next and who shares which. Slot 0,
+/// no route, is walked by one that takes up a driver's route when the
+/// driver has none, but a recording does not hold it.
 pub(crate) fn routes_agree(ours: &Routes, theirs: &Routes) -> bool {
     let walked = |routes: &Routes| -> Vec<(u16, Route)> {
         routes
             .walked()
+            .filter(|&(slot, _)| slot != 0)
             .map(|(slot, route)| (slot, route.clone()))
             .collect()
     };
