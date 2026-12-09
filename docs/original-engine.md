@@ -2552,6 +2552,10 @@ And of those that do more:
 * `0x57` (`0x490150`): a spell and a tribe (`0x45e` to `0x461` as 0 to
   3, else a value). The tribe has a charge more of the spell, up to the
   most it holds (`0x4c2cd0`, as for a spell found).
+* `0x6e` (`0x4919e0`): a tribe (as for `0x57`) and a value. The value
+  is added to the mana the tribe has come by this turn (`0x955`,
+  `0x41a4f0`), to be shared out with the rest. Level 5's red is given
+  150000 so on its first turn.
 * `0x67` (`0x491c30`): a half cell (x, z) and a variable. Into the
   variable goes the count at `0x6b` of the first trigger (type 6,
   model 6) in the cell's list of things (`0x4f2900`), how many times

@@ -596,6 +596,22 @@ impl Run<'_> {
                     crate::mana::one_charge(self.world, whose, spell);
                 }
             }
+            // Mana for a tribe, the player's or another's, to come in
+            // with the rest it has come by (`0x4919e0`).
+            0x6e => {
+                let operand = self.next();
+                let whose = if (0x45e..=0x461).contains(&operand) {
+                    operand as i32 - 0x45e
+                } else {
+                    self.value(operand)
+                };
+                let mana = self.next_value();
+                self.at += 1;
+                if let Some(whose) = Tribe::from_owner(whose as i8) {
+                    let state = &mut self.world.tribes[whose.index()];
+                    state.mana_in = state.mana_in.wrapping_add(mana);
+                }
+            }
             // Whether the shaman is to make the tribe a site of its own:
             // off, the cells about the site are nobody's.
             0x88 => {
