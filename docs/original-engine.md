@@ -4517,7 +4517,8 @@ to a stop, and finds no way (flags `0x200000` and `0x200` of `0x0c` set,
 Converting one: a ghost (flag `0x800` of `0x10`) is only removed. Unless
 the preacher's tribe has 200 people or more (`0x91d`; then nothing
 happens, and the countdown stays as it is), one of the same kind is made
-in his tribe where it stands (`0x4ed8a0`). The tribe it was of counts it
+in his tribe where it stands (`0x4ed8a0`), facing as the one converted
+did. The tribe it was of counts it
 (`0xa1d`) and the player is told (`0x892443`), not ported. A draw `& 0x3f`
 picks a way of 64 round the preacher, `0x500` from him (`0x49bb20`); a
 building standing there makes it the building's yard (`0x4044b0`). The

@@ -281,7 +281,7 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> Listened {
 /// A preacher converts one listening to him (in `0x4d83b0`); whether it
 /// is to go. A ghost is only to go. Unless his tribe has
 /// [`MOST_PEOPLE`] already, one of the same kind is made in his tribe
-/// where it stands, sent towards the preacher, [`CONVERTED_GO`] from him
+/// where it stands, facing as it did, sent towards the preacher, [`CONVERTED_GO`] from him
 /// in a drawn direction (to the yard, if a building stands there), to
 /// rest in the middle of that cell, walking, and is to walk back to its
 /// tribe first when it next looks for something to do; a halo is made
@@ -302,7 +302,7 @@ fn convert(world: &mut World, thing: &Thing, preacher: &Thing) -> bool {
     if crate::census::everyone(world, tribe) >= MOST_PEOPLE {
         return false;
     }
-    let Some(made) = crate::people::make(world, kind, tribe, thing.pos, 0) else {
+    let Some(made) = crate::people::make(world, kind, tribe, thing.pos, thing.angle) else {
         return false;
     };
     let way = (world.random.next() & (CONVERTED_WAYS as u32 - 1)) as i32;
