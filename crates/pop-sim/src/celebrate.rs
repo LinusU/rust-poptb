@@ -17,6 +17,7 @@ mod stage {
     pub const JOIN: u8 = 4;
     pub const LEAD: u8 = 5;
     pub const FOLLOW: u8 = 6;
+    pub const ABOARD: u8 = 7;
     pub const SHAMAN: u8 = 8;
 }
 
@@ -108,7 +109,7 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) {
         stage::FOLLOW => follow(world, thing),
         stage::SHAMAN => shaman(world, thing),
         stage::SHOOT => shoot(world, thing),
-        // Stage 7, one in a vehicle: not ported.
+        stage::ABOARD => aboard(world, thing),
         _ => {}
     }
 }
@@ -230,8 +231,8 @@ fn person_of(world: &World, thing: &Thing, id: ThingId) -> Option<Thing> {
 }
 
 /// Stage 0, as it begins: it drops what wood it carries (not ported),
-/// stops, and is shown standing; then the shaman goes to stage 8, the
-/// others to stage 1.
+/// stops, and is shown standing; then the shaman goes to stage 8, one
+/// in a vehicle to stage 7, the others to stage 1.
 fn begin_stage(thing: &mut Thing) {
     let Some(person) = thing.person.as_mut() else {
         return;
@@ -247,6 +248,8 @@ fn begin_stage(thing: &mut Thing) {
     show_footing(thing);
     let next = if kind(thing) == PersonKind::Shaman {
         stage::SHAMAN
+    } else if thing.person.is_some_and(|person| person.vehicle.is_some()) {
+        stage::ABOARD
     } else {
         stage::MILL
     };
@@ -255,6 +258,30 @@ fn begin_stage(thing: &mut Thing) {
         person.fresh = true;
     }
     to_stage(thing, next);
+}
+
+/// Stage 7, in a vehicle (`0x4e0af0`, case 7): every fourth turn of its
+/// it turns to its tribe's shaman, if there is one; once out of the
+/// vehicle it mills about (stage 1), skipping. (What it is shown doing,
+/// group 3 of `0x5a6d50`, is not kept, as elsewhere in celebrating.)
+fn aboard(world: &mut World, thing: &mut Thing) {
+    if let Some(person) = thing.person.as_mut() {
+        person.entered = false;
+    }
+    if thing.age & 3 == 0
+        && let Some(tribe) = thing.tribe
+        && let Some(shaman) = spells::shaman(world, tribe).and_then(|id| world.things.get(id))
+    {
+        let angle = towards(thing.pos, shaman.pos);
+        face(world, thing, angle);
+    }
+    if thing.person.is_some_and(|person| person.vehicle.is_none()) {
+        if let Some(person) = thing.person.as_mut() {
+            person.activity = step::SKIP;
+            person.fresh = true;
+        }
+        to_stage(thing, stage::MILL);
+    }
 }
 
 /// Stage 1, milling about: it skips about, walks or cheers, facing about
