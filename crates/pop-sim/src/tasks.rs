@@ -219,6 +219,7 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
             0xf => crate::to_guard::step(world, tribe, index),
             0x10 => crate::to_crew::step(world, tribe, index),
             0x13 => crate::to_sail::step(world, tribe, index),
+            crate::to_war::KIND => crate::to_war::step(world, tribe, index),
             TO_MARKERS => to_markers_step(world, tribe, index),
             _ => {}
         }
@@ -229,15 +230,35 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
 
 /// Takes the flag for a task to gather people with, if no other task
 /// has it, and if so puts it at a stage (`0x4f5c80`). Says whether it
-/// has the flag. (Another task of a kind not ported, `0x14`, may stand
-/// in the way, `0x4f2290`.)
+/// has the flag. But for an attack (kind `0x14`), it does not take it
+/// while an attack is gathering ([`held_back`]).
 pub(crate) fn gather(computer: &mut Computer, index: usize) -> bool {
     if computer.flags & flags::GATHERING != 0 {
         return computer.gathering as usize == index;
     }
+    if computer.tasks[index].kind != crate::to_war::KIND && held_back(computer, index) {
+        return false;
+    }
     computer.flags |= flags::GATHERING;
     computer.gathering = index as u8;
     true
+}
+
+/// Whether another task, an attack (kind `0x14`), is at a stage that
+/// keeps a task from taking the flag to gather with (`0x4f2290`): 3 or
+/// `0xf` if the task's byte `0x26` is set; else 2, 7, `0xb` or `0xe`.
+fn held_back(computer: &Computer, index: usize) -> bool {
+    let set = computer.tasks[index].u8_at(0x26) != 0;
+    computer.tasks.iter().enumerate().any(|(other, task)| {
+        other != index
+            && task.in_use()
+            && task.kind == crate::to_war::KIND
+            && if set {
+                matches!(task.stage, 3 | 0xf)
+            } else {
+                matches!(task.stage, 2 | 7 | 0xb | 0xe)
+            }
+    })
 }
 
 /// Gives up the flag, if the task has it (`0x4f6440`).
@@ -502,6 +523,23 @@ pub(crate) fn pick(
     how: u32,
     not_in: Option<ThingId>,
 ) -> Vec<ThingId> {
+    pick_of(world, tribe, Some(kind), at, count, how, not_in)
+}
+
+/// As [`pick`], of a kind or of any kind but the shaman (model -1).
+pub(crate) fn pick_of(
+    world: &mut World,
+    tribe: Tribe,
+    kind: Option<PersonKind>,
+    at: u16,
+    count: u8,
+    how: u32,
+    not_in: Option<ThingId>,
+) -> Vec<ThingId> {
+    let of_kind = |class: ThingClass| match kind {
+        Some(kind) => class == ThingClass::Person(kind),
+        None => matches!(class, ThingClass::Person(kind) if kind != PersonKind::Shaman),
+    };
     let list = people_of(world, tribe);
     // The nearest so far, nearest first: how near, and who.
     let mut nearest: Vec<(i32, ThingId)> = Vec::new();
@@ -516,7 +554,7 @@ pub(crate) fn pick(
             };
             let builds = building(person);
             if person.busy != busy
-                || thing.class != ThingClass::Person(kind)
+                || !of_kind(thing.class)
                 || (how & picking::NOT_IN_TOWERS != 0 && in_guard_tower(world, thing))
                 || thing.vehicle.is_some()
                 || (how & picking::BUILDING == 0 && builds)

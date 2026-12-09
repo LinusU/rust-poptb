@@ -830,6 +830,57 @@ impl Run<'_> {
                     entry.people = people.map(|count| count.clamp(0, 100) as u8);
                 }
             }
+            // An attack (`0x48fc50`): a task of kind `0x14`, made with
+            // the tribe, how many, what (a marker, a kind of building or
+            // a person) and which, spells, whether by vehicle, and
+            // markers to go by and to cast at.
+            0x1f => {
+                let operand = self.next();
+                let whose = if (0x45e..=0x461).contains(&operand) {
+                    operand as i32 - 0x45e
+                } else {
+                    self.value(operand)
+                };
+                let count = self.next_value();
+                let what = match self.next() {
+                    0x42f => 1,
+                    0x430 => 2,
+                    _ => 0,
+                };
+                let which = self.next_value();
+                let made_with = self.next_value();
+                let spells = [
+                    self.next_value() as u8,
+                    self.next_value() as u8,
+                    self.next_value() as u8,
+                ];
+                let vehicles = match self.next() {
+                    0x437 => 1,
+                    0x438 => 2,
+                    _ => 0,
+                };
+                let other = self.next_value() as u8;
+                let by = self.next_value();
+                let cast_at = self.next_value() as u8;
+                let last = self.next_value() as u8;
+                self.at += 1;
+                if let Some(whose) = Tribe::from_owner(whose as i8) {
+                    let orders = crate::to_war::Orders {
+                        tribe: whose,
+                        count,
+                        what,
+                        which,
+                        made_with,
+                        spells,
+                        vehicles,
+                        other,
+                        by,
+                        cast_at,
+                        last,
+                    };
+                    crate::to_war::make(self.world, self.tribe, orders);
+                }
+            }
             // Send people to the places of up to four entries, one after
             // another (`0x490440`), held to the task if the flag is set,
             // which it uses up.

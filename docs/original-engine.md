@@ -2722,6 +2722,13 @@ token. Those ported, which only set what the player keeps:
   (`0x4f5280`); `0x2d`: a marker, its place at `0x5a6` and flag `0x40`
   (`0x4f44b0`). What reads them is not looked into.
 * `0x35`: `0x5a8` is the number of a value, not what it is.
+* `0x1f` (`0x48fc50`, 13 operands): an attack, a task of kind `0x14`
+  (below). A tribe (a token `0x45e` to `0x461`, else a value), how
+  many, what (`0x42e` a marker, `0x42f` a building, `0x430` a person),
+  which (a marker's number, or a kind of building, `0x4c7` none), a
+  number made with, three spells, how (`0x436` on foot, `0x437`
+  balloons, `0x438` boats), a byte kept at `0x27`, a marker to go by
+  (-1 none), a marker to cast at (`0x2f`) and a byte kept at `0x30`.
 * `0x42`: `0x5b2`, the side of the place it builds about that a task of
   kind 0 lays buildings out on (`0x4f3db0`).
 * `0x51` and `0x52` set and clear flag `0x400`; `0x59`, `0x5f`, `0x61`
@@ -2858,6 +2865,88 @@ task at `0x5b3` (10 for none). A task takes it if nobody has it
 (`0x4f5c80`, or `0x4f6840` which then lets go of everyone in state 14;
 unless a task of kind `0x14`, not ported, stands in the way,
 `0x4f2290`), and gives it up with `0x4f6440`.
+
+**Kind `0x14`, an attack** (`0x4cb400`), made by command `0x1f`
+(`0x4e5fd0`). Not wanted (`0x4627f0`: its bit in `0x59a`, fewer than
+attribute `0x19` in use), the variable numbered at `0x5a8` is told 1
+(`0x48c650`); with no task free, 2. The place (`0x10`, `0x1a`): with
+`0x5b0` set (by a command not looked into) `0x5aa`, and `0x5ac` its
+thing; else a marker's, or with a building the front (`0x404420`) of
+the tribe's first of the kind (`0x4f5240`), else of one of its
+buildings by the seed (`0x4f6100`), else of its people (`0x4f6180`);
+with a person its shaman, else as for a building; nothing, it is told
+3. Made with the thing, how many and the number, at stage 0; `0x48` to
+`0x4d` are attributes `0x0b`, `0x0c`, `0x0d`, `0x10`, `0x11`, `0x13`
+(the shares in hundredths of braves, warriors, preachers, spies,
+firewarriors, and whether the shaman goes); `0x1e` the tribe, `0x1f`
+to `0x21` the spells, `0x22`, `0x23` what and which, `0x26` how (1
+also against a shaman in something, `0x9f`), `0x29` 1 by balloon, 3
+by boat, `0x2a` attribute `0x1a` (then 0), `0x2b`, `0x2c`, `0x2d`
+attributes `0x1c`, `0x1d`, `0x22`, `0x2e` 0, `0x0e` the marker to go
+by's place or -1, `0x18` the number of the variable, which is told 0;
+bits 1 and 2 of `0x31` are attributes `0x16` and `0x2a` set (both then
+0). What it tells the script later: 4 nobody gathered, 5 over (unless
+told otherwise), 7 come home from the fight, `0x33` lost, `0x34`
+called home.
+
+While it gathers, no task of another kind takes the flag to gather
+with (`0x4f2290`) while one of these is at stage 2, 7, `0xb` or `0xe`
+(or 3 or `0xf` when the other's byte `0x26` is set). It takes the flag
+regardless of that.
+
+With `0x26` set it goes by vehicle (`0x4cceb0`, not ported). From stage
+6 on, for each held (`0xaf` its index + 1) in state 23, the last held
+preacher, else shaman, is told to fight about its cell (`0x43b540`,
+flag 2 of `0x14`). `0x08` counts its steps. By stage:
+
+* 0: `0x00`, `0x0c`, `0x08`, `0x25` 0; stage 2, and as 2.
+* 2: with the flag, 3.
+* 3: a kind a step (`0x25` up to 7, skipping kinds with none): its
+  share of the count (`0x36`) to 100, the nearest the middle of the
+  land (`0x4f8490`, flags 7); at step 6 its shaman, if she goes and is
+  not held. Those picked are counted at `0x0c` and wait (state 14,
+  flag `0x40` of `0x10` cleared). At step 7 the count less those
+  picked of any kind but the shaman. Nobody: told 4, stage `0x17`.
+  Else stage 4, `0x5b1` 20, everyone in state 14 held to it (with bit
+  1 of `0x31`, flag `0x2000` of `0x14`), and with bit 2 stage 7.
+* 4: 5. 5: they walk to the middle of the land (kind 3) and are let
+  go; stage 6, then `0x12`, `0x04` 0.
+* 6 (`0x4d14f0`): `0x04` goes up by the tasks in use. Of those held:
+  in state 25 or 29 (or flag `0x80000` of `0x0c`), `0x04` is `0x709`;
+  with a marker to cast at (`0x2f` not -1) the shaman casts (not
+  ported); done fighting (`0x4f39f0`), one is let go of the task and
+  its orders, rests where it stands in its default state, and is not
+  there yet; nor is one not at ease (flag 8 of its state's row), not
+  fighting and not preaching (`0x4df0e0`), nor one moving (`0x5f`).
+  With nobody held, told `0x33`, stage `0x17`; once all are there, or
+  `0x04` is past `0x708`, the stage to go on to.
+* `0x12`: with spells (`0x4f5020`), `0x13`; else 7.
+* 7: with a marker to go by, it gathers: `0x2d` 3 for `0xf`, 1 for 9,
+  else 8. Without, with spells and a marker to cast at, `0x15` and
+  then 7; else it gathers for 9.
+* 8: those held wait, walk to the marker; stage 6, then 7; `0x0e` -1.
+* 9: with `0x2d` 0 or 1, those held wait; against a shaman they go
+  after her (kind `0x1c`) and stage `0x11`; else they walk by the
+  marker, if any, to the place; stage 10. With any other `0x2d`, `0xf`.
+* 10: `0x04` goes up as in 6, and its reach is attribute `0x27`, else
+  20 cells. Every fourth step, about the first held, up to 10 enemy
+  buildings and people are looked for (`0x4f5950`): the first building
+  of the kind (`0x23`), or guard tower whose first inside is a
+  firewarrior or preacher, moves the place to its front (`0x4f2e40`).
+  One held fighting: stage `0xf`. Done fighting: let go, as in 6.
+  The first other within its reach of the place (`0x49c720`, whole
+  cells squared) is kept at `0x12`, and all held are let go of their
+  orders to rest about it at ease (state 19), and stage `0xb`. With
+  none left, told 7 if any were done fighting, else `0x33`; stage
+  `0x17`. Past `0x708`, `0xb`.
+* `0xb`: with the flag, `0xc`: they wait, walk to `0x12`; 6, then `0xe`.
+* `0xe`: with the flag, `0xf`.
+* `0x14`: `0xd`, then 7. `0x16`: `0x2e` counts down to the stage to go
+  on to. `0x17`: those held let go (`0x4f2520`), told 5 if not told,
+  and over.
+* `0xd` (`0x4d1bb0`), `0xf` (`0x4ce0a0`), `0x10` (`0x4ce2c0`), `0x11`,
+  `0x13` (`0x4d1910`) and `0x15`, the fight itself and its spells, are
+  not ported.
 
 **Kind `0x18`, to the markers** (`0x4cedd0`). Made by `0x4e6550`: for
 each of up to four entries the task gets its first marker at `0x08 + 2

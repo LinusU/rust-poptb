@@ -411,7 +411,7 @@ fn half_cell(pos: pop_world::WorldPos) -> u16 {
 /// its cell, and then in the square rings about it, until it has as
 /// many of both (`0x4f5950`). (Spies in the player's colours count; a
 /// spy's disguise is not ported.)
-fn enemies_about(world: &World, tribe: Tribe, at: u16) -> (Vec<ThingId>, Vec<ThingId>) {
+pub(crate) fn enemies_about(world: &World, tribe: Tribe, at: u16) -> (Vec<ThingId>, Vec<ThingId>) {
     let (mut buildings, mut people) = (Vec::new(), Vec::new());
     let look = |cell: u16, buildings: &mut Vec<ThingId>, people: &mut Vec<ThingId>| {
         let (x, z) = ((cell & 0xff) as usize >> 1, (cell >> 8) as usize >> 1);
@@ -460,7 +460,7 @@ fn enemies_about(world: &World, tribe: Tribe, at: u16) -> (Vec<ThingId>, Vec<Thi
 
 /// Whether one is done fighting where it was sent (`0x4f39f0`): in state
 /// 33, at stage 3, or at stage 2 with its activity 5 or more.
-fn done_fighting(person: &pop_world::Person) -> bool {
+pub(crate) fn done_fighting(person: &pop_world::Person) -> bool {
     person.state == State(33) && (person.stage == 3 || (person.stage == 2 && person.activity >= 5))
 }
 
@@ -561,7 +561,7 @@ fn fighting(world: &mut World, tribe: Tribe, index: usize) {
 
 /// Tells one to go and fight about a half cell, in place of what it was
 /// doing (`0x43b540`).
-fn attack(world: &mut World, id: ThingId, at: u16) {
+pub(crate) fn attack(world: &mut World, id: ThingId, at: u16) {
     let order = Order::Attack {
         cell: (at as u8, (at >> 8) as u8),
         reach: (4, 4),
