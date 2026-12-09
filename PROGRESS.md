@@ -616,7 +616,9 @@ Each step is checked against the oracle.
    never does on level 12), and every turn she casts at enemies she
    finds about her, at the chosen tribe's shaman and its guard towers
    (`pop-sim::shaman_spells`; on level 12 she keeps her list and the
-   places she found as the original does, and never casts). On level 12
+   places she found as the original does, and never casts). Every 256
+   turns its first boat hut has the sea before it counted, to tell
+   whether it stands on a lake (`pop-sim::boat_sea`). On level 12
    its tribes match the
    original on every turn of the first 1610 (of 3000 recorded).
    A level's own buildings are set up as it loads. On level 1 `turns`

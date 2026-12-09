@@ -91,6 +91,7 @@ pub fn turn(world: &mut World) {
         }
         // (Every 16 turns the tasks of kind `0x11`: not ported.)
         crate::to_sail::now_and_then(world, tribe);
+        crate::boat_sea::now_and_then(world, tribe);
     }
 }
 

@@ -15,6 +15,7 @@
 pub mod angel;
 pub mod armageddon;
 pub mod blaze;
+mod boat_sea;
 pub mod bridge;
 pub mod build;
 pub mod busy;

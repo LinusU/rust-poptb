@@ -2412,7 +2412,24 @@ whole computer player. In order:
    kind `0x13`) has a task of that kind made for its vehicle (`0x16`)
    at stage 3, `0x18` 0; and when it and 5 make a multiple of 16, one of
    kind `0x11` for one of its people (not ported).
-
+6. When twice the tribe's index, the turn and `0x11` make a multiple of
+   256, the first of its buildings (`0x885`) that is a boat hut (model
+   13) has the sea before it counted: from the half cell of its corner
+   (`0x7a`, `0x7c`), 6 half cells along z, along x, back along z or
+   back along x by its angle over `0x200`, `0x4f6fd0` counts the cells
+   all sea (flag 2 of the kind's row at `0x5aa328`) it can reach, up to
+   100. If that cell is not sea it begins from the first of those 2
+   half cells along x, back along x, along z and back along z that is
+   (-1 with none). From each half cell of a list it takes (99 of them;
+   writing past the last gives `0x65`), the cell is counted if sea and
+   not yet counted, then along x back and then on, while sea, not
+   counted and fewer than asked, each cell is counted and those beside
+   it along z and back along z, sea and not counted, are put on the
+   list. With fewer than 100, attribute `0x2d` is set to 1, the hut is
+   on a lake; with attribute `0x2c` set as well, `0x40a0c0` first
+   closes the hut (bit `0x80` of `0x9d`), sends those making for it
+   elsewhere and turns out those inside (not ported). On level 12 the
+   count runs from turn 1001 and fills the list each time.
 **Its shaman blasting enemies into the sea** (`0x4c6a20`). On turns
 when the tribe's index, the turn (`0x89d188`) and 7 make a multiple of
 32, with a shaman (`0x89d`) and mana (`0x94d`) more than Blast's cost
