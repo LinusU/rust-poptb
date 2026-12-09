@@ -714,17 +714,18 @@ pub(crate) fn boat_to_board(
 /// place to land. `None` if there is no way. `searches` counts the tries.
 ///
 /// It starts over the water in a cell part sea with a boat in it
-/// (`0x4665c0`), `boat`. One in a vehicle, `switching`, may go over
-/// from the water onto the land and back; going to a cell part sea it
-/// first looks for a way going onto the land only where it ends, then
-/// for one going over anywhere. Anyone else finds no way to the open
-/// sea. (Nor do those not in a vehicle go over, as a tribe with flag
-/// `0x20` at `0x93d` lets them; not ported.)
+/// (`0x4665c0`), `boat`. One that may, `switching`, goes over from the
+/// water onto the land and back; going to a cell part sea it first
+/// looks for a way going onto the land only where it ends, then for one
+/// going over anywhere. One not in a vehicle finds no way to the open
+/// sea. (Shut in, one not in a vehicle that may go over, having carried
+/// a boat, would look once more without going over: not ported.)
 #[allow(clippy::too_many_arguments)]
 fn way(
     world: &World,
     pass: Pass,
     boat: Option<ThingId>,
+    in_vehicle: bool,
     switching: bool,
     from: Quarter,
     to: Quarter,
@@ -736,7 +737,7 @@ fn way(
         return Some((from_spot, Vec::new(), false));
     }
     let (cx, cz) = to.cell();
-    if !switching && land.is_sea(cx, cz) {
+    if !in_vehicle && land.is_sea(cx, cz) {
         return None;
     }
     let to_land = land.is_all_land(cx, cz);
@@ -804,13 +805,14 @@ fn find(
     world: &World,
     pass: Pass,
     boat: Option<ThingId>,
+    in_vehicle: bool,
     switching: bool,
     walking: bool,
     from: Quarter,
     to: Quarter,
     searches: &mut u16,
 ) -> Option<(Vec<Quarter>, u32, bool)> {
-    let (from, path, _) = way(world, pass, boat, switching, from, to, searches)?;
+    let (from, path, _) = way(world, pass, boat, in_vehicle, switching, from, to, searches)?;
     // A long stretch gets a place in its middle, over water as the end of
     // it is.
     let mut places = Vec::new();
@@ -873,7 +875,7 @@ pub(crate) fn measure(
     to: Quarter,
 ) -> Option<i32> {
     let mut searches = tribe.map_or(0, |tribe| world.routes.searches[tribe.index()]);
-    let found = way(world, pass, None, false, from, to, &mut searches);
+    let found = way(world, pass, None, false, false, from, to, &mut searches);
     if let Some(tribe) = tribe {
         world.routes.searches[tribe.index()] = searches;
     }
@@ -942,8 +944,15 @@ fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Opt
     let pass = people::pass(world, thing);
     let boat = boat_at(world, from);
     // One in a vehicle may go over from the water to the land and back
-    // (unless with flag `0x2000000` of `0x10`, not kept).
-    let switching = thing.person.is_some_and(|person| person.vehicle.is_some());
+    // (unless with flag `0x2000000` of `0x10`, not kept), and so may one
+    // of a tribe with flag `0x20` at `0x93d`, a computer player's (unless
+    // with flag 8 of `0x10` or `0x2000` of `0x14`, not kept), taking a
+    // boat on the way (`0x4ea970`).
+    let in_vehicle = thing.person.is_some_and(|person| person.vehicle.is_some());
+    let over_water = thing
+        .tribe
+        .is_some_and(|tribe| world.tribes[tribe.index()].player == crate::build::COMPUTER);
+    let switching = in_vehicle || over_water;
     let walking = matches!(
         thing.person.and_then(|person| person.order()),
         Some(pop_world::Order::Walk(_))
@@ -967,6 +976,7 @@ fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Opt
         world,
         pass,
         boat,
+        in_vehicle,
         switching,
         walking,
         from,

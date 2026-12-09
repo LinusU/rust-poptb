@@ -4539,9 +4539,16 @@ of the route (`0x0c`, the third byte), with flag 1 of `0x02` if any is.
 
 One in a vehicle (`0x9f`, without flag `0x2000000` of `0x10`) may go
 over from the water onto the land and back (`0x9557c5`). Anyone else may
-too in a tribe with flag `0x20` at `0x93d` (`0x4ea970`, which has those
-on foot look for a boat to take too); not ported, so they never do. A
-step (`0x422020`), after the map of ground:
+too in a tribe with flag `0x20` at `0x93d` (a computer player's), without
+flag 8 of `0x10` or `0x2000` of `0x14` (`0x4ea970`); not in a vehicle,
+it finds no way to a cell of the open sea. (`0x4ea970` also has such a
+one on foot going further than `0x64` (squared half cells, `0x450590`)
+first look for a way to the nearest vehicle it may get into within
+`0x800` (`0x466920`), and, finding no way, to one from `0x800` to
+`0x2800`: a route to a boat, flag 2. Not ported; no recording has one.
+Nor is looking once more without going over, by the way round it was
+shut in, for one on foot that carried a boat and was shut in.) A step
+(`0x422020`), after the map of ground:
 
 * On the land, into a cell land all over, it goes on; into one along
   the shore, when it may go over, it goes over if there is a boat there
