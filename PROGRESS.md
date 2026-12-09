@@ -725,10 +725,14 @@ when it plays them, are not ported. Left:
 
 1. Terrain shadow casting (needs a prepass/shadow vertex shader that
    repeats the displacement). Hills do not shade the land behind them yet.
-2. Lighting from the level's sunlight values; an environment map from the
-   sky image so that water and wet ground mirror the real clouds.
+2. Lighting from the level's sunlight values: the sun stands as high as
+   the level's inclination says (`poptb/src/camera.rs`); what its shade
+   start and range do is not used (every level has the same). An
+   environment map from the sky image so that water and wet ground
+   mirror the real clouds.
 3. Terrain state texture (scorched/lava rows of `cliff0`) for spells.
 4. Remaining things: plants, fires, wood piles, discoveries, triggers
    (as editor markers), creatures; working animations.
-5. Sounds (`Sound/`).
+5. Sounds (`Sound/`): played by what is seen to happen (see "The front
+   end"), not yet by the original's own sound numbers.
 6. Grass is thin close up; a denser near ring or textured cards would help.

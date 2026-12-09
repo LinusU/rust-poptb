@@ -10,9 +10,9 @@ use bevy::input::mouse::{AccumulatedMouseMotion, AccumulatedMouseScroll};
 use bevy::light::{CascadeShadowConfigBuilder, GlobalAmbientLight};
 use bevy::post_process::bloom::Bloom;
 use bevy::prelude::*;
-use pop_render::ViewFocus;
 use pop_render::land_field::RenderLand;
 use pop_render::style::StyleTables;
+use pop_render::{GameWorld, ViewFocus};
 
 use crate::cli::Args;
 
@@ -53,7 +53,10 @@ impl Plugin for CameraPlugin {
             )
             .add_systems(
                 Update,
-                apply_atmosphere.run_if(resource_exists_and_changed::<StyleTables>),
+                (
+                    apply_atmosphere.run_if(resource_exists_and_changed::<StyleTables>),
+                    apply_sunlight.run_if(resource_exists_and_changed::<GameWorld>),
+                ),
             );
     }
 }
@@ -98,7 +101,7 @@ fn spawn_camera(mut commands: Commands) {
             ..default()
         }
         .build(),
-        Transform::from_rotation(Quat::from_euler(EulerRot::YXZ, 0.9, -0.75, 0.0)),
+        Transform::from_rotation(sun_rotation(SUN_INCLINATION)),
     ));
     commands.insert_resource(GlobalAmbientLight {
         color: Color::srgb(0.75, 0.85, 1.0),
@@ -192,6 +195,35 @@ fn place_camera(
     let rotation = Quat::from_euler(EulerRot::YXZ, orbit.yaw, -orbit.pitch, 0.0);
     camera.translation = target + rotation * Vec3::new(0.0, 0.0, orbit.distance);
     camera.rotation = rotation;
+}
+
+/// The sun's inclination until a level says otherwise.
+const SUN_INCLINATION: u8 = 48;
+
+/// Which way the sun shines from, the same on every level.
+const SUN_BEARING: f32 = 0.9;
+
+/// The sun stands as high as the level's inclination says (32 or 64 in
+/// the levels), 128 being straight overhead; never quite flat nor
+/// straight down.
+fn sun_rotation(inclination: u8) -> Quat {
+    let height = (inclination as f32 / 128.0 * 90.0).clamp(10.0, 80.0);
+    Quat::from_euler(EulerRot::YXZ, SUN_BEARING, -height.to_radians(), 0.0)
+}
+
+/// Sets the sun as high as the level has it, when a level opens.
+fn apply_sunlight(
+    world: Res<GameWorld>,
+    mut sun: Query<&mut Transform, With<Sun>>,
+    mut shown: Local<Option<u16>>,
+) {
+    if *shown == Some(world.0.info.number) {
+        return;
+    }
+    *shown = Some(world.0.info.number);
+    for mut transform in &mut sun {
+        transform.rotation = sun_rotation(world.0.info.sunlight.inclination);
+    }
 }
 
 /// Tints haze and ambient light with the colour of the level's sky.
