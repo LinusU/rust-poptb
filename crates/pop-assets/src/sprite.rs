@@ -1,4 +1,5 @@
-//! `PSFB` sprite banks (`HSPR0-0.DAT`, `HFX0-0.DAT`, ...).
+//! `PSFB` sprite banks (`HSPR0-0.DAT`, ...), and the effects bank
+//! (`HFX20-0.DAT`), whose table is a file of its own.
 //!
 //! Header: `"PSFB"`, sprite count (`u32`), then per sprite `width: u16`,
 //! `height: u16`, `offset: u32` (from the start of the file).
@@ -52,6 +53,23 @@ impl SpriteBank {
                 width: r.u16(),
                 height: r.u16(),
                 offset: r.u32(),
+            })
+            .collect();
+        Ok(Self { sprites, data })
+    }
+
+    /// A bank whose table is a file of its own (`HFX20-0.TAB` with
+    /// `HFX20-0.DAT`): per sprite `offset: u32` into the pixels, `width:
+    /// u8`, `height: u8`.
+    pub fn load_with_table(game: &GameDir, pixels: &str, table: &str) -> Result<Self> {
+        let data = game.read(pixels)?;
+        let table = game.read(table)?;
+        let sprites = table
+            .chunks_exact(6)
+            .map(|entry| SpriteInfo {
+                offset: u32::from_le_bytes([entry[0], entry[1], entry[2], entry[3]]),
+                width: entry[4] as u16,
+                height: entry[5] as u16,
             })
             .collect();
         Ok(Self { sprites, data })
