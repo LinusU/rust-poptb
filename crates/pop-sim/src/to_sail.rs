@@ -355,15 +355,7 @@ fn place(world: &mut World, tribe: Tribe, index: usize, sent: Option<ThingId>) {
     };
     let middle = to_build::middle(&world.tribes[tribe.index()].computer);
     if !crate::drive::at_rest(world, sent) && tasks::way_to(world, driver, middle) {
-        // The route made last is the one just found.
-        let route = world.routes.get(world.routes.last_made);
-        let to = route.and_then(|route| {
-            let last = (0..route.places.len())
-                .rev()
-                .find(|&at| route.afloat & 1 << at != 0)?;
-            let place = route.places[(last + 1).min(route.places.len() - 1)];
-            Some((place.z as u16) << 8 | place.x as u16)
-        });
+        let to = after_last_afloat(world);
         let Some(to) = to else {
             // Home over land: it looks again for another, or with someone
             // aboard, those aboard are to get out (stage 8 on, not
@@ -400,44 +392,62 @@ fn place(world: &mut World, tribe: Tribe, index: usize, sent: Option<ThingId>) {
         }
         return;
     }
-    let mut to = middle;
+    let to = by_boat_hut(world, tribe).unwrap_or(middle);
+    let task = task_mut(world, tribe, index);
+    task.set_i16(field::TO, to as i16);
+    task.stage = stage::WAITING;
+}
+
+/// A half cell out from the first of the tribe's boat huts (`0x885`):
+/// three cells the way it faces, and up to two more while they are sea.
+pub(crate) fn by_boat_hut(world: &World, tribe: Tribe) -> Option<u16> {
     let hut = crate::ideas::buildings_of(world, tribe)
         .into_iter()
         .find(|thing| thing.class == ThingClass::Building(pop_world::BuildingKind::BoatHut))
         .map(|thing| (thing.angle, thing.building.map(|record| record.corner)));
-    if let Some((angle, Some(corner))) = hut {
-        let (x, z) = ((corner.x >> 8) as u8 & 0xfe, (corner.z >> 8) as u8 & 0xfe);
-        let (mut x, mut z) = (x, z);
-        let (dx, dz): (i8, i8) = match angle / 512 {
-            0 => {
-                z = z.wrapping_add(6);
-                (0, 2)
-            }
-            1 => {
-                x = x.wrapping_add(6);
-                (2, 0)
-            }
-            2 => {
-                z = z.wrapping_sub(6);
-                (0, -2)
-            }
-            3 => {
-                x = x.wrapping_sub(6);
-                (-2, 2)
-            }
-            _ => (0, 0),
-        };
-        to = (z as u16) << 8 | x as u16;
-        for _ in 0..2 {
-            x = x.wrapping_add(dx as u8);
-            z = z.wrapping_add(dz as u8);
-            if !world.land.is_set_up_sea((x >> 1) as i32, (z >> 1) as i32) {
-                break;
-            }
-            to = (z as u16) << 8 | x as u16;
+    let (angle, Some(corner)) = hut? else {
+        return None;
+    };
+    let (x, z) = ((corner.x >> 8) as u8 & 0xfe, (corner.z >> 8) as u8 & 0xfe);
+    let (mut x, mut z) = (x, z);
+    let (dx, dz): (i8, i8) = match angle / 512 {
+        0 => {
+            z = z.wrapping_add(6);
+            (0, 2)
         }
+        1 => {
+            x = x.wrapping_add(6);
+            (2, 0)
+        }
+        2 => {
+            z = z.wrapping_sub(6);
+            (0, -2)
+        }
+        3 => {
+            x = x.wrapping_sub(6);
+            (-2, 2)
+        }
+        _ => (0, 0),
+    };
+    let mut to = (z as u16) << 8 | x as u16;
+    for _ in 0..2 {
+        x = x.wrapping_add(dx as u8);
+        z = z.wrapping_add(dz as u8);
+        if !world.land.is_set_up_sea((x >> 1) as i32, (z >> 1) as i32) {
+            break;
+        }
+        to = (z as u16) << 8 | x as u16;
     }
-    let task = task_mut(world, tribe, index);
-    task.set_i16(field::TO, to as i16);
-    task.stage = stage::WAITING;
+    Some(to)
+}
+
+/// Of the route made last, the place after the last over water, or that
+/// last one itself if it ends the route; none with no place over water.
+pub(crate) fn after_last_afloat(world: &World) -> Option<u16> {
+    let route = world.routes.get(world.routes.last_made)?;
+    let last = (0..route.places.len())
+        .rev()
+        .find(|&at| route.afloat & 1 << at != 0)?;
+    let place = route.places[(last + 1).min(route.places.len() - 1)];
+    Some((place.z as u16) << 8 | place.x as u16)
 }
