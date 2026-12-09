@@ -541,6 +541,9 @@ pub enum Order {
     /// Go into a vehicle (kind `0x16`), and the cell, in half cells, it
     /// was in when told: one gone far from there is no longer gone after.
     Board(ThingId, u16),
+    /// Get out of the vehicle it is in towards a place (kind `0x17`), at
+    /// once.
+    GetOut(WorldPos),
     /// Go to a stone head and worship it (kind 27), until it is gone.
     Worship(ThingId),
     /// A shaman's: go to a vault of knowledge and pray there until it
@@ -610,6 +613,7 @@ impl Order {
             | Self::Pray(thing) => Some(thing),
             Self::Walk(_)
             | Self::Patrol(_)
+            | Self::GetOut(_)
             | Self::MakeSite(_)
             | Self::Fetch(..)
             | Self::LayWood(_)
@@ -635,6 +639,7 @@ impl Order {
             | Self::Build(_)
             | Self::Enter(_)
             | Self::Board(..)
+            | Self::GetOut(_)
             | Self::Fetch(..)
             | Self::LayWood(_)
             | Self::Attack { .. } => 2,

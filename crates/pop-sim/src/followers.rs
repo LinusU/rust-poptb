@@ -472,7 +472,10 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                     let corner = WorldPos::new(((x & 0xfe) as u16) << 8, ((z & 0xfe) as u16) << 8);
                     go_to(world, thing, corner);
                 }
-                Order::MakeSite(_) | Order::Fight { .. } | Order::Disguise(_) => {}
+                Order::MakeSite(_)
+                | Order::Fight { .. }
+                | Order::Disguise(_)
+                | Order::GetOut(_) => {}
             }
             huts::leave_for_order(world, thing);
             unsend_vehicle(world, thing);
@@ -698,6 +701,9 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
             let done = huts::go_in(world, thing, building);
             (done.then(|| huts::rest_after(world, thing)), done)
         }
+        // It gets out there and then, and rests where it lands, or by the
+        // yard of a building there (flag `0x100` of the kind, `0x435550`).
+        Order::GetOut(to) => (crate::vehicles::get_out_toward(world, thing, to), true),
         // Done, it rests where it stands, or by the building it stands
         // in.
         Order::Board(vehicle, cell) => {

@@ -271,6 +271,7 @@ which people may be given each and what its parameters mean. Seen so far:
 | 6 | Build the shape in the first parameter (braves only) |
 | 9 | Lay down the wood carried at a position: begun as a walk (flags `0x420039`, walked in groups, resting in the cell of the place); on an even turn (`0x2e`), within `0x70` of where the person is going (`0x4f`, `0x51`) on both axes, it lays the wood down (`0x4d58c0`) and is done (case 6 of `0x432590`) |
 | 22 (`0x16`) | Go into a vehicle (the thing at 6), told while it was in the half cell at 8; flags `0x4414014`: walked in groups, resting in the cell one ends in. See "Going into a vehicle" |
+| 23 (`0x17`) | Get out of the vehicle one is in towards the middle of the cell given (flags `0x4000100`; the place is taken as the default does, `((x & 0xfe) + 1) * 0x100`), at once: done, it rests where it means to land. See "Getting out of a vehicle" |
 | 16 (`0x10`) | Spies only (`0x20` the mask): disguise itself (`0x4de760`) as the tribe at byte 6 of the order, at once; done, it rests where it stands. See "A spy's disguise" |
 | 18 (`0x12`) | Shaman only: make the tribe's reincarnation site at a position. Each shaman starts a level with one, for where she stands; see "The reincarnation site" |
 | 25 (`0x19`) | Patrol: walk to a position, as kind 3 does, watching as a guard does (the byte before its row 1); there (case `0x16` of `0x432590`) the first thing of type 10, model 16, in the cell has its `0x70` cleared (none such is ported), and it rests as after a walk. Flag `0x8000` (bit `0x80` at 7 of its row): done, it is not let go, and the person goes on to the next order of the same kind in its queue (below) |
@@ -8265,6 +8266,39 @@ from the way it faces towards the vehicle's by the angle between
 the height between over `0x7e`, and `0x14`, 100, 100 and `0x28` more
 at `0x7e` 4 to 1. At 3 it is no longer in the air (`0x400` of `0x10`),
 and at 1 or less the vehicle bobs (`0xa0` 1).
+
+### Getting out of a vehicle
+
+An order of kind `0x17` (case `0x14` of `0x432590`) gets one out at
+once and is done (`0x435160` with 1): in no vehicle, it is just done,
+resting where it meant to before (flag `0x100`). Otherwise it means to
+land `0x300` out from where it is the way to the order's place (the
+angle by `0x586074`, the place by `0x4e6a70`); where that cell is not
+free to rest in (`0x518200` with 0), at the place by the vehicle
+(`0x466190`, height 0). It gets out (`0x4659d0`) towards there, and is
+to rest there (`0x68`), or by the yard of a building there (`0x4044b0`;
+then `0x405090`), its spot in its cell (`0x82`) none.
+
+`0x4659d0`, with someone aboard (`0x9e`), finds the person's seat;
+then:
+
+* the person's `0x9f` is 0, flag `0x200_0000` of `0x10` cleared and
+  `0x400` (in the air) and `0x100_0000` set;
+* its speed (`0x5f`) is drawn anew as for walking (the movement row's
+  speed at `0x5a7b94` and up to a quarter more, doubled with flag 8 of
+  `0x16`);
+* its velocity is cleared (`0x4e9700`), it is flung `0xa0` the way to
+  the place (`0x4e94f0`) and `0x3c` up (`0x4b`);
+* flag `0x4000` of `0x0c` (held) is cleared (`0x4d8250` with 1);
+* it is shown as getting in (the row of `0x5a6d98` carrying wood, of
+  `0x5a6dce` otherwise, which also clears `0x39` and sets `0x37`), flag
+  `0x80` of `0x76` is set and `0x7e` is as for getting in.
+
+The vehicle: `0x9e` goes down by one, the seat is emptied, flag 2 is
+set (those aboard are seated again), `0xa0` is 2 (it bobs from the
+third step) and `0xa1` is the person's tribe. With others still aboard
+and the first seat the one left, the next one sitting moves up to it
+(`0x4668b0`).
 
 ### Its turn
 

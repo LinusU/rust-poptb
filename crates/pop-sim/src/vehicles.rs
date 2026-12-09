@@ -888,6 +888,105 @@ fn board(world: &mut World, person: &mut Thing, id: ThingId) {
     }
 }
 
+/// How far out towards where it is sent one getting out lands.
+const GETS_OUT_AT: i32 = 0x300;
+/// How hard one getting out is flung out, and up.
+const FLUNG_OUT: i32 = 0xa0;
+const FLUNG_UP: i32 = 0x3c;
+
+/// One told to get out of the vehicle it is in towards a place
+/// (`0x435550`): it means to land `0x300` out from where it is towards
+/// the place, or where that cell is not free to rest in, at the place by
+/// the vehicle (`0x466190`), and gets out (`0x4659d0`). Gives where it is
+/// then to rest: where it means to land, or by the yard of a building
+/// there. `None` for one in no vehicle.
+pub(crate) fn get_out_toward(
+    world: &mut World,
+    thing: &mut Thing,
+    to: WorldPos,
+) -> Option<WorldPos> {
+    let id = thing.person?.vehicle?;
+    world.things.get(id)?.vehicle?;
+    let (dx, dz) = thing.pos.delta_to(to);
+    let way = crate::motion::bearing(dx, dz) & 0x7ff;
+    let out = moved(thing.pos, way, GETS_OUT_AT);
+    let place = if crate::followers::free_to_rest(world, out) {
+        out
+    } else {
+        place_by(world, id).0
+    };
+    get_out(world, thing, id, place);
+    Some(crate::huts::rest_at(world, place))
+}
+
+/// One aboard gets out of a vehicle towards a place (`0x4659d0`): it is
+/// let go, in the air, flung out that way at `0xa0` and up at `0x3c`,
+/// with a walking speed drawn anew, and shown getting out as it is shown
+/// getting in, for as long. The vehicle bobs, has those aboard put in
+/// their seats again, and with the first seat left empty and others
+/// aboard, the next one sitting moves up to it.
+fn get_out(world: &mut World, person: &mut Thing, id: ThingId, toward: WorldPos) {
+    let Some(vehicle) = world.things.get_mut(id) else {
+        return;
+    };
+    let ThingClass::Vehicle(kind) = vehicle.class else {
+        return;
+    };
+    let Some(record) = vehicle.vehicle.as_mut() else {
+        return;
+    };
+    if record.got_in == 0 {
+        return;
+    }
+    let Some(seat) = record.aboard[..vehicle::seats(kind)]
+        .iter()
+        .position(|&aboard| aboard == Some(person.id))
+    else {
+        return;
+    };
+    record.got_in -= 1;
+    record.aboard[seat] = None;
+    record.flags |= flag::GOT_IN;
+    record.bob = 2;
+    record.last_in = person.tribe;
+    if record.got_in != 0
+        && seat == 0
+        && let Some(next) = record.aboard[1..].iter().position(Option::is_some)
+    {
+        record.aboard[0] = record.aboard[next + 1].take();
+    }
+    let ThingClass::Person(kind) = person.class else {
+        return;
+    };
+    let Some(record) = person.person.as_mut() else {
+        return;
+    };
+    record.vehicle = None;
+    let bloodlust = record.bloodlust != 0;
+    record.anim = match kind {
+        pop_world::PersonKind::Shaman => SHAMAN_GETS_IN,
+        _ if record.wood != 0 => GETS_IN_CARRYING,
+        _ => GETS_IN,
+    };
+    record.fidgeting = GETTING_IN;
+    let speed = world
+        .rules
+        .roll_speed_for(kind, bloodlust, &mut world.random);
+    let (dx, dz) = person.pos.delta_to(toward);
+    let way = crate::motion::bearing(dx, dz) & 0x7ff;
+    let Some(motion) = person.motion.as_mut() else {
+        return;
+    };
+    motion.airborne = true;
+    motion.held = false;
+    motion.speed = speed;
+    motion.velocity = [
+        (crate::motion::sine(way) * FLUNG_OUT) >> 16,
+        FLUNG_UP,
+        (crate::motion::cosine(way) * FLUNG_OUT) >> 16,
+    ];
+}
+
 /// How near where the driver is going one getting in behind it is to be
 /// going, along each axis, to take up the driver's route.
 const SAME_WAY: i32 = 0x1b7;

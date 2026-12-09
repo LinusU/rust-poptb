@@ -137,6 +137,7 @@ impl Raw<'_> {
                     thing,
                     u16::from_le_bytes([record[8], record[9]]),
                 )),
+                0x17 => Some(Order::GetOut(place)),
                 27 => Some(Order::Worship(thing)),
                 33 => Some(Order::Pray(thing)),
                 21 => Some(Order::Fight {

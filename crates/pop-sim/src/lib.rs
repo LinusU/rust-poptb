@@ -123,6 +123,9 @@ pub mod packet {
     /// half of the packet's first argument and whose cell, in half cells,
     /// is in the low half of its second.
     pub const BOARD: u32 = 0x16;
+    /// The kind of order to get out of a vehicle towards a place, given
+    /// as for a walk.
+    pub const GET_OUT: u32 = 0x17;
     /// The kind of order to worship a stone head, whose slot is in the
     /// high half of the packet's first argument.
     pub const WORSHIP: u32 = 27;
@@ -166,6 +169,14 @@ pub enum Command {
         tribe: Tribe,
         vehicle: ThingId,
         cell: u16,
+        keep_picked: bool,
+    },
+    /// Has the picked people get out of the vehicles they are in towards
+    /// a place, the middle of a cell; picked after as with
+    /// [`Command::Enter`].
+    GetOut {
+        tribe: Tribe,
+        to: WorldPos,
         keep_picked: bool,
     },
     /// Sends the picked people to worship a stone head; picked after as
@@ -273,6 +284,16 @@ impl Command {
                 cell: b as u16,
                 keep_picked: b & 0x20000 != 0,
             }),
+            // The place is given as for a walk, but taken to the middle
+            // of the whole cell (`0x435780`).
+            packet::ORDER if a & 0xffff == packet::GET_OUT => Some(Self::GetOut {
+                tribe,
+                to: WorldPos::new(
+                    ((b & 0xfe) + 1 << 8) as u16,
+                    ((b >> 8 & 0xfe) + 1 << 8) as u16,
+                ),
+                keep_picked: b & 0x20000 != 0,
+            }),
             packet::ORDER if a & 0xffff == packet::WORSHIP => Some(Self::Worship {
                 tribe,
                 head: ThingId(a >> 16),
@@ -339,6 +360,16 @@ impl Command {
                 packet::ORDER,
                 vehicle.0 << 16 | packet::BOARD,
                 cell as u32 | keep(keep_picked),
+            ),
+            Self::GetOut {
+                tribe,
+                to,
+                keep_picked,
+            } => (
+                tribe,
+                packet::ORDER,
+                packet::GET_OUT,
+                (to.x >> 8) as u32 | ((to.z >> 8) as u32) << 8 | keep(keep_picked),
             ),
             Self::Worship {
                 tribe,
@@ -638,7 +669,6 @@ pub fn apply(world: &mut World, command: &Command) {
             }
         }
         // Everyone but the shaman.
-        // Everyone but the shaman.
         Command::SelectAll { tribe } => {
             followers(world, tribe)
                 .filter(|follower| follower.class != ThingClass::Person(PersonKind::Shaman))
@@ -665,6 +695,16 @@ pub fn apply(world: &mut World, command: &Command) {
             keep_picked,
         } => {
             tell(world, tribe, Order::Board(vehicle, cell));
+            if !keep_picked {
+                followers(world, tribe).for_each(|follower| follower.selected = false);
+            }
+        }
+        Command::GetOut {
+            tribe,
+            to,
+            keep_picked,
+        } => {
+            tell(world, tribe, Order::GetOut(to));
             if !keep_picked {
                 followers(world, tribe).for_each(|follower| follower.selected = false);
             }
