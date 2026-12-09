@@ -457,9 +457,13 @@ Each step is checked against the oracle.
    (`pop-sim::listeners`) and now and then one is converted. He watches
    for enemy preachers his own way, preaches where he stands to one he
    finds about him, and goes to help a preacher of his whom someone
-   listens to. A preachers' raid on level 3 (`turns` on 1800 turns)
-   matches but for a few people for a turn; converting is not yet seen
-   in a recording. (Coming back from a soul, the
+   listens to. A preachers' raid on level 3
+   (`scenarios/l3-preachers.jsonl`, `turns` on 1800 turns) matches but
+   for a few people for a turn; one by yellow's huts
+   (`scenarios/l3-convert.jsonl`) converts four of them, and those
+   converted see the shape of a hut yellow lays out and trample it away
+   (the shapes of enemies' buildings are seen and fought at); `turns`
+   matches on all 800 turns. (Coming back from a soul, the
    shaman at her site and anyone else as a wild man, is under spells:
    Angel of death.)
    `scenarios/spawn-blast.jsonl` shows how to make a person of any kind
