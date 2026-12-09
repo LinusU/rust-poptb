@@ -489,9 +489,10 @@ fn flatten(world: &mut World, id: ThingId) {
     let (cx, cz) = at.cell();
     for (dx, dz) in rings::cells(0, FLATTENING_RINGS) {
         let (x, z) = (cx as i32 + dx, cz as i32 + dz);
+        // Past the edge of the map it wraps round, as a position does.
         let corner = WorldPos::new(
-            (x as u32 * CELL_UNITS) as u16,
-            (z as u32 * CELL_UNITS) as u16,
+            (x as u32).wrapping_mul(CELL_UNITS) as u16,
+            (z as u32).wrapping_mul(CELL_UNITS) as u16,
         );
         let (far_x, far_z) = at.delta_to(corner);
         if far_x * far_x + far_z * far_z > reach as i32 * reach as i32 {
@@ -1721,9 +1722,10 @@ fn level(world: &mut World, id: ThingId) {
     let mut scenery = false;
     for (dx, dz) in rings::cells(0, LEVELLING_RINGS) {
         let (x, z) = (cx as i32 + dx, cz as i32 + dz);
+        // Past the edge of the map it wraps round, as a position does.
         let corner = WorldPos::new(
-            (x as u32 * CELL_UNITS) as u16,
-            (z as u32 * CELL_UNITS) as u16,
+            (x as u32).wrapping_mul(CELL_UNITS) as u16,
+            (z as u32).wrapping_mul(CELL_UNITS) as u16,
         );
         let (far_x, far_z) = at.delta_to(corner);
         if far_x * far_x + far_z * far_z > reach as i32 * reach as i32 {
