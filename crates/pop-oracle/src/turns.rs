@@ -1572,6 +1572,8 @@ impl Row {
                 idea.weight = raw.u32_at(at + 0xc) as i32;
                 idea.group = raw.u32_at(at + 0x10) as i32;
             }
+            computer.wood_at = raw.u16_at(0x5ae);
+            computer.wood_rings = (raw.0[0x5bb], raw.0[0x5bc]);
             computer.shaman_start = raw.u16_at(0x5a2);
             computer.middle = (raw.0[0x5b4] != 0).then(|| raw.u16_at(0x36a));
             computer.reach = raw.0[0x36c];

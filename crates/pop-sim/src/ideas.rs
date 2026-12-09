@@ -17,6 +17,7 @@ use crate::{census, tasks};
 /// The kinds of task, by what they are for, of those the ideas make.
 mod kind {
     pub const BUILD: u8 = 0;
+    pub const WOOD: u8 = 1;
     pub const WILD_MEN: u8 = 2;
     pub const IDLE: u8 = 3;
     pub const GO_BACK: u8 = 5;
@@ -294,9 +295,10 @@ fn try_idea(world: &mut World, tribe: Tribe, which: u8, slot: usize) -> bool {
         8 => sail(world, tribe, slot),
         9 => raid(world, tribe, slot),
         0xa => go_back(world, tribe, slot),
+        0xb => wood(world, tribe, slot),
         // Kind `0x11` (`0x4e5ee0`: people in state 33, which is not
-        // ported), `0x12` (`0x4e5f30`, `0x4f9180`) and 1 (`0x4e5810`,
-        // with flag `0x20000`) are not ported: they make nothing.
+        // ported) and `0x12` (`0x4e5f30`, `0x4f9180`) are not ported:
+        // they make nothing.
         _ => false,
     }
 }
@@ -668,6 +670,30 @@ fn raid(world: &mut World, tribe: Tribe, slot: usize) -> bool {
         return false;
     };
     begin(world, tribe, slot, kind::RAID, [target.0, 1, 0]);
+    true
+}
+
+/// Wood brought to the middle of the land (`0x4e5810`), with
+/// [`flags::WOOD`]: a task of kind 1 about the place the script gives, or
+/// the middle, looking in the rings it gives, the first to the last.
+fn wood(world: &mut World, tribe: Tribe, slot: usize) -> bool {
+    let computer = &world.tribes[tribe.index()].computer;
+    if !wants(world, tribe, kind::WOOD) || computer.flags & flags::WOOD == 0 {
+        return false;
+    }
+    let at = match computer.wood_at {
+        0 => crate::to_build::middle(computer),
+        at => at,
+    };
+    let (first, last) = (computer.wood_rings.0 as u32, computer.wood_rings.1 as u32);
+    // Where a ring begins in the square rings, counted in cells.
+    let from = first.wrapping_sub(1).wrapping_mul(first).wrapping_mul(4);
+    let to = (1u32.wrapping_sub(first).wrapping_mul(first))
+        .wrapping_add((last + 1) * last)
+        .wrapping_mul(4)
+        .wrapping_sub(1);
+    begin(world, tribe, slot, kind::WOOD, [at as u32, from, to]);
+    world.tribes[tribe.index()].computer.tasks[slot].data[0x0c] = 1;
     true
 }
 

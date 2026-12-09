@@ -233,6 +233,12 @@ pub struct Computer {
     pub gathered_wait: u8,
     /// Its ideas for new tasks, in the order they are tried.
     pub ideas: [Idea; IDEAS],
+    /// Where wood is brought from, as the script sets it: the half cell
+    /// to look about (`0x5ae`), 0 for the middle of the land, x in the
+    /// low byte; and the first and last of the square rings round it to
+    /// look in (`0x5bb`, `0x5bc`).
+    pub wood_at: u16,
+    pub wood_rings: (u8, u8),
     /// The half cell its tribe's shaman was put in as the level was
     /// loaded (`0x5a2`, set at `0x485b9a`), x in the low byte.
     pub shaman_start: u16,
@@ -312,6 +318,8 @@ pub mod flags {
     /// The next count of buildings the script asks for is of those that
     /// are there at all, not only those finished; asking clears it.
     pub const COUNT_ALL: u32 = 0x10000;
+    /// Wood is brought to the middle of its land (idea `0xb`).
+    pub const WOOD: u32 = 0x20000;
     /// The buckets are counted down.
     pub const BUCKETS: u32 = 0x40000;
 }
@@ -384,6 +392,8 @@ impl Default for Computer {
             gathering: 0,
             gathered_wait: 0,
             ideas: [Idea::default(); IDEAS],
+            wood_at: 0,
+            wood_rings: (0, 0),
             shaman_start: 0,
             middle: None,
             reach: 0,

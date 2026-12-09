@@ -2749,6 +2749,11 @@ token. Those ported, which only set what the player keeps:
   its shaman makes no site of her own (see "The reincarnation site"),
   and makes the cells about its site nobody's (`0x44ff80(site, -1, 0)`);
   on clears it.
+* `0x89`: flag `0x20000` (wood to the middle, idea `0xb`) on or off.
+* `0x8a` (`0x491490`, `0x4f2220`): four values, the first and last of
+  the square rings to look for wood in (`0x5bb`, `0x5bc`) and the half
+  cell to look about, x and z (`0x5ae`). Level 9's red looks in rings 5
+  to 40 about (`0x46`, `0x50`).
 * `0x90`: flag `0x40000` (the buckets) on or off; `0x91`: a spell's
   bucket length (`0x53f + 4 × spell`); `0xa8`: `0x5be`, how far its
   buildings reach (see "The land a tribe may build on").
@@ -3640,7 +3645,12 @@ only if it wants one:
   vault of knowledge (`0x4f6100`). Made with the building and 1.
 * 2 (`0x4e5bf0`), kind 7: a guard tower not under way with nobody in
   it, or, with a firewarrior, with someone else in it (`0x4f5f70`).
-* `0xb` (`0x4e5810`), kind 1: with flag `0x20000`; not ported.
+* `0xb` (`0x4e5810`), kind 1: with flag `0x20000`, about the half cell
+  at `0x5ae`, or with 0 there the middle (`0x4f6020`), made with it,
+  where ring `0x5bb` begins, `(n − 1) n × 4`, and where ring `0x5bc`
+  ends, `((1 − n) n + (m + 1) m) × 4 − 1`; and `0x0c` of the task is set
+  (the `0x42` it writes is of the player's record, not the task's), so
+  that the wood goes to the middle.
 * `0xa` (`0x4e58b0`), kind 5: one of its people to go back (bit
   `0x40000` of `0x10`).
 

@@ -701,6 +701,29 @@ impl Run<'_> {
                     _ => {}
                 }
             }
+            // Whether wood is brought to the middle of the land.
+            0x89 => {
+                let on = self.next();
+                self.at += 1;
+                let computer = &mut self.world.tribes[tribe].computer;
+                match on {
+                    ON => computer.flags |= flags::WOOD,
+                    OFF => computer.flags &= !flags::WOOD,
+                    _ => {}
+                }
+            }
+            // Where wood is brought from (`0x4f2220`): the rings, and the
+            // half cell.
+            0x8a => {
+                let first = self.next_value();
+                let last = self.next_value();
+                let x = self.next_value();
+                let z = self.next_value();
+                self.at += 1;
+                let computer = &mut self.world.tribes[tribe].computer;
+                computer.wood_rings = (first as u8, last as u8);
+                computer.wood_at = (x as u8 as u16) | (z as u8 as u16) << 8;
+            }
             // How long a spell's bucket takes.
             0x91 => {
                 let spell = self.next_value();
