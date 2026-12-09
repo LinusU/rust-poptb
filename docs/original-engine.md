@@ -388,6 +388,23 @@ effects `0x50a750`, shots `0x4bae30`, shapes `0x4b81e0`, internal
 (`0x4ed580`): people `0x4d23d0`, buildings `0x402ec0`, effects
 `0x509c10`, shots `0x4bab10`, and so on.
 
+### How a thing looks
+
+A thing's look is a record at `+0x33` (`0x4ee700` sets it up): an index
+(`u16` at 0), and a look type (byte at 7). Each look type has a row of
+11 bytes at `0x5a6af8`, whose first byte says what draws it: 1 the
+sprite drawer (people are type 1), 3 a model of the object bank (type
+2). Scenery sets its look as it is made (`0x4a66c0`, from `0x4a6210`)
+from its model's row of 24 bytes at `0x5a79a8`: the look type is the
+`u16` at 8 and the index the `u16` at `0x12`. Trees (models 1 to 6) are
+type 2 with object models 13 to 18; the stone head 45 and the pillar 30
+are too. Plants (models 7 and 8, indices 2 and 3) and wood piles (model
+11, index 23) are type 0, drawn by the sprite drawer; their indices do
+not name sequences of the animation file (`VSTART`, whose 792 are all
+people), so where their sprites are is not known yet. With bit `0x20`
+of the byte at `0x5a79c5` + 24 × model, the index is chosen among four
+by the thing's cell.
+
 ### Things in a cell
 
 The things standing in a cell are a list from the cell record's slot at

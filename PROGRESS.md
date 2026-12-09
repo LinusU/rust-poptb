@@ -733,8 +733,11 @@ when it plays them, are not ported. Left:
    run-time filtered environment map (`pop-render/src/sky.rs`), which
    the water mirrors too.
 3. Terrain state texture (scorched/lava rows of `cliff0`) for spells.
-4. Remaining things: plants, fires, wood piles, discoveries, triggers
-   (as editor markers), creatures; working animations.
+4. Remaining things: plants, wood piles, discoveries, triggers (as
+   editor markers), creatures. Plants and piles are sprites whose
+   sequences are not in `VSTART` (see "How a thing looks" in
+   `docs/original-engine.md`); found where they are, they can join the
+   effects' atlas. Fires and working animations are drawn.
 5. Sounds (`Sound/`): played by what is seen to happen (see "The front
    end"), not yet by the original's own sound numbers.
 6. Grass is thin close up; a denser near ring or textured cards would help.
