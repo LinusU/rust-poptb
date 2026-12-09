@@ -178,16 +178,24 @@ pub(crate) fn watch(world: &mut World, thing: &mut Thing) {
         return;
     }
     // A firewarrior looks once it may shoot again, for what it may shoot
-    // at. A shaman looks for enemies in her own way, as a preacher does
-    // under a few orders (kinds 4, 19 and 28); not ported. A preacher
-    // preaching with some listening to him does not look.
+    // at. A shaman looks only under a few orders (kinds 4, 19 and 28; of
+    // them only 19 is ported), for enemy preachers and shamans as a
+    // preacher does. A preacher preaching with some listening to him does
+    // not look.
     match kind {
         PersonKind::Firewarrior => {
             if thing.person.is_some_and(|person| person.reload == 0) {
                 fire_look(world, thing, tribe);
             }
         }
-        PersonKind::Shaman => {}
+        PersonKind::Shaman => {
+            if matches!(
+                thing.person.and_then(|person| person.order()),
+                Some(Order::Attack { .. })
+            ) {
+                preacher_looks(world, thing, tribe);
+            }
+        }
         PersonKind::Preacher => {
             let heard = thing.person.is_some_and(|person| person.preach.heard);
             if !(heard && crate::preach::preaching(thing)) {
@@ -366,21 +374,27 @@ fn tell_all(world: &mut World, thing: &mut Thing, tribe: Tribe, mut order: Order
 /// * Else, kneeling or preaching with nobody listening, and having seen
 ///   one of his own tribe listening to an enemy's preacher (the last
 ///   so found), he is told to fight about that preacher's cell.
+///
+/// A shaman looks so too, but only for an enemy preacher or shaman.
 fn preacher_looks(world: &mut World, thing: &mut Thing, tribe: Tribe) {
     let Some(person) = thing.person else {
         return;
     };
-    let reach = reach(thing, PersonKind::Preacher, world) / 2 * 2;
+    let ThingClass::Person(kind) = thing.class else {
+        return;
+    };
+    let preacher = kind == PersonKind::Preacher;
+    let reach = reach(thing, kind, world) / 2 * 2;
     let cell = (
         (thing.pos.x >> 8) as u8 & 0xfe,
         (thing.pos.z >> 8) as u8 & 0xfe,
     );
-    let preaching = crate::preach::kneels_or_preaches(thing);
+    let preaching = preacher && crate::preach::kneels_or_preaches(thing);
     let lonely = preaching && !person.preach.heard;
     let (seen, listener) = preacher_search(world, tribe, cell, reach, lonely, false);
     let mut fight_at = seen.then_some(cell);
     if !seen {
-        if !preaching {
+        if preacher && !preaching {
             let (_, found) = preacher_search(world, tribe, cell, 2, false, true);
             if found.is_some() {
                 let here = Order::PreachHere(thing.pos);
