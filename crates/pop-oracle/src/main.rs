@@ -673,6 +673,11 @@ fn check_level(
             }
             continue;
         }
+        // A vehicle is set up as one made is, and moved so: compared
+        // below where ours ends up.
+        if thing.kind == ThingKind::Vehicle {
+            continue;
+        }
         // The game does not load the add-ons of a level file; it makes its
         // own, which are compared below.
         if thing.kind == ThingKind::General && thing.model == pop_world::building::ADD_ON {
@@ -691,11 +696,30 @@ fn check_level(
         }
     }
     let seed = session.seed()?;
-    let ours = World::from_level(
+    let mut ours = World::from_level(
         &level,
         shapes,
         Rules::from_constants(&Constants::load(game)?),
     );
+    pop_sim::vehicles::set_up_loaded(&mut ours);
+    for thing in ours.things() {
+        let ThingClass::Vehicle(_) = thing.class else {
+            continue;
+        };
+        let owner = thing.tribe.map_or(-1, |tribe| tribe.index() as i8);
+        // Which of a boat's or a balloon's models it is is not kept.
+        let found = (1..=4).find_map(|model| {
+            let key = (4, model, owner, thing.pos.x, thing.pos.z);
+            original.get_mut(&key).and_then(Vec::pop)
+        });
+        match found {
+            Some(_) => placed += 1,
+            None => println!(
+                "    vehicle not where the original has it: {:?} owner {owner} at {:x},{:x}",
+                thing.class, thing.pos.x, thing.pos.z
+            ),
+        }
+    }
     let mut made = 0;
     let mut made_astray = 0;
     for thing in ours.things() {
