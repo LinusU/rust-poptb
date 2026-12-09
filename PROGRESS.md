@@ -613,7 +613,11 @@ Each step is checked against the oracle.
    script runs, its tasks whose things are gone are given up
    (`pop-sim::tasks::mark_gone`). Every 32 turns its shaman looks for
    enemies by the water to blast into it (`pop-sim::shore_blast`; it
-   never does on level 12). On level 12 its tribes match the
+   never does on level 12), and every turn she casts at enemies she
+   finds about her, at the chosen tribe's shaman and its guard towers
+   (`pop-sim::shaman_spells`; on level 12 she keeps her list and the
+   places she found as the original does, and never casts). On level 12
+   its tribes match the
    original on every turn of the first 1610 (of 3000 recorded).
    A level's own buildings are set up as it loads. On level 1 `turns`
    and `play` match the original on all 1000 turns, and on level 3, with
@@ -622,9 +626,8 @@ Each step is checked against the oracle.
    now and then, without it spreading). Not ported: the steps of the
    other 11 kinds of task, the other commands that act
    (attacking, messages), and the rest of the player's turn
-   (its shaman's spells `0x4d0860` and the people sent to tasks of kind
-   `0x11` every 16 turns; `0x4c6680`, an attack on tribe 0's shaman,
-   never acts).
+   (the people sent to tasks of kind `0x11` every 16 turns; `0x4c6680`,
+   an attack on tribe 0's shaman, never acts).
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
    nobody's, its ghosts and its shaman's soul go), and a shaman's death

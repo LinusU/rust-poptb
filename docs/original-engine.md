@@ -2442,6 +2442,77 @@ that half cell (`0x462790`, `0x4f4030`); `0x59e` goes back to -1 in any
 case. Nothing but the player's setting up (`0x461d9f`) writes
 `0x59e`, and that sets it to -1, so this never acts.
 
+**Its shaman's spells** (`0x4d0860`), last of all on each of the
+player's turns. With no shaman, `0x52e`, `0x53a` (never set otherwise)
+and the four places at `0x532` are cleared. Otherwise, the first of
+these that casts (`0x4f4de0`) ends it; "may cast" is `0x4c2d80` and the
+tribe's buckets allowing it (`0x4f2100`), and "within reach" is
+`0x4f3040`: the half cells apart (`0x49c720`) no more than her reach in
+cells (`0x4c2e00`) squared and 2.
+
+1. With attribute `0x20` (how often, *n*) not 0, and mana (`0x94d`)
+   more than Blast's cost and 50000: in state 25 or 29 (fighting) she
+   blasts where she stands, if she may cast and the turn (`0x89d188`)
+   is a multiple of 4*n*; else with flags `0x2000` (the script's `0x5f`)
+   and `0x1000` (set by `0x4f1d00` as her tribe's person is struck by a
+   shaman; not ported) and she may cast, `0x1000` is cleared, and Blast
+   goes where `0x4f4680` puts it for her own half cell, if within reach.
+2. With flag `0x4000` (the script's `0x61`) and *n* not 0, she may cast
+   Lightning, the tribe's index and the turn make a multiple of 4*n*,
+   and the tribe the script chose (`0x5ba`) has a shaman who is not her
+   own nor an ally's (`0x4f6800`), without flags `0x82007` of `0x0c` or
+   `0x400` of `0x10`, and the tribe has a charge of Lightning or its
+   cost (`0x4c29a0` 3, or `0x5a818e`): Lightning at her half cell, if
+   within reach.
+3. With flag `0x8000` (the script's `0x63`), as often but `2n` turns
+   later and paid as in 2: the chosen tribe's buildings (`0x885`, even
+   her own tribe's) are looked through for a finished guard tower
+   (model 4, state 2) with people inside (`0xa6`), its first (`0x86`) a
+   firewarrior or a preacher; Lightning at the half cell of its front
+   (`0x404420`), if within reach.
+4. Each spell of her list gets how far she can cast it (`0x4d1450`, at
+   `0x09` of the entry): 0 unless the tribe's mana is at least its cost,
+   what the entry keeps, and the costs of the spells of a task of kind
+   `0x14` she is held to (`0x4f2f50`). With none, as with no shaman.
+   Else `0x530` is `4(r + 1)r - 1` for the furthest *r*, and `0x52e`
+   goes back to 0 when beyond it. `0x50` times, she looks at the cell of
+   the half cell `0x52e` of the square rings round hers (`0x49c890`),
+   and `0x52e` counts up. The first in it of another tribe (not a wild
+   man, not an ally's, not invisible, not a spy disguised as hers) has
+   the half cell (1 for 0) kept: unless one of the four kept is within
+   3 half cells of it each way (`0x4f2fc0`), every one of the four that
+   is 0 becomes it. If it is a preacher someone listens to (`0x40` of
+   `0x76`) and she may cast, she casts the first of Blast, Insect plague
+   and Lightning the tribe has (`0x4c29a0`) and the mana for, the
+   buckets allow and that reaches. Then on turns that are a multiple
+   of 16, if she may cast, `0x4d11b0`: the places kept are gone through
+   and cleared up to the first with enemies about it (`0x4f4030`, 4
+   cells each way: their strength not 0). There her list is narrowed
+   (`0x4d1340`): on the tribe's own land (`0x4f3ef0`) to the entries
+   for it (`0x0b` set) with as many warriors, firewarriors and
+   preachers about as their `0x0a`, elsewhere to the others with as
+   many enemies about; the reach of the rest is made 0. The first
+   entry with a reach, the buckets allowing it, within reach, and for
+   Swamp land all over (flag 1 of its kind's row at `0x5aa328`), with a
+   place from `0x4f4680`, is cast there.
+
+Where a spell goes for the enemies about a half cell (`0x4f4680`):
+Burn, Insect plague, Invisibility, Erosion, Land bridge, Earthquake,
+Flatten, Volcano and Shield there. Blast and Hypnotise: of the cell and
+the first `0x30` half cells of the rings about it, the first with the
+most enemies over others (the count of `0x4c6a20`), if more than none.
+Lightning, Whirlwind and Firestorm: at a shaman given (none here), or
+of the cell and the first `0xe0` of the rings about it, at an enemy
+building in state 2 (its half cell), or at an enemy person where the
+cell has six enemies over others (the half cell asked, even for a cell
+of the rings). Ghost army, Swamp and Angel of death: there, or the first
+of `0x18` of the rings about it, where no building stands (cell flag
+`0x200`). Anything else nowhere.
+
+On level 12 the computer players keep their lists, look round and keep
+places as the original does on all of the first 1610 turns; none of
+them casts by this in 3000 turns.
+
 **Its huts shared out** (`0x4c6760`). On turns when the tribe's index,
 the turn (`0x89d188`) and 3 make a multiple of 64, the tribe's
 buildings (`0x885`) are gone through to the first finished one (state

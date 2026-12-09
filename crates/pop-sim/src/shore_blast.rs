@@ -8,7 +8,7 @@
 //! towards the water. She goes on looking after she has cast, but must
 //! then wait as her player does.
 
-use pop_world::{PersonKind, State, ThingClass, Tribe, World};
+use pop_world::{Tribe, World};
 
 use crate::{census, spells};
 
@@ -79,7 +79,7 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
         else {
             continue;
         };
-        if foes_in(world, tribe, cx, cz) < 1 {
+        if crate::shaman_spells::foes_in(world, tribe, cx, cz) < 1 {
             continue;
         }
         // The far side, away from the water.
@@ -108,29 +108,4 @@ fn mana_to_spare(world: &World, tribe: Tribe) -> bool {
         0
     };
     kept + world.rules.spells[BLAST as usize].cost < world.tribes[tribe.index()].mana_pool
-}
-
-/// How many more of the other tribes' people stand in a cell than of
-/// anyone else's (`0x4f45c0`): one of another tribe counts for, unless it
-/// is a wild man, an angel of death, listening to a preacher (state
-/// 23) or invisible; any
-/// other of a tribe against. (Nor would one count with flag `0x10000` of
-/// `0x0c`, nor a spy disguised as one of the tribe: not ported. There are
-/// no alliances.)
-fn foes_in(world: &World, tribe: Tribe, cx: i32, cz: i32) -> i32 {
-    world
-        .things
-        .in_cell(cx as u8 as usize, cz as u8 as usize)
-        .filter_map(|id| world.things.get(id))
-        .filter_map(|thing| match (thing.class, thing.tribe, thing.person) {
-            (ThingClass::Person(kind), Some(theirs), Some(person)) => {
-                let foe = !matches!(kind, PersonKind::Wild | PersonKind::AngelOfDeath)
-                    && person.state != State(23)
-                    && person.invisible == 0
-                    && theirs != tribe;
-                Some(if foe { 1 } else { -1 })
-            }
-            _ => None,
-        })
-        .sum()
 }
