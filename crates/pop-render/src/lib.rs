@@ -158,7 +158,9 @@ fn setup_level(
         &land,
         ramp.clone(),
     );
-    commands.entity(grass).insert(LevelScoped);
+    for grass in grass {
+        commands.entity(grass).insert(LevelScoped);
+    }
     let terrain = terrain::spawn_terrain(
         &mut commands,
         &mut meshes,

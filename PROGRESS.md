@@ -740,4 +740,5 @@ when it plays them, are not ported. Left:
    effects' atlas. Fires and working animations are drawn.
 5. Sounds (`Sound/`): played by what is seen to happen (see "The front
    end"), not yet by the original's own sound numbers.
-6. Grass is thin close up; a denser near ring or textured cards would help.
+6. Grass close up: a finer ring of tufts within 5 cells of where the
+   camera looks fills it out (`pop-render/src/grass.rs`).

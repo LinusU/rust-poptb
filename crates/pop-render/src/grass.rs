@@ -18,10 +18,28 @@ use crate::globe::{HEIGHT_UNITS_PER_CELL, ViewFocus};
 use crate::land_field::{RenderLand, TEXELS_PER_CELL};
 use crate::style::RAMP_MAX_HEIGHT;
 
-/// Distance between tufts, in cells. Must divide a cell evenly.
-const SPACING: f32 = 0.125;
-/// Half the side of the square of tufts around the camera, in cells.
-const REACH: f32 = 22.0;
+/// A square of tufts around the camera.
+#[derive(Clone, Copy)]
+struct Lattice {
+    /// Distance between tufts, in cells. Must divide a cell evenly.
+    spacing: f32,
+    /// Half the side of the square, in cells.
+    reach: f32,
+}
+
+/// The grass as far as it is seen as blades, and a finer ring of it close
+/// up, where the far lattice alone looks thin; each fades out towards its
+/// edge.
+const LATTICES: [Lattice; 2] = [
+    Lattice {
+        spacing: 0.125,
+        reach: 22.0,
+    },
+    Lattice {
+        spacing: 0.0625,
+        reach: 5.0,
+    },
+];
 const BLADES_PER_TUFT: usize = 5;
 
 #[derive(Clone, Copy, Debug, Default, ShaderType)]
@@ -74,14 +92,15 @@ pub struct GrassField;
 /// tuft's place on the lattice, `position.y` is 0 at the root and 1 at the
 /// tip; `uv.x` is which side of the blade a root vertex is on and `uv.y`
 /// which blade of the tuft it belongs to.
-fn blade_mesh() -> Mesh {
-    let n = (2.0 * REACH / SPACING) as usize;
+fn blade_mesh(lattice: Lattice) -> Mesh {
+    let Lattice { spacing, reach } = lattice;
+    let n = (2.0 * reach / spacing) as usize;
     let mut positions = Vec::with_capacity(n * n * BLADES_PER_TUFT * 3);
     let mut uvs = Vec::with_capacity(positions.capacity());
     let mut indices = Vec::with_capacity(n * n * BLADES_PER_TUFT * 6);
     for z in 0..n {
         for x in 0..n {
-            let (px, pz) = (x as f32 * SPACING - REACH, z as f32 * SPACING - REACH);
+            let (px, pz) = (x as f32 * spacing - reach, z as f32 * spacing - reach);
             for blade in 0..BLADES_PER_TUFT {
                 let base = positions.len() as u32;
                 positions.extend_from_slice(&[[px, 0.0, pz], [px, 0.0, pz], [px, 1.0, pz]]);
@@ -106,27 +125,32 @@ pub fn spawn_grass(
     materials: &mut Assets<GrassMaterial>,
     land: &RenderLand,
     ramp: Handle<Image>,
-) -> Entity {
-    let material = materials.add(GrassMaterial {
-        params: GrassParams {
-            ramp_height: RAMP_MAX_HEIGHT / HEIGHT_UNITS_PER_CELL,
-            field_texels_per_cell: TEXELS_PER_CELL as f32,
-            spacing: SPACING,
-            reach: REACH,
-            ..default()
-        },
-        field: land.texture.clone(),
-        ramp,
-    });
-    commands
-        .spawn((
-            GrassField,
-            Mesh3d(meshes.add(blade_mesh())),
-            MeshMaterial3d(material),
-            NotShadowCaster,
-            NoFrustumCulling,
-        ))
-        .id()
+) -> Vec<Entity> {
+    LATTICES
+        .iter()
+        .map(|&lattice| {
+            let material = materials.add(GrassMaterial {
+                params: GrassParams {
+                    ramp_height: RAMP_MAX_HEIGHT / HEIGHT_UNITS_PER_CELL,
+                    field_texels_per_cell: TEXELS_PER_CELL as f32,
+                    spacing: lattice.spacing,
+                    reach: lattice.reach,
+                    ..default()
+                },
+                field: land.texture.clone(),
+                ramp: ramp.clone(),
+            });
+            commands
+                .spawn((
+                    GrassField,
+                    Mesh3d(meshes.add(blade_mesh(lattice))),
+                    MeshMaterial3d(material),
+                    NotShadowCaster,
+                    NoFrustumCulling,
+                ))
+                .id()
+        })
+        .collect()
 }
 
 pub fn update_grass_params(
@@ -142,7 +166,8 @@ pub fn update_grass_params(
         let f = focus.wrapped();
         material.params.focus = f;
         // Snapped to the lattice, so that tufts stay put as the view moves.
-        material.params.origin = (f / SPACING).floor() * SPACING;
+        let spacing = material.params.spacing;
+        material.params.origin = (f / spacing).floor() * spacing;
         material.params.radius = focus.radius;
         material.params.time = time.elapsed_secs();
     }
