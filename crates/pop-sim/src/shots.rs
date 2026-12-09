@@ -500,7 +500,8 @@ const FIRE_NEAR: i32 = 0x407;
 /// a hidden spy being seen again, `0x4da170`, which a firewarrior never
 /// is): two shots (model 6, set up at `0x4bbcf0`), from a quarter turn
 /// to either side of the way it heads, `0x60` out, as high as the ground
-/// there or it, whichever is higher, and its head and `0x10` above that.
+/// there or the firewarrior (aboard a vehicle, its seat), whichever is
+/// higher, and its head and `0x10` above that.
 /// Each faces the way it heads. At a thing, each goes for it
 /// ([`target_place`]); the second hits it as it arrives. The
 /// firewarrior then waits [`Rules::fire_rate`] turns before it shoots
@@ -531,9 +532,8 @@ pub(crate) fn fire(
             heading + 0x200
         };
         let from = crate::angel::along(shooter.pos, way & 0x7ff, FIRE_ASIDE);
-        let height = world
-            .land
-            .height_at(shooter.pos)
+        let height = shooter
+            .height
             .max(world.land.height_at(from))
             .wrapping_add(perch)
             .wrapping_add(FIRE_ABOVE);
