@@ -1290,6 +1290,9 @@ fn choose(
     buildings: bool,
 ) -> Option<Chosen> {
     let tribe = thing.tribe?;
+    if kind == PersonKind::Preacher {
+        return preacher_chooses(world, thing, tribe, (x, z), reach);
+    }
     let mut found: Vec<(ThingId, u32)> = Vec::new();
     'cells: for row in 0..=reach {
         let hz = z.wrapping_sub(reach).wrapping_add(2 * row);
@@ -1402,6 +1405,54 @@ fn choose(
         }
     }
     Some(chosen)
+}
+
+/// What a preacher chooses to go for about a place (`0x51ce50`, from
+/// `0x51c3c0`): the nearest enemy preacher or shaman there, not off the
+/// ground, in a fight nor in a vehicle, the first of equals. Nobody counts
+/// him coming.
+fn preacher_chooses(
+    world: &World,
+    thing: &Thing,
+    tribe: Tribe,
+    (x, z): (u8, u8),
+    reach: u8,
+) -> Option<Chosen> {
+    let mut nearest = None;
+    let mut best = 0xfff_ffff;
+    for row in 0..=reach {
+        let hz = z.wrapping_sub(reach).wrapping_add(2 * row);
+        for column in 0..=reach {
+            let hx = x.wrapping_sub(reach).wrapping_add(2 * column);
+            let (cx, cz) = ((hx >> 1) as usize, (hz >> 1) as usize);
+            for id in world.things.in_cell(cx, cz) {
+                let Some(other) = world.things.get(id) else {
+                    continue;
+                };
+                let preaches = matches!(
+                    other.class,
+                    ThingClass::Person(PersonKind::Preacher | PersonKind::Shaman)
+                );
+                let airborne = other.motion.is_some_and(|motion| motion.airborne);
+                let taken_up = other
+                    .person
+                    .is_some_and(|person| person.fight.is_some() || person.vehicle.is_some());
+                if !preaches
+                    || airborne
+                    || taken_up
+                    || !is_enemy(world, PersonKind::Preacher, tribe, other)
+                {
+                    continue;
+                }
+                let far = crate::melee::distance_squared(thing.pos, other.pos);
+                if far < best {
+                    best = far;
+                    nearest = Some(id);
+                }
+            }
+        }
+    }
+    nearest.map(Chosen::Person)
 }
 
 /// One more is coming to join a melee: once there are as many coming as
