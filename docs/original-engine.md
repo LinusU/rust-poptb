@@ -4323,9 +4323,29 @@ In `pop-sim` too the order is kept before the queue, which is left as
 it was: once it is done the queue is looked through from the place
 after the one the person is at, that one last, so one sent into a hut
 when it saw the enemy takes that up again (`l1-intruder`). Walks,
-buildings and goings in are taken for the player's. Preachers,
-firewarriors and the shaman watch in their own ways (`0x51e7b0`,
-`0x51e9a0`); not ported.
+buildings and goings in are taken for the player's. Firewarriors and
+the shaman watch in their own ways (`0x51e9a0`, and `0x51e7b0` for a
+shaman under some orders); not ported.
+
+A preacher preaching (state 10 or 33 under an order of kind 17, 31 or
+32 not cancelled) whom someone listens to (bit `0x40` of `0x76`) does
+not watch at all. Otherwise he watches his own way (`0x51e7b0`), with
+the reach made even and the half cell he is in made even:
+
+* He looks over the square as above (`0x51f030`) for an enemy
+  preacher or shaman (in no fight and no vehicle, see above). If he
+  kneels or preaches (`0x4df140`: preaching, past stage 1, standing
+  still) and nobody listens to him, he notes as he goes the first of
+  his own tribe in the square who listens (state 23) to someone.
+* Seeing an enemy, he and those like him in his cell are given the
+  order to fight about his own half cell (`0x520480`, as above).
+* Seeing none and not kneeling or preaching, he looks again with reach
+  2 for one to preach to: a follower of another tribe, not a preacher
+  nor the shaman, in no fight and not listening already. Finding one,
+  he is given an order of kind 32 (`0x438730`) for where he stands,
+  before his queue: he preaches there.
+* Seeing none, but having noted a listener, he is given the order to
+  fight about the half cell of the preacher that one listens to.
 
 ### The order to worship
 

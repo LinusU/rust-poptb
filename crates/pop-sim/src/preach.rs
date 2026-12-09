@@ -75,6 +75,16 @@ pub(crate) fn preaching(thing: &Thing) -> bool {
     })
 }
 
+/// Whether a preacher kneels or preaches (`0x4df140`): preaching, past
+/// going to a spot, standing still.
+pub(crate) fn kneels_or_preaches(thing: &Thing) -> bool {
+    preaching(thing)
+        && thing
+            .person
+            .is_some_and(|person| person.stage > stage::TO_A_SPOT)
+        && thing.motion.is_some_and(|motion| motion.speed == 0)
+}
+
 /// Whether a preacher may preach at a place (`0x43a310`): one may stand
 /// there, and no other preacher who preaches makes for the same cell
 /// (looked at only if `others`). (One may preach in a cell of a guard

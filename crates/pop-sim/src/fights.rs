@@ -130,15 +130,20 @@ pub(crate) fn watch(world: &mut World, thing: &mut Thing) {
     if reach(thing, kind) == 0 || !may_watch(thing) {
         return;
     }
-    // Preachers, firewarriors and shamans look for enemies in their own
-    // ways; not ported.
-    if matches!(
-        kind,
-        PersonKind::Preacher | PersonKind::Firewarrior | PersonKind::Shaman
-    ) {
-        return;
+    // Firewarriors look for enemies in their own way, and so does a
+    // shaman, as a preacher does under a few orders (kinds 4, 19 and 28);
+    // not ported. A preacher preaching with some listening to him does
+    // not look.
+    match kind {
+        PersonKind::Firewarrior | PersonKind::Shaman => {}
+        PersonKind::Preacher => {
+            let heard = thing.person.is_some_and(|person| person.preach.heard);
+            if !(heard && crate::preach::preaching(thing)) {
+                preacher_looks(world, thing, tribe);
+            }
+        }
+        _ => look_about(world, thing, kind, tribe),
     }
-    look_about(world, thing, kind, tribe);
 }
 
 /// Looks for an enemy about a person and tells it to fight there
@@ -163,9 +168,18 @@ fn look_about(world: &mut World, thing: &mut Thing, kind: PersonKind, tribe: Tri
         buildings,
         building: seen == Seen::Building,
     };
+    tell_all(world, thing, tribe, order);
+}
+
+/// Tells a person to fight, and everyone like it in its cell the same
+/// (`0x520480`): of its model and tribe, in its state, carrying out the
+/// same kind of order, not told to fight already.
+fn tell_all(world: &mut World, thing: &mut Thing, tribe: Tribe, order: Order) {
+    let Some(person) = thing.person else {
+        return;
+    };
     let doing = doing(thing);
     tell(thing, order);
-    // Everyone like it in its cell is told the same (`0x520480`).
     let (cx, cz) = thing.pos.cell();
     let others: Vec<ThingId> = world.things.in_cell(cx as usize, cz as usize).collect();
     for id in others {
@@ -188,6 +202,128 @@ fn look_about(world: &mut World, thing: &mut Thing, kind: PersonKind, tribe: Tri
         }
         tell(other, order);
     }
+}
+
+/// How a preacher looks about (`0x51e7b0`), through the cells about him
+/// as one of the others does, but over sea as well, with
+/// [`preacher_search`]:
+///
+/// * Seeing an enemy preacher or shaman, he is told to fight about his
+///   own cell, as far as he looks, and so is everyone like him in his
+///   cell.
+/// * Not kneeling or preaching (`0x4df140`), he looks again 2 half
+///   cells about, for an enemy follower who is not listening already; if
+///   there is one he is told to preach where he stands (kind 32), before
+///   his queue.
+/// * Else, kneeling or preaching with nobody listening, and having seen
+///   one of his own tribe listening to an enemy's preacher (the last
+///   so found), he is told to fight about that preacher's cell.
+fn preacher_looks(world: &mut World, thing: &mut Thing, tribe: Tribe) {
+    let Some(person) = thing.person else {
+        return;
+    };
+    let reach = reach(thing, PersonKind::Preacher) / 2 * 2;
+    let cell = (
+        (thing.pos.x >> 8) as u8 & 0xfe,
+        (thing.pos.z >> 8) as u8 & 0xfe,
+    );
+    let preaching = crate::preach::kneels_or_preaches(thing);
+    let lonely = preaching && !person.preach.heard;
+    let (seen, listener) = preacher_search(world, tribe, cell, reach, lonely, false);
+    let mut fight_at = seen.then_some(cell);
+    if !seen {
+        if !preaching {
+            let (_, found) = preacher_search(world, tribe, cell, 2, false, true);
+            if found.is_some() {
+                let here = Order::PreachHere(thing.pos);
+                tell(thing, here);
+                return;
+            }
+        }
+        let theirs = listener
+            .and_then(|id| world.things.get(id))
+            .and_then(|one| one.person)
+            .and_then(|one| one.work)
+            .and_then(|id| world.things.get(id));
+        if let Some(preacher) = theirs {
+            fight_at = Some((
+                (preacher.pos.x >> 8) as u8 & 0xfe,
+                (preacher.pos.z >> 8) as u8 & 0xfe,
+            ));
+        }
+    }
+    let Some(cell) = fight_at else {
+        return;
+    };
+    let order = Order::Fight {
+        cell,
+        reach: reach as u8,
+        buildings: false,
+        building: false,
+    };
+    tell_all(world, thing, tribe, order);
+}
+
+/// A preacher's search (`0x51f030`): from `reach` half cells before his
+/// half cell, a cell every two half cells, `reach` and one more of them
+/// each way, a row along x after another along z, each cell's things
+/// from the head of its list, until one is found.
+///
+/// Looking for one `to_preach_to`, it is one of another tribe, not
+/// a preacher or shaman, not listening already, in no fight; it is
+/// given. Otherwise it is an enemy (see [`is_enemy`]) in no fight nor
+/// vehicle, and whether one
+/// was found is given, with, if `lonely`, the last of his own tribe found
+/// before it listening to someone, neither a preacher nor a shaman.
+fn preacher_search(
+    world: &World,
+    tribe: Tribe,
+    (x, z): (u8, u8),
+    reach: i32,
+    lonely: bool,
+    to_preach_to: bool,
+) -> (bool, Option<ThingId>) {
+    let reach = reach as u8;
+    let steps = reach + 1;
+    let mut listener = None;
+    for row in 0..steps {
+        let hz = z.wrapping_sub(reach).wrapping_add(2 * row);
+        for column in 0..steps {
+            let hx = x.wrapping_sub(reach).wrapping_add(2 * column);
+            let (cx, cz) = ((hx >> 1) as usize, (hz >> 1) as usize);
+            for id in world.things.in_cell(cx, cz) {
+                let Some(other) = world.things.get(id) else {
+                    continue;
+                };
+                let (ThingClass::Person(kind), Some(theirs)) = (other.class, other.person) else {
+                    continue;
+                };
+                let follower = !matches!(kind, PersonKind::Preacher | PersonKind::Shaman);
+                if to_preach_to {
+                    if follower
+                        && other.tribe.is_some_and(|other| other != tribe)
+                        && theirs.fight.is_none()
+                        && theirs.state != crate::preach::LISTENING
+                    {
+                        return (true, Some(id));
+                    }
+                } else if follower {
+                    if lonely
+                        && other.tribe == Some(tribe)
+                        && theirs.state == crate::preach::LISTENING
+                    {
+                        listener = Some(id);
+                    }
+                } else if theirs.fight.is_none()
+                    && theirs.vehicle.is_none()
+                    && is_enemy(world, PersonKind::Preacher, tribe, other)
+                {
+                    return (true, listener);
+                }
+            }
+        }
+    }
+    (false, listener)
 }
 
 /// Gives a person an order to fight, before its queue (`0x436d00` with
