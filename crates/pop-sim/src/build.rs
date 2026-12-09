@@ -628,6 +628,10 @@ pub fn lay_out(world: &mut World, tribe: Tribe, kind: BuildingKind, facing: u8, 
         wood_search: 0,
         no_wood: false,
         smouldering: 0,
+        attackers: 0,
+        attacked_for: 0,
+        beset: false,
+        beset_by_fire: false,
     });
     let shape = thing.id;
     if let Some(site) = thing.shape {
@@ -1475,6 +1479,10 @@ fn flee(world: &mut World, worker: ThingId) {
 /// who works on it still, and every so often shares the work out among
 /// those waiting for some.
 pub(crate) fn shape_turn(world: &mut World, id: ThingId) {
+    // It forgets those who came for it first (`0x4b81e0`).
+    if let Some(thing) = world.things.get_mut(id) {
+        crate::siege::forget(thing);
+    }
     let Some(thing) = world.things.get(id).cloned() else {
         return;
     };
@@ -3363,6 +3371,10 @@ pub(crate) fn shape_of(
         wood_search: 0,
         no_wood: false,
         smouldering: 0,
+        attackers: 0,
+        attacked_for: 0,
+        beset: false,
+        beset_by_fire: false,
     })
 }
 

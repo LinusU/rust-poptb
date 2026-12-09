@@ -4764,7 +4764,9 @@ forgetting passes type 10 by. A building counts as a person does, but
 it is beset at the count of the byte at `0x49` of its row (4, 5 and 6
 for the huts, 2 for the guard tower, 6 for the temple and the trainers,
 9 for the boat and balloon huts), and it forgets in its own turns, after
-those coming to live there are forgotten (`0x403280`).
+those coming to live there are forgotten (`0x403280`). The shape of a
+building counts and forgets as a person does, at the start of its turns
+(`0x4b81e0`).
 
 ### A fight between two
 

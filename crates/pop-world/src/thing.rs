@@ -1311,6 +1311,12 @@ pub struct Shape {
     /// Turns, once its building has burned, before its workers are sent
     /// for wood again (`0x94`).
     pub smouldering: u16,
+    /// How many have lately come to trample it (`0x31`), and the turns
+    /// until that is forgotten (`0x32`), as for a building.
+    pub attackers: u8,
+    pub attacked_for: u8,
+    pub beset: bool,
+    pub beset_by_fire: bool,
 }
 
 /// How far a building has come.

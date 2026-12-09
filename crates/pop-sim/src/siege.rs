@@ -60,69 +60,99 @@ fn enough(kind: BuildingKind) -> u8 {
     }
 }
 
-/// One more is coming for a building (`0x51fe40`): one sent by a
-/// firewarrior's choosing has it beset by fire at once; otherwise, unless
-/// it is beset already, it counts one more, and with enough it is.
+/// Who has lately come for a building or a shape: how many, for how
+/// long yet, and whether enough have (by fire).
+struct Coming<'a> {
+    attackers: &'a mut u8,
+    attacked_for: &'a mut u8,
+    beset: &'a mut bool,
+    beset_by_fire: &'a mut bool,
+}
+
+/// Who has lately come for a building or the shape of one.
+fn coming(thing: &mut Thing) -> Option<Coming<'_>> {
+    if let Some(record) = thing.building.as_mut() {
+        return Some(Coming {
+            attackers: &mut record.attackers,
+            attacked_for: &mut record.attacked_for,
+            beset: &mut record.beset,
+            beset_by_fire: &mut record.beset_by_fire,
+        });
+    }
+    let site = thing.shape.as_mut()?;
+    Some(Coming {
+        attackers: &mut site.attackers,
+        attacked_for: &mut site.attacked_for,
+        beset: &mut site.beset,
+        beset_by_fire: &mut site.beset_by_fire,
+    })
+}
+
+/// One more is coming for a building or a shape (`0x51fe40`): one sent
+/// by a firewarrior's choosing has it beset by fire at once; otherwise,
+/// unless it is beset already, it counts one more, and with enough it
+/// is (three for a shape).
 pub(crate) fn count_coming(world: &mut World, id: ThingId, fire: bool) {
     let Some(thing) = world.things.get_mut(id) else {
         return;
     };
-    let ThingClass::Building(kind) = thing.class else {
-        return;
+    let enough = match thing.class {
+        ThingClass::Building(kind) => enough(kind),
+        _ => 3,
     };
-    let Some(record) = thing.building.as_mut() else {
+    let Some(coming) = coming(thing) else {
         return;
     };
     if fire {
-        record.attacked_for = 0x30;
-        record.beset_by_fire = true;
+        *coming.attacked_for = 0x30;
+        *coming.beset_by_fire = true;
         return;
     }
-    if record.beset {
+    if *coming.beset {
         return;
     }
-    record.attackers = record.attackers.wrapping_add(1);
-    record.attacked_for = 0x30;
-    if record.attackers >= enough(kind) {
-        record.beset = true;
+    *coming.attackers = coming.attackers.wrapping_add(1);
+    *coming.attacked_for = 0x30;
+    if *coming.attackers >= enough {
+        *coming.beset = true;
     }
 }
 
-/// Whether a building is beset, for one choosing what to go for.
+/// Whether a building or a shape is beset, for one choosing what to go
+/// for.
 pub(crate) fn beset(thing: &Thing, fire: bool) -> bool {
-    thing.building.is_some_and(|record| {
-        if fire {
-            record.beset_by_fire
-        } else {
-            record.beset
-        }
-    })
+    let (beset, by_fire) = match (thing.building, thing.shape) {
+        (Some(record), _) => (record.beset, record.beset_by_fire),
+        (_, Some(site)) => (site.beset, site.beset_by_fire),
+        _ => return false,
+    };
+    if fire { by_fire } else { beset }
 }
 
-/// A building forgets, little by little, those who came for it
-/// (`0x51fed0`), every turn of its own.
+/// A building or a shape forgets, little by little, those who came for
+/// it (`0x51fed0`), every turn of its own.
 pub(crate) fn forget(thing: &mut Thing) {
     let age = thing.age;
-    let Some(record) = thing.building.as_mut() else {
+    let Some(coming) = coming(thing) else {
         return;
     };
-    if !record.beset {
+    if !*coming.beset {
         return;
     }
     if age & 1 == 0 {
-        if record.attackers != 0 {
-            record.attackers -= 1;
+        if *coming.attackers != 0 {
+            *coming.attackers -= 1;
         } else {
-            record.beset = false;
-            record.beset_by_fire = false;
+            *coming.beset = false;
+            *coming.beset_by_fire = false;
         }
     }
-    if record.attacked_for != 0 {
-        record.attacked_for -= 1;
-        if record.attacked_for == 0 {
-            record.attackers = 0;
-            record.beset = false;
-            record.beset_by_fire = false;
+    if *coming.attacked_for != 0 {
+        *coming.attacked_for -= 1;
+        if *coming.attacked_for == 0 {
+            *coming.attackers = 0;
+            *coming.beset = false;
+            *coming.beset_by_fire = false;
         }
     }
 }
