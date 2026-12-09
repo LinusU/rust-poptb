@@ -2,7 +2,8 @@
 //!
 //! As in the original: a click on one of your people picks it (with shift,
 //! as well as those already picked), a click on the ground sends the
-//! picked ones there, and a right click lets them go.
+//! picked ones there, and a right click lets them go. Dragging a box picks
+//! everyone of yours whose feet are in it (with shift, as well).
 
 use bevy::input::mouse::AccumulatedMouseMotion;
 use bevy::prelude::*;
@@ -22,21 +23,34 @@ pub const PLAYER: Tribe = Tribe::Blue;
 const REACH: f32 = 16.0;
 /// How tall a person is taken to be when pointed at, in cells.
 const HEIGHT: f32 = 0.22;
-/// A right click that moved further than this was turning the camera.
+/// A right click that moved further than this was turning the camera; a
+/// left one, dragging a box.
 const STILL: f32 = 4.0;
 
-/// Clicks to make on set frames, for trying things out unattended.
+/// Where the left button went down, while it is held.
 #[derive(Resource, Default)]
-pub struct ScriptedClicks(pub Vec<(u32, Vec2)>);
+pub(crate) struct Pressed(Option<Vec2>);
+
+/// The box being dragged, drawn over the view.
+#[derive(Component)]
+struct DragBox;
+
+/// Clicks to make on set frames, for trying things out unattended: where
+/// the left button goes down and where it comes up (a drag if apart).
+#[derive(Resource, Default)]
+pub struct ScriptedClicks(pub Vec<(u32, Vec2, Vec2)>);
 
 pub struct OrdersPlugin;
 
 impl Plugin for OrdersPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<ScriptedClicks>().add_systems(
-            Update,
-            (point_and_click, mark_selected).run_if(resource_exists::<RenderLand>),
-        );
+        app.init_resource::<ScriptedClicks>()
+            .init_resource::<Pressed>()
+            .add_systems(Startup, spawn_box)
+            .add_systems(
+                Update,
+                (point_and_click, mark_selected, draw_box).run_if(resource_exists::<RenderLand>),
+            );
     }
 }
 
@@ -87,6 +101,7 @@ pub(crate) fn point_and_click(
     scripted: Res<ScriptedClicks>,
     laying: Res<Laying>,
     mut orders: ResMut<Orders>,
+    mut pressed: ResMut<Pressed>,
     mut turned: Local<f32>,
     mut frame: Local<u32>,
 ) {
@@ -100,19 +115,45 @@ pub(crate) fn point_and_click(
     if buttons.just_released(MouseButton::Right) && *turned < STILL {
         orders.0.push(Command::Deselect { tribe: PLAYER });
     }
-    let scripted = scripted.0.iter().find(|(at, _)| *at == *frame);
-    let pointer = match scripted {
-        Some(&(_, pointer)) => Some(pointer),
-        // A click while a building is laid out is for that.
-        None if buttons.just_pressed(MouseButton::Left) && laying.0.is_none() => {
-            window.cursor_position()
+    // A click while a building is laid out is for that.
+    if buttons.just_pressed(MouseButton::Left) && laying.0.is_none() {
+        pressed.0 = window.cursor_position();
+    }
+    let scripted = scripted.0.iter().find(|(at, ..)| *at == *frame);
+    let released = match scripted {
+        Some(&(_, from, to)) => Some((from, to)),
+        None if buttons.just_released(MouseButton::Left) => {
+            pressed.0.take().zip(window.cursor_position())
         }
         None => None,
     };
-    let Some(pointer) = pointer else {
+    let (camera, camera_transform) = *camera;
+    let add = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
+    if let Some((from, to)) = released
+        && from.distance(to) >= STILL
+    {
+        let (low, high) = (from.min(to), from.max(to));
+        let mut first = true;
+        for thing in world.0.things().filter(|thing| is_follower(thing)) {
+            let cells = cells_of(thing.pos);
+            let (foot, _) = focus.place(cells, land.height_at(cells).max(0.0));
+            let Ok(foot) = camera.world_to_viewport(camera_transform, foot) else {
+                continue;
+            };
+            if foot.cmpge(low).all() && foot.cmple(high).all() {
+                orders.0.push(Command::Select {
+                    tribe: PLAYER,
+                    thing: thing.id,
+                    add: add || !first,
+                });
+                first = false;
+            }
+        }
+        return;
+    }
+    let Some((_, pointer)) = released else {
         return;
     };
-    let (camera, camera_transform) = *camera;
 
     // The person whose figure the pointer is nearest to, if near enough.
     let pointed_at = world
@@ -134,7 +175,6 @@ pub(crate) fn point_and_click(
         .min_by(|a, b| a.0.total_cmp(&b.0));
 
     if let Some((_, thing)) = pointed_at {
-        let add = keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]);
         orders.0.push(Command::Select {
             tribe: PLAYER,
             thing,
@@ -171,4 +211,38 @@ fn mark_selected(
             Color::srgb(1.0, 0.95, 0.4),
         );
     }
+}
+
+fn spawn_box(mut commands: Commands) {
+    commands.spawn((
+        DragBox,
+        Node {
+            position_type: PositionType::Absolute,
+            border: UiRect::all(Val::Px(1.0)),
+            ..default()
+        },
+        BorderColor::all(Color::srgb(1.0, 0.95, 0.4)),
+        BackgroundColor(Color::srgba(1.0, 0.95, 0.4, 0.08)),
+        Visibility::Hidden,
+    ));
+}
+
+/// Shows the box from where the left button went down to the pointer.
+fn draw_box(
+    window: Single<&Window>,
+    pressed: Res<Pressed>,
+    drag_box: Single<(&mut Node, &mut Visibility), With<DragBox>>,
+) {
+    let (mut node, mut visibility) = drag_box.into_inner();
+    let corners = pressed.0.zip(window.cursor_position());
+    let Some((from, to)) = corners.filter(|(from, to)| from.distance(*to) >= STILL) else {
+        *visibility = Visibility::Hidden;
+        return;
+    };
+    let (low, high) = (from.min(to), from.max(to));
+    node.left = Val::Px(low.x);
+    node.top = Val::Px(low.y);
+    node.width = Val::Px(high.x - low.x);
+    node.height = Val::Px(high.y - low.y);
+    *visibility = Visibility::Visible;
 }

@@ -659,7 +659,8 @@ Each step is checked against the oracle.
 ### The front end
 
 In parallel in the Bevy front end, with no reverse engineering needed.
-Done: picking people and sending them places with the mouse. A building
+Done: picking people and sending them places with the mouse, one by one
+or by dragging a box round them (`--drag` drags one unattended). A building
 made during the game is drawn (seen with `--commands
 crates/pop-oracle/scenarios/build-hut.jsonl --turns 420`). The player
 looks where the camera does: the place it turns about and the way it
@@ -672,8 +673,7 @@ would cover shown green where it may stand (`poptb/src/laying.rs`). Left:
   while it is still rising, a shape (a building laid out and not yet
   begun) is only outlined on its cells in its tribe's colour, and a
   building under way is drawn only squashed to how far it has come;
-* dragging a box to pick many, walking and working animations (people
-  slide for now), the spell and building panels, minimap, sounds.
+* walking and working animations (people slide for now), the spell and building panels, minimap, sounds.
 
 ## Viewer: next
 

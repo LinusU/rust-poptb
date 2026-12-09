@@ -24,13 +24,16 @@ Options:
   --frames N           frames to render before the screenshot (default 90)
   --click FRAME:X,Y    click the left button at a pixel on a frame, as if
                        with the mouse; may be given more than once
+  --drag FRAME:X,Y:X,Y drag a box with the left button on a frame, from one
+                       pixel to another; may be given more than once
 
 Controls: WASD/arrows move, Q/E or right-drag rotate, wheel zooms,
 R/F tilt, PageUp/PageDown switch level, F5 saves to
 saves/quicksave.jsonl and F9 loads it again (which --commands takes
 too). A while after a level is won the next opens; a while after
 the blue tribe is beaten the level begins again. Click one of the blue tribe's
-people to pick it (shift-click to pick more), click the ground to send
+people to pick it (shift-click to pick more), or drag a box round them,
+click the ground to send
 them there, right-click to let them go. B picks a building to lay
 out (again for the next), T turns it, Escape puts it away; a click
 where it shows green lays it out for the people picked to build.";
@@ -49,7 +52,9 @@ pub struct Args {
     pub turns: u32,
     pub screenshot: Option<PathBuf>,
     pub frames: u32,
-    pub clicks: Vec<(u32, f32, f32)>,
+    /// Clicks and drags: the frame, where the button goes down and where
+    /// it comes up.
+    pub clicks: Vec<(u32, (f32, f32), (f32, f32))>,
 }
 
 impl Args {
@@ -97,7 +102,20 @@ impl Args {
                     let v = value("--click")?;
                     let (frame, at) = v.split_once(':').ok_or("--click wants FRAME:X,Y")?;
                     let (x, y) = at.split_once(',').ok_or("--click wants FRAME:X,Y")?;
-                    args.clicks.push((num(frame)?, num(x)?, num(y)?));
+                    let at = (num(x)?, num(y)?);
+                    args.clicks.push((num(frame)?, at, at));
+                }
+                "--drag" => {
+                    let v = value("--drag")?;
+                    let wants = "--drag wants FRAME:X,Y:X,Y";
+                    let mut parts = v.split(':');
+                    let frame = num(parts.next().ok_or(wants)?)?;
+                    let mut pixel = || -> Result<(f32, f32), String> {
+                        let (x, y) = parts.next().ok_or(wants)?.split_once(',').ok_or(wants)?;
+                        Ok((num(x)?, num(y)?))
+                    };
+                    let (from, to) = (pixel()?, pixel()?);
+                    args.clicks.push((frame, from, to));
                 }
                 other if other.starts_with('-') => return Err(format!("unknown option {other}")),
                 other => args.game = other.into(),

@@ -122,7 +122,7 @@ fn main() {
     .insert_resource(orders::ScriptedClicks(
         args.clicks
             .iter()
-            .map(|&(frame, x, y)| (frame, Vec2::new(x, y)))
+            .map(|&(frame, from, to)| (frame, Vec2::from(from), Vec2::from(to)))
             .collect(),
     ))
     .insert_resource(opener)
