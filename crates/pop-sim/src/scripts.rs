@@ -701,6 +701,14 @@ impl Run<'_> {
                     _ => {}
                 }
             }
+            // People sent to worship the stone head by a marker: how many,
+            // and the marker.
+            0x44 => {
+                let count = self.next_value();
+                let marker = self.next_value();
+                self.at += 1;
+                crate::to_worship::make(self.world, self.tribe, count, marker);
+            }
             // Whether wood is brought to the middle of the land.
             0x89 => {
                 let on = self.next();

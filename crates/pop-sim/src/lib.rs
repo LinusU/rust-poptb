@@ -78,6 +78,7 @@ mod to_train;
 mod to_war;
 mod to_wild;
 mod to_wood;
+mod to_worship;
 pub mod train;
 pub mod triggers;
 pub mod vaults;

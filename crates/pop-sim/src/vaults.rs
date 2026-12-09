@@ -362,7 +362,7 @@ fn turn(world: &mut World, vault: ThingId, from: u16, to: u16) {
 }
 
 /// The trigger in a thing's cell, the first on its list (`0x508f70`).
-fn trigger_in_cell(world: &World, id: ThingId) -> Option<ThingId> {
+pub(crate) fn trigger_in_cell(world: &World, id: ThingId) -> Option<ThingId> {
     let (cx, cz) = world.things.get(id)?.pos.cell();
     world.things.in_cell(cx, cz).find(|&there| {
         world

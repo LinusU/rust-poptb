@@ -2760,6 +2760,10 @@ token. Those ported, which only set what the player keeps:
 
 And of those that do more:
 
+* `0x44` (`0x4e66e0`): a count and a marker. A task of kind `0x1a` is
+  made with them in a free one (`0x462730`; with none, nothing), and
+  `0x48` to `0x4d` of it are attributes `0x0b`, `0x0c`, `0x0d`, `0x10`,
+  `0x11` and `0x13`. Level 9's yellow sends 1 to marker 16.
 * `0x3f` (`0x48ff60`): an entry, two markers and four counts. The entry
   (8 bytes at `0x476 + 8 × entry`, ten of them, set to markers -1 as the
   level begins) gets the markers and the counts of braves, warriors,
@@ -3012,6 +3016,42 @@ For the first of the rest, every fourth step, the place may move as in
 
 Let go of its orders (`0x436ca0`), one's queue and the order over it
 are emptied, from the first place.
+
+**Kind `0x1a`, to worship a stone head** (`0x4cf4c0`), made by command
+`0x44` with a count (`0x32`) and a marker (`0x36`). By stage:
+
+* 0: `0x00` (those picked) and `0x12` 0, the marker at `0x04`, stage 2.
+  The stone head about the marker (`0x4f34a0`: the first in the cells
+  of the square of 3 a side about the marker's half cell less 2 each
+  way) is looked for, and the trigger in its cell (`0x508f70`): with no
+  head, or a trigger not armed (bit 1 of `0x6d`, `0x4f3590`), stage 6.
+  Each kind's share of the count, in hundredths, goes to its field:
+  braves (`0x48`) at `0x06`, warriors (`0x49`) `0x08`, preachers
+  (`0x4a`) `0x0c`, spies (`0x4b`) `0x0e`, firewarriors (`0x4c`) `0x0a`;
+  the shaman (`0x4d` set) 1 at `0x10`. Those of the tribe the trigger
+  counts (`0x86`, `0x4f3560`) are already there: with the count no
+  more, stage 6; else it is less them, and they are taken off the
+  shaman, braves, spies, preachers, firewarriors and warriors in turn.
+  Then as 2.
+* 2: it gathers for 3 (`0x4f5c80`).
+* 3: one kind a turn, `0x12` counting up to 7: braves, warriors,
+  firewarriors, preachers, spies (those with a count), picked about the
+  marker's half cell (`0x4f8490`, flags `0x40`) and put in state 14
+  unless bit `0x10` of `0x0e`; at 6 the shaman, if she is to go and not
+  held (`0x4f2430`), into state 14 unless bit `0x100000` of `0x0c`.
+  Each picked counts at `0x00`. At 7, the count less those picked of any
+  kind but the shaman (flags 0); with none picked at all, stage 0, else
+  4 and `0x5b1` 20.
+* 4: stage 5 (`0x4f5d10`).
+* 5: with the head there, those waiting are given an order to worship
+  it (kind 27, `0x435730`), the flag is given up and they are let go
+  (`0x4359b0`, `0x418ce0`). The count less those picked: 0, stage 6;
+  else that is the count, stage 0, and whoever it has is let go
+  (`0x4f6840`).
+* 6: it lets go (`0x4f6840`) and ends.
+
+Level 9's yellow sends one at turn 510, and has the trigger count it
+by 1538; the task matches the original's all the way.
 
 **Kind `0x18`, to the markers** (`0x4cedd0`). Made by `0x4e6550`: for
 each of up to four entries the task gets its first marker at `0x08 + 2
