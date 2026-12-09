@@ -1030,7 +1030,8 @@ pub(crate) fn try_way_from(
         .filter(|&built| !pass.lets_in(built));
     let to = yard_of(barred).unwrap_or(to);
     let (from, to) = match vehicle_at(world, thing) {
-        Some(at) => (at, to),
+        // From the vehicle, to the corner of the cell (`0x4ea6b0`).
+        Some(at) => (at, WorldPos::new(to.x & 0xfe00, to.z & 0xfe00)),
         None => (
             inland(&world.land, from).unwrap_or(from),
             inland(&world.land, to).unwrap_or(to),
