@@ -2398,6 +2398,26 @@ whole computer player. In order:
    people sent to tasks (not ported, but the steps of tasks of kind
    `0x18`, the ideas and the land).
 
+**Its huts shared out** (`0x4c6760`). On turns when the tribe's index,
+the turn (`0x89d188`) and 3 make a multiple of 64, the tribe's
+buildings (`0x885`) are gone through to the first finished one (state
+2) with someone inside (`0xa6`):
+
+* A large hut (model 3): the first inside not in state 14 is sent in
+  (`0x43b180`, kept: bit 1 of `0x14`) to the first finished small or
+  medium hut with room; or, a brave, to the first full one with no
+  brave inside, and that hut's last one inside is sent into the large
+  hut. With no such hut, nobody. With everyone inside in state 14, the
+  next building.
+* A small or medium hut that has grown as far as it does (`0xa0` up to
+  `0x5a725e` of its row, 2400), with no brave inside: its last one
+  inside is sent to the first finished small or medium hut not grown so
+  far, with room, if any. With a brave inside, the next building.
+* Any other building: the next.
+
+On level 5 red's brave 1416 goes so from its large hut 593 to the small
+hut 608 on turn 2876.
+
 **The shaman defending** (`0x45ff30`). With flag `0x100` of `0x596`
 (where to defend set, `0x46e`), its shaman (`0x89d`) there, at ease or
 the stage at `0x474` 0, and no task of kind 2, she goes by the stage;

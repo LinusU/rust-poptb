@@ -562,6 +562,118 @@ fn call(world: &mut World, brave: ThingId, hut: ThingId) {
     tell(world, brave, Order::Enter(hut));
 }
 
+/// How often a computer player sees that its huts may grow.
+const SHARES_OUT_EVERY: u64 = 64;
+
+/// Every 64 turns a computer player sees that its huts may grow
+/// (`0x4c6760`), going through its buildings, the oldest first, to the
+/// first finished one with someone inside:
+///
+/// * A large hut: the first inside not gathered for a task (state 14)
+///   goes into the first small or medium hut with room; or, if it is a
+///   brave, into the first full one with no brave inside, whose last one
+///   inside goes into the large hut in its place. With none, nobody is
+///   moved.
+/// * A small or medium hut grown as far as it may with no brave inside:
+///   the last one inside goes into the first small or medium hut not yet
+///   grown as far, with room.
+///
+/// Those sent are kept for it (bit 1 of `0x14`).
+pub(crate) fn share_out(world: &mut World, tribe: Tribe) {
+    if (world.tick + tribe.index() as u64 + 3) % SHARES_OUT_EVERY != 0 {
+        return;
+    }
+    let small_or_medium =
+        |kind: BuildingKind| matches!(kind, BuildingKind::SmallHut | BuildingKind::MediumHut);
+    let huts: Vec<(ThingId, BuildingKind, pop_world::Building)> =
+        crate::ideas::buildings_of(world, tribe)
+            .into_iter()
+            .filter_map(|thing| match (thing.class, thing.building) {
+                (ThingClass::Building(kind), Some(record)) if !record.under_way => {
+                    Some((thing.id, kind, record))
+                }
+                _ => None,
+            })
+            .collect();
+    let kind_of = |world: &World, id: ThingId| match world.things.get(id).map(|thing| thing.class) {
+        Some(ThingClass::Person(kind)) => Some(kind),
+        _ => None,
+    };
+    let send = |world: &mut World, person: ThingId, hut: ThingId| {
+        tell(world, person, Order::Enter(hut));
+        if let Some(person) = world
+            .things
+            .get_mut(person)
+            .and_then(|thing| thing.person.as_mut())
+        {
+            person.kept = true;
+        }
+    };
+    for &(id, kind, record) in &huts {
+        let inside: Vec<ThingId> = record.inside.iter().flatten().copied().collect();
+        if inside.is_empty() {
+            continue;
+        }
+        if kind == BuildingKind::LargeHut {
+            let Some(mover) = inside.iter().copied().find(|&person| {
+                world
+                    .things
+                    .get(person)
+                    .and_then(|thing| thing.person)
+                    .is_some_and(|person| person.state != State::TO_TASK)
+            }) else {
+                continue;
+            };
+            for &(other, other_kind, other_record) in &huts {
+                if !small_or_medium(other_kind) {
+                    continue;
+                }
+                if other_record.people_inside() < room(other_kind) {
+                    send(world, mover, other);
+                    return;
+                }
+                if kind_of(world, mover) != Some(PersonKind::Brave) {
+                    continue;
+                }
+                let theirs: Vec<ThingId> = other_record.inside.iter().flatten().copied().collect();
+                if theirs
+                    .iter()
+                    .any(|&them| kind_of(world, them) == Some(PersonKind::Brave))
+                {
+                    continue;
+                }
+                send(world, mover, other);
+                if let Some(&last) = theirs.last() {
+                    send(world, last, id);
+                }
+                return;
+            }
+            return;
+        }
+        if !small_or_medium(kind) || record.growth < GROWN {
+            continue;
+        }
+        if inside
+            .iter()
+            .any(|&person| kind_of(world, person) == Some(PersonKind::Brave))
+        {
+            continue;
+        }
+        let Some(&last) = inside.last() else {
+            continue;
+        };
+        let to = huts.iter().find(|&&(_, other_kind, other_record)| {
+            small_or_medium(other_kind)
+                && other_record.growth < GROWN
+                && other_record.people_inside() < room(other_kind)
+        });
+        if let Some(&(to, _, _)) = to {
+            send(world, last, to);
+        }
+        return;
+    }
+}
+
 /// Tells a person to do something in place of what it was told before,
 /// which it turns to when its turn comes (`0x43b180` to go into a
 /// building, `0x43b2a0` to walk somewhere).
