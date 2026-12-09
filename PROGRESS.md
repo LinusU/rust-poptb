@@ -308,8 +308,10 @@ Each step is checked against the oracle.
    `docs/original-engine.md`): the cells of the buildings a level comes
    with stopping the search (those of a building begun in the game do),
    and a search from inside a building; what someone does for whom no
-   way is found (state `0x4d9650`); ways over water; the portal that can
-   be walked through. Where the original wipes a stretch of its gentle
+   way is found (state `0x4d9650`); those on foot looking for a boat to
+   take over the water (a vehicle's way may go over onto the land and
+   back, but nobody gets in or out on the way); the portal that can be
+   walked through. Where the original wipes a stretch of its gentle
    map by mistake we do the same, but when that stretch heals is a
    guess. New scenarios are needed for each: walking into water, round a
    level's buildings, to somewhere there is no way to.
