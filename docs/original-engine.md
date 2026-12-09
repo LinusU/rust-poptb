@@ -5443,16 +5443,19 @@ person is one of another tribe, not a wild man, not inside a building,
 with life left, in no state with flag `0x400` (3, 23, 24, 26, 27, 31,
 37, 39 to 42 and 44). A preacher sees only preachers and shamans as
 enemies, and nobody but a firewarrior sees the angel of death as one.
-(Alliances, a spy's disguise, people in vehicles and a few flags not yet
-seen are not ported; nor are the things of type 10 model 8 that also
-count.) Looking for buildings, the shape of an enemy's building laid out
+Nobody aboard a vehicle (`0x9f`) is seen. (Alliances, a spy's
+disguise and a few flags not yet seen are not ported; nor are the
+things of type 10 model 8 that also count.) Looking for buildings, the shape of an enemy's building laid out
 on a cell where none stands (flag `0x400` of the cell, its tribe in the
 low four bits of `0x0b`) counts as one if `0x4baab0` says so: for one of
 a computer player's unless it is to be a guard tower (`0x9e` 4), for
 anyone else's unless the one watching is inside a building.
 
 Seeing one, it is given an order of kind 21 (`0x438730`) for its cell,
-in half cells and even, and the reach twice over. The flags are
+in half cells and even, and the reach twice over. A cell along the
+shore (one whose kind has a flag of `0x3c`) is made the cell `0x200`
+out to sea from its middle (`0x4ec630`), as for kind 21's flags
+(`0xf03820`, without `0x10000`) any order is. The flags are
 `0x20`, `0x10` if it looked for buildings, and 2 if a building is what
 it saw. The order goes before its queue, at `0x9b` (`0x436d00` with
 place -1), and it is to drop what it was doing (flag `0x10` of `0x0c`).
@@ -5982,10 +5985,10 @@ for is gone, of its own tribe or dead, or when going for it fails. Done,
 the person rests in the cell the order named (flag `0x20` of kind 21).
 
 **Choosing** (`0x51c4c0`, through `0x51c3c0`; firewarriors have their
-own, `0x51d0b0`, not ported) goes over a square of cells as watching does: up to 64
+own, `0x51d0b0`, below) goes over a square of cells as watching does: up to 64
 things, every melee (type 10, model 8) and every enemy person (as
 watching sees them) who is not fighting hand to hand nor off the ground
-(flag `0x400` of `0x10`). They are sorted by
+(flag `0x400` of `0x10`) nor aboard a vehicle (`0x9f`). They are sorted by
 how far they are (`0x4503f0`, a stable bubble sort) and put in bands of
 `0x200` from the nearest. A melee it could join (`0x51dcc0`, below) goes
 in one list, one it could not in another, the people in a third. When
@@ -6088,8 +6091,14 @@ over shoots (`0x2c`), stopped, facing the thing (flag `0x80` of `0x0c`,
   `0x72`. `0x70` goes down; at 0, `0x28`.
 * `0x28`, after. Newly: shown so again, `0x70` 6. `0x70` goes down;
   with the shot gone or `0x70` at 0 it lowers its arms (`0x518390`:
-  speed 0, and it fidgets, `0x4d4da0` with 8) and gives up, so it looks
-  again. (Fidgeting, one not shown standing idle is first shown as it
+  speed 0, and it fidgets, `0x4d4da0` with 8; aboard a vehicle instead
+  the vehicle's flag 2 is set, so all are seated again, bit `0x200` of
+  `0x76` is cleared and it is shown standing, `0x4d3ff0` with 0, or 4
+  with `0x78`) and gives up, so it looks again. Bit `0x200` is cleared
+  too as the order is newly begun, and going into any state
+  (`0x4d2740`, with `0x20`, `0x40`, `0x80` and `0x800`), and as the
+  order is given up to begin anew. Shooting back (`0x4df220`) sets it
+  from its first stage. Seated (`0x465ea0`), one with it keeps its way. (Fidgeting, one not shown standing idle is first shown as it
   is: off its feet in the air or fallen, otherwise walking or standing
   as its speed is or is not 0.)
 * `0x2d`, waiting. Newly `0x70` is `0x20`; it goes down, and at 0 or
@@ -6742,8 +6751,9 @@ stage:
   place (`0x76`, its height `0x7a`; a thing's place and its `0x1c` and
   `0x10` more, or a building's front on the ground). It is moved `0x60`
   a quarter turn to that hand's side, put no lower than the ground
-  there and its `0x1c` and `0x10` higher, which is where it sets off
-  from (`0x70`). The second has a light (`0x4010b0`) and `0x7c` says
+  there (it starts as high as the firewarrior, so in a vehicle as its
+  seat) and its `0x1c` and `0x10` higher, which is where it sets off
+  from (`0x70`). Shooting from a vehicle, the vehicle bobs (`0xa0` 1). The second has a light (`0x4010b0`) and `0x7c` says
   what it goes for (1 a thing, 2 a place); each plays a sound and goes
   into state 6. The firewarrior then waits (`0xb2`) before it shoots
   again: `SW_FIRE_RATE` turns (`0x5aa46c`, 25 in the balance file as
@@ -9046,9 +9056,9 @@ ported).
 A person in a vehicle is held, and does not walk; the vehicle takes its
 route on for it (`0x4eadc0`). One aboard beginning an order, cancelled
 or not (`0x432df0`), clears the vehicle's flag `0x200`, that a computer
-player sent it home (kind `0x13`). So does finding the driver a route (`0x4e9e80`, with
-`0x9f` set and bit 2 of `0x13`): the route is followed at once, as by
-the vehicle, which so stops coming in to land where the last route
+player sent it home (kind `0x13`). So does finding a route for anyone
+aboard, driver or not (`0x4e9e80`, with `0x9f` set and bit 2 of `0x13`
+clear): the route is followed at once, as by the vehicle, which so stops coming in to land where the last route
 ended before its own turn steers it. Each place of a route says whether it is
 over water; with the vehicle within `0xe0` (on both axes) of a place
 over water whose next is too, the driver goes on to the next. Before

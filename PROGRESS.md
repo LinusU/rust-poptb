@@ -454,8 +454,11 @@ Each step is checked against the oracle.
    turn. A building lets one of those inside out to fight one waiting
    at its door, who sets on it (`fight-trainer`, 400 turns). One going
    for a prison beats at it from a place about it (`fight-prison`, 300
-   turns). Left: fights in vehicles, the shaman's own way of
-   fighting and watching. A firewarrior fights from afar
+   turns). Firewarriors in a boat shoot from it at enemies on the
+   shore, told to fight out to sea from a shore cell, the boat coming
+   in to land and bobbing with each shot; nobody goes for those aboard
+   (`fight-boat`, 600 turns, `turns` and `play` matching on every
+   turn). Left: the shaman's own way of fighting and watching. A firewarrior fights from afar
    (`pop-sim::fights`, `fire-hut`): it watches for what it may shoot at
    as far as its height lets it, stops where it may, and shoots, the
    others in its cell taking turns, choosing what to shoot at its own
