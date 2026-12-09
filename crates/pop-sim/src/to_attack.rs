@@ -89,25 +89,25 @@ fn other_tribe(tribe: Tribe, thing: &pop_world::Thing) -> bool {
     thing.tribe.is_some_and(|theirs| theirs != tribe)
 }
 
+/// The enemies in the cells about a half cell (`0x4f4030`): braves and
+/// spies, warriors and shamans, firewarriors, preachers, all of them,
+/// and how strong they are by their kinds.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Enemies {
+    pub braves: i16,
+    pub warriors: i16,
+    pub firewarriors: i16,
+    pub preachers: i16,
+    pub all: i16,
+    pub power: i32,
+}
+
 /// Counts the enemies in the cells about a half cell, `reach` cells each
-/// way, into the task, and works out from them how many of its own of
-/// each kind it wants (`0x4f4030`). With `preachers`, enemy preachers
-/// are met: with none of its own they count as firewarriors to be
-/// matched if it has firewarriors, and else the task wants nobody; and
-/// unless the player says not to it trains preachers to match them.
-/// (People with flag `0x10000` of `0x0c` are counted too; that flag is
-/// not ported.)
-pub(crate) fn count_enemies(
-    world: &mut World,
-    tribe: Tribe,
-    index: usize,
-    at: u16,
-    reach: i32,
-    preachers: bool,
-) {
-    let (mut braves, mut warriors, mut firewarriors, mut their_preachers) =
-        (0i16, 0i16, 0i16, 0i16);
-    let (mut enemies, mut power) = (0i16, 0i32);
+/// way (the first part of `0x4f4030`): people of another tribe, not
+/// invisible. (People with flag `0x10000` of `0x0c` are counted too;
+/// that flag is not ported.)
+pub(crate) fn count_about(world: &World, tribe: Tribe, at: u16, reach: i32) -> Enemies {
+    let mut found = Enemies::default();
     let side = reach * 2 + 1;
     let (x0, z0) = (
         (at as u8).wrapping_sub((reach * 2) as u8),
@@ -130,17 +130,42 @@ pub(crate) fn count_enemies(
                     continue;
                 }
                 match kind {
-                    PersonKind::Brave | PersonKind::Spy => braves += 1,
-                    PersonKind::Warrior | PersonKind::Shaman => warriors += 1,
-                    PersonKind::Preacher => their_preachers += 1,
-                    PersonKind::Firewarrior => firewarriors += 1,
+                    PersonKind::Brave | PersonKind::Spy => found.braves += 1,
+                    PersonKind::Warrior | PersonKind::Shaman => found.warriors += 1,
+                    PersonKind::Preacher => found.preachers += 1,
+                    PersonKind::Firewarrior => found.firewarriors += 1,
                     _ => {}
                 }
-                enemies += 1;
-                power += strength(kind);
+                found.all += 1;
+                found.power += strength(kind);
             }
         }
     }
+    found
+}
+
+/// Counts the enemies about a half cell into the task (see
+/// [`count_about`]), and works out from them how many of its own of
+/// each kind it wants (the rest of `0x4f4030`). With `preachers`, enemy
+/// preachers are met: with none of its own they count as firewarriors to
+/// be matched if it has firewarriors, and else the task wants nobody;
+/// and unless the player says not to it trains preachers to match them.
+pub(crate) fn count_enemies(
+    world: &mut World,
+    tribe: Tribe,
+    index: usize,
+    at: u16,
+    reach: i32,
+    preachers: bool,
+) {
+    let Enemies {
+        braves,
+        warriors,
+        mut firewarriors,
+        preachers: their_preachers,
+        all: mut enemies,
+        power,
+    } = count_about(world, tribe, at, reach);
     if preachers && their_preachers != 0 {
         let own = world.tribes[tribe.index()].people;
         let own_preachers = own[PersonKind::Preacher as usize];
