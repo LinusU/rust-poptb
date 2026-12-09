@@ -366,6 +366,21 @@ fn build(world: &mut World, tribe: Tribe, slot: usize) -> bool {
         && plan(world, tribe, slot, hut, at)
 }
 
+/// A task to build a model of building at a place, as the script asks
+/// (`0x4e54e0`, `0x4e5530`): in the first free one, whether it wants one
+/// or not, and made with 1 to say the place is where it goes.
+pub(crate) fn build_at(world: &mut World, tribe: Tribe, model: u32, at: u16) {
+    let computer = &mut world.tribes[tribe.index()].computer;
+    if let Some(slot) = free_task(computer) {
+        tasks::begin(
+            &mut computer.tasks[slot],
+            kind::BUILD,
+            [model, at as u32, 1],
+            0,
+        );
+    }
+}
+
 /// A task to build a model of building about a place, if the player has
 /// people enough at ease (`0x4f5e80`).
 fn plan(world: &mut World, tribe: Tribe, slot: usize, model: u8, at: u32) -> bool {

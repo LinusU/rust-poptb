@@ -627,8 +627,8 @@ Each step is checked against the oracle.
    first 3700 but one; from 3876 yellow attacks by balloon, which is
    not ported. On level 9 the script has wood brought to the middle
    of the land (idea `0xb`) and people sent to worship a stone head
-   (kind `0x1a`, `pop-sim::to_worship`); its tribes match on every turn
-   of the first 1591 of 3000, and on all but 3 after.
+   (kind `0x1a`, `pop-sim::to_worship`); and guard towers built where it
+   says; its tribes match on all 3000 turns recorded.
    A level's own buildings are set up as it loads. On level 1 `turns`
    and `play` match the original on all 1000 turns, and on level 3, with
    two computer players, `turns` has the tribes, the seed and the routes

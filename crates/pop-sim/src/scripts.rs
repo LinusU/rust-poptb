@@ -5,7 +5,7 @@
 //! `docs/original-engine.md`.
 
 use pop_world::computer::{BEGIN, END, END_OF_SCRIPT, flags};
-use pop_world::{ThingClass, Tribe, World};
+use pop_world::{BuildingKind, ThingClass, Tribe, World};
 
 use crate::census;
 
@@ -701,6 +701,23 @@ impl Run<'_> {
                     _ => {}
                 }
             }
+            // A guard tower to lay out and build at a half cell, x and z
+            // (`0x4e5530`); or a model of building (`0x4e54e0`), its
+            // fourth value read and not used.
+            0x36 | 0x4f => {
+                let x = self.next_value();
+                let z = self.next_value();
+                let model = if command == 0x4f {
+                    let model = self.next_value();
+                    self.next_value();
+                    model
+                } else {
+                    BuildingKind::GuardTower.number() as i32
+                };
+                self.at += 1;
+                let at = (x as u8 as u16) | (z as u8 as u16) << 8;
+                crate::ideas::build_at(self.world, self.tribe, model as u32, at);
+            }
             // People sent to worship the stone head by a marker: how many,
             // and the marker.
             0x44 => {
@@ -1007,7 +1024,7 @@ fn operands(command: u16) -> usize {
         0x38 | 0x3f => 7,
         0x49 | 0x4e | 0x50 => 6,
         0x5e | 0xb9 => 5,
-        0x28 | 0x40 | 0x41 | 0x8a | 0x95 | 0xb5 | 0xba => 4,
+        0x28 | 0x40 | 0x41 | 0x4f | 0x8a | 0x95 | 0xb5 | 0xba => 4,
         0x0a | 0x24 | 0x30 | 0x31 | 0x45 | 0x46 | 0x53 | 0x67 | 0xa2 | 0xab | 0xb6 | 0xb7
         | 0xbc => 3,
         0x29 | 0x36 | 0x39 | 0x43 | 0x44 | 0x57 | 0x6e | 0x72 | 0x74 | 0x87 | 0x8c | 0x8f

@@ -2760,6 +2760,12 @@ token. Those ported, which only set what the player keeps:
 
 And of those that do more:
 
+* `0x36` (`0x4e5530`): x and z of a half cell; `0x4f` (`0x492160`,
+  `0x4e54e0`): x, z, a model and a fourth value, read and not used. A
+  task of kind 0 is made in a free one (with none, nothing), whether
+  one is wanted or not, with a guard tower (model 4) or the model, the
+  half cell, and 1: the building goes there. Level 9's yellow has
+  towers laid out so.
 * `0x44` (`0x4e66e0`): a count and a marker. A task of kind `0x1a` is
   made with them in a free one (`0x462730`; with none, nothing), and
   `0x48` to `0x4d` of it are attributes `0x0b`, `0x0c`, `0x0d`, `0x10`,
