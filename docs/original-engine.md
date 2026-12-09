@@ -6771,8 +6771,7 @@ stage:
   by her `0x6c` times `0x5aa5e8`, not ported), over 256, twice in a
   bloodlust, is noticed, gets out of a vehicle it dies in (`0x466c80`),
   and turns on the shooter as a firewarrior (`0x520610`, below) or the
-  angel of death does (`0x4de570`; not ported). A firewarrior of an
-  enemy tribe struck in the cell turns on it too. Last, everyone in the
+  angel of death does (`0x4de570`; not ported). Last, everyone in the
   cell with the mark, struck or with a new order it has not begun, has
   it taken off: one whose new order so loses it goes on as it was, and
   until it begins the order (`0xa7` still 0) counts as idle for its
