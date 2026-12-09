@@ -159,7 +159,7 @@ fn look_about(world: &mut World, thing: &mut Thing, kind: PersonKind, tribe: Tri
     );
     // At rest it also looks for buildings.
     let buildings = person.state.looks_up();
-    let Some(seen) = search(world, kind, tribe, cell, reach, buildings) else {
+    let Some(seen) = search(world, thing, kind, tribe, cell, reach, buildings) else {
         return;
     };
     let order = Order::Fight {
@@ -342,9 +342,10 @@ fn tell(thing: &mut Thing, order: Order) {
 /// (`0x51eab0`): from `reach` half cells before it, a cell every two
 /// half cells, `reach` and one more of them each way, a row along x after
 /// another along z, for the first that holds an enemy person, or with
-/// `buildings` an enemy's building.
+/// `buildings` an enemy's building (see [`crate::siege::seen`]).
 fn search(
     world: &World,
+    thing: &Thing,
     kind: PersonKind,
     tribe: Tribe,
     (x, z): (u8, u8),
@@ -369,7 +370,8 @@ fn search(
                     return Some(Seen::Person);
                 }
             }
-            if buildings && crate::siege::seen(world, tribe, cx, cz) {
+            let inside = thing.person.is_some_and(|person| person.inside);
+            if buildings && crate::siege::seen(world, tribe, cx, cz, inside) {
                 return Some(Seen::Building);
             }
         }
@@ -442,7 +444,7 @@ pub(crate) fn is_enemy(world: &World, kind: PersonKind, tribe: Tribe, other: &Th
 }
 
 /// The stages of a fight order (`0x2d` under orders).
-mod order_stage {
+pub(crate) mod order_stage {
     /// On the way to where it was told to fight, looking for an enemy.
     pub const BEGIN: u8 = 0;
     /// Going to join a melee.
@@ -451,6 +453,9 @@ mod order_stage {
     pub const PERSON: u8 = 2;
     /// Going for an enemy's building.
     pub const BUILDING: u8 = 3;
+    /// Going for the shape of an enemy's building, and trampling it.
+    pub const SHAPE: u8 = 4;
+    pub const TRAMPLE: u8 = 5;
     /// Going for an enemy person who stands among a building's cells.
     pub const AT_BUILDING: u8 = 6;
     /// Failed to join the melee it was at.
@@ -922,6 +927,14 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
         }
         return done;
     }
+    if matches!(person.stage, order_stage::SHAPE | order_stage::TRAMPLE) {
+        if !crate::siege::at_shape(world, thing, person.stage) {
+            let person = thing.person.as_mut().unwrap();
+            person.stage = order_stage::BEGIN;
+            person.entered = true;
+        }
+        return done;
+    }
     if person.stage == order_stage::BUILDING {
         if let crate::siege::Siege::GiveUp = crate::siege::turn(world, thing) {
             let person = thing.person.as_mut().unwrap();
@@ -1180,6 +1193,7 @@ fn go_for(world: &mut World, thing: &mut Thing, chosen: Chosen) {
         Chosen::Melee(id) => (order_stage::MELEE, id),
         Chosen::Person(id) => (order_stage::PERSON, id),
         Chosen::Building(id) => (order_stage::BUILDING, id),
+        Chosen::Shape(id) => (order_stage::SHAPE, id),
     };
     if let Some(person) = thing.person.as_mut() {
         person.stage = stage;
@@ -1269,6 +1283,8 @@ enum Chosen {
     Person(ThingId),
     /// An enemy's building.
     Building(ThingId),
+    /// The shape of an enemy's building.
+    Shape(ThingId),
 }
 
 /// Chooses what to go for about a place (`0x51c4c0`): of the enemy
@@ -1330,6 +1346,19 @@ fn choose(
                     break 'cells;
                 }
             }
+            // Or the shape of one laid out there, once.
+            let inside = thing.person.is_some_and(|person| person.inside);
+            if buildings
+                && let Some(shape) =
+                    crate::siege::shape_seen(world, tribe, cx as i32, cz as i32, inside)
+                && !found.iter().any(|&(id, _)| id == shape)
+                && let Some(site) = world.things.get(shape)
+            {
+                found.push((shape, distance(thing.pos, site.pos)));
+                if found.len() >= 64 {
+                    break 'cells;
+                }
+            }
         }
     }
     // Sorted by how far, those as far kept in the order found.
@@ -1339,11 +1368,14 @@ fn choose(
     let mut people = Vec::new();
     let mut full = Vec::new();
     let mut standing = Vec::new();
+    let mut shapes = Vec::new();
     for &(id, far) in &found {
         let band = (far - nearest) >> 9;
         let other = world.things.get(id).unwrap();
         if other.building.is_some() {
             standing.push((id, band));
+        } else if other.shape.is_some() {
+            shapes.push((id, band));
         } else if other.melee.is_none() {
             people.push((id, band));
         } else if melee::slot(world, other, thing) != 0 {
@@ -1364,31 +1396,35 @@ fn choose(
                 _ => crate::siege::beset(other, fire),
             })
     };
-    let chosen = if !joinable.is_empty() || !people.is_empty() || !standing.is_empty() {
-        let last = found.last().map_or(0, |&(_, far)| (far - nearest) >> 9);
-        let first = |pick: &dyn Fn(ThingId) -> bool| {
-            (0..=last).find_map(|band| {
-                let melee = joinable.iter().find(|&&(id, at)| at == band && pick(id));
-                let person = people.iter().find(|&&(id, at)| at == band && pick(id));
-                let building = standing.iter().find(|&&(id, at)| at == band && pick(id));
-                melee
-                    .map(|&(id, _)| Chosen::Melee(id))
-                    .or(person.map(|&(id, _)| Chosen::Person(id)))
-                    .or(building.map(|&(id, _)| Chosen::Building(id)))
-            })
+    let chosen =
+        if !joinable.is_empty() || !people.is_empty() || !standing.is_empty() || !shapes.is_empty()
+        {
+            let last = found.last().map_or(0, |&(_, far)| (far - nearest) >> 9);
+            let first = |pick: &dyn Fn(ThingId) -> bool| {
+                (0..=last).find_map(|band| {
+                    let melee = joinable.iter().find(|&&(id, at)| at == band && pick(id));
+                    let person = people.iter().find(|&&(id, at)| at == band && pick(id));
+                    let building = standing.iter().find(|&&(id, at)| at == band && pick(id));
+                    let shape = shapes.iter().find(|&&(id, at)| at == band && pick(id));
+                    melee
+                        .map(|&(id, _)| Chosen::Melee(id))
+                        .or(person.map(|&(id, _)| Chosen::Person(id)))
+                        .or(building.map(|&(id, _)| Chosen::Building(id)))
+                        .or(shape.map(|&(id, _)| Chosen::Shape(id)))
+                })
+            };
+            first(&|id| !beset(id)).or_else(|| first(&|_| true))?
+        } else {
+            let id = full
+                .iter()
+                .find(|&&(id, _)| !beset(id))
+                .or(full.first().filter(|_| any_melee))?
+                .0;
+            Chosen::Melee(id)
         };
-        first(&|id| !beset(id)).or_else(|| first(&|_| true))?
-    } else {
-        let id = full
-            .iter()
-            .find(|&&(id, _)| !beset(id))
-            .or(full.first().filter(|_| any_melee))?
-            .0;
-        Chosen::Melee(id)
-    };
     match chosen {
         Chosen::Melee(id) => count_coming(world, id),
-        Chosen::Building(id) => crate::siege::count_coming(world, id, fire),
+        Chosen::Building(id) | Chosen::Shape(id) => crate::siege::count_coming(world, id, fire),
         Chosen::Person(id) => {
             let person = world.things.get_mut(id)?.person.as_mut()?;
             // Set on by one more (`0x51fe40`).

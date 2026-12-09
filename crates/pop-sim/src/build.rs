@@ -377,7 +377,7 @@ fn level(world: &World, site: &Shape) -> i16 {
 const MOST_BUILDINGS: usize = 80;
 
 /// The player of a tribe that the computer plays (`0xc1f`).
-const COMPUTER: u8 = 1;
+pub(crate) const COMPUTER: u8 = 1;
 
 /// Whether a building of a kind may be laid out for a tribe, facing a way
 /// on a cell given in half cells (`0x4b9a20`). The tribe may not have too
@@ -1593,9 +1593,9 @@ pub(crate) fn shape_turn(world: &mut World, id: ThingId) {
     }
 }
 
-/// Gives up the shape on a cell, given in half cells, as a player may
-/// (`0x4b9190`, way 3): those on its list stop to look up (`0x4ba940`)
-/// and it is taken away. Any player may give up any tribe's shape.
+/// Gives up the shape on a cell, given in half cells, as a player may:
+/// those on its list stop to look up (`0x4ba940`) and it is taken away
+/// (see [`take_away_at`]). Any player may give up any tribe's shape.
 pub fn give_up(world: &mut World, at: (u8, u8)) {
     let Some(id) = world.land.taken_by((at.0 >> 1) as i32, (at.1 >> 1) as i32) else {
         return;
@@ -1613,6 +1613,17 @@ pub fn give_up(world: &mut World, at: (u8, u8)) {
         }
     }
     take_away(world, id, &site);
+}
+
+/// Takes away the shape on a cell, given in half cells, and nothing more
+/// (`0x4b9190`, way 3): those working on it find it gone.
+pub(crate) fn take_away_at(world: &mut World, at: (u8, u8)) {
+    let Some(id) = world.land.taken_by((at.0 >> 1) as i32, (at.1 >> 1) as i32) else {
+        return;
+    };
+    if let Some(site) = world.things.get(id).and_then(|thing| thing.shape) {
+        take_away(world, id, &site);
+    }
 }
 
 /// Takes a shape away (`0x4ef180`): the search for wood at its yard is

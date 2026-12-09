@@ -424,6 +424,132 @@ pub(crate) fn to_front(world: &mut World, thing: &mut Thing, building: &Thing) -
     near_goal(thing, THERE)
 }
 
+/// How one is shown trampling a shape (`0x4d4040` with rows 4 and 7 of
+/// `0x5a6d50`, then `0x5a6858`): carrying wood, or not. The shaman
+/// tramples alike either way.
+const TRAMPLES_CARRYING: u16 = 80;
+const TRAMPLES: u16 = 96;
+const SHAMAN_TRAMPLES: u16 = 424;
+
+/// How long one tramples a shape before it is gone.
+const TRAMPLING: i16 = 0x12;
+
+/// How long one has to get to a shape.
+const TO_SHAPE: i16 = 0x40;
+
+/// What one going to trample a shape is at (`0xa8`).
+const GOING_TO_SHAPE: u8 = 3;
+
+/// A turn of one under an order to fight that chose the shape of an
+/// enemy's building (stages 4 and 5 of `0x51a2a0`). Whether it keeps at
+/// it; not when the shape is gone, begun or no longer an enemy's.
+///
+/// * Going to it (stage 4): newly begun it has [`TO_SHAPE`] turns, and
+///   on the first it may walk into the shape's cells and is sent to its
+///   front, by its way when far from its yard, else straight; facing it,
+///   it walks (`0x438db0`). Every other turn, there, it goes on.
+/// * Trampling it (stage 5): newly begun it stands still and is shown
+///   trampling, for [`TRAMPLING`] turns, as long as it stands on one of
+///   the shape's cells; then, unless it is a ghost, the shape is taken
+///   away (`0x4b9190`, way 3), and it chooses anew.
+pub(crate) fn at_shape(world: &mut World, thing: &mut Thing, stage: u8) -> bool {
+    let Some(shape) = thing
+        .person
+        .and_then(|person| person.work)
+        .and_then(|id| world.things.get(id))
+        .filter(|shape| shape.tribe != thing.tribe)
+        .cloned()
+    else {
+        return false;
+    };
+    let Some(site) = shape.shape.filter(|site| site.building.is_none()) else {
+        return false;
+    };
+    let person = thing.person.unwrap();
+    if stage == fights::order_stage::SHAPE {
+        if person.entered {
+            let person = thing.person.as_mut().unwrap();
+            person.fresh = true;
+            person.countdown = TO_SHAPE;
+            person.activity = GOING_TO_SHAPE;
+            person.entered = false;
+        }
+        let person = thing.person.as_mut().unwrap();
+        person.countdown -= 1;
+        if person.countdown < 0 {
+            return false;
+        }
+        if to_shape(world, thing, &site) {
+            let person = thing.person.as_mut().unwrap();
+            person.stage = fights::order_stage::TRAMPLE;
+            person.entered = true;
+        }
+        return true;
+    }
+    if person.entered {
+        let shaman = thing.class == ThingClass::Person(PersonKind::Shaman);
+        let person = thing.person.as_mut().unwrap();
+        person.entered = false;
+        if person.wood != 0 {
+            person.anim = if shaman {
+                SHAMAN_TRAMPLES
+            } else {
+                TRAMPLES_CARRYING
+            };
+        } else {
+            person.anim = if shaman { SHAMAN_TRAMPLES } else { TRAMPLES };
+            person.frame = 0;
+            person.frame_held = false;
+        }
+        person.guard.saluted = true;
+        person.countdown = TRAMPLING;
+        if let Some(motion) = thing.motion.as_mut() {
+            motion.speed = 0;
+        }
+    }
+    let (cx, cz) = thing.pos.cell();
+    if world.land.taken_by(cx as i32, cz as i32) != Some(shape.id) {
+        return false;
+    }
+    let person = thing.person.as_mut().unwrap();
+    person.countdown -= 1;
+    if person.countdown <= 0 {
+        if !person.ghost {
+            let half = ((thing.pos.x >> 8) as u8, (thing.pos.z >> 8) as u8);
+            build::take_away_at(world, half);
+        }
+        return false;
+    }
+    true
+}
+
+/// Goes to a shape's front (`0x438db0`), as [`to_front`] does to a
+/// building's. Whether it is there.
+fn to_shape(world: &mut World, thing: &mut Thing, site: &pop_world::thing::Shape) -> bool {
+    if thing.person.unwrap().fresh {
+        thing.person.as_mut().unwrap().fresh = false;
+        let (Some(front), Some(yard)) = (build::front(world, site), build::yard(world, site))
+        else {
+            return false;
+        };
+        if let Some(motion) = thing.motion.as_mut() {
+            motion.entering = pop_world::land::Entering::Building;
+        }
+        let (dx, dz) = (
+            (yard.x as i16 as i32 - thing.pos.x as i16 as i32).abs(),
+            (yard.z as i16 as i32 - thing.pos.z as i16 as i32).abs(),
+        );
+        if dx >= STRAIGHT || dz >= STRAIGHT {
+            people::go_to(world, thing, front);
+        } else {
+            build::go_straight(world, thing, front);
+        }
+        face(thing, front);
+        fights::walk(world, thing);
+    }
+    near_goal(thing, THERE)
+}
+
 /// Goes about a building's front, to a place drawn its spread from it
 /// (the shaman to the front itself), straight there and facing the way
 /// drawn.
@@ -485,10 +611,11 @@ fn beat(world: &mut World, id: ThingId, by: &Thing) {
 }
 
 /// Whether a building of a tribe's stands in a cell for one of another
-/// tribe to fight at: an enemy's always, its own while it is fought at.
-pub(crate) fn seen(world: &World, tribe: Tribe, cx: i32, cz: i32) -> bool {
+/// tribe to fight at (`0x51eab0`): an enemy's always, its own while it is
+/// fought at; or the shape of an enemy's building (see [`shape_seen`]).
+pub(crate) fn seen(world: &World, tribe: Tribe, cx: i32, cz: i32, inside: bool) -> bool {
     let Some(built) = world.land.built(cx, cz) else {
-        return false;
+        return shape_seen(world, tribe, cx, cz, inside).is_some();
     };
     match built.tribe {
         Some(owner) if owner != tribe => true,
@@ -498,4 +625,32 @@ pub(crate) fn seen(world: &World, tribe: Tribe, cx: i32, cz: i32) -> bool {
             .and_then(|thing| thing.building)
             .is_some_and(|record| record.attacked),
     }
+}
+
+/// The shape of an enemy's building laid out on a cell where none
+/// stands (flag `0x400` of the cell), if one of a tribe's would go for
+/// it (`0x4baab0`): a computer's people unless it is to be a guard
+/// tower, anyone else's unless the one looking is `inside`.
+pub(crate) fn shape_seen(
+    world: &World,
+    tribe: Tribe,
+    cx: i32,
+    cz: i32,
+    inside: bool,
+) -> Option<ThingId> {
+    if world.land.built(cx, cz).is_some() {
+        return None;
+    }
+    let id = world.land.taken_by(cx, cz)?;
+    let thing = world.things.get(id)?;
+    let site = thing.shape?;
+    if thing.tribe.is_none_or(|owner| owner == tribe) {
+        return None;
+    }
+    let goes = if world.tribes[tribe.index()].player == build::COMPUTER {
+        site.kind != BuildingKind::GuardTower
+    } else {
+        !inside
+    };
+    goes.then_some(id)
 }

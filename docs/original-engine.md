@@ -4313,9 +4313,12 @@ with life left, in no state with flag `0x400` (3, 23, 24, 26, 27, 31,
 37, 39 to 42 and 44). A preacher sees only preachers and shamans as
 enemies, and nobody but a firewarrior sees the angel of death as one.
 (Alliances, a spy's disguise, people in vehicles and a few flags not yet
-seen are not ported; nor are the shapes of buildings an enemy lays out,
-flag `0x400` of a cell, nor the things of type 10 model 8 that also
-count.)
+seen are not ported; nor are the things of type 10 model 8 that also
+count.) Looking for buildings, the shape of an enemy's building laid out
+on a cell where none stands (flag `0x400` of the cell, its tribe in the
+low four bits of `0x0b`) counts as one if `0x4baab0` says so: for one of
+a computer player's unless it is to be a guard tower (`0x9e` 4), for
+anyone else's unless the one watching is inside a building.
 
 Seeing one, it is given an order of kind 21 (`0x438730`) for its cell,
 in half cells and even, and the reach twice over. The flags are
@@ -4687,6 +4690,22 @@ kind 21 is not. Its stages (`0x2d`, newly begun by flag
   the fight its target is in is no longer one between two, or the
   countdown is out, it chooses again about itself.
 * **1**, joining a melee: see "Fighting hand to hand".
+* **4**, going for a shape: newly begun, a countdown of `0x40` and
+  `0xa8` 3; at the end of the countdown, or when the shape is gone,
+  begun (`0x92`) or its own tribe's, it gives up. On its first turn
+  (`0x438db0`) it may walk into the cells of the building it works on
+  (flag 1 of `0x10`) and is sent to the shape's front (`0x4ba130`, at 4
+  and 5 of the footprint), by its way when `0x138` or more from the
+  shape's yard (`0x4b9fc0`) along either axis, else straight
+  (`0x4e9dd0`); facing it, it walks. On an even turn within `0x70` of
+  where it was sent on both axes, stage 5.
+* **5**, trampling the shape: newly begun, speed 0, shown trampling
+  (row 4 of `0x5a6d50` carrying wood, else row 7 with its frame 0), bit
+  `0x80` of `0x76`, and a countdown of `0x12`. It gives up as at 4, and
+  when the cell it stands in is not the shape's. At the end of the
+  countdown, unless it is a ghost, the shape on its half cell is taken
+  away (`0x4b9190`, way 3, which leaves those working on it be) and it
+  chooses again.
 * **3**, going for a building (`0x438f20` on, by `0xa8` through the
   table at `0x51bebd`). Newly begun, `0xa8` is `0x1e` (`0x34` for a
   prison, which has its own way; not ported). It gives up when the
@@ -4738,10 +4757,12 @@ how far they are (`0x4503f0`, a stable bubble sort) and put in bands of
 `0x200` from the nearest. A melee it could join (`0x51dcc0`, below) goes
 in one list, one it could not in another, the people in a third. When
 flag 2 of the order says to, enemy buildings go in a fourth: those whose
-cells are in the square (flag `0x200` of the cell), each once. (A fifth,
+cells are in the square (flag `0x200` of the cell), each once, and the
+shapes of enemy buildings as watching sees them (flag `0x400`, but not
+those of a vault for a computer's people) in a fifth. (A sixth,
 creatures, is not ported.) From the nearest band out, the first of the
-joinable melees, else of the people, else of the buildings, that is not
-beset; failing any, the same again beset or not. With neither joinable melees nor people, the
+joinable melees, else of the people, else of the buildings, else of the
+shapes, that is not beset; failing any, the same again beset or not. With neither joinable melees nor people, the
 first other melee not beset, or with flag `0x10` of the order the first
 of them. The orders it chooses with about itself and in its own cell
 carry no flags.
