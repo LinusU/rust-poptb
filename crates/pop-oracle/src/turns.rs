@@ -1965,6 +1965,7 @@ pub fn turns(
         pop_sim::census::count(&mut world);
         pop_sim::routes::begin_turn(&mut world.routes);
         pop_sim::followers::cancel_orders(&mut world);
+        world.vehicles_sent_to.clear();
         pop_sim::groups::turns(&mut world);
         pop_sim::wood::turn(&mut world);
         pop_sim::fights::turns(&mut world);
