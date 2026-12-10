@@ -24,6 +24,7 @@ pub(crate) fn with_flags(world: &mut World, pos: WorldPos, sound: u16, flags: u1
             flags,
             thing: None,
             unless_sounding: false,
+            stops: false,
         },
     );
 }
@@ -39,6 +40,22 @@ pub(crate) fn going_on(world: &mut World, thing: &Thing, sound: u16, flags: u16)
             flags,
             thing: Some(thing.id),
             unless_sounding: true,
+            stops: false,
+        },
+    );
+}
+
+/// Has a thing's sound go quiet, if it is that one (`0x48a770`).
+pub(crate) fn stop(world: &mut World, thing: &Thing, sound: u16) {
+    keep(
+        world,
+        Heard {
+            sound,
+            at: Some(thing.pos),
+            flags: 0,
+            thing: Some(thing.id),
+            unless_sounding: false,
+            stops: true,
         },
     );
 }

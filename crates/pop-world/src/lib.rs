@@ -58,7 +58,9 @@ pub const HEARD_KEPT: usize = 256;
 /// and the flags it is played with. Played at a thing, the thing is
 /// marked as sounding until the sound ends (flag `0x10` of `0x10`, which
 /// the mixer clears, at `0x48ada3`); a sound that goes on, played every
-/// turn, is only played while its thing is not.
+/// turn, is only played while its thing is not. One that stops is not
+/// played: the sound of the thing goes quiet if it is that one
+/// (`0x48a770`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Heard {
     pub sound: u16,
@@ -66,6 +68,7 @@ pub struct Heard {
     pub flags: u16,
     pub thing: Option<ThingId>,
     pub unless_sounding: bool,
+    pub stops: bool,
 }
 
 /// A position on the torus, in world units. Arithmetic wraps for free.

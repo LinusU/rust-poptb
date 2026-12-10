@@ -186,7 +186,7 @@ fn play_what_happens(
     library: Res<Library>,
     mut seen: Local<Seen>,
     mut started: Local<HashMap<u16, f64>>,
-    mut sounding: Local<HashMap<ThingId, Entity>>,
+    mut sounding: Local<HashMap<ThingId, (u16, Entity)>>,
     playing: Query<(), With<PlaybackSettings>>,
     time: Res<Time>,
 ) {
@@ -199,8 +199,18 @@ fn play_what_happens(
     seen.level = Some(world.info.number);
     let mut things = HashSet::new();
     let mut working = HashSet::new();
+    for quiet in played.iter().filter(|played| played.stops) {
+        if let Some(thing) = quiet.thing
+            && let Some(&(sound, entity)) = sounding.get(&thing)
+            && sound == quiet.sound
+        {
+            sounding.remove(&thing);
+            commands.entity(entity).try_despawn();
+        }
+    }
     let mut heard: Vec<(u16, Option<WorldPos>, u32, Option<(ThingId, bool)>)> = played
         .iter()
+        .filter(|played| !played.stops)
         .enumerate()
         .map(|(i, played)| {
             (
@@ -236,7 +246,7 @@ fn play_what_happens(
     }
     let now = time.elapsed_secs_f64();
     // A thing sounds until its sound ends.
-    sounding.retain(|_, &mut entity| playing.contains(entity));
+    sounding.retain(|_, &mut (_, entity)| playing.contains(entity));
     for (sound, at, seed, thing) in heard {
         if let Some((thing, true)) = thing
             && sounding.contains_key(&thing)
@@ -265,7 +275,7 @@ fn play_what_happens(
                 ))
                 .id();
             if let Some((thing, _)) = thing {
-                sounding.insert(thing, entity);
+                sounding.insert(thing, (sound, entity));
             }
         }
     }

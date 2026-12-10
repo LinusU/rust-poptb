@@ -117,6 +117,11 @@ pub fn turn(world: &mut World, id: ThingId) {
     }
 }
 
+/// The sound of a vent.
+const VENTING: u16 = 0xb5;
+/// A vent's sound goes quiet with this many turns of cooling left.
+const QUIET_AT: i16 = 8;
+
 /// How often an earthquake shakes the buildings round it, less one.
 const SHAKES_EVERY: i16 = 0x1f;
 /// A building is shaken by a draw `& 0x7f` no greater than this.
@@ -340,6 +345,8 @@ fn heat(land: &mut Land, (cx, cz): (i32, i32), by: u8, raise: i16) {
 
 /// A turn of a vent (`0x512a60`).
 ///
+/// While it heats it is heard (sound `0xb5`, while it is not sounding),
+/// and its sound goes quiet with [`QUIET_AT`] turns of cooling left.
 /// While it heats, its turns go down; when they are gone, or it has
 /// heated the land by more than `0x20000` all told, it cools instead,
 /// from that turn on, for 16 turns. Its own cell is heated by 8 and
@@ -388,6 +395,13 @@ pub fn vent_turn(world: &mut World, id: ThingId) {
             });
         }
     };
+    if cooling && turns == QUIET_AT {
+        let heard = thing.clone();
+        crate::sounds::stop(world, &heard, VENTING);
+    } else if !cooling {
+        let heard = thing.clone();
+        crate::sounds::going_on(world, &heard, VENTING, 2);
+    }
     if cooling {
         turns -= 1;
         if turns <= 0 {
