@@ -294,7 +294,7 @@ pub(crate) fn catch_fire(world: &mut World, thing: &mut Thing) {
     }
 }
 
-/// The sound of one on fire.
+/// The sound of one on fire, or stung.
 pub(crate) const ON_FIRE: u16 = 0x51;
 
 /// A turn of one on fire (state 31, `0x4d9080`). It is heard (sound

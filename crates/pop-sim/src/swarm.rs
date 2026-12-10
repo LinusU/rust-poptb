@@ -723,13 +723,15 @@ pub(crate) fn begin_stung(world: &mut World, thing: &mut Thing) {
     }
 }
 
-/// A turn of one stung (state 26): it runs on until its time is up,
-/// and then is back in its kind's default state, meaning to rest in the
+/// A turn of one stung (state 26, in `0x4d32b0`): it is heard (sound
+/// `0x51`, while it is not sounding), runs on until its time is up, and
+/// then is back in its kind's default state, meaning to rest in the
 /// middle of the cell it is in.
-pub(crate) fn stung(world: &World, thing: &mut Thing) -> Option<State> {
+pub(crate) fn stung(world: &mut World, thing: &mut Thing) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {
         return None;
     };
+    crate::sounds::going_on(world, thing, crate::fire::ON_FIRE, 0);
     let person = thing.person.as_mut()?;
     person.countdown -= 1;
     if person.countdown >= 0 {
