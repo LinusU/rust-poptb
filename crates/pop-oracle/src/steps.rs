@@ -119,6 +119,7 @@ impl Recorded {
             effect: None,
             shot: None,
             stone: None,
+            riding: None,
             group: None,
             shape: None,
             building: None,

@@ -1822,7 +1822,12 @@ fn found(world: &mut World, shape: &Thing, site: &Shape) -> Option<ThingId> {
 /// is finished (state 2). A medium or large hut gets an add-on as one
 /// that grows into it does. Its cells and the ground under it are set on
 /// its first turn (flag `0x8000000`).
-pub(crate) fn made(world: &mut World, tribe: Tribe, kind: BuildingKind, at: WorldPos) {
+pub(crate) fn made(
+    world: &mut World,
+    tribe: Tribe,
+    kind: BuildingKind,
+    at: WorldPos,
+) -> Option<ThingId> {
     let look = if kind.is_hut() {
         (world.random.next() % pop_world::building::HUT_LOOKS) as u8
     } else {
@@ -1838,7 +1843,7 @@ pub(crate) fn made(world: &mut World, tribe: Tribe, kind: BuildingKind, at: Worl
         .things
         .make(ThingClass::Building(kind), Some(tribe), pos)
     else {
-        return;
+        return None;
     };
     building.look = look;
     building.height = height;
@@ -1856,6 +1861,62 @@ pub(crate) fn made(world: &mut World, tribe: Tribe, kind: BuildingKind, at: Worl
     // start, and the land about it is to be set up.
     head_start(world, id);
     to_be_set_up(world, id);
+    Some(id)
+}
+
+/// A building made with a record handed to it, as the island of Atlantis
+/// brings one up again (`0x4ed8a0` with type 2, `0x403610`): it draws its
+/// look and stands as one made out of nothing does, then faces the way
+/// given (0 to 3), sets its cells and its ground at once, and is not
+/// finished; a medium or large hut may get an add-on. Then it has its
+/// shape again (`0x498140`), holding all the wood it takes but some.
+pub(crate) fn raised(
+    world: &mut World,
+    tribe: Tribe,
+    kind: BuildingKind,
+    at: WorldPos,
+    facing: u8,
+) -> Option<ThingId> {
+    let look = if kind.is_hut() {
+        (world.random.next() % pop_world::building::HUT_LOOKS) as u8
+    } else {
+        0
+    };
+    let corner = WorldPos::new(at.x & 0xfe00, at.z & 0xfe00);
+    let angle = (facing as i32 & 3) << 9;
+    let pos = world
+        .shapes
+        .position(kind, tribe.index(), look, at, angle)
+        .unwrap_or(at);
+    let height = world.land.height_at(pos);
+    let building = world
+        .things
+        .make(ThingClass::Building(kind), Some(tribe), pos)?;
+    building.look = look;
+    building.angle = angle;
+    building.height = height;
+    building.building = Some(Building {
+        under_way: false,
+        progress: 1,
+        ground_unset: true,
+        ..Building::begun(corner, None)
+    });
+    let id = building.id;
+    set_ground(world, id);
+    if matches!(kind, BuildingKind::MediumHut | BuildingKind::LargeHut) {
+        give_add_on(world, id, at);
+    }
+    // Its shape is short of some of its wood (`0x4ba2c0`).
+    if let Some(shape) = reshape(world, id) {
+        let short = world
+            .rules
+            .raised_short
+            .get(kind.number() as usize)
+            .copied()
+            .unwrap_or(0);
+        add_wood(world, shape, -short);
+    }
+    Some(id)
 }
 
 /// A building made without its ground set sets it on its first turn

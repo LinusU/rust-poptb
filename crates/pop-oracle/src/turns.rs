@@ -1087,6 +1087,7 @@ impl Raw<'_> {
             effect,
             shot,
             stone,
+            riding: None,
             group,
             shape,
             building,

@@ -59,7 +59,9 @@ pub fn count(world: &mut World) {
             (ThingClass::Building(kind), Some(tribe)) => {
                 let state = &mut world.tribes[tribe.index()];
                 let number = kind.number() as usize;
+                // One riding on the island of Atlantis (state 6) is not.
                 if thing.building.is_some_and(|record| record.finished())
+                    && thing.riding.is_none()
                     && let Some(count) = state.finished.get_mut(number)
                 {
                     *count += 1;

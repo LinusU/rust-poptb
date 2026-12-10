@@ -33,7 +33,7 @@ pub use rules::Rules;
 pub use thing::{
     Aim, Armageddon, Brings, Building, BuildingKind, Cast, Discovery, Drift, Effect, Fight, Figure,
     Flight, GROUP_SIZE, Group, GuardPost, Head, MOST_WORKERS, Mark, Melee, Motion, PersonKind,
-    Piece, Rock, RockState, Ruin, SceneryKind, Shape, Shot, Soul, Stone, Thing, ThingClass,
+    Piece, Riding, Rock, RockState, Ruin, SceneryKind, Shape, Shot, Soul, Stone, Thing, ThingClass,
     ThingId, Tribe, Vault, VehicleKind,
 };
 pub use things::{Pools, Things};
@@ -403,6 +403,8 @@ pub struct World {
     pub several_players: bool,
     /// Turns left of the count that has a tribe's fall heard (`0x89d166`).
     pub fall_heard: u8,
+    /// What an Atlantis set sank, to be brought up again.
+    pub sunken: Sunken,
     /// Each tribe's computer player's script, by tribe (none for the
     /// first, the human player's).
     pub scripts: [Option<Script>; 4],
@@ -1054,6 +1056,7 @@ impl World {
             won: false,
             several_players: false,
             fall_heard: 0,
+            sunken: Sunken::default(),
             scripts: std::array::from_fn(|index| {
                 let script = index
                     .checked_sub(1)
@@ -1095,4 +1098,38 @@ impl World {
             .map(|t| t.pos)
             .unwrap_or(WorldPos::cell_center(MAP_SIZE / 2, MAP_SIZE / 2))
     }
+}
+
+/// How many cells a side the island an Atlantis set sinks is.
+pub const SUNKEN_SIDE: usize = 25;
+/// The most things of the island it keeps a record of.
+pub const SUNKEN_THINGS: usize = 50;
+
+/// The record an Atlantis set keeps of the island it sinks (`0x96a4bf`),
+/// to bring it up again.
+#[derive(Debug, Clone, Default)]
+pub struct Sunken {
+    /// The height of each point of the square, by rows along z: up to 254,
+    /// 0 for none; and 255 for one of the shore about it, made so as the
+    /// island comes up.
+    pub heights: Vec<u8>,
+    /// What stood there (`0x96a730`), as many as were found in the cells
+    /// it looked in before it had 50.
+    pub things: Vec<Sunk>,
+}
+
+/// A thing of the sunken island (6 bytes at `0x96a730`).
+#[derive(Debug, Clone, Copy)]
+pub struct Sunk {
+    pub kind: u8,
+    pub model: u8,
+    /// Where, in half cells from the square's corner.
+    pub dx: u8,
+    pub dz: u8,
+    /// How high it stood, up to 254.
+    pub height: u8,
+    /// Its angle over 16.
+    pub angle: u8,
+    /// It has been made again (the angle written over with 255).
+    pub made: bool,
 }

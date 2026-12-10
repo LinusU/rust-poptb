@@ -147,6 +147,9 @@ pub mod scenery {
     pub const LOW: u32 = 0x1_0000;
     /// A shot or a Blast's wave shakes it.
     pub const SHAKES: u32 = 0x4_0000;
+    /// The island of Atlantis does not bring it up again with the land,
+    /// but makes it once the land is up.
+    pub const MADE_ONCE_UP: u32 = 0x40_0000;
 }
 
 impl SceneryKind {
@@ -549,6 +552,25 @@ pub enum Effect {
     /// What an unseen glimmer (type 10, model 16) counts: the turns it
     /// has stood (`0x70`).
     Glimmering { turns: i16 },
+    /// Atlantis rise (effect model 90): brings up again the island an
+    /// Atlantis set sank (`0x478ee0`).
+    Rising {
+        /// Its stage (`0x2d`).
+        stage: u8,
+        /// How far below where they were the land and what it carries
+        /// are (`0x1c`).
+        offset: i16,
+        /// Its turns (`0x6c`).
+        turns: i16,
+        /// The land has come up out of the sea, and been heard to (`0x70`).
+        heard: bool,
+        /// It is on the list of things that take a turn after the others,
+        /// made as a turn ends: so it takes its first the turn after it
+        /// is made.
+        listed: bool,
+        /// Whose it makes what it brings up.
+        tribe: Tribe,
+    },
     /// Brings the land round it to its own height, reaching further out
     /// every turn, with a ring of sparks circling it. A shaman starts one
     /// where her tribe's reincarnation site is to stand.
@@ -1535,6 +1557,17 @@ impl Building {
     }
 }
 
+/// What a building or scenery rises with (state 6 of a building, 13 of
+/// scenery: `0x4f1530`): it stands as high above the sea as it stood,
+/// less what the thing it rides on is down by.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Riding {
+    /// The thing it rides on (`0xa4` of a building, `0x95` of scenery).
+    pub on: ThingId,
+    /// How high it stood (`0x1c`).
+    pub lift: i16,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Thing {
     pub id: ThingId,
@@ -1569,6 +1602,9 @@ pub struct Thing {
     pub shot: Option<Shot>,
     /// How far out of the ground it is, for the stones of a site.
     pub stone: Option<Stone>,
+    /// What it rises with, for a building or scenery the island of
+    /// Atlantis brings up again.
+    pub riding: Option<Riding>,
     /// Who walks in it, for groups.
     pub group: Option<Group>,
     /// What is being built, for shapes.
@@ -1824,6 +1860,7 @@ impl Thing {
             effect: None,
             shot: None,
             stone: None,
+            riding: None,
             group: None,
             shape: None,
             building: None,

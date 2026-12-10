@@ -128,6 +128,11 @@ pub fn turn(world: &mut World, id: ThingId) {
     let Some(record) = thing.building else {
         return;
     };
+    // Riding on an island coming up (state 6), that is all it does.
+    if thing.riding.is_some() {
+        crate::atlantis::ride(world, id);
+        return;
+    }
     if record.coming_down.is_some() {
         downfall::turn(world, id);
         return;

@@ -318,6 +318,10 @@ pub fn after_things(world: &mut World, late: &[ThingId]) {
             thing.class == ThingClass::Building(BuildingKind::VaultOfKnowledge) && !thing.dormant
         }) {
             crate::huts::turn(world, id);
+        } else if world.things.get(id).is_some_and(|thing| {
+            thing.class == ThingClass::Marker(7, crate::atlantis::ATLANTIS_RISE) && !thing.dormant
+        }) {
+            crate::atlantis::rise(world, id);
         }
     }
     // The list is made going through the things newest first, each put

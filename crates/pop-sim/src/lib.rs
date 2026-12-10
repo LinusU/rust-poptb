@@ -981,8 +981,15 @@ pub(crate) fn update(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
     };
+    // Scenery riding on an island coming up does nothing else (state 13;
+    // a building rides in its turn, `huts::turn`).
+    if thing.riding.is_some() && !matches!(thing.class, ThingClass::Building(_)) {
+        atlantis::ride(world, id);
+        return;
+    }
     match thing.class {
         ThingClass::Person(_) => people::update(world, id),
+        ThingClass::Marker(7, atlantis::ATLANTIS_RISE) => atlantis::set_up(world, id),
         ThingClass::Marker(7, _) => effects::update(world, id),
         ThingClass::Marker(8, _) => shots::update(world, id),
         ThingClass::Marker(11, _) => spells::update(world, id),

@@ -39,6 +39,11 @@ const FIDGET_ROWS: [(PersonKind, u32); 3] = [
     (PersonKind::Firewarrior, 18),
 ];
 const SCENERY_ROW: u32 = 0x18;
+/// Where the table of building models is, how long a row, and where in a
+/// row the wood a building brought up again is short of.
+const BUILDINGS_AT: u32 = 0x5a7228;
+const BUILDING_ROW: u32 = 0x4c;
+const RAISED_SHORT_AT: u32 = 0x1c;
 /// How many scenery models there are, with the 0 that is none.
 pub const SCENERY_MODELS: usize = 26;
 pub const ARENA_CELLS: usize = 24;
@@ -146,6 +151,9 @@ pub struct Rules {
     /// How much wood each building takes in all, by
     /// [`BuildingKind::number`].
     pub building_wood: [i16; 16],
+    /// How much short of its wood the shape of a building the island of
+    /// Atlantis brings up is, by [`BuildingKind::number`].
+    pub raised_short: [i16; 16],
     /// How much wood a boat and a balloon take to make, in their huts
     /// (`0x5a794b`, by the vehicle's model).
     pub vehicle_wood: [i16; 2],
@@ -340,6 +348,8 @@ impl Default for Rules {
             building_wood: [
                 0, 300, 300, 300, 500, 800, 800, 800, 800, 0, 0, 0, 0, 500, 0, 1100,
             ],
+            // Read from the executable ([`Rules::take_executable`]).
+            raised_short: [0; 16],
             sprog_time: [0, 600, 500, 400],
             sprog_bands: [0x100; 20],
             hut_room: [0, 3, 5, 7],
@@ -454,6 +464,13 @@ impl Rules {
     /// what it is and what it sends (the balance file has its cost, its
     /// charges and its range).
     pub fn take_executable(&mut self, exe: &pop_assets::executable::Executable) {
+        for (model, short) in self.raised_short.iter_mut().enumerate() {
+            if let Some(bytes) =
+                exe.bytes::<2>(BUILDINGS_AT + model as u32 * BUILDING_ROW + RAISED_SHORT_AT)
+            {
+                *short = i16::from_le_bytes(bytes);
+            }
+        }
         if let Some(heights) = exe.u16s::<{ ARENA_CELLS * ARENA_CELLS }>(ARENA_HEIGHTS_AT) {
             self.arena_heights = heights.to_vec();
         }
