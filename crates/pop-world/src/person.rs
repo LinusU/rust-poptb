@@ -246,6 +246,11 @@ pub struct Person {
     /// Kept for work it was sent to on its own (bit 1 of `0x14`): set as
     /// it looks for work, cleared as an order is done or it is picked.
     pub kept: bool,
+    /// Sent by its player's attack to fight where one of its own listens
+    /// to an enemy preacher (bit 2 of `0x14`); a preacher of the attack
+    /// so sent is not sent after the first enemy until it is at ease
+    /// again.
+    pub sent_to_listener: bool,
     /// It watches for enemies at the end of this turn, whatever its age
     /// (bit `0x800` of `0x14`): set as it leaves some states.
     pub watch_now: bool,

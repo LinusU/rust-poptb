@@ -840,9 +840,15 @@ fn listening(world: &mut World, tribe: Tribe, index: usize) {
                 })
                 .copied()
         };
-        // (It is also flagged 2 of `0x14`: not ported.)
         if let Some(sent) = kind_of(PersonKind::Preacher).or_else(|| kind_of(PersonKind::Shaman)) {
             crate::to_attack::attack(world, sent, at);
+            if let Some(person) = world
+                .things
+                .get_mut(sent)
+                .and_then(|thing| thing.person.as_mut())
+            {
+                person.sent_to_listener = true;
+            }
         }
     }
 }
