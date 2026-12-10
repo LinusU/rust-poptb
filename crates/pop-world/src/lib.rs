@@ -55,12 +55,17 @@ pub const HEARD_KEPT: usize = 256;
 
 /// A sound the game plays (`0x48a050`): its own number for it (its row
 /// at `0x5acf60`), where it is heard from (nowhere: as loud everywhere)
-/// and the flags it is played with.
+/// and the flags it is played with. Played at a thing, the thing is
+/// marked as sounding until the sound ends (flag `0x10` of `0x10`, which
+/// the mixer clears, at `0x48ada3`); a sound that goes on, played every
+/// turn, is only played while its thing is not.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Heard {
     pub sound: u16,
     pub at: Option<WorldPos>,
     pub flags: u16,
+    pub thing: Option<ThingId>,
+    pub unless_sounding: bool,
 }
 
 /// A position on the torus, in world units. Arithmetic wraps for free.

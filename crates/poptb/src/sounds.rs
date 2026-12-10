@@ -191,6 +191,8 @@ fn play_what_happens(
     library: Res<Library>,
     mut seen: Local<Seen>,
     mut started: Local<HashMap<u16, f64>>,
+    mut sounding: Local<HashMap<ThingId, Entity>>,
+    playing: Query<(), With<PlaybackSettings>>,
     time: Res<Time>,
 ) {
     // Taken without marking the world changed, which would have the
@@ -202,12 +204,19 @@ fn play_what_happens(
     seen.level = Some(world.info.number);
     let mut things = HashSet::new();
     let mut working = HashSet::new();
-    let mut heard: Vec<(u16, Option<WorldPos>, u32)> = played
+    let mut heard: Vec<(u16, Option<WorldPos>, u32, Option<(ThingId, bool)>)> = played
         .iter()
         .enumerate()
-        .map(|(i, played)| (played.sound, played.at, world.tick as u32 ^ i as u32))
+        .map(|(i, played)| {
+            (
+                played.sound,
+                played.at,
+                world.tick as u32 ^ i as u32,
+                played.thing.map(|thing| (thing, played.unless_sounding)),
+            )
+        })
         .collect();
-    let guessed = |sound: u16, thing: &Thing| (sound, Some(thing.pos), thing.id.0);
+    let guessed = |sound: u16, thing: &Thing| (sound, Some(thing.pos), thing.id.0, None);
     for thing in world.things().filter(|thing| !thing.dormant) {
         things.insert(thing.id);
         if !seen.things.contains(&thing.id)
@@ -231,7 +240,14 @@ fn play_what_happens(
         return;
     }
     let now = time.elapsed_secs_f64();
-    for (sound, at, seed) in heard {
+    // A thing sounds until its sound ends.
+    sounding.retain(|_, &mut entity| playing.contains(entity));
+    for (sound, at, seed, thing) in heard {
+        if let Some((thing, true)) = thing
+            && sounding.contains_key(&thing)
+        {
+            continue;
+        }
         let loudness = at.map_or(1.0, |at| 1.0 - distance(focus.cells, at) / HEARD_WITHIN);
         if loudness <= 0.0 {
             continue;
@@ -247,10 +263,15 @@ fn play_what_happens(
         started.insert(sound, now);
         let choice = seed.wrapping_mul(0x9E37_79B1) >> 16;
         if let Some((sample, volume)) = library.pick(sound, choice) {
-            commands.spawn((
-                AudioPlayer(sample),
-                PlaybackSettings::DESPAWN.with_volume(Volume::Linear(loudness * volume)),
-            ));
+            let entity = commands
+                .spawn((
+                    AudioPlayer(sample),
+                    PlaybackSettings::DESPAWN.with_volume(Volume::Linear(loudness * volume)),
+                ))
+                .id();
+            if let Some((thing, _)) = thing {
+                sounding.insert(thing, entity);
+            }
         }
     }
 }

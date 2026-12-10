@@ -4,7 +4,7 @@
 //! choose, as the original draws for it from numbers the game does not
 //! keep (`0x89bc72`).
 
-use pop_world::{HEARD_KEPT, Heard, World, WorldPos};
+use pop_world::{HEARD_KEPT, Heard, Thing, World, WorldPos};
 
 /// Plays a sound at a thing, here where it is: heard by how near it is
 /// to where the player looks.
@@ -22,6 +22,23 @@ pub(crate) fn with_flags(world: &mut World, pos: WorldPos, sound: u16, flags: u1
             sound,
             at: Some(pos),
             flags,
+            thing: None,
+            unless_sounding: false,
+        },
+    );
+}
+
+/// Plays a sound that goes on, at a thing, unless the thing is sounding
+/// already (flag `0x10` of `0x10`).
+pub(crate) fn going_on(world: &mut World, thing: &Thing, sound: u16, flags: u16) {
+    keep(
+        world,
+        Heard {
+            sound,
+            at: Some(thing.pos),
+            flags,
+            thing: Some(thing.id),
+            unless_sounding: true,
         },
     );
 }
