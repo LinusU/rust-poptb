@@ -5366,6 +5366,12 @@ place is over the water unless its cell is land all over. Every spot of
 the way carries whether it is over the water, and so does each place
 of the route (`0x0c`, the third byte), with flag 1 of `0x02` if any is.
 
+A guard (kind 11) or one on patrol (25) keeps to its feet: their rows
+at `0x5a7dca` have flag `0x40000`, which sets flag 8 of `0x10` as the
+order begins and again every eighth turn of its age (`0x432eee`,
+`0x4326b0`), and going into another state clears it. With it one takes
+no vehicle on the way, neither a balloon nor a boat.
+
 One in a vehicle (`0x9f`, without flag `0x2000000` of `0x10`) may go
 over from the water onto the land and back (`0x9557c5`). Anyone else may
 too in a tribe with flag `0x20` at `0x93d` (a computer player's), without
