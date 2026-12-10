@@ -366,8 +366,10 @@ Each step is checked against the oracle.
    Scenery other than trees takes its turns as the original's
    (`0x4a6450`, by state): a portal (state 1) and a decoration (state
    10) are put back on the ground as the land moves (`level-portal`);
-   models 15 and 16 (state 8) do nothing. Not yet: a decoration sinking
-   off land, and models 20 and 21, which no level seen has. (A stone sinking away is ported: a site's
+   models 15 and 16 (state 8) do nothing. A decoration then off land
+   sinks (state 2, `0x4a6fd0`), 16 a turn until 500 under the ground,
+   and stands again if the land comes back (no recording shows it).
+   Not yet: models 20 and 21, which no level seen has. (A stone sinking away is ported: a site's
    stones under Armageddon and a beaten tribe's, `cast-armageddon`, and a
    rock sinking into the sea, `pop-sim::rocks`.) (`pop-oracle steps` is the older check of the walking
    step alone and can go.)
