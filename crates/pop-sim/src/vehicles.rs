@@ -541,7 +541,10 @@ pub fn set_up_loaded(world: &mut World) {
 
 /// Makes a vehicle for a tribe and sets it up (`0x4631b0`, `0x463ba0`):
 /// it stands on the ground of the nearest place for it, facing out over
-/// the water there, whole, waiting. One a hut makes is marked so.
+/// the water there, whole, waiting in its own state (`0x5a7942`): a boat
+/// in state 1, looking round at once, a balloon in state 2, over the
+/// ground at the height it keeps (`0x463370`). One a hut makes is
+/// marked so.
 pub(crate) fn set_up(
     world: &mut World,
     kind: VehicleKind,
@@ -555,12 +558,19 @@ pub(crate) fn set_up(
     let ground = world.land.height_at(at);
     let angle = shore_way(world_shore(&world.land, at), 0);
     let life = world.rules.vehicle_life[kind as usize];
+    let balloon = kind == VehicleKind::Balloon;
     let thing = world.things.get_mut(id)?;
-    thing.height = ground;
+    thing.height = if balloon {
+        ground + BALLOON_WAITS
+    } else {
+        ground
+    };
     thing.angle = angle;
     thing.vehicle = Some(Vehicle {
-        state: 1,
-        flags: if by_hut { flag::MADE_BY_HUT } else { 0 } | flag::SET_UP | flag::LOOK_ROUND,
+        state: if balloon { 2 } else { 1 },
+        flags: if by_hut { flag::MADE_BY_HUT } else { 0 }
+            | flag::SET_UP
+            | if balloon { 0 } else { flag::LOOK_ROUND },
         life,
         last_in: tribe,
         ..Vehicle::default()
