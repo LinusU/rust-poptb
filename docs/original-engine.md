@@ -3380,6 +3380,20 @@ And of those that do more:
   variable goes the count at `0x6b` of the first trigger (type 6,
   model 6) in the cell's list of things (`0x4f2900`), how many times
   more it may go off; 0 with none.
+* `0x31` (`0x492860`): a tribe (as for `0x57`), a spell and a
+  variable. Into the variable go the tribe's charges of the spell (the
+  low four bits of `0x96071e` + `0x38` × tribe + spell).
+* `0x46` (`0x492500`): the token `0x44b` or `0x44c`, a model and a
+  variable. Into the variable goes 1 if the script's tribe has it, else
+  0. A spell it has only with a charge of it, not with the spell and
+  mana alone (`0x4c29a0`); a building, if it may build it once
+  (`0x408dd0`, `0x960716`).
+* `0x8c` (`0x4913f0`): a tribe and a variable. Into the variable go
+  how many of the tribe's people are in state 23, listening to a
+  preacher (`0x4f21f0`).
+* `0x6b` (`0x4f2840`): a variable. Into it goes 1 if the tribe has a
+  shaman, held to no task (`0xaf` 0), and no attack (a task of kind
+  `0x14`) counts her among those it takes (its `0x4d`), else 0.
 
 The rest give the player tasks, set its people to things, send
 messages and the like, and are not ported: their operands are passed

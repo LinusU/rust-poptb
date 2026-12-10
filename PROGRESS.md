@@ -779,7 +779,9 @@ Each step is checked against the oracle.
    levels 14 and 15 switch it on, and neither recording makes one.
    Ghosts sent to haunt tribe 0 (kind 4, `pop-sim::to_haunt`) are
    ported too, unchecked: only script command `0x2f`, which no level
-   uses, makes them. A raid on an enemy's building by one of its spies
+   uses, makes them. A script asks after its spells, how many are
+   listening to a preacher and whether its shaman is free (commands
+   `0x31`, `0x46`, `0x8c` and `0x6b`), ported, unchecked. A raid on an enemy's building by one of its spies
    (kind `0xd`, `pop-sim::to_raid`) is ported, unchecked as no level
    switches it on, though the sabotage it sends the spy to is checked.
    An attack's preachers preach at places about where it is going and,
