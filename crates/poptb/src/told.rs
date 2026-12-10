@@ -36,7 +36,7 @@ impl Plugin for ToldPlugin {
 }
 
 #[derive(Resource)]
-struct GameTexts(Texts);
+pub(crate) struct GameTexts(pub(crate) Texts);
 
 struct Message {
     said: String,

@@ -38,8 +38,8 @@ Controls: WASD/arrows move, Q/E or right-drag rotate, wheel zooms,
 R/F tilt, PageUp/PageDown switch level, F3 marks triggers (a flag)
 and discoveries (an \"i\") as an editor would, F5 saves to
 saves/quicksave.jsonl and F9 loads it again (which --commands takes
-too). A while after a level is won the next opens; a while after
-the blue tribe is beaten the level begins again. Click one of the blue tribe's
+too). Once a level is won or the blue tribe is beaten, what was done in
+it is shown, and the space bar opens the next level or begins it again. Click one of the blue tribe's
 people to pick it (shift-click to pick more), or drag a box round them,
 click the ground to send
 them there (shift-click to send them on there after), right-click to let them go. B, or a button in the panel at

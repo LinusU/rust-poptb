@@ -42,9 +42,8 @@ pub struct LevelList {
     pub current: u16,
 }
 
-/// How long the end of a level is shown before the game moves on, in
-/// turns. The original shows its own screen then; this is the front
-/// end's choice.
+/// How long the end of a level is shown in a game of several players
+/// before it begins again, in turns.
 pub const ENDING_TURNS: u64 = 10 * pop_sim::TICKS_PER_SECOND as u64;
 
 /// How a level has ended, if it has.
@@ -68,8 +67,9 @@ impl Ending {
     }
 }
 
-/// A while after a level is won the next one opens (the same one after
-/// the last); a while after it is lost it begins again.
+/// With the end of a level shown, the space bar moves on: to the next
+/// level once it is won (the same one after the last), and to the same
+/// one again once it is lost.
 pub fn move_on(
     opener: Res<Opener>,
     mut world: ResMut<GameWorld>,
@@ -77,7 +77,7 @@ pub fn move_on(
     mut played: ResMut<Played>,
     mut orders: ResMut<Orders>,
     mut script: ResMut<Script>,
-    mut ended_at: Local<Option<u64>>,
+    keys: Res<ButtonInput<KeyCode>>,
     net: Option<Res<crate::net::Net>>,
 ) {
     // A game of several players begins again with every player
@@ -86,11 +86,9 @@ pub fn move_on(
         return;
     }
     let Some(ending) = Ending::of(&world.0) else {
-        *ended_at = None;
         return;
     };
-    let at = *ended_at.get_or_insert(world.0.tick);
-    if world.0.tick < at + ENDING_TURNS {
+    if !keys.just_pressed(KeyCode::Space) {
         return;
     }
     let next = match ending {
@@ -111,7 +109,6 @@ pub fn move_on(
             orders.0.clear();
             // The orders of `--commands` were for the level as it began.
             *script = Script::default();
-            *ended_at = None;
         }
         Err(e) => error!("cannot load {e}"),
     }

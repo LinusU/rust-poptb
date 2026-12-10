@@ -4,6 +4,7 @@ mod ambient;
 mod camera;
 mod cli;
 mod game;
+mod ending;
 mod flyby;
 mod hud;
 mod laying;
@@ -162,6 +163,7 @@ fn main() {
     .add_plugins(saves::SavesPlugin)
     .add_plugins(spells::SpellsPlugin)
     .add_plugins(told::ToldPlugin)
+    .add_plugins(ending::EndingPlugin)
     .add_plugins(views::ViewsPlugin)
     .insert_resource(hud::HudVisible(args.screenshot.is_none()))
     .insert_resource(pop_render::effects::ShowMarkers(args.markers))
