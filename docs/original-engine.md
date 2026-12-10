@@ -9236,7 +9236,12 @@ heads and other triggers alike. A person draws once when that happens. The links
 trigger's extra bytes, one more than the index in the file. Last, each
 shaman is given an order (kind 18, to its reincarnation site), which draws
 her speed: tribe by tribe, not in file order (on level 22 the two would
-otherwise swap speeds).
+otherwise swap speeds). This is `0x419880`, for the tribe's shaman
+(`0x89d`): one inside a prison (model 19, `0x40a3f0`) is given no
+order but goes into state 42, her state before kept at `0x7d`, and her
+tribe gets bit `0x10000` of its flags at `0x93d` (`0x44ff80` follows).
+Level 15's shaman starts so, inside prison 586 with a target; not
+ported (ours does not put her inside).
 
 `World::from_level` makes the same draws, and `pop-oracle check` compares
 the seed it ends with to the original's at turn 0: the same on all 38
