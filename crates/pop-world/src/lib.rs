@@ -125,6 +125,8 @@ pub const CASTS_COUNTED: usize = 0x16;
 /// The first frames of a follower standing and of the shaman walking,
 /// as the level puts them down.
 const STANDING: u16 = 0x30;
+/// How one put away by a trigger is shown.
+const PUT_AWAY: u16 = 0x28;
 const SHAMAN_WALKING: u16 = 0x268;
 
 /// What a tribe has that is not a thing.
@@ -573,9 +575,46 @@ impl World {
                 );
             }
         }
-        for raw in &level.things {
-            if raw.kind == ThingKind::Person && dormant.contains(&raw.index) {
+        // It enters state 0 (`0x4d2740`), drawing its speed, and stands
+        // there doing nothing; its copy starts out so. They are put away
+        // trigger by trigger, the last in the file first, each in the
+        // order of its links.
+        let mut put_away = std::collections::BTreeSet::new();
+        let order: Vec<u16> = level
+            .things
+            .iter()
+            .rev()
+            .filter(|trigger| (trigger.kind, trigger.model) == (ThingKind::General, 6))
+            .flat_map(|trigger| {
+                trigger.extra[6..26]
+                    .chunks_exact(2)
+                    .filter_map(|link| u16::from_le_bytes([link[0], link[1]]).checked_sub(1))
+                    .collect::<Vec<_>>()
+            })
+            .filter(|&index| put_away.insert(index))
+            .collect();
+        for raw in order
+            .iter()
+            .filter_map(|&index| level.things.iter().find(|raw| raw.index == index))
+        {
+            if raw.kind != ThingKind::Person {
+                continue;
+            }
+            let id = loaded.iter().find(|&&(index, _)| index == raw.index).map(|&(_, id)| id);
+            let Some(thing) = id.and_then(|id| things.get_mut(id)) else {
                 random.next();
+                continue;
+            };
+            let ThingClass::Person(kind) = thing.class else {
+                random.next();
+                continue;
+            };
+            let speed = rules.roll_speed(kind, &mut random);
+            if let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) {
+                person.state = State::NONE;
+                person.idle = 0;
+                person.anim = PUT_AWAY;
+                motion.speed = speed;
             }
         }
         for &(index, id) in &loaded {
