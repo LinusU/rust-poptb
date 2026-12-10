@@ -4677,7 +4677,8 @@ fewer at the end of each turn), and the cells they were from and to. A
 new one takes the place of the one with the fewest turns left. While one
 is remembered, nobody searches between those two cells again: asking
 gives no route at once. What a person does then is another state
-(`0x4d9650`: it waits and asks again a few times) that is not ported.
+(`0x4d9650`: it waits and asks again a few times; see "One for whom no
+way was found").
 
 ### The search
 

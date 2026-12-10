@@ -328,14 +328,17 @@ Each step is checked against the oracle.
    Left of finding the way (see "What is not ported" under "Routes" in
    `docs/original-engine.md`): the cells of the buildings a level comes
    with stopping the search (those of a building begun in the game do),
-   and a search from inside a building; what someone does for whom no
-   way is found (state `0x4d9650`); those on foot looking for a boat to
+   and a search from inside a building; those on foot looking for a boat to
    take over the water (a vehicle's way may go over onto the land and
    back, but nobody gets in or out on the way); the portal that can be
    walked through. Where the original wipes a stretch of its gentle
    map by mistake we do the same, but when that stretch heals is a
    guess. New scenarios are needed for each: walking into water, round a
    level's buildings, to somewhere there is no way to.
+
+   One for whom no way is found stops trying (state 33, `pop-sim::stuck`),
+   looks again now and then, and starves (`walk-nowhere`, 1500 turns:
+   `turns` and `play` match on every turn).
 
    Left besides: the queue of eight orders (a person keeps one); being
    thrown; an idle follower finding work (only its giving up
