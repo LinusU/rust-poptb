@@ -7,6 +7,7 @@
 use std::collections::HashMap;
 use std::f32::consts::TAU;
 
+use bevy::asset::RenderAssetUsages;
 use bevy::prelude::*;
 use pop_assets::object3d::ModelBank;
 use pop_assets::palette::Palette;
@@ -102,8 +103,13 @@ pub fn sync_things(
         }
         let (bank, palette) = (&models.bank, &models.palette);
         let mesh = models.meshes.entry(index).or_insert_with(|| {
-            bank.game_model(index)
-                .map(|model| meshes.add(model_mesh(model, palette)))
+            bank.game_model(index).map(|model| {
+                // Kept in the main world too: a shaken thing's mesh is
+                // made from its points (`shake_things`).
+                let mut mesh = model_mesh(model, palette);
+                mesh.asset_usage = RenderAssetUsages::all();
+                meshes.add(mesh)
+            })
         });
         let Some(mesh) = mesh.clone() else {
             continue;
