@@ -819,6 +819,61 @@ fn sent_on(world: &mut World, id: ThingId, sent: bool) {
     }
 }
 
+/// Where a preacher of an attack is to preach (`0x4f5770`): the half
+/// cell asked, or else the first of the 24 about it (`0x49c890`), whose
+/// cell is free to rest in (`0x518200`), where no preacher of the tribe
+/// preaches already (`0x4f5680`) and that no other preacher was told of
+/// in this step (`taken`, which it joins while there is room). Whether
+/// there is one.
+fn place_to_preach(
+    world: &World,
+    tribe: Tribe,
+    at: &mut u16,
+    taken: &mut [Option<u16>; 10],
+) -> bool {
+    let fit = |half: u16| {
+        let (hx, hz) = (half as u8 & 0xfe, (half >> 8) as u8 & 0xfe);
+        let middle = pop_world::WorldPos::new((u16::from(hx) + 1) << 8, (u16::from(hz) + 1) << 8);
+        let (cx, cz) = ((hx >> 1) as usize, (hz >> 1) as usize);
+        let preached = world.things.in_cell(cx, cz).any(|id| {
+            world.things.get(id).is_some_and(|thing| {
+                matches!(thing.class, ThingClass::Person(_))
+                    && thing.tribe == Some(tribe)
+                    && crate::preach::preaching(thing)
+            })
+        });
+        crate::followers::free_to_rest(world, middle) && !preached
+    };
+    let mut take = |half: u16| {
+        if taken.contains(&Some(half)) {
+            return false;
+        }
+        if let Some(free) = taken.iter_mut().find(|place| place.is_none()) {
+            *free = Some(half);
+        }
+        true
+    };
+    if fit(*at) && take(*at) {
+        return true;
+    }
+    for index in 0..24 {
+        let half = crate::shaman_spells::ring(*at, index);
+        if fit(half) && take(half) {
+            *at = half;
+            return true;
+        }
+    }
+    false
+}
+
+/// Tells a preacher to preach in the middle of a half cell's cell, in
+/// place of what he was doing (`0x43b790`, order kind `0x11`).
+fn preach_at(world: &mut World, id: ThingId, at: u16) {
+    let middle = |half: u8| (u16::from(half & 0xfe) + 1) << 8;
+    let to = pop_world::WorldPos::new(middle(at as u8), middle((at >> 8) as u8));
+    huts::tell(world, id, Order::Preach(to));
+}
+
 /// One of those held who listens to a preacher has the task's preacher,
 /// or else its shaman, go and fight about where it stands.
 fn listening(world: &mut World, tribe: Tribe, index: usize) {
@@ -1324,8 +1379,16 @@ pub(crate) fn fighting(world: &mut World, tribe: Tribe, index: usize, aboard: bo
 ///   let go. (Sent at a building, order kind 15, `0x43b8e0`, is not
 ///   ported.)
 ///
-/// (Preachers and the shaman's spells are not ported; preachers are
-/// counted.)
+/// * preacher: the first time, he is sent on and told to preach at a
+///   place about the half cell attacked ([`place_to_preach`],
+///   `0x43b790`); once sent on, at ease and not preaching, he is told so
+///   again. Preaching with nobody listening, every 64 turns (his number
+///   and the steps taken) he is told to preach by the first enemy
+///   person, or else the first enemy building; not preaching, sent to
+///   fight about a cell (kind `0x13`) but not after a listener, by the
+///   first enemy person.
+///
+/// (The shaman's spells are not ported.)
 fn keep_at(
     world: &mut World,
     tribe: Tribe,
@@ -1338,6 +1401,8 @@ fn keep_at(
     let at = task.i16_at(field::AT) as u16;
     let mut first = true;
     let mut count = 0;
+    // The places preachers are told to preach at in this step.
+    let mut taken = [None; 10];
     let half_of =
         |world: &World, id: ThingId| world.things.get(id).map(|thing| half_cell(thing.pos));
     let front_of = |world: &World, id: ThingId| {
@@ -1362,7 +1427,52 @@ fn keep_at(
         let at_ease = person.state.looks_up();
         count += 1;
         match kind {
-            PersonKind::Preacher => {}
+            PersonKind::Preacher => {
+                let preaching = world.things.get(id).is_some_and(crate::preach::preaching);
+                if !person.sent_on {
+                    let mut to = at;
+                    if place_to_preach(world, tribe, &mut to, &mut taken) {
+                        preach_at(world, id, to);
+                    }
+                    sent_on(world, id, true);
+                } else if !preaching && at_ease {
+                    if let Some(person) = world
+                        .things
+                        .get_mut(id)
+                        .and_then(|thing| thing.person.as_mut())
+                    {
+                        person.sent_to_listener = false;
+                    }
+                    let mut to = at;
+                    if place_to_preach(world, tribe, &mut to, &mut taken) {
+                        preach_at(world, id, to);
+                    }
+                }
+                let Some(thing) = world.things.get(id) else {
+                    continue;
+                };
+                let Some(person) = thing.person else {
+                    continue;
+                };
+                let target = if crate::preach::preaching(thing) {
+                    let due = (id.0 as i32).wrapping_add(steps) & 0x3f == 0;
+                    (!person.preach.heard && due)
+                        .then(|| enemies.first().or(buildings.first()).copied())
+                        .flatten()
+                } else if matches!(person.order(), Some(Order::Attack { .. }))
+                    && !person.sent_to_listener
+                {
+                    enemies.first().copied()
+                } else {
+                    None
+                };
+                if let Some(mut to) = target.and_then(|target| half_of(world, target)) {
+                    to &= 0xfefe;
+                    if place_to_preach(world, tribe, &mut to, &mut taken) {
+                        preach_at(world, id, to);
+                    }
+                }
+            }
             PersonKind::Spy => {
                 let every = world.tribes[tribe.index()].computer.attributes[0x1b] as i32;
                 let target = task.u8_at(field::TRIBE);
