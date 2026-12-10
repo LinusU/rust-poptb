@@ -9433,8 +9433,14 @@ row of the movement table holds it to `0xc0` along x and z and `0x200`
 up or down; it moves by that, no lower than the ground, and falls 40
 faster. Falling and on the ground it stops falling. On the ground it
 slows by 100 on land all over, where its spin halves too, else by 18;
-in the air by 2. With flag `0x4_0000` it stays on the ground. It gets
-flags `0x4000` and `0x8000`, and 4 of `0x0c`.
+in the air by 2. With flag `0x4_0000` it stays on the ground. On the
+ground, moving along both x and z, not just come down and on an even
+turn (`0x2e`), it scrapes: an effect is made where it now is
+(`0x4ed8a0`), dust (model 3) on land (flag 1 of the cell's kind at
+`0x5aa328`), else spray (model `0x41`); it is of the vehicle's tribe.
+(A balloon instead bounces, coming down at `0x28` or faster, back up at
+half its speed, and raises the same.) It gets flags `0x4000` and
+`0x8000`, and 4 of `0x0c`.
 
 Adrift (state 7, `0x464480`): flag `0x8000` (or 4 of `0x0c`) and `0x9a`
 as standing; with nobody aboard and `0x2d` at 0, it picks a place, as a
@@ -9507,7 +9513,8 @@ middle of the nearest (`0x466fc0` with `0x4651b0`).
 
 ### What is not ported
 
-* The dust or spray where a thrown vehicle scrapes along the ground.
+* A thrown balloon bouncing as it comes down hard, with the dust or
+  spray it raises.
 * A balloon driver's flag `0x800_0000` of `0x10` (set as an order of a
   kind with flag `0x4000` begins, `0x432df0`, for the shaman flag
   `0x10_0000`, and cleared as any other begins) is not kept: it is
