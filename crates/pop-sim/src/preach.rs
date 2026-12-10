@@ -18,6 +18,10 @@ mod stage {
 
 /// How far about him he preaches, in cells along each axis from his own
 /// (`0xa9`).
+/// The sound of a preacher calling out to those listening, by his own
+/// player and by the others.
+const PREACHING: (u16, u16) = (0x33, 0xbd);
+
 const REACH: u8 = 3;
 /// How much further he preaches from a building.
 const FROM_A_BUILDING: u8 = 2;
@@ -373,8 +377,14 @@ fn preaching_turn(world: &mut World, thing: &mut Thing, entered: bool) {
             } else {
                 anim::RAISING
             };
-            // (With someone listening a sound is played: not ported.)
             show(thing, shown.0, true);
+            // With someone listening he is heard (`0x33` by his own
+            // player, `0xbd` by the others).
+            if thing.person.is_some_and(|person| person.preach.heard)
+                && let Some(tribe) = thing.tribe
+            {
+                crate::sounds::voice(world, thing.pos, tribe, PREACHING);
+            }
         }
     }
     let Some(person) = thing.person else {
