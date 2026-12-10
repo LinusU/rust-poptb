@@ -211,13 +211,18 @@ fn rise(world: &mut World, id: ThingId) {
     }
 }
 
+/// The sounds of a boat and a balloon breaking up.
+const BOAT_BREAKS: u16 = 0x4d;
+const BALLOON_BREAKS: u16 = 0x4c;
+
 /// The models a boat and a balloon are drawn with.
 const BOAT_MODEL: usize = 143;
 const BALLOON_MODEL: usize = 144;
 
 /// A wrecked vehicle breaks up into the faces of its model (`0x407860`),
 /// gently if it was wrecked beached, sends out a wave as a building
-/// brought down does, and is gone. (The sound it makes is not ported.)
+/// brought down does, heard as it goes (a boat `0x4d`, a balloon `0x4c`,
+/// by flag 1 of its row at `0x5a794d`), and is gone.
 fn break_up(world: &mut World, thing: &Thing) {
     let ThingClass::Vehicle(kind) = thing.class else {
         return;
@@ -236,6 +241,11 @@ fn break_up(world: &mut World, thing: &Thing) {
     };
     crate::pieces::break_up(world, thing, model, how);
     crate::effects::wave(world, thing.tribe, thing.pos, false);
+    let sound = match kind {
+        pop_world::VehicleKind::Boat => BOAT_BREAKS,
+        pop_world::VehicleKind::Balloon => BALLOON_BREAKS,
+    };
+    crate::sounds::at(world, thing.pos, sound);
     world.things.remove(thing.id);
 }
 
