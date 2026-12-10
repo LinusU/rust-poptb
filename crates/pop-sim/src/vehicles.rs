@@ -751,8 +751,9 @@ const GETS_IN_CARRYING: u16 = 80;
 const SHAMAN_GETS_IN: u16 = 424;
 const GETTING_IN: u8 = 4;
 
-/// How near one is to come to a balloon to get in.
-const BALLOON_REACH: i32 = 0x38;
+/// How near one is to come to a balloon to get in: `0x38` more than the
+/// `i16` at `0x5a7949` of its row, as far out as the place to get in by.
+const BALLOON_REACH: i32 = BY_BALLOON + 0x38;
 /// How near to the place by a boat one is to come to get in.
 const BOAT_REACH: i32 = 0x137;
 /// How far apart, squared in half cells, a vehicle may have gone from
