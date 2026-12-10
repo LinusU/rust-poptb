@@ -435,18 +435,24 @@ use them:
 | 25 | 416 | celebrating (`0x4e0af0`), dying (`0x4d8fc0`) |
 
 **Shaken.** A tree or building marked by a firewarrior's shot or a
-Blast's wave (`0x65` set, the cell at `0x61`) is drawn shaken: drawing
-it (`0x4708d0`, `0x471c40`) counts `0x65` up (`0x4762b0`), and at 5
-clears it and draws it as it stands. Otherwise each point of its shape
+Blast's wave (`0x65` set to 1, the cell at `0x61`) is drawn shaken:
+drawing it (`0x4708d0`, `0x471c40`) counts `0x65` up (`0x4762b0`), and
+at 5 clears it and draws it as it stands. Otherwise each point of its shape
 higher than its foot (`0x41`), by `h` up to `0x100`, is pushed away
 from the middle of the marked cell (the bearing `0x586074`, the
 sines at `0x5ddde8` and `0x5de5e8`) by `(h × 20 / 256) × (0x100000 −
 d²) / 0x100000`, `d²` (capped at `0x100000`) the square of how far
 across the point is from half the offset of the cell's middle from
-where the view is about (`0x74a350`'s `0x24` and `0x26`); halved on the second draw,
-quartered on the third and an eighth on the fourth. As it is drawing
-that counts, how long it shakes goes by the frames drawn, not the
-turns.
+where the view is about (`0x74a350`'s `0x24` and `0x26`), that is from
+the cell's middle in the drawing's units (256 a cell); shifted right by
+what `0x65` was, so halved on the first draw, quartered on the second
+and an eighth on the third. As it is drawing that counts, how long it
+shakes goes by the frames drawn, not the turns. Whatever marks it marks
+it only if not marked already. The oracle never sees it set at the end
+of a turn, even the turn that set it: its game draws the frames between
+turns, enough of them to clear it.
+(Ours: `pop_world::Thing::shaken_from`, drawn by
+`pop_render::things::shake_things`.)
 
 ### Things in a cell
 
@@ -814,7 +820,7 @@ and the wave has `0x7d`, it is set burning for `(r & 0xf) + 16` turns
 (`0xa4`, one draw; see "Burning" under "Life"); then it loses 50 life
 (`0x4da080`, `0x5aa510`). A building among the things of a cell,
 and some scenery, is marked (`0x65` set, the wave's cell at `0x61`,
-to be drawn shaken, see "How a thing looks"; not ported), and on the
+to be drawn shaken, see "How a thing looks"), and on the
 wave's first turn (`0x7c` clear) the building is damaged unless the last thing in the wave's reach that could be
 thrown was friendly: the original asks that of the thrown thing and
 keeps the answer, so a building with nothing before it is damaged

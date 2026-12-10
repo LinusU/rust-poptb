@@ -777,7 +777,8 @@ when it plays them, are not ported. Left:
    end"), not yet by the original's own sound numbers.
 6. Grass close up: a finer ring of tufts within 5 cells of where the
    camera looks fills it out (`pop-render/src/grass.rs`).
-7. Not yet: trees and buildings shaken by a shot or a Blast's wave, as
-   the original bends their drawn points away from the marked cell for
-   four draws (`0x4762b0`; see "How a thing looks" in
-   `docs/original-engine.md`).
+7. Done: trees and buildings shaken by a shot or a Blast's wave are
+   drawn with their points pushed away from the marked cell for three
+   frames, halving each, as the original's drawing does (`0x4762b0`;
+   see "How a thing looks" in `docs/original-engine.md`). The mark is
+   cleared by the drawing, so the oracle never sees it at a turn's end.
