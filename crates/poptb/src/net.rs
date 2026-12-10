@@ -12,7 +12,9 @@
 //! What goes over the wire is one JSON object to a line: first, from the
 //! host, `{"tribe": T, "level": L, "players": N}`; then, from each player
 //! for each turn, `{"turn": N, "tribe": T, "orders": [[type, a, b], ...],
-//! "view": [x, z, angle]}`.
+//! "view": [x, z, angle]}`. When a player leaves, the host tells the
+//! rest `{"gone": T, "after": N}`: from the turn after its last word, N,
+//! its tribe is played with no orders.
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
@@ -80,6 +82,18 @@ impl Word {
     }
 }
 
+/// What comes in from the other players.
+enum Heard {
+    Word(Word),
+    /// A player left: from the turn after `after` its tribe is played
+    /// with no orders. The host, hearing its player is gone, works out
+    /// `after` itself.
+    Gone {
+        tribe: usize,
+        after: Option<u64>,
+    },
+}
+
 /// What the host tells a player that joins.
 pub struct Welcome {
     pub tribe: Tribe,
@@ -96,9 +110,13 @@ pub struct Net {
     /// its tribe; for one that joined, the host.
     peers: Vec<(Option<usize>, Mutex<TcpStream>)>,
     host: bool,
-    inbox: Mutex<Receiver<Word>>,
+    inbox: Mutex<Receiver<Heard>>,
     /// Each turn's words so far, by tribe.
     words: BTreeMap<u64, Vec<Option<Word>>>,
+    /// The last turn each tribe gave its word for.
+    last: Vec<u64>,
+    /// For each player that left, the last turn it gave its word for.
+    gone: Vec<Option<u64>>,
     /// The next turn this player gives its word for.
     next: u64,
 }
@@ -121,7 +139,11 @@ impl Net {
             eprintln!("{from} joined as tribe {tribe}");
             let welcome = serde_json::json!({"tribe": tribe, "level": level, "players": players});
             writeln!(stream, "{welcome}").map_err(|e| e.to_string())?;
-            listen(stream.try_clone().map_err(|e| e.to_string())?, send.clone());
+            listen(
+                BufReader::new(stream.try_clone().map_err(|e| e.to_string())?),
+                Some(tribe),
+                send.clone(),
+            );
             peers.push((Some(tribe), Mutex::new(stream)));
         }
         Ok(Self::new(Tribe::Blue, players, peers, true, inbox))
@@ -151,7 +173,7 @@ impl Net {
             players: number("players")? as usize,
         };
         let (send, inbox) = channel();
-        listen_buffered(reader, send);
+        listen(reader, None, send);
         let net = Self::new(
             tribe,
             welcome.players,
@@ -167,7 +189,7 @@ impl Net {
         players: usize,
         peers: Vec<(Option<usize>, Mutex<TcpStream>)>,
         host: bool,
-        inbox: Receiver<Word>,
+        inbox: Receiver<Heard>,
     ) -> Self {
         let mut net = Self {
             me,
@@ -176,6 +198,8 @@ impl Net {
             host,
             inbox: Mutex::new(inbox),
             words: BTreeMap::new(),
+            last: vec![0; players],
+            gone: vec![None; players],
             next: 0,
         };
         // Nobody gives orders for the first turns: they are played
@@ -208,11 +232,11 @@ impl Net {
             .entry(word.turn)
             .or_insert_with(|| vec![None; self.players]);
         let tribe = word.tribe;
+        self.last[tribe] = self.last[tribe].max(word.turn);
         words[tribe] = Some(word);
     }
 
-    fn send(&self, word: &Word, except: Option<usize>) {
-        let line = word.to_line();
+    fn send_line(&self, line: &str, except: Option<usize>) {
         for (tribe, stream) in &self.peers {
             if except.is_some() && *tribe == except {
                 continue;
@@ -223,6 +247,10 @@ impl Net {
                 warn!("a player is gone: {e}");
             }
         }
+    }
+
+    fn send(&self, word: &Word, except: Option<usize>) {
+        self.send_line(&word.to_line(), except);
     }
 
     /// The turn this player gives its word for next, if it is to give it
@@ -260,26 +288,46 @@ impl Net {
     /// Takes in what the others sent; the host passes each word on to
     /// the rest.
     pub fn hear(&mut self) {
-        let heard: Vec<Word> = match self.inbox.lock() {
+        let heard: Vec<Heard> = match self.inbox.lock() {
             Ok(inbox) => inbox.try_iter().collect(),
             Err(_) => Vec::new(),
         };
-        for word in heard {
-            if self.host {
-                self.send(&word, Some(word.tribe));
+        for heard in heard {
+            match heard {
+                Heard::Word(word) => {
+                    if self.host {
+                        self.send(&word, Some(word.tribe));
+                    }
+                    self.keep(word);
+                }
+                // Every word of the one that left was passed on before
+                // the host heard it was gone, so all know its last.
+                Heard::Gone { tribe, after } if tribe < self.players => {
+                    let after = after.unwrap_or(self.last[tribe]);
+                    if self.host {
+                        self.peers.retain(|(peer, _)| *peer != Some(tribe));
+                        let line = serde_json::json!({"gone": tribe, "after": after});
+                        self.send_line(&line.to_string(), None);
+                    }
+                    info!("the player of tribe {tribe} left after turn {after}");
+                    self.gone[tribe] = Some(after);
+                }
+                Heard::Gone { .. } => {}
             }
-            self.keep(word);
         }
     }
 
     /// Every player's orders for a turn, in the order of their tribes,
     /// and where each looks, once all have given their word for it.
     pub fn take(&mut self, turn: u64) -> Option<(Vec<Command>, Vec<(Tribe, View)>)> {
-        let words = self.words.get(&turn)?;
-        if words.iter().any(Option::is_none) {
+        let gone = |tribe: usize| self.gone[tribe].is_some_and(|after| turn > after);
+        let words = self.words.get(&turn);
+        let waiting = (0..self.players)
+            .any(|tribe| !gone(tribe) && words.is_none_or(|words| words[tribe].is_none()));
+        if waiting {
             return None;
         }
-        let words = self.words.remove(&turn)?;
+        let words = self.words.remove(&turn).unwrap_or_default();
         let mut commands = Vec::new();
         let mut views = Vec::new();
         for word in words.into_iter().flatten() {
@@ -307,25 +355,36 @@ pub fn set_up(world: &mut World, net: &Net) {
     }
 }
 
-fn listen(stream: TcpStream, send: Sender<Word>) {
-    listen_buffered(BufReader::new(stream), send);
-}
-
-fn listen_buffered(reader: BufReader<TcpStream>, send: Sender<Word>) {
+/// Reads what one other player's computer sends. `tribe` is that
+/// player's, for the host; for one that joined, what comes is from the
+/// host, and with the host gone the game cannot go on.
+fn listen(reader: BufReader<TcpStream>, tribe: Option<usize>, send: Sender<Heard>) {
     std::thread::spawn(move || {
         for line in reader.lines() {
             let Ok(line) = line else {
                 break;
             };
-            match Word::from_line(&line) {
-                Some(word) => {
-                    if send.send(word).is_err() {
-                        break;
+            let heard = Word::from_line(&line).map(Heard::Word).or_else(|| {
+                let value: serde_json::Value = serde_json::from_str(&line).ok()?;
+                Some(Heard::Gone {
+                    tribe: value["gone"].as_u64()? as usize,
+                    after: Some(value["after"].as_u64()?),
+                })
+            });
+            match heard {
+                Some(heard) => {
+                    if send.send(heard).is_err() {
+                        return;
                     }
                 }
                 None => eprintln!("not understood from another player: {line}"),
             }
         }
-        eprintln!("another player is gone");
+        match tribe {
+            Some(tribe) => {
+                let _ = send.send(Heard::Gone { tribe, after: None });
+            }
+            None => eprintln!("the host is gone: the game cannot go on"),
+        }
     });
 }
