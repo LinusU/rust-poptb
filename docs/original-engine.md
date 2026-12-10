@@ -469,7 +469,7 @@ makes splashes: on frames of one parity (`0x897981`), at up to two
 points of its shape no more than `0x0f` above the ground and no less
 than `0xb3` below it, where there is no ground (`0x44f980`) and no
 splash already (`0x515d80`), a splash (type 7, model `0x41`) with
-flag `0x400` and `0x3b` set to `0xe0`. With flag 4 of `0x89c661` or
+flag `0x400` and `0x3b` set to `0xe0`. With flag 8 of `0x89c661` or
 `0x10` of `0x98f746` it is only shown (`0x4edbd0`); otherwise it is a
 thing of the high pool (`0x4ed8a0`), and takes a slot as anything the
 simulation makes does. One sinking on land (flag `0x400000`) raises
