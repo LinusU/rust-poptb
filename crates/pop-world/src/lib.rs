@@ -473,10 +473,14 @@ impl World {
             };
             thing.angle = read.angle;
             thing.height = land.height_at(at);
-            // A bolt of Lightning is set up `0x400` above the ground
-            // (`0x511ef0`).
-            if (raw.kind, raw.model) == (ThingKind::Effect, thing::effect::BOLT) {
-                thing.height += BOLT_ABOVE;
+            // An effect is set up no lower than the ground (`0x50bcd0`),
+            // from 0; a bolt of Lightning `0x400` above it (`0x511ef0`).
+            if raw.kind == ThingKind::Effect {
+                thing.height = if raw.model == thing::effect::BOLT {
+                    thing.height + BOLT_ABOVE
+                } else {
+                    thing.height.max(0)
+                };
             }
             if (raw.kind, raw.model) == (ThingKind::General, DISCOVERY) {
                 thing.height += in_vault.map_or(DISCOVERY_HEIGHT, |(_, above)| above);
