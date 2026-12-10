@@ -253,8 +253,15 @@ forgets what it knew of going round things and, the order not being
 begun, sets the stage to 0 and just begun, the activity to 0 and new,
 the count at `0xaa` to 0 and forgets the thing at work on. On its next
 turn in state 10 the person takes a cancelled order for one done, and
-rests where an order of that kind would have it rest (a builder where
-it was to anyway).
+rests where an order of that kind would have it rest (`0x432590`, by
+flags at 6 of its row): with `0x100` (building, worshipping, praying,
+going for a thing, getting out) where it was to anyway; with `0x20`
+(walking, patrolling, laying wood, making the site, guarding, fighting,
+attacking, finding) at the order's place (`0x4389c0`), or by the yard
+of a building there (`0x432520`); else where it stands, or by the
+building it stands in. One that stops trying for want of a way rests
+so too: blue's 1722 in `atlantis-rise`, on turn 466, at the cell it was
+sent to fight about.
 
 Whenever an order is put in a person's queue (`0x436d00`) with none
 before it, the first run of orders of kinds 11 and 25 in the queue from
