@@ -160,6 +160,7 @@ fn own_look(model: u8) -> Option<Look> {
         effect::MOTE => own(1210, 14, Loops),
         effect::SMOKE => own(1385, 16, Loops),
         effect::SMOKE_FULL => own(1329, 16, Loops),
+        effect::FOLLOWING => own(1120, 8, Loops),
         effect::MARK => own(1345, 16, Loops),
         effect::GLOW => own(1369, 16, Loops),
         _ => return None,
