@@ -254,3 +254,77 @@ pub(crate) fn heads_talk(
     }
     clocks.retain(|id, _| world.things.get(*id).is_some());
 }
+
+/// The noise of fighting, kept going (`0x6c`).
+const BATTLE: u16 = 0x6c;
+/// How far off, in world units squared, a fight is heard (`0x9000000`).
+const BATTLE_HEARD: i64 = 0x900_0000;
+/// The fights not heard at first, every turn.
+const BATTLE_UNHEARD: usize = 6;
+
+/// The noise of fighting (`0x489e50`, from the turn's walk of the melees,
+/// `0x4ec7fa`): every melee but the first six adds to it by how near it is
+/// to where the player looks, up to 127 for one there, nothing from
+/// `0x3000` off; while there is any it is kept going so loud, and it
+/// stops once there is none.
+pub(crate) fn battle(
+    mut commands: Commands,
+    world: Res<GameWorld>,
+    focus: Res<ViewFocus>,
+    library: Res<Library>,
+    mut going: Local<Option<Entity>>,
+    mut sinks: Query<&mut AudioSink>,
+    playing: Query<(), With<PlaybackSettings>>,
+) {
+    let world = &world.0;
+    let melee = ThingClass::Marker(10, pop_world::thing::unseen::MELEE);
+    let loudness: i64 = world
+        .things()
+        .filter(|thing| thing.class == melee)
+        .skip(BATTLE_UNHEARD)
+        .map(|thing| {
+            let at = cells_of(thing.pos);
+            let wrap = |d: f32| (d + 64.0).rem_euclid(128.0) - 64.0;
+            let (dx, dz) = (
+                (wrap(at.x - focus.cells.x) * 512.0) as i64,
+                (wrap(at.y - focus.cells.y) * 512.0) as i64,
+            );
+            let apart = dx * dx + dz * dz;
+            if apart > BATTLE_HEARD {
+                return 0;
+            }
+            ((BATTLE_HEARD - apart) / 0x900 * 0x7f >> 16) / 4
+        })
+        .sum::<i64>()
+        .min(0x7f);
+    if going.is_some_and(|entity| !playing.contains(entity)) {
+        *going = None;
+    }
+    if loudness == 0 {
+        if let Some(entity) = going.take() {
+            commands.entity(entity).try_despawn();
+        }
+        return;
+    }
+    let Some((sample, volume)) = library.pick(BATTLE, 0) else {
+        return;
+    };
+    let volume = volume * loudness as f32 / 127.0;
+    match *going {
+        Some(entity) => {
+            if let Ok(mut sink) = sinks.get_mut(entity) {
+                sink.set_volume(Volume::Linear(volume));
+            }
+        }
+        None => {
+            *going = Some(
+                commands
+                    .spawn((
+                        AudioPlayer(sample),
+                        PlaybackSettings::LOOP.with_volume(Volume::Linear(volume)),
+                    ))
+                    .id(),
+            );
+        }
+    }
+}

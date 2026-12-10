@@ -98,6 +98,7 @@ impl Plugin for SoundsPlugin {
                     crate::ambient::play,
                     crate::ambient::keep_going,
                     crate::ambient::heads_talk,
+                    crate::ambient::battle,
                     play_what_happens,
                 )
                     .chain(),
