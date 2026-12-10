@@ -135,6 +135,8 @@ pub mod packet {
     pub const FILL_SPELLS: u8 = 0x76;
     /// Those aboard a vehicle get out (`0x440514`).
     pub const UNLOAD: u8 = 0x60;
+    /// The first inside a building comes out (`0x43f1a6`).
+    pub const LET_OUT: u8 = 0x2b;
     /// Another: gives the tribe every spell that charges.
     pub const ALL_SPELLS: u8 = 0x44;
     pub const CAST: u8 = 0x6e;
@@ -305,6 +307,12 @@ pub enum Command {
         vehicle: ThingId,
         all: bool,
     },
+    /// Has the first inside a building come out (`0x43f1a6`, with
+    /// `0x407490`), as the panel's button for it does.
+    LetOut {
+        tribe: Tribe,
+        building: ThingId,
+    },
     /// Charges all the tribe's spells full at once, as the original's
     /// cheat does.
     FillSpells {
@@ -434,6 +442,10 @@ impl Command {
                 at: WorldPos::new(b as u16, (b >> 16) as u16),
             }),
             packet::FILL_SPELLS => Some(Self::FillSpells { tribe }),
+            packet::LET_OUT => Some(Self::LetOut {
+                tribe,
+                building: ThingId(a),
+            }),
             packet::UNLOAD => Some(Self::Unload {
                 tribe,
                 vehicle: ThingId(a & 0xffff),
@@ -648,6 +660,7 @@ impl Command {
                 vehicle,
                 all,
             } => (tribe, packet::UNLOAD, vehicle.0, all as u32),
+            Self::LetOut { tribe, building } => (tribe, packet::LET_OUT, building.0, 0),
             Self::AllSpells { tribe } => (tribe, packet::ALL_SPELLS, 0, 0),
             Self::Make { .. } | Self::AdjustLand { .. } => return None,
         })
@@ -1088,6 +1101,7 @@ pub fn apply(world: &mut World, command: &Command) {
         Command::Make { tribe, class, at } => make(world, tribe, class, at),
         Command::FillSpells { tribe } => mana::fill(world, tribe),
         Command::Unload { vehicle, all, .. } => vehicles::unload(world, vehicle, all),
+        Command::LetOut { building, .. } => huts::let_out(world, building),
         Command::AllSpells { tribe } => {
             for (model, spell) in world.rules.spells.iter().enumerate().skip(1) {
                 if spell.sort == 1 {

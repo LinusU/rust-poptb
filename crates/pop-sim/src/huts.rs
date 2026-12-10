@@ -1442,6 +1442,21 @@ pub(crate) fn leave(world: &mut World, thing: &mut Thing, building: ThingId) {
     smoke(world, building);
 }
 
+/// The first inside a building comes out (`0x407490` with no one named,
+/// for the packet `0x2b`). (Whose the building is is not asked.)
+pub(crate) fn let_out(world: &mut World, building: ThingId) {
+    let first = world
+        .things
+        .get(building)
+        .and_then(|thing| thing.building)
+        .and_then(|record| record.inside.into_iter().flatten().next());
+    let Some(mut thing) = first.and_then(|id| world.things.get(id)).cloned() else {
+        return;
+    };
+    leave(world, &mut thing, building);
+    world.things.put_back(thing);
+}
+
 /// A person goes into a building (`0x407150`): it takes the first free
 /// place there, its orders are taken away, it stands still and is off
 /// the map.
