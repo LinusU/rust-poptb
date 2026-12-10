@@ -57,6 +57,9 @@ pub struct Things {
     /// How many times the lists have been made anew (see
     /// [`Things::relist`]).
     relisted: u32,
+    /// The effects made since this was last taken, by model and where
+    /// each was made: some are heard as they are set up (`0x509c10`).
+    pub effects_made: Vec<(u8, WorldPos)>,
 }
 
 /// The table's book-keeping, for putting a table together as it was at
@@ -94,6 +97,7 @@ impl Things {
             cells: vec![Vec::new(); MAP_SIZE * MAP_SIZE],
             leaving: Vec::new(),
             relisted: 0,
+            effects_made: Vec::new(),
         }
     }
 
@@ -219,6 +223,9 @@ impl Things {
     ) -> Option<&mut Thing> {
         if slot < HIGH_POOL_END {
             self.in_use.push(slot);
+        }
+        if let ThingClass::Marker(7, model) = class {
+            self.effects_made.push((model, pos));
         }
         if class.lies_in_a_cell() {
             self.cells[cell_of(pos)].push(slot);
