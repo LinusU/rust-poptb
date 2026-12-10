@@ -75,6 +75,7 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
     look_round(world, id, moved);
     if let Some(record) = record_of(world, id) {
         record.thrown = false;
+        record.shaken = false;
     }
 }
 
@@ -145,6 +146,12 @@ fn record_of(world: &mut World, id: ThingId) -> Option<&mut vehicle::Vehicle> {
 
 /// States 1 and 2: it stands where it is until its driver means to go.
 fn stand(world: &mut World, id: ThingId) {
+    // Jolted, it is set on the water again too.
+    if let Some(record) = record_of(world, id)
+        && record.shaken
+    {
+        record.flags |= flag::NEW;
+    }
     if let Some(record) = record_of(world, id)
         && record.flags & flag::NEW != 0
     {
@@ -789,7 +796,7 @@ fn look_round(world: &mut World, id: ThingId, moved: bool) {
     if record.flags & 0x2_0000 != 0 {
         return;
     }
-    let stirred = moved || record.thrown;
+    let stirred = moved || record.thrown || record.shaken;
     if age & 0x3f == 0 || stirred {
         record.flags |= flag::LOOK_ROUND;
     }

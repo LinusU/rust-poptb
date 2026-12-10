@@ -70,6 +70,9 @@ pub struct Vehicle {
     pub drifts_anew: bool,
     /// A wave has thrown it since its last turn (bit `0x2000` of `0x0c`).
     pub thrown: bool,
+    /// The ground about it has moved since its last turn (bit 4 of
+    /// `0x0c`).
+    pub shaken: bool,
     /// A wave has thrown it anew (bit 8 of `0x14`): it starts spinning.
     pub thrown_anew: bool,
 }

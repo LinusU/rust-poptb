@@ -1175,6 +1175,7 @@ impl Raw<'_> {
                 drift_to: WorldPos::new(self.u16_at(0x4f), self.u16_at(0x51)),
                 drifts_anew: flags & 0x4000_0000 != 0,
                 thrown: flags & 0x2000 != 0,
+                shaken: flags & 4 != 0,
                 thrown_anew: self.u32_at(0x14) & 8 != 0,
             }),
         }))

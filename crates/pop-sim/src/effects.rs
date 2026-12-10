@@ -2010,6 +2010,9 @@ pub(crate) fn shake_within(world: &mut World, x: i32, z: i32, reach: i32) {
                 if let Some(rock) = thing.rock.as_mut() {
                     rock.shaken = true;
                 }
+                if let Some(vehicle) = thing.vehicle.as_mut() {
+                    vehicle.shaken = true;
+                }
                 if let Some(flame) = thing.flame.as_mut() {
                     flame.shaken = true;
                 }
