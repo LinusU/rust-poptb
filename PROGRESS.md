@@ -744,7 +744,9 @@ Each step is checked against the oracle.
    (`pop-sim::shaman_spells`; on level 12 she keeps her list and the
    places she found as the original does, and never casts). Every 256
    turns its first boat hut has the sea before it counted, to tell
-   whether it stands on a lake (`pop-sim::boat_sea`). On level 12
+   whether it stands on a lake (`pop-sim::boat_sea`), when it may be
+   dismantled (`pop-sim::dismantle`; the command checked in
+   `dismantle`). On level 12
    its tribes match the
    original on all 3000 turns recorded. The script's attacks (`pop-sim::to_war`) gather,
    march and fight: on level 14 red's spy goes off disguised and comes
@@ -789,8 +791,7 @@ Each step is checked against the oracle.
    attack (`0x14`, `pop-sim::to_war`) going after a shaman, what a spy's
    disguise does, the other commands that act (messages), and the
    rest of the player's turn: a
-   task of kind `0x18` made as its people are struck on its land; a
-   boat hut on a lake closed. (`0x4c6680`, an attack on tribe 0's
+   task of kind `0x18` made as its people are struck on its land. (`0x4c6680`, an attack on tribe 0's
    shaman, never acts.)
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
@@ -879,7 +880,10 @@ tried on `boat-across`, which the original was never sent; then packet
 under the pointer with Y (action `0x74`: packet `0x2b`,
 `Command::LetOut`, `0x407490` with no one named, tried on
 `fight-trainer`), and those in the player's building or vehicle under
-the pointer picked with I (action `0x76`: packet `0x67`), the person
+the pointer picked with I (action `0x76`: packet `0x67`), the building
+under the pointer set to be dismantled, or kept, with K (packet `0x40`,
+`Command::Dismantle`, `0x40a0c0`; the original does it from the
+building's panel), the person
 under the pointer picked or let go with O (action `0x7d`: packet
 `0x2a`, `Command::Toggle`), the picked stored as a group with Ctrl and
 a digit 1 to 5 and a group picked with the digit (actions `0x8a` to

@@ -191,7 +191,7 @@ Read from the handler with Kuna but not tried yet:
 | `0x2a`, `0x46`–`0x47`, `0x53`–`0x55`, `0x61`, `0x66`–`0x67`, `0x6d`, `0x71`–`0x72`, `0x77`, `0x79`, `0x7d`, `0x7f`–`0x81` | Other ways to select: toggle one, control groups (`0x46` stores, `0x47` recalls), by model, by what they are doing, the people in a building, a dragged box (`0x6d` replaces, `0x79` adds). |
 | `0x2b`, `0x43`, `0x60` | Send people out of a building or vehicle. |
 | `0x3f`, `0x7e` | Stop. |
-| `0x40` | Keep people in a building, or let them go. |
+| `0x40` | Set the building in slot `b` to be dismantled (`a` not 0), or keep it; see "Dismantling". |
 | `0x62` | Selected people walk to cell `b`; others standing there step aside. |
 | `0x82` | Selected people follow the shaman. |
 | `0x4f`–`0x51`, `0x84` | Make a spell or its effects at a point without the shaman. |
@@ -280,6 +280,7 @@ which people may be given each and what its parameters mean. Seen so far:
 | 3 | Walk to a position |
 | 4 | Follow a thing (at 6; flags `0x40201a`, walked in groups); see "The order to follow a thing" |
 | 6 | Build the shape in the first parameter (braves only) |
+| 10 | Dismantle the building at 6 (braves only, no ghosts); see "Dismantling" |
 | 9 | Lay down the wood carried at a position: begun as a walk (flags `0x420039`, walked in groups, resting in the cell of the place); on an even turn (`0x2e`), within `0x70` of where the person is going (`0x4f`, `0x51`) on both axes, it lays the wood down (`0x4d58c0`) and is done (case 6 of `0x432590`) |
 | 22 (`0x16`) | Go into a vehicle (the thing at 6), told while it was in the half cell at 8; flags `0x4414014`: walked in groups, resting in the cell one ends in. See "Going into a vehicle" |
 | 23 (`0x17`) | Get out of the vehicle one is in towards the middle of the cell given (flags `0x4000100`; the place is taken as the default does, `((x & 0xfe) + 1) * 0x100`), at once: done, it rests where it means to land. See "Getting out of a vehicle" |
@@ -2816,8 +2817,7 @@ whole computer player. In order:
    it along z and back along z, sea and not counted, are put on the
    list. With fewer than 100, attribute `0x2d` is set to 1, the hut is
    on a lake; with attribute `0x2c` set as well, `0x40a0c0` first
-   closes the hut (bit `0x80` of `0x9d`), sends those making for it
-   elsewhere and turns out those inside (not ported). On level 12 the
+   first sets the hut to be dismantled (see "Dismantling"). On level 12 the
    count runs from turn 1001 and fills the list each time.
 7. With flag `0x80000` (set by `0x4f1d00` as something of the tribe's
    is hit by a firewarrior's shot on its land, which keeps where at
@@ -8852,6 +8852,45 @@ workers flees: one on a cell taken by a building or shape runs off
 stung; any other forgets its way (`0x4e9b40`) and goes into its kind's
 default state; one past saving stays as it is. It then counts as
 having no workers.
+
+**Dismantling** (packet `0x40`, `0x40a0c0`) sets bit `0x80` of a
+building's `0x9d`, or clears it. An order of a kind with `0x80000` in
+its flags (6, to build, and 8, to go in) about a building with the bit
+is made one of kind 10, to dismantle it: as it is made (`0x438730`),
+and, as the bit is set, for every order in use; a person of the
+building's tribe carrying one out has it as a new order. Those inside
+come out one by one, their orders taken away, each with an order of
+kind 10, in the default state. Cleared, the orders of kind 10 about it
+are cancelled.
+
+A turn of kind 10 (`0x497a30`, in state 10) first clears the low three
+bits of `0x10`, and in every stage but 3 sets 4 there (it may walk into
+its building). Each stage sets itself up on its first turn (flag
+`0x40000000` of `0x0c`).
+
+* Told, one not a brave of the building's tribe is done. It rests at
+  the yard (`0x4044b0`). On a cell of the building with no wood it is
+  at stage 2, else 1.
+* 1: it walks to the yard (a new speed drawn); within `0x70` of it, on
+  an even turn, it lays down what it carries and goes to 2.
+* 2: it walks straight to the front (`0x404420`); within `0x238`, to 5.
+* 5: it lets out all inside; it steps off to the place a drawn way
+  (`& 0x7ff`) from the front, as far as the word at `0x22` of the
+  building's row (`0x100` for a hut), drawing the way and then a speed;
+  there, to 3.
+* 3: it stands chopping for a draw `& 0x1f` and `0x20` turns. Then,
+  with the shape's `0x94` 2 or more, back to 2; with all the wood it
+  can carry, to 1; else the building has its shape again, holding all
+  the wood it takes, and is under way (`0x498140`), and the brave takes
+  what it can carry from the shape (`0x4a7860`). With wood left it
+  goes to 1; with none the shape and the building are removed, and it
+  goes to 4.
+* 4: it walks straight to the yard and is done; the building gone, it
+  is done at once.
+
+A shape removed frees its yard: cells are no longer marked as one
+(`0x4000`). `turns` and `play` match on all 2400 turns of
+`dismantle.jsonl`.
 
 Checked with `pop-oracle turns` and `play` on `cast-lightning-hut`: the
 blue shaman casts Lightning on a small hut with one brave inside on
