@@ -245,6 +245,7 @@ impl Raw<'_> {
             goal_moved: self.u32_at(0x10) & 0x400_0000 != 0,
             among: has(flag::AMONG_BUILDING),
             entering: match self.u32_at(0x10) & 7 {
+                0 if self.u32_at(0x10) & 0x1_0000 != 0 => Entering::Target,
                 0 => Entering::No,
                 1 => Entering::Building,
                 2 => Entering::Finished,
