@@ -162,7 +162,7 @@ pub(crate) fn ring(about: u16, index: u32) -> u16 {
 ///   of the rings about it, where no building stands (cell flag
 ///   `0x200`).
 /// * Anything else, nowhere.
-fn place_for(world: &World, tribe: Tribe, spell: u8, at: u16) -> Option<u16> {
+pub(crate) fn place_for(world: &World, tribe: Tribe, spell: u8, at: u16) -> Option<u16> {
     let foes = |at: u16| {
         let (cx, cz) = cell_of(at);
         foes_in(world, tribe, cx, cz)

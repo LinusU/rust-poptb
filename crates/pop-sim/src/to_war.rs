@@ -1363,6 +1363,55 @@ pub(crate) fn fighting(world: &mut World, tribe: Tribe, index: usize, aboard: bo
     }
 }
 
+/// The shaman of an attack casts at the enemy (in `0x4ce2c0`) the first
+/// of its spells that is not 6 or `0x13` and that its buckets still
+/// allow. With none, she walks back to the middle of the land and is let
+/// go. A spell it cannot pay for is struck off. Otherwise, every fourth
+/// step once she may cast, it goes for the enemies about where the
+/// attack is, or in a fight about where she stands: at once if that is
+/// within her reach, and if not the attack moves there.
+fn cast_while_fighting(world: &mut World, tribe: Tribe, index: usize, id: ThingId) {
+    let task = *task_mut(world, tribe, index);
+    let Some(slot) = (0..3).find(|&n| {
+        let spell = task.u8_at(field::SPELLS + n);
+        !matches!(spell, 0 | 6 | 0x13) && crate::spells::may_cast_more(world, tribe, spell)
+    }) else {
+        home(world, tribe, id);
+        return;
+    };
+    let spell = task.u8_at(field::SPELLS + slot);
+    if !crate::to_cast::affordable(world, tribe, spell) {
+        task_mut(world, tribe, index).set_u8(field::SPELLS + slot, 0);
+        return;
+    }
+    let Some(me) = world.things.get(id) else {
+        return;
+    };
+    if !crate::spells::may_cast(world, tribe, me) || task.i32_at(field::STEPS) & 3 != 0 {
+        return;
+    }
+    let fighting = me
+        .person
+        .is_some_and(|person| matches!(person.state, State::MELEE | State::FIGHTING));
+    let about = if fighting {
+        crate::shaman_spells::half_cell(me)
+    } else {
+        task.i16_at(field::AT) as u16
+    };
+    if !crate::shaman_spells::in_reach(world, me, about, spell) {
+        return;
+    }
+    let Some(to) = crate::shaman_spells::place_for(world, tribe, spell, about) else {
+        return;
+    };
+    if crate::shaman_spells::in_reach(world, me, to, spell) {
+        crate::spells::computer_cast(world, tribe, spell, to);
+        task_mut(world, tribe, index).set_u8(field::SPELLS + slot, 0);
+    } else {
+        task_mut(world, tribe, index).set_i16(field::AT, to as i16);
+    }
+}
+
 /// Keeps those held at the enemy (`0x4ce2c0`), and counts them. On the
 /// first, every fourth step, the place may move ([`place_from`]). Each
 /// at ease:
@@ -1370,9 +1419,8 @@ pub(crate) fn fighting(world: &mut World, tribe: Tribe, index: usize, aboard: bo
 /// * brave or warrior: goes and fights about the first enemy person's
 ///   cell, or else the first building's front (`0x43b540`);
 /// * firewarrior: the same, but the first enemy preacher first;
-/// * shaman: walks back to the place if more than 5 half cells from it;
-///   with no spell to cast she is sent home and let go (her spells are
-///   not ported);
+/// * shaman: walks back to the place if more than 5 half cells from it,
+///   and casts (see [`cast_while_fighting`]);
 /// * spy: every fourth of attribute `0x1b` steps, not fighting, it puts
 ///   on the disguise of the tribe attacked again if it has another. The
 ///   first time it is sent on, to sabotage the building attacked
@@ -1389,8 +1437,6 @@ pub(crate) fn fighting(world: &mut World, tribe: Tribe, index: usize, aboard: bo
 ///   person, or else the first enemy building; not preaching, sent to
 ///   fight about a cell (kind `0x13`) but not after a listener, by the
 ///   first enemy person.
-///
-/// (The shaman's spells are not ported.)
 fn keep_at(
     world: &mut World,
     tribe: Tribe,
@@ -1400,7 +1446,7 @@ fn keep_at(
 ) -> i32 {
     let task = *task_mut(world, tribe, index);
     let steps = task.i32_at(field::STEPS);
-    let at = task.i16_at(field::AT) as u16;
+    let mut at = task.i16_at(field::AT) as u16;
     let mut first = true;
     let mut count = 0;
     // The places preachers are told to preach at in this step.
@@ -1434,6 +1480,7 @@ fn keep_at(
         if first && steps & 3 == 0 {
             first = false;
             place_from(world, tribe, index, buildings);
+            at = task_mut(world, tribe, index).i16_at(field::AT) as u16;
         }
         let at_ease = person.state.looks_up();
         count += 1;
@@ -1510,7 +1557,11 @@ fn keep_at(
                     }
                     first_sound.filter(|_| at_ease)
                 } else if let Some(sound) = attacked {
-                    if sound { Some(attacked_thing) } else { first_sound }
+                    if sound {
+                        Some(attacked_thing)
+                    } else {
+                        first_sound
+                    }
                 } else {
                     first_sound.filter(|_| at_ease)
                 };
@@ -1520,16 +1571,11 @@ fn keep_at(
                 }
             }
             PersonKind::Shaman => {
+                let at = task_mut(world, tribe, index).i16_at(field::AT) as u16;
                 if at_ease && !within(at, here, 5) {
                     huts::tell(world, id, Order::Walk(corner(at)));
                 }
-                let castable = (0..3).any(|n| {
-                    let spell = task.u8_at(field::SPELLS + n);
-                    spell != 0 && spell != 6 && spell != 0x13
-                });
-                if !castable {
-                    home(world, tribe, id);
-                }
+                cast_while_fighting(world, tribe, index, id);
             }
             _ => {
                 if !at_ease {
