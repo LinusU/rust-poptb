@@ -44,7 +44,8 @@ fn sink(world: &mut World, id: ThingId) {
             );
             world.land.write_height(x, z, 0);
             let there: Vec<ThingId> = world.things.in_cell(x as usize, z as usize).collect();
-            for thing in there {
+            // The set itself goes last (`0x4edcf0`).
+            for thing in there.into_iter().filter(|&thing| thing != id) {
                 world.things.remove(thing);
             }
         }
