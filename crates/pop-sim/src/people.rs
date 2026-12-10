@@ -447,6 +447,9 @@ fn looks_to_life(state: State) -> bool {
     !matches!(state.0, 2 | 3 | 22 | 24 | 27 | 28 | 37 | 40 | 42 | 44)
 }
 
+/// The cry of one dying.
+const DIES: u16 = 0x10;
+
 /// The sound of one going under the water (as it goes into state 2,
 /// `0x4d2740`).
 const DROWNING: u16 = 0x11;
@@ -842,10 +845,18 @@ pub(crate) fn enter_drawn(world: &mut World, thing: &mut Thing, state: State, dr
             motion.speed = 0;
             person.countdown = (random.next() % 100) as i16 + 100;
         }
+        // Dying (`0x4d5c70`), it cries out: a shaman's voice is her own
+        // player's or another's (`0xf`, `0x88`).
         State::DYING => {
             motion.speed = 0;
             person.life = 0;
             person.target = None;
+            match (kind, thing.tribe) {
+                (PersonKind::Shaman, Some(tribe)) => {
+                    crate::sounds::voice(world, thing.pos, tribe, (0xf, 0x88));
+                }
+                _ => crate::sounds::at(world, thing.pos, DIES),
+            }
         }
         State::STRUCK => motion.speed = 0,
         // Having found no way (`0x4d9580`), it stops; out of Armageddon,
