@@ -812,12 +812,13 @@ the cells it
 would cover shown green where it may stand (`poptb/src/laying.rs`). A
 panel below the map lists the spells the tribe has with their charges;
 a click on one with a charge and then on the land has the shaman cast
-it there (`poptb/src/spells.rs`). Sounds from the game's bank are
-played by name for what is seen to happen: a spell's effect or a shot
-as it appears, a brave starting to chop or to work on a building, a
+it there (`poptb/src/spells.rs`). Sounds are played by the original's
+own numbers for them (its samples and loudness read from the original's
+row for each) for what is seen to happen: a spell's effect or a shot as
+it appears, a brave starting to chop or to work on a building, a
 building catching fire, as loud as it is near where the camera looks
-(`poptb/src/sounds.rs`); the original's own numbers for its sounds, and
-when it plays them, are not ported. Left:
+(`poptb/src/sounds.rs`); where in the simulation the original plays
+each of its 211 calls is not ported. Left:
 
 * a shape (a building laid out and not yet begun) is only outlined on
   its cells in its tribe's colour, and a building under way is drawn
@@ -861,7 +862,7 @@ when it plays them, are not ported. Left:
    `hfx0-0` their look names (see "How a thing looks" in
    `docs/original-engine.md`). Fires and working animations are drawn.
 5. Sounds (`Sound/`): played by what is seen to happen (see "The front
-   end"), not yet by the original's own sound numbers.
+   end"), by the original's own sound numbers.
 6. Grass close up: a finer ring of tufts within 5 cells of where the
    camera looks fills it out (`pop-render/src/grass.rs`).
 7. Done: trees and buildings shaken by a shot or a Blast's wave are
