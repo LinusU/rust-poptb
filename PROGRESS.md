@@ -783,14 +783,18 @@ Each step is checked against the oracle.
    listening to a preacher and whether its shaman is free (commands
    `0x31`, `0x46`, `0x4e`, `0x8c` and `0x6b`, all checked; see below),
    and sets off or takes away
-   triggers (`0x7b`, `0x8f`), ported, unchecked. On levels 3, 5 and 7
+   triggers (`0x7b`, `0x8f`), checked on level 5 with a script of our
+   own. Not ported, found by that: the effect level 5's trigger links
+   (model 91), which has an Angel of death hatch out of a stone head
+   (`0x479890`, then the angel's stages 10 on in `0x4db980`); the
+   trigger goes off as in the original and no angel comes. On levels 3, 5 and 7
    the tribes match on all 3000 turns recorded, and on level 4 too. Nearly beaten, from
    level 3 on, it makes a last stand (`0xc1`, `pop-sim::last_stand`):
    it thinks and grows no more and all its people go for the player's
    shaman, sent again as they change state, none stopping to fight (in
    step with the original for 347 turns in a free run). Its script sends all its
    people to a marker (`0x3a`, task `0x19`, `pop-sim::to_marker`,
-   unchecked). It gives its shaman bodyguards, who follow her (order
+   checked). It gives its shaman bodyguards, who follow her (order
    kind 30), who ring her where she stands, and calls them home (`0x4a`,
    `0x4b`, task `0x1c`, `pop-sim::to_escort`, checked). It sends firewarriors in boats
    or balloons round four markers (`0x49`, task `0x1b`,
