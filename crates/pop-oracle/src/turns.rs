@@ -378,10 +378,13 @@ impl Raw<'_> {
             watch_now: self.u32_at(0x14) & 0x800 != 0,
             turned_on: self.u32_at(0x14) & 0x1_0000 != 0,
             // Not kept by the original, which has instead the kind of
-            // order it carries out (`0xa7`): an order before its queue
-            // with that 0 and no new order is not begun. See
+            // order it carries out (`0xa7`): an order, before its queue
+            // or in it, with that 0 and no new order is not begun. See
             // `but_for_unbegun`.
-            unbegun: self.0[0xa7] == 0 && self.u16_at(0x9b) != 0 && !has(flag::NEW_ORDER),
+            unbegun: self.0[0xa7] == 0
+                && (self.u16_at(0x9b) != 0
+                    || self.u16_at(0x8b + 2 * (self.0[0xa6] as usize % 8)) != 0)
+                && !has(flag::NEW_ORDER),
             held: self.0[0xaf],
             until_tree: self.0[0x7b],
             until_water: self.0[0x7c],
