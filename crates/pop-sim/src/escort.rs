@@ -22,13 +22,13 @@ const ASTRAY: i32 = 0x1b8;
 /// A turn of following the shaman (`0x43daa0`). Whether it is done: once
 /// she is gone, or in a vehicle.
 ///
-/// Newly at it, and then every fourth turn, it stops walking in a group
-/// and looks to where she is, or to the yard of the building she is in.
-/// Newly at it, it draws a speed and sets off there. Later, with her
-/// further than [`NEAR`] along either axis, it may walk in a group again,
-/// sets off anew if where it is going is [`ASTRAY`] or more from her,
-/// and draws a speed if it stands. (The original also sets and clears
-/// flag `0x2000000` of `0x0c` here: not kept.)
+/// Newly at it, and then every fourth turn, it stops walking in a group,
+/// finds its way, and looks to where she is, or to the yard of the
+/// building she is in. Newly at it, it draws a speed and sets off there.
+/// Later, within [`NEAR`] of her along both axes it finds its way no
+/// more; further, it may walk in a group again, sets off anew if where it
+/// is going is [`ASTRAY`] or more from her, and draws a speed if it
+/// stands.
 pub(crate) fn keep_up(world: &mut World, thing: &mut Thing, shaman: ThingId) -> bool {
     let Some(her) = world.things.get(shaman) else {
         return true;
@@ -55,12 +55,19 @@ pub(crate) fn keep_up(world: &mut World, thing: &mut Thing, shaman: ThingId) -> 
     }
     person.stage = 1;
     person.groups = false;
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.finds_way = true;
+    }
     if newly {
         walk(world, thing);
         go_to(world, thing, to);
         return false;
     }
+    // Near her, it walks straight rather than looking for a way.
     if within(to, thing.pos, NEAR) {
+        if let Some(motion) = thing.motion.as_mut() {
+            motion.finds_way = false;
+        }
         return false;
     }
     let goal = person.goal;
