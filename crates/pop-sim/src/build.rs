@@ -2334,8 +2334,8 @@ pub(crate) fn head_start(world: &mut World, id: ThingId) {
 
 /// A hut is finished a little short of making its first brave, by the
 /// time for a tribe of `heads` people. One the level comes with is
-/// finished as the level loads, while its tribe has nobody counted yet
-/// (`0x91d`, cleared at `0x42b660`).
+/// finished as the level loads, with only those of its tribe counted
+/// that the level's file lists before it.
 pub(crate) fn head_start_by(world: &mut World, id: ThingId, heads: i32) {
     let Some(thing) = world.things.get(id) else {
         return;

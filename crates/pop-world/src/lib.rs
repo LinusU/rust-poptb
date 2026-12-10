@@ -495,6 +495,10 @@ pub struct World {
     /// What each tribe has done in the level, for the screen at its end
     /// (`0x969dc6`; see [`tally`]).
     pub tallies: [[u32; tally::COUNT]; 4],
+    /// Each hut the level comes with, and how many of its tribe's
+    /// people of each kind the level's file lists before it: those the
+    /// original has counted as it finishes the hut.
+    pub huts_loaded: Vec<(ThingId, [u16; 8])>,
     /// Turns left of the count that has a tribe's fall heard (`0x89d166`).
     pub fall_heard: u8,
     /// How much the player's view is to shake this turn (`0x89ce82`, with
@@ -588,6 +592,10 @@ impl World {
         let mut shamans = Vec::new();
         // The thing made from each file index.
         let mut loaded: Vec<(u16, ThingId)> = Vec::new();
+        // How many of each tribe's people the file has had so far, by
+        // kind, and what that was at each hut.
+        let mut so_far = [[0u16; 8]; 4];
+        let mut huts_loaded = Vec::new();
         for raw in &level.things {
             let mut look = 0;
             let mut add_on = None;
@@ -676,6 +684,15 @@ impl World {
             let Some(thing) = things.make(read.class, read.tribe, at) else {
                 continue;
             };
+            if let Some(tribe) = read.tribe {
+                match read.class {
+                    ThingClass::Person(kind) => so_far[tribe.index()][kind as usize] += 1,
+                    ThingClass::Building(kind) if kind.is_hut() => {
+                        huts_loaded.push((thing.id, so_far[tribe.index()]));
+                    }
+                    _ => {}
+                }
+            }
             thing.angle = read.angle;
             thing.height = land.height_at(at);
             // An effect is set up no lower than the ground (`0x50bcd0`),
@@ -1154,6 +1171,7 @@ impl World {
             allies: level.header.default_allies,
             vehicles_sent_to: Vec::new(),
             won: false,
+            huts_loaded,
             tallies: [[0; tally::COUNT]; 4],
             several_players: false,
             fall_heard: 0,

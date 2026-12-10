@@ -933,9 +933,20 @@ pub fn begin(world: &mut World) {
     census::count(world);
     census::count_zones(world);
     // Its huts get their head start, as one finished does, but with
-    // nobody counted yet.
+    // only those counted whom the level lists before them.
     for id in buildings {
-        build::head_start_by(world, id, 0);
+        let heads = world
+            .huts_loaded
+            .iter()
+            .find(|&&(hut, _)| hut == id)
+            .map_or(0, |(_, people)| {
+                people
+                    .iter()
+                    .zip(world.rules.head_count)
+                    .map(|(&people, count)| people as i32 * count as i32)
+                    .sum()
+            });
+        build::head_start_by(world, id, heads);
     }
     mana::start(world);
     vehicles::set_up_loaded(world);
