@@ -9236,8 +9236,14 @@ The vehicle's turn (`0x463780`):
    way (flag `0x80000000`). With a driver
    that has a speed and is not fidgeting, `0x9a` counts down once more,
    and at 0 the vehicle goes into state 3, unless someone of its side
-   is walking to get in within 6 rings (`0x465c50`; not ported), when
-   it waits 20 more. So it sets off on the fifth of its turns. Flag 2
+   is walking to get in within 6 rings (`0x465c50`), when it waits 20
+   more. That is so while it has a seat left: anyone in a cell within 6
+   rings that is not sea all over, of the tribe of the first aboard, one
+   allied with it or of no tribe (anyone at all while it is empty),
+   walking a route that for a balloon goes to a vehicle (flag 2), and
+   for a boat goes partly over water (flag 1) and has the boat's cell
+   among the places it has yet to come to. (`scenarios/boat-wait.jsonl`
+   has a boat wait for a second brave three times.) So it sets off on the fifth of its turns. Flag 2
    puts everyone in their seats (`0x465ea0`). Every 32nd turn of its
    own (`0x466d90`), standing still, it settles into a cell it may rest
    in (below) and turns towards the land there, 11 a turn; moving, it
@@ -9478,7 +9484,6 @@ middle of the nearest (`0x466fc0` with `0x4651b0`).
   kind with flag `0x4000` begins, `0x432df0`, and cleared as any other
   begins) is not kept: it is taken to be set while the driver's order
   is a walk or a boarding.
-* Waiting for others walking to get in (`0x465c50`).
 * Those aboard shown as they go (`0x4d3ea0`) and bobbing (`0xa0`).
 * A second boat from the same hut, with the first still lying off the
   shore: the original sends it to the cell beside where ours does, by a
