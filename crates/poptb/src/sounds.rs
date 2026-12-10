@@ -141,7 +141,6 @@ fn on_appearing(thing: &Thing) -> Option<u16> {
             effect::BRIDGE => 41,
             effect::FLATTENING => 171,
             effect::SHIELD => 195,
-            effect::ANGEL => 172,
             effect::GHOST_ARMY => 168,
             effect::SPLASH => 44,
             _ => return None,

@@ -119,7 +119,7 @@ mod mode {
 }
 
 /// Makes an Angel of death where it comes down, in the middle of the
-/// cell, on the ground there. (The original also plays a sound.)
+/// cell, on the ground there, heard as it is (`0x5121c0`, sound `0xac`).
 pub fn make(world: &mut World, tribe: Tribe, at: WorldPos, height: i16) {
     let ground = world.land.height_at(at);
     let Some(thing) = world
@@ -133,10 +133,19 @@ pub fn make(world: &mut World, tribe: Tribe, at: WorldPos, height: i16) {
         turns: 0,
         beacon: None,
     });
+    crate::sounds::at(world, at, CAST_SOUND);
 }
 
+/// The sounds of the angel's spell as it is cast, of the beacon it sends
+/// down, of the angel as it is made, and of its bursting at its end.
+const CAST_SOUND: u16 = 0xac;
+const BEACON_SOUND: u16 = 0xd9;
+const MADE_SOUND: u16 = 0xd8;
+const BURST_SOUND: u16 = 0x22;
+
 /// A turn of Angel of death (`0x512240`). On its first it sends down a
-/// beacon (see [`crate::teleport::beacon`]) where it is. Once the beacon
+/// beacon (see [`crate::teleport::beacon`]) where it is, heard as it
+/// comes. Once the beacon
 /// has gone it makes the angel there and goes.
 pub fn effect_turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get_mut(id) else {
@@ -155,6 +164,9 @@ pub fn effect_turn(world: &mut World, id: ThingId) {
     };
     if turns == 0 {
         let beacon = crate::teleport::beacon(world, tribe, at);
+        if beacon.is_some() {
+            crate::sounds::at(world, at, BEACON_SOUND);
+        }
         if beacon.is_some()
             && let Some(thing) = world.things.get_mut(id)
         {
@@ -173,10 +185,11 @@ pub fn effect_turn(world: &mut World, id: ThingId) {
 }
 
 /// What making the angel does besides what making anyone does
-/// (`0x4d23d0`, model 8): it is held (flag `0x4000` of `0x0c`), and
-/// faces, heads and aims a way drawn `& 0x7ff`. It is not counted in
+/// (`0x4d23d0`, model 8): it is heard, held (flag `0x4000` of `0x0c`),
+/// and faces, heads and aims a way drawn `& 0x7ff`. It is not counted in
 /// its tribe until the end of the turn.
 pub(crate) fn set_up(world: &mut World, thing: &mut Thing) {
+    crate::sounds::at(world, thing.pos, MADE_SOUND);
     let way = (world.random.next() & 0x7ff) as i32;
     let Some(motion) = thing.motion.as_mut() else {
         return;
@@ -415,14 +428,15 @@ const END_BURST: [i16; 4] = [0x28, 6, 0x40, 0];
 
 /// Stage 8, its end (`0x4db980`, case 7, and `0x4d4b50`): unless it is
 /// spent, it bursts where it is, `0x40` pieces of debris flying at
-/// `0x28` for 7 turns each; and it is gone, and so is its figure. (The
-/// original also plays a sound.)
+/// `0x28` for 7 turns each, heard as it does; and it is gone, and so is
+/// its figure.
 fn end(world: &mut World, thing: &mut Thing) {
     let spent = thing
         .person
         .and_then(|person| person.wings)
         .is_some_and(|wings| wings.spent);
     if !spent {
+        crate::sounds::at(world, thing.pos, BURST_SOUND);
         crate::effects::burst_handed(world, thing.tribe, thing.pos, thing.height, END_BURST, true);
     }
     if let Some(figure) = thing.person.and_then(|person| person.work) {
