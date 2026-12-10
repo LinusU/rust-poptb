@@ -126,7 +126,7 @@ fn solid_sprite(index: usize) -> bool {
 
 /// The sprites of `hfx0-0` of effects' own animations.
 fn own_sprite(index: usize) -> bool {
-    (314..330).contains(&index) || (1099..1401).contains(&index)
+    (314..330).contains(&index) || (1099..1401).contains(&index) || (1584..1593).contains(&index)
 }
 
 /// The own animation of each effect seen in the recordings, by its model:
