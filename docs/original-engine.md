@@ -276,6 +276,7 @@ which people may be given each and what its parameters mean. Seen so far:
 | 16 (`0x10`) | Spies only (`0x20` the mask): disguise itself (`0x4de760`) as the tribe at byte 6 of the order, at once; done, it rests where it stands. See "A spy's disguise" |
 | 18 (`0x12`) | Shaman only: make the tribe's reincarnation site at a position. Each shaman starts a level with one, for where she stands; see "The reincarnation site" |
 | 25 (`0x19`) | Patrol: walk to a position, as kind 3 does, watching as a guard does (the byte before its row 1); there (case `0x16` of `0x432590`) the first thing of type 10, model 16, in the cell has its `0x70` cleared (none such is ported), and it rests as after a walk. Flag `0x8000` (bit `0x80` at 7 of its row): done, it is not let go, and the person goes on to the next order of the same kind in its queue (below) |
+| 28 (`0x1c`) | Go for a thing (at 6): a person, the melee it is in, or a building (flags `0x4d00112`); see "The order to go for a thing" |
 | 31 (`0x1f`) | A preacher's in a guard tower: preach from it; see "The order to preach" |
 
 The flags of a kind (four bytes at 6 of its row) say among other things
@@ -5711,8 +5712,43 @@ the preacher's first look below: for an enemy preacher or shaman, so
 that she and those like her in her cell are told to fight about her
 half cell. Her reach (1 under kind 19, made even: 0) keeps it to her
 own cell; a preacher, seeing further, comes for her first. Of the
-three kinds only 19 (go and fight about a cell, packet `0x57` with the
-half cell as for a walk) is ported.
+three kinds 19 (go and fight about a cell, packet `0x57` with the
+half cell as for a walk) and 28 (go for a thing) are ported; kind 4 is
+not.
+
+**The order to go for a thing** (kind 28, packet `0x57` with the
+thing's slot in the high half of the first argument). As it begins
+(case 8 of `0x432df0`, by the table at `0x43346a`), the person is to
+rest in the middle (`0x405090`) of the thing's cell, or of the yard of
+a building there (`0x4044b0`), with `0x82` cleared; a spy gone after is
+found out (`0x4de7f0`, not ported). It is carried out by the routine of
+the orders to fight (`0x51a2a0`), differing at stage 0:
+
+* Newly at it, it makes for the thing (`0x51c110`), or for the yard of
+  a building whose cells it stands among (`0x40a3f0` with 0), which
+  sets flag `0x80000` of `0x10` (cleared otherwise; an order about a
+  cell sets it too, making for a yard where buildings take every cell);
+  with that flag whether it is there (`0x438af0`) goes by where it is
+  going, otherwise by the thing. It is sent there and, not there yet,
+  walks.
+* Then, and every fourth turn, it keeps after the thing (`0x51bf10`):
+  with the thing gone, or of no life left (`0x6e`), it is done. Every
+  fourth turn, the thing among a building's cells, it is sent to the
+  yard if not already going to that cell; otherwise, `0x438` or more
+  from it along either axis, it is sent to it anew if where it is going
+  is `0x438` or more from it too, and nearer, it heads straight for it
+  (`0x4e9dd0`). The way not found (flag `0x10000000` of `0x10`): the
+  thing in a vehicle, it is done; in the air or off the land, it goes on
+  at stage `0xc` (not ported).
+* There (within its reach, `0x51ff60`, of the thing, and a cell more),
+  it chooses (`0x51c3c0`): a building, to beat at (stage 3); a person
+  in a melee (`0x9d`, not of model 9), the melee (stage 1); else the
+  person (stage 2). A preacher goes for none but preachers (unless flag
+  `0x40` of the order). Nothing to choose, it is done.
+
+It does not look about its own cell for others as one told to fight
+does. An invisible person watches under it (`0x4d44e0`), and none of
+the stage exceptions of kinds 19 and 21 hold for it.
 
 She is shown as herself, not as a follower is (groups of `0x5a6d50`,
 column 7): standing, being struck and being knocked back from `0x1a8`;
@@ -9520,8 +9556,8 @@ middle of the nearest (`0x466fc0` with `0x4651b0`).
   `0x10_0000`, and cleared as any other begins) is not kept: it is
   taken to be set while the driver holds such an order. The kinds are a
   walk (3) and going into a vehicle (`0x16`); for the shaman a walk,
-  going to fight (19), fighting (21) and kinds 28 and 29, which are not
-  ported.
+  going to fight (19), fighting (21), going for a thing (28) and kind
+  29, which is not ported.
 * Those aboard shown as they go (`0x4d3ea0`) and bobbing (`0xa0`).
 
 ### How this is checked
