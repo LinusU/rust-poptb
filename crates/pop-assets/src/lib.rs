@@ -21,9 +21,11 @@ pub mod sha256;
 pub mod smoke;
 pub mod sound;
 pub mod sprite;
+pub mod texts;
 
 pub use constants::Constants;
 pub use game_dir::GameDir;
+pub use texts::Texts;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
