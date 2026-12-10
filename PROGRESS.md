@@ -882,7 +882,11 @@ dried up with G (action `0xb3`: packet `0x78`, the list of swamps at
 without the shaman with Ctrl and a click (action `0xc4`: packet `0x84`,
 `0x4c2100`; tried on `fight-trainer`), and the land under the pointer
 raised or lowered with `]` and `[` (actions `0xc3` and `0xc2`: packet
-`0x85`, effect models 44 and 45 set up at `0x513d20`) (`0x25`, `0x24`, `0x26`, in cases `0x77` and `0x7b` of the
+`0x85`, effect models 44 and 45 set up at `0x513d20`), and the player's
+guard towers called to arms with V (action `0xbf`: packet `0x7c`,
+`0x40bd20`: a tower with a warrior first inside that sees an enemy sends
+the tribe's people where it watches, and those in its buildings there,
+to fight about its yard; no recording sends it) (`0x25`, `0x24`, `0x26`, in cases `0x77` and `0x7b` of the
 panel's actions at `0x4aab80`,
 whose jump table is at `0x4ad814` by `0x4ad8dc`) and the answer of the people the player picks (by how
 many spies, preachers, shamans and others are picked, `0x489c40`); the
@@ -890,13 +894,7 @@ calls in parts of the original not yet ported are not heard: most are
 the interface's (its panel buttons and message boxes), some go by
 frames drawn (the angel's wings, mana flying to the panel, a
 decoration's `0xc1`, by a table of animations made at load,
-`0x87cc0c`). Of the panel's actions that send a packet, only `0xbf` is not yet given
-a key: packet `0x7c` (`0x40bce0`), which has each of the tribe's
-buildings with people in (`0x40bd20`, a guard tower's first one
-looking out) look round as far as those in it see for an enemy on land
-(not allied, `0x4de7b0`), and finding one sends the tribe's people round
-it, and those in its buildings there, to attack there (order 19 by
-`0x436c20`, `0x438730`, `0x436d00`). Left:
+`0x87cc0c`). Every panel action that sends a packet now has a key. Left:
 
 * a building under way is drawn by the faces its stage shows (bits 0
   to 3 of a face's second flags, `pop-render::things`; the player's own
