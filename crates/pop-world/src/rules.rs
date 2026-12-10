@@ -24,6 +24,20 @@ const RUN_AT: u32 = 6;
 /// Where the table of scenery models is, and how long a row; its flags
 /// are the `u32` at 0 of a row.
 const SCENERY_AT: u32 = 0x5a79c4;
+/// The animation whose frames a fidget is counted by, whoever fidgets
+/// (`0x4d7d7e`).
+const FIDGET_ANIMATION_AT: u32 = 0x5a6adc;
+/// The table of animations people play (`0x5a6af9`, 11 bytes a row), of
+/// whose rows byte 2 is how many times more than once one is played.
+const PLAYED_AT: u32 = 0x5a6af9;
+const PLAYED_ROW: u32 = 11;
+/// The rows of that table a brave, a warrior and a firewarrior fidget by
+/// (`0x4d4040` with `0xa1`, `0xa2` and `0xa3`).
+const FIDGET_ROWS: [(PersonKind, u32); 3] = [
+    (PersonKind::Brave, 14),
+    (PersonKind::Warrior, 15),
+    (PersonKind::Firewarrior, 18),
+];
 const SCENERY_ROW: u32 = 0x18;
 /// How many scenery models there are, with the 0 that is none.
 pub const SCENERY_MODELS: usize = 26;
@@ -42,11 +56,15 @@ pub struct Rules {
     /// kind's row of movement).
     pub run: [i32; 8],
     /// How many turns each kind of person fidgets for when it does, by
-    /// [`PersonKind`]; 0 for those that do not. (The original has the
-    /// lengths of the animations it plays for it, which these are for
-    /// the animations the game comes with, as it counts them: the
-    /// warrior's 12 is not what the file's frames give.)
+    /// [`PersonKind`]; 0 for those that do not. It is the frames of one
+    /// animation, the brave's fidget whoever fidgets, times how many
+    /// times the kind plays it ([`Rules::take_animations`]); these are
+    /// for the animations the game comes with.
     pub fidget: [i16; 8],
+    /// The animation a fidget is counted by, and how many times each kind
+    /// plays it (read from the executable).
+    pub fidget_animation: usize,
+    pub fidget_rounds: [i16; 8],
     /// How much wood each kind of person can carry, by [`PersonKind`],
     /// a hundred to the log.
     pub carries: [i16; 8],
@@ -274,6 +292,8 @@ impl Default for Rules {
             // Read from the executable ([`Rules::take_executable`]).
             run: [0; 8],
             fidget: [0, 12, 12, 0, 0, 24, 0, 0],
+            fidget_animation: 712,
+            fidget_rounds: [0, 1, 1, 0, 0, 2, 0, 0],
             // (These are the balance file's as the game comes, not what
             // is built in, which has not all been read.)
             carries: [0, 100, 0, 0, 0, 0, 0, 0],
@@ -392,6 +412,18 @@ impl Rules {
             .collect();
     }
 
+    /// Takes how long each kind of person fidgets from the animations:
+    /// the frames of [`Rules::fidget_animation`] (followed round, as
+    /// `0x42c504` counts them) times [`Rules::fidget_rounds`].
+    pub fn take_animations(&mut self, animations: &pop_assets::anim::Animations) {
+        let Some(frames) = animations.sequences.get(self.fidget_animation) else {
+            return;
+        };
+        for (fidget, rounds) in self.fidget.iter_mut().zip(self.fidget_rounds) {
+            *fidget = frames.len() as i16 * rounds;
+        }
+    }
+
     /// The flags of a kind of scenery's model.
     pub fn scenery_flags(&self, kind: crate::SceneryKind) -> u32 {
         self.scenery_flags
@@ -443,6 +475,14 @@ impl Rules {
             };
             if let Some(speed) = exe.bytes::<2>(MOVEMENT_AT + row as u32 * MOVEMENT_ROW + RUN_AT) {
                 *run = i16::from_le_bytes(speed) as i32;
+            }
+        }
+        if let Some(animation) = exe.bytes::<2>(FIDGET_ANIMATION_AT) {
+            self.fidget_animation = u16::from_le_bytes(animation) as usize;
+        }
+        for (kind, row) in FIDGET_ROWS {
+            if let Some([again]) = exe.bytes::<1>(PLAYED_AT + row * PLAYED_ROW + 2) {
+                self.fidget_rounds[kind as usize] = again as i8 as i16 + 1;
             }
         }
         for (model, spell) in self.spells.iter_mut().enumerate().skip(1) {

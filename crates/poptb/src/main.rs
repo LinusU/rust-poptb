@@ -78,6 +78,10 @@ fn main() {
         Ok(exe) => rules.take_executable(&exe),
         Err(e) => eprintln!("Could not read the game's executable: {e}"),
     }
+    match pop_assets::anim::Animations::load(&game) {
+        Ok(animations) => rules.take_animations(&animations),
+        Err(e) => eprintln!("Could not read the animations: {e}"),
+    }
     let opener = Opener {
         game: game.clone(),
         shapes,

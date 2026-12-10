@@ -1878,6 +1878,7 @@ pub fn turns(
     let mut rules = Rules::from_constants(&Constants::load(game)?);
     rules.take_models(&ModelBank::load_for_level(game, level.header.object_bank)?);
     rules.take_executable(&pop_assets::executable::Executable::load(game)?);
+    rules.take_animations(&pop_assets::anim::Animations::load(game)?);
     let mut world = World::from_level(&level, &BuildingShapes::load(game)?, rules);
     pop_sim::build::stand_all(&mut world);
     let mut land = world.land.clone();

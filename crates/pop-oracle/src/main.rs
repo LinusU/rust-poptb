@@ -698,6 +698,7 @@ fn check_level(
     let seed = session.seed()?;
     let mut rules = Rules::from_constants(&Constants::load(game)?);
     rules.take_executable(&pop_assets::executable::Executable::load(game)?);
+    rules.take_animations(&pop_assets::anim::Animations::load(game)?);
     let mut ours = World::from_level(&level, shapes, rules);
     pop_sim::atlantis::sink_loaded(&mut ours);
     pop_sim::vehicles::set_up_loaded(&mut ours);
