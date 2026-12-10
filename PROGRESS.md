@@ -819,8 +819,9 @@ own numbers for them (its samples and loudness read from the original's
 row for each), as loud as they are near where the camera looks
 (`poptb/src/sounds.rs`). The simulation keeps those it plays where the
 original does (`pop-sim::sounds`, about 45 of the original's 211
-calls: shots, chopping, burning, most spells, people thrown, drowning,
-burning, stung, converted, praying and preaching, wood laid down), with
+calls: shots, chopping, buildings burning, most spells, people thrown,
+drowning, on fire, stung or converted, praying and preaching, wood laid
+down), with
 the mixer's rules for sounds that go on, sounds spoken for a tribe and
 a sound not started again within 250 ms; for the rest the front end
 plays a number for what it sees appear (Lightning, impacts, a
