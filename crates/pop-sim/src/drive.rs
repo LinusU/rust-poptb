@@ -1777,6 +1777,43 @@ pub(crate) fn follow_with(world: &mut World, driver: &mut Thing, id: ThingId) {
     }
     motion.aim = pop_world::thing::Aim::Point(motion.waypoint);
     motion.re_aim = true;
+    if next.is_some() {
+        let (route, at, waypoint) = (motion.route, motion.route_at, motion.waypoint);
+        keep_in_step(world, driver.id, id, route, at, waypoint);
+    }
+}
+
+/// Those aboard on the driver's route are kept as far along it as the
+/// driver, steering for the same place (`0x4eadc0`).
+fn keep_in_step(
+    world: &mut World,
+    driver: ThingId,
+    id: ThingId,
+    route: u16,
+    at: u8,
+    waypoint: WorldPos,
+) {
+    let aboard = world
+        .things
+        .get(id)
+        .and_then(|thing| thing.vehicle)
+        .map_or([None; vehicle::MOST_SEATS], |record| record.aboard);
+    for person in aboard.into_iter().flatten() {
+        if person == driver {
+            continue;
+        }
+        if let Some(motion) = world
+            .things
+            .get_mut(person)
+            .and_then(|thing| thing.motion.as_mut())
+            .filter(|motion| motion.route == route)
+        {
+            motion.route_at = at;
+            motion.waypoint = waypoint;
+            motion.aim = pop_world::thing::Aim::Point(waypoint);
+            motion.re_aim = true;
+        }
+    }
 }
 
 /// Those aboard get out on their way along a route, the driver taken
