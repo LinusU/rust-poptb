@@ -468,7 +468,8 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 | Order::Enter(shape)
                 | Order::Board(shape, _)
                 | Order::Worship(shape)
-                | Order::Pray(shape) => thing.person.as_mut()?.target = Some(shape),
+                | Order::Pray(shape)
+                | Order::Follow(shape) => thing.person.as_mut()?.target = Some(shape),
                 // Sent to go for a thing, it is to rest in the middle of
                 // the thing's cell, or of the yard of a building there,
                 // as the order begins (case 8 of `0x432df0`). (A spy gone
@@ -805,6 +806,10 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         }
         Order::AttackThing(_) => {
             let done = fights::order_turn(world, thing, order);
+            (done.then(|| huts::rest_after(world, thing)), done)
+        }
+        Order::Follow(target) => {
+            let done = crate::follow::turn(world, thing, target);
             (done.then(|| huts::rest_after(world, thing)), done)
         }
     };

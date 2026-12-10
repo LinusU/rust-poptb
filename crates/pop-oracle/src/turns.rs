@@ -158,6 +158,7 @@ impl Raw<'_> {
                     reach: (record[8], record[9]),
                 }),
                 28 => Some(Order::AttackThing(thing)),
+                4 => Some(Order::Follow(thing)),
                 7 => Some(Order::Fetch(
                     place,
                     Some(ThingId(u16::from_le_bytes([record[4], record[5]]) as u32))

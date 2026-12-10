@@ -34,6 +34,7 @@ pub mod drive;
 pub mod effects;
 pub mod fetch;
 pub mod fights;
+mod follow;
 pub mod fire;
 pub mod followers;
 pub mod ghosts;
@@ -163,6 +164,9 @@ pub mod packet {
     /// The kind of order to go for a thing, whose slot is in the high
     /// half of the packet's first argument.
     pub const ATTACK_THING: u32 = 28;
+    /// The kind of order to follow a thing, whose slot is in the high
+    /// half of the packet's first argument.
+    pub const FOLLOW: u32 = 4;
 }
 
 /// An order from a player, applied at the start of a tick.
@@ -234,6 +238,13 @@ pub enum Command {
     /// Sends the picked to go for a thing: a person or a building
     /// (kind 28); picked after as with [`Command::Enter`].
     AttackThing {
+        tribe: Tribe,
+        target: ThingId,
+        keep_picked: bool,
+    },
+    /// Sends the picked to follow a thing (kind 4); picked after as with
+    /// [`Command::Enter`].
+    Follow {
         tribe: Tribe,
         target: ThingId,
         keep_picked: bool,
@@ -385,6 +396,11 @@ impl Command {
                 target: ThingId(a >> 16),
                 keep_picked: b & 0x20000 != 0,
             }),
+            packet::ORDER if a & 0xffff == packet::FOLLOW => Some(Self::Follow {
+                tribe,
+                target: ThingId(a >> 16),
+                keep_picked: b & 0x20000 != 0,
+            }),
             packet::ORDER if a & 0xffff == packet::PRAY => Some(Self::Pray {
                 tribe,
                 vault: ThingId(a >> 16),
@@ -459,6 +475,11 @@ impl Command {
                 target,
                 keep_picked,
             } => (tribe, Order::AttackThing(target), keep_picked),
+            Self::Follow {
+                tribe,
+                target,
+                keep_picked,
+            } => (tribe, Order::Follow(target), keep_picked),
             Self::Pray {
                 tribe,
                 vault,
@@ -549,6 +570,16 @@ impl Command {
                 tribe,
                 packet::ORDER,
                 target.0 << 16 | packet::ATTACK_THING,
+                keep(keep_picked),
+            ),
+            Self::Follow {
+                tribe,
+                target,
+                keep_picked,
+            } => (
+                tribe,
+                packet::ORDER,
+                target.0 << 16 | packet::FOLLOW,
                 keep(keep_picked),
             ),
             Self::Worship {
@@ -929,6 +960,7 @@ pub fn apply(world: &mut World, command: &Command) {
         | Command::Worship { .. }
         | Command::Attack { .. }
         | Command::AttackThing { .. }
+        | Command::Follow { .. }
         | Command::Pray { .. }
         | Command::Sabotage { .. } => {
             let Some((tribe, order, keep_picked)) = command.order() else {

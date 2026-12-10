@@ -648,6 +648,9 @@ pub enum Order {
     /// cell is, but after the thing, wherever it goes; it is done once
     /// the thing is gone.
     AttackThing(ThingId),
+    /// Follow a thing (kind 4): after it wherever it goes, and into the
+    /// yard of a building it goes into, where it is done.
+    Follow(ThingId),
     /// A preacher's: preach at a place (kind 17), drawing enemies about
     /// him to listen. He is given it as he comes to rest, and keeps at
     /// it until given another.
@@ -673,7 +676,8 @@ impl Order {
             | Self::Board(thing, _)
             | Self::Worship(thing)
             | Self::Pray(thing)
-            | Self::AttackThing(thing) => Some(thing),
+            | Self::AttackThing(thing)
+            | Self::Follow(thing) => Some(thing),
             Self::Walk(_)
             | Self::Patrol(_)
             | Self::GetOut(_)
@@ -708,6 +712,7 @@ impl Order {
             | Self::LayWood(_)
             | Self::Attack { .. }
             | Self::AttackThing(_)
+            | Self::Follow(_)
             | Self::Sabotage(_) => 2,
             Self::MakeSite(_)
             | Self::Fight { .. }
@@ -734,6 +739,7 @@ impl Order {
                 | Self::Guard { .. }
                 | Self::Attack { .. }
                 | Self::AttackThing(_)
+                | Self::Follow(_)
                 | Self::Fight { .. }
                 | Self::Board(..)
                 | Self::Patrol(_)
@@ -757,6 +763,7 @@ impl Order {
                 | Self::Fetch(..)
                 | Self::LayWood(_)
                 | Self::Worship(_)
+                | Self::Follow(_)
         )
     }
 }
