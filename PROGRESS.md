@@ -781,17 +781,18 @@ Each step is checked against the oracle.
    ported too, unchecked: only script command `0x2f`, which no level
    uses, makes them. A script asks after its spells, how many are
    listening to a preacher and whether its shaman is free (commands
-   `0x31`, `0x46`, `0x4e`, `0x8c` and `0x6b`; `0x31` and `0x8c` checked
-   on levels 7 and 3, the rest unchecked), and sets off or takes away
+   `0x31`, `0x46`, `0x4e`, `0x8c` and `0x6b`, all checked; see below),
+   and sets off or takes away
    triggers (`0x7b`, `0x8f`), ported, unchecked. On levels 3, 5 and 7
    the tribes match on all 3000 turns recorded, and on level 4 too. Nearly beaten, from
    level 3 on, it makes a last stand (`0xc1`, `pop-sim::last_stand`):
    it thinks and grows no more and all its people go for the player's
-   shaman (unchecked). Its script sends all its
+   shaman, sent again as they change state, none stopping to fight (in
+   step with the original for 347 turns in a free run). Its script sends all its
    people to a marker (`0x3a`, task `0x19`, `pop-sim::to_marker`,
    unchecked). It gives its shaman bodyguards, who follow her (order
-   kind 30), and calls them home (`0x4a`, `0x4b`, task `0x1c`,
-   `pop-sim::to_escort`, unchecked). It sends firewarriors in boats
+   kind 30), who ring her where she stands, and calls them home (`0x4a`,
+   `0x4b`, task `0x1c`, `pop-sim::to_escort`, checked). It sends firewarriors in boats
    or balloons round four markers (`0x49`, task `0x1b`,
    `pop-sim::to_patrol`, unchecked). A raid on an enemy's building by one of its spies
    (kind `0xd`, `pop-sim::to_raid`) is ported, unchecked as no level
@@ -820,9 +821,14 @@ Each step is checked against the oracle.
    zoom taken to move out; seen on level 1, not compared with the
    original.
    Guarding between markers (commands `0x37`, `0x38`), which levels 13,
-   21 and 38 use (ported, never checked), makes a task of kind `0x18`, and so do its people hit
+   21 and 38 use (checked), makes a task of kind `0x18`, and so do its people hit
    on its land (`pop-sim::attacked`). (`0x4c6680`, an attack on tribe 0's
    shaman, never acts.)
+   What no level's recording reaches is checked with test scripts of our
+   own, run in the original in place of a computer player's
+   (`pop-oracle record --script TRIBE:FILE`): on level 3, 1600 turns each,
+   the queries, guarding and the shaman's followers end with every thing
+   where the original has it, and the same seed, routes and mana.
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
    nobody's, its ghosts and its shaman's soul go), and a shaman's death

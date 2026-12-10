@@ -3442,7 +3442,16 @@ And of those that do more:
   with life left, in a state without bit `0x20` of its row, is given one
   order: to attack the shaman of the player at this machine (kind
   `0x1c`), or with no such shaman to walk (kind 3) to that player's
-  first person, else first building, else reincarnation site.
+  first person, else first building, else reincarnation site. The order
+  is one record for all of them, with flag `0x40`, which keeps those
+  holding it from watching for enemies (`0x4d44e0`, for the kinds of
+  person with bit 8 at `0x5a7091`). Each has its other orders taken away
+  and turns to it on its next turn, going into no state there and then.
+  They are sent again (`0x41cb40`, at the end of a turn) every
+  sixteenth turn if the player's shaman has come or gone since (bit
+  `0x80` of `0x941`), and every thirty-second if one of the tribe has
+  gone into a state without bit `0x20` of its row since (`0x4d2740`
+  sets bit `0x400`).
 * `0x3a` (`0x4e6440`): a marker. The first free task is put to use,
   kind `0x19`, made with the marker; none free, nothing. Its steps
   (`0x4cf2e0`), by stage:
@@ -3477,8 +3486,9 @@ And of those that do more:
     the flag given up and they let go; stage 6.
   * 6: the task ends.
 * `0x4b` (`0x4f3280`): no operands. Each of the tribe's people
-  following the shaman, as counted above, is sent to walk to the
-  middle of the tribe's land (`0x4f6020`) instead (`0x43b2a0`).
+  following the shaman, as counted above, has its orders swapped for
+  one to walk to the corner of the cell in the middle of the tribe's
+  land (`0x4f6020`, `0x43b2a0`).
 * `0x4e` (`0x492240`, `0x4f30a0`): a building's model, a half cell (x,
   z), a tribe, a reach and a variable. The first of the tribe's
   finished buildings (state 2, list at `0x885`) of that model within
@@ -6126,12 +6136,35 @@ Newly at it, it walks (`0x4d4f40`) with 1 at `0x89` (and clears flag
 **The order to follow the shaman** (kind 30, `0x43daa0`; flags
 `0x400032`). As it begins (`0x432df0`) she is kept at `0x72` and the
 tribe counts one more following her. With her gone, or in a vehicle
-(`0x9f`), it is done. Newly at it, it walks (`0x4d4f40`) its route to
-her (`0x4e9d80`), or to the yard of the building she is in. Then every
-fourth turn, with her more than `0x337` from it along either axis, bit
-8 of its `0x76` is set, it is sent to her anew if where it is going is
-`0x1b8` or more from her along either, and walks again if it had
-stopped. (The bit lets it not look for company, `0x5018c0`.)
+(`0x9f`), it is done. Newly at it, and then every fourth turn, it leaves
+group walking (bit 8 of its `0x76`), sets the flag to find its way
+(`0x2000000` of `0x0c`) and looks to where she is, or to the yard of the
+building she is in. Newly at it, it draws a speed (`0x4d4f40`) and is
+sent there (`0x4e9d80`). Later, within `0x337` of it along both axes the
+flag is cleared; further, bit 8 is set, it is sent anew if where it is
+going is `0x1b8` or more from it along either, and walks again if it had
+stopped.
+
+Taking such an order away (`0x4364d0`) counts one fewer, and with none
+left a shaman on her way draws her speed again. Any change of the count
+marks it to be taken anew (`0x91b`).
+
+**The shaman's followers** (`0x4f0460`, after the things' turns; each
+tribe with a shaman and some following). If the count is marked, the
+people carrying out kind 30 are counted, each given its number at
+`0xae`. The ring is about her, or the middle of the cell of the yard of
+a building she is in, or, with her worshipping, before the head
+(`0x4a8e70`). Stopping after walking (bits of her `0xb2`), she looks at
+eight places 200 from there; with any not free to rest in (`0x518200`),
+the ring is about the middle of the cell instead while she stays. The
+ring's angle (`0x919`) gains `0x38` a turn while she stands or is in a
+building. Then each follower in the nine cells about the place, a cell
+at a time, is given the point 200 from it at the angle plus its number
+times `0x800` over the count, as what it walks straight to, its route
+given up (`0x4e9dd0`). Walking, she goes at seven eighths of the speed
+of the slowest of those, and no less than 16. In an enemy's building,
+those not preachers are given an order over their queue to fight about
+her cell instead; out of it again, that order is taken away.
 
 **The order to go for a thing** (kind 28, packet `0x57` with the
 thing's slot in the high half of the first argument). As it begins
