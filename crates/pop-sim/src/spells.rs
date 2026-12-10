@@ -436,7 +436,8 @@ fn make(
     if let Some(casts) = world.tribes[tribe.index()].casts.get_mut(spell as usize) {
         *casts = casts.wrapping_add(1);
     }
-    crate::sounds::voice(world, me.pos, tribe, SPOKEN + spell as u16);
+    let spoken = SPOKEN + spell as u16;
+    crate::sounds::voice(world, me.pos, tribe, (spoken, spoken + SPOKEN_BY_OTHERS));
     people::enter(world, me, State::CASTING);
     let (dx, dz) = me.pos.delta_to(at);
     let angle = bearing(dx, dz) & 0x7ff;
@@ -455,7 +456,9 @@ fn make(
 }
 
 /// The sound of the first spell's name spoken; the others' follow it.
+/// Another tribe's shaman speaks them as these further on do.
 const SPOKEN: u16 = 0x74;
+const SPOKEN_BY_OTHERS: u16 = 0x16;
 
 /// How far a shield sends a shot off.
 const SENT_BACK: i32 = 0x1000;

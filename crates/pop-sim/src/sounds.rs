@@ -68,19 +68,19 @@ pub(crate) fn stop(world: &mut World, thing: &Thing, sound: u16) {
 pub(crate) const CHOPPING: u16 = 1;
 pub(crate) const CHOPPING_FLAGS: u16 = 0x10;
 
-/// Speaks for a tribe at a thing, here where it is: the sound is the
-/// one for the player's own tribe (see [`Heard::voice`]).
-pub(crate) fn voice(world: &mut World, pos: WorldPos, tribe: Tribe, sound: u16) {
+/// Speaks for a tribe at a thing, here where it is: one sound for the
+/// player's own tribe, another for the others (see [`Heard::voice`]).
+pub(crate) fn voice(world: &mut World, pos: WorldPos, tribe: Tribe, (own, others): (u16, u16)) {
     keep(
         world,
         Heard {
-            sound,
+            sound: own,
             at: Some(pos),
             flags: 0,
             thing: None,
             unless_sounding: false,
             stops: false,
-            voice: Some(tribe),
+            voice: Some((tribe, others)),
         },
     );
 }

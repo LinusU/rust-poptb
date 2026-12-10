@@ -212,9 +212,7 @@ fn play_what_happens(
         .map(|(i, played)| {
             (
                 match played.voice {
-                    Some(tribe) if tribe != crate::orders::player() => {
-                        played.sound + pop_world::VOICED_FOR_OTHERS
-                    }
+                    Some((tribe, others)) if tribe != crate::orders::player() => others,
                     _ => played.sound,
                 },
                 played.at,
