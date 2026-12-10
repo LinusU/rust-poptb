@@ -284,12 +284,17 @@ pub const SITE_STONES: usize = 8;
 /// each cell, by bits of the tribes, which watch it (bits 4 to 7 of the
 /// byte at `0x0b` of its record, at `0x8a03e4`), which with a spy inside
 /// (bits 0 to 3 at `0x0f`) and which with a warrior inside (bits 4 to 7
-/// at `0x0c`).
+/// at `0x0c`); and the alarm the player hears of someone who comes where
+/// its towers watch (`0x8922dc`, its cell `0x89c6a1` and the turns it is
+/// kept `0x89c6a5`).
 #[derive(Debug, Clone)]
 pub struct Watch {
     pub by: Vec<u8>,
     pub spies: Vec<u8>,
     pub warriors: Vec<u8>,
+    pub intruder: Option<ThingId>,
+    pub intruder_cell: Option<(usize, usize)>,
+    pub intruder_kept: i32,
 }
 
 impl Default for Watch {
@@ -298,6 +303,9 @@ impl Default for Watch {
             by: vec![0; MAP_SIZE * MAP_SIZE],
             spies: vec![0; MAP_SIZE * MAP_SIZE],
             warriors: vec![0; MAP_SIZE * MAP_SIZE],
+            intruder: None,
+            intruder_cell: None,
+            intruder_kept: 0,
         }
     }
 }

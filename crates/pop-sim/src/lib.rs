@@ -791,6 +791,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     census::count(world);
     census::count_zones(world);
     lookout::mark(world);
+    lookout::alarm(world);
     mana::end_turn(world);
     busy::reckon(world);
     world.land.set_up_changed();

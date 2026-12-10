@@ -1,11 +1,21 @@
 //! What the guard towers watch (`0x502090`): a tower with someone inside
 //! watches the cells round it, as far as that one sees and further the
-//! higher the tower stands. A spy disguised as a tribe whose tower has a
-//! spy inside is found out where that tower watches (`0x4da2a0`).
+//! higher the tower stands. The player hears an alarm while one of
+//! another tribe is where its towers watch (`0x4da2a0`, `0x4f0e00`), and
+//! a spy disguised as a tribe whose tower has a spy inside is found out
+//! where that tower watches.
 
+use pop_world::person::State;
 use pop_world::{BuildingKind, PersonKind, Thing, ThingClass, Tribe, Watch, World};
 
 use crate::rings;
+
+/// The alarm of someone where the player's towers watch.
+const INTRUDER: u16 = 0x23;
+/// The turns the alarm is kept after the last time someone was seen.
+const KEPT: i32 = 0x60;
+/// The player, the tribe at this machine.
+const PLAYER: Tribe = Tribe::Blue;
 
 /// Marks again the cells every manned tower watches (`0x502090`, after
 /// the census). The original does it only for the tribes one of whose
@@ -61,16 +71,45 @@ fn reach(world: &World, tower: &Thing, kind: PersonKind) -> i32 {
 }
 
 /// At the end of a person's turn, on every 16th turn of its own
-/// (`0x4da2a0`): a spy disguised as a tribe whose tower with a spy inside
-/// watches where it is, if not invisible, is found out.
+/// (`0x4da2a0`): one of a tribe neither the player's nor allied to it,
+/// where the player's towers watch, sets off the alarm, unless it is a
+/// spy disguised as the player's own that no spy of the player's watches,
+/// or it is listening to a preacher, fighting, or set on by enough. Then
+/// a spy disguised as a tribe whose tower with a spy inside watches where
+/// it is, if not invisible, is found out.
 pub(crate) fn seen(world: &mut World, thing: &mut Thing) {
-    let (Some(tribe), Some(_)) = (thing.tribe, thing.person) else {
+    let (ThingClass::Person(kind), Some(tribe), Some(person)) =
+        (thing.class, thing.tribe, thing.person)
+    else {
         return;
     };
     if thing.age & 0xf != 0 {
         return;
     }
-    let at = Watch::at(thing.pos.cell());
+    let cell = thing.pos.cell();
+    let at = Watch::at(cell);
+    if world.watch.intruder != Some(thing.id) {
+        if person.state == State(23) {
+            return;
+        }
+        let watched = world.watch.by[at] & 1 << PLAYER.index() != 0;
+        if tribe != PLAYER
+            && watched
+            && !matches!(person.state, State::MELEE | State::FIGHTING)
+            && !world.allied(PLAYER, Some(tribe))
+        {
+            let disguise = person.disguise;
+            let as_player = kind == PersonKind::Spy
+                && disguise & 0x3f == 0
+                && (disguise >> 6) as usize == PLAYER.index();
+            let unmasked = !as_player || world.watch.spies[at] & 1 << PLAYER.index() != 0;
+            if unmasked && !person.beset {
+                world.watch.intruder = Some(thing.id);
+                world.watch.intruder_kept = KEPT;
+                world.watch.intruder_cell = Some(cell);
+            }
+        }
+    }
     found_out(world, thing, tribe, at);
 }
 
@@ -98,4 +137,48 @@ fn found_out(world: &World, thing: &mut Thing, tribe: Tribe, at: usize) {
             person.disguise = (tribe.index() as u8) << 6;
         }
     }
+}
+
+/// The alarm (`0x4f0e00`, after the towers are marked): forgotten once
+/// the one seen is gone, dying, fighting or listening to a preacher, or
+/// after [`KEPT`] turns; while kept, heard every 32nd turn, or four times
+/// in 32 turns where a warrior of the player's watches its cell.
+pub(crate) fn alarm(world: &mut World) {
+    let turn = world.tick + 1;
+    let watch = &mut world.watch;
+    if let Some(id) = watch.intruder {
+        let gone = world.things.get(id).is_none_or(|thing| {
+            thing.person.is_some_and(|person| {
+                matches!(person.state, State(23) | State::MELEE | State::FIGHTING)
+            })
+        });
+        if gone {
+            forget(watch);
+        }
+    }
+    if watch.intruder_kept != 0 {
+        watch.intruder_kept -= 1;
+        if watch.intruder_kept <= 0 {
+            forget(watch);
+        }
+    }
+    let Some(cell) = watch.intruder_cell else {
+        return;
+    };
+    let warrior = watch.warriors[Watch::at(cell)] & 1 << PLAYER.index() != 0;
+    let heard = if warrior {
+        (0..4).any(|quarter| (turn + 4 * quarter) & 0x1f == 0)
+    } else {
+        turn & 0x1f == 0
+    };
+    if heard {
+        crate::sounds::everywhere(world, INTRUDER);
+    }
+}
+
+/// The alarm is forgotten (`0x4f0de0`).
+fn forget(watch: &mut Watch) {
+    watch.intruder = None;
+    watch.intruder_cell = None;
+    watch.intruder_kept = 0;
 }
