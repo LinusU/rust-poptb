@@ -352,8 +352,11 @@ Each step is checked against the oracle.
    (packets `0x58` to `0x5e`: `walk-queued` and `l1-queued-enter`, 500
    turns each, all the same).
 
-   Left besides: the packets `0x37` to `0x3e` that keep those picked;
-   reading the lengths of the fidgets from the animation
+   The packets `0x37` to `0x3e`, which keep those picked, are read as
+   their `0x57` to `0x5e` with the flag set (`walk-kept`), and a walk
+   without that flag lets go of those it sends (`walk-unpicked`).
+
+   Left besides: reading the lengths of the fidgets from the animation
    file (`Rules::fidget` has them as the original counts them for the
    stock files, which for the warrior is not what the file's frames
    give); the turns of
