@@ -1418,6 +1418,9 @@ pub fn level_height(wanted: i32) -> i16 {
     nearest.clamp(0x40, 0x400) as i16
 }
 
+/// The sound of Flatten's levelling as it starts.
+const LEVELLING_STARTS: u16 = 0x9e;
+
 /// Starts levelling the land round a place for a tribe, and gives the
 /// thing that does it. A tribe has one levelling at a time: a second ends
 /// as it starts, though it has taken a slot by then, and it is still
@@ -1438,6 +1441,9 @@ pub fn start_levelling(
     state.levelling = true;
     let height = level_height(height.max(world.land.height_at(at)) as i32);
     state.site_height = height;
+    // It is heard as it starts (`0x50c780`; what the original then does
+    // to its channel, `0x48a810`, is not followed).
+    crate::sounds::at(world, at, LEVELLING_STARTS);
     let thing = world.things.get_mut(id)?;
     thing.height = height;
     thing.effect = Some(Effect::Levelling {
