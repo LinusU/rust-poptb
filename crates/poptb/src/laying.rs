@@ -63,7 +63,12 @@ pub(crate) fn may_build(world: &World) -> Vec<BuildingKind> {
         .collect()
 }
 
-fn pick(keys: Res<ButtonInput<KeyCode>>, world: Res<GameWorld>, mut laying: ResMut<Laying>) {
+fn pick(
+    keys: Res<ButtonInput<KeyCode>>,
+    world: Res<GameWorld>,
+    mut laying: ResMut<Laying>,
+    mut interface: ResMut<crate::sounds::Interface>,
+) {
     if keys.just_pressed(KeyCode::Escape) {
         laying.0 = None;
     }
@@ -80,6 +85,8 @@ fn pick(keys: Res<ButtonInput<KeyCode>>, world: Res<GameWorld>, mut laying: ResM
         && let Some((_, facing)) = &mut laying.0
     {
         *facing = (*facing + 1) & 3;
+        // Turned, it is heard (`0x4ace3a`).
+        interface.0.push((TURNED, None));
     }
 }
 
@@ -146,6 +153,8 @@ fn lay_out(
 /// The sounds of a building laid out, and of one that cannot be there.
 const LAID_OUT: u16 = 0x25;
 const CANNOT_BUILD: u16 = 0x24;
+/// The sound of the building being laid out turned a quarter.
+const TURNED: u16 = 0x26;
 
 /// A tribe's colour, for marks on the land.
 pub(crate) fn colour_of(tribe: Option<Tribe>) -> Color {
