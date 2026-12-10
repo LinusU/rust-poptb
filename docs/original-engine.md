@@ -269,6 +269,7 @@ which people may be given each and what its parameters mean. Seen so far:
 | Kind | What |
 | --- | --- |
 | 3 | Walk to a position |
+| 4 | Follow a thing (at 6; flags `0x40201a`, walked in groups); see "The order to follow a thing" |
 | 6 | Build the shape in the first parameter (braves only) |
 | 9 | Lay down the wood carried at a position: begun as a walk (flags `0x420039`, walked in groups, resting in the cell of the place); on an even turn (`0x2e`), within `0x70` of where the person is going (`0x4f`, `0x51`) on both axes, it lays the wood down (`0x4d58c0`) and is done (case 6 of `0x432590`) |
 | 22 (`0x16`) | Go into a vehicle (the thing at 6), told while it was in the half cell at 8; flags `0x4414014`: walked in groups, resting in the cell one ends in. See "Going into a vehicle" |
@@ -5712,9 +5713,26 @@ the preacher's first look below: for an enemy preacher or shaman, so
 that she and those like her in her cell are told to fight about her
 half cell. Her reach (1 under kind 19, made even: 0) keeps it to her
 own cell; a preacher, seeing further, comes for her first. Of the
-three kinds 19 (go and fight about a cell, packet `0x57` with the
-half cell as for a walk) and 28 (go for a thing) are ported; kind 4 is
-not.
+three kinds, 4 (follow a thing), 19 (go and fight about a cell, packet
+`0x57` with the half cell as for a walk) and 28 (go for a thing), all
+are ported.
+
+**The order to follow a thing** (kind 4, packet `0x57` with the
+thing's slot in the high half of the first argument, `0x433800`). As it
+begins the thing is kept at `0x72`. With the thing gone it is done.
+Newly at it, it walks (`0x4d4f40`) with 1 at `0x89` (and clears flag
+`0x20_0000` of `0x0c`). Then on that turn and every fourth:
+
+* The thing among a building's cells (`0x40a3f0` with 0): with 1 at
+  `0x89`, 3 goes there and it is sent to the building's yard. Within
+  `0x1b7` of where it is going along both axes it sets flag `0x800` of
+  `0x14` and takes its watch there and then (`0x4d4690`); within
+  `0x137`, it is done, resting where it stands.
+* Otherwise, the thing's half cell (x and z bytes, each `& 0xfe`) not
+  the one at `0x89`, that goes there and: `0x438` or more from it along
+  either axis, on that first turn or every sixteenth it is sent to it
+  (`0x4e9d80`); nearer, it heads straight for it (`0x4e9dd0`). The same
+  half cell, on that first turn or every eighth it is sent to it.
 
 **The order to go for a thing** (kind 28, packet `0x57` with the
 thing's slot in the high half of the first argument). As it begins
