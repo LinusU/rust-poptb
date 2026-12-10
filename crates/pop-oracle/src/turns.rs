@@ -1674,6 +1674,8 @@ impl Row {
             state.room = raw.u32_at(0x921) as i32;
             state.in_play = raw.0[0xc20] != 0;
             state.last_stand = raw.u32_at(0x941) & 0x40 != 0;
+            state.stand_again = raw.u32_at(0x941) & 0x400 != 0;
+            state.stand_after_shaman = raw.u32_at(0x941) & 0x80 != 0;
             state.out = raw.u32_at(0x949) as i32;
             state.player = raw.0[0xc1f];
             state.shaman = raw.pointer_at(0x89d);
@@ -2156,6 +2158,7 @@ pub fn turns(
         pop_sim::mana::end_turn(&mut world);
         pop_sim::busy::reckon(&mut world);
         world.land.set_up_changed();
+        pop_sim::last_stand::turn(&mut world);
         // Then the game is drawn, and a spell's icon may reach the panel.
         for (&slot, after) in &now.things {
             if was

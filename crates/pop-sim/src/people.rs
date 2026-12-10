@@ -1051,6 +1051,9 @@ pub(crate) fn enter_drawn(world: &mut World, thing: &mut Thing, state: State, dr
     }
     followers::leave_spot(world, thing, state);
     let next = followers::begin(world, thing, state);
+    if let Some(tribe) = thing.tribe {
+        crate::last_stand::changed(world, tribe, state);
+    }
     fights::pose(thing);
     // A state may send it straight on to another.
     if let Some(next) = next {

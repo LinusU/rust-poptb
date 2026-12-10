@@ -178,6 +178,11 @@ pub struct TribeState {
     /// `0x40` of `0x941`, set by its script): it thinks no more and
     /// grows no more.
     pub last_stand: bool,
+    /// Someone has changed state since the last stand sent its people
+    /// (bit `0x400` of `0x941`), and whether the player had a shaman to
+    /// be gone after then (bit `0x80`).
+    pub stand_again: bool,
+    pub stand_after_shaman: bool,
     /// How high the land lies round where the site is being made: what
     /// the shaman made of it before levelling.
     pub lie_of_land: i16,

@@ -46,7 +46,7 @@ pub mod heads;
 pub mod huts;
 pub mod hypnotise;
 mod ideas;
-mod last_stand;
+pub mod last_stand;
 mod listeners;
 pub mod mana;
 pub mod melee;
@@ -1014,6 +1014,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     world.land.cool_held(world.tick as u32);
     world.things.end_turn();
     followers::cancel_orders(world);
+    last_stand::turn(world);
     routes::end_turn(&mut world.routes);
     sounds::effects_set_up(world);
     celebrate::cheer(world);
