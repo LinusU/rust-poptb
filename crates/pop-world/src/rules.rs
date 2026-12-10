@@ -10,6 +10,9 @@ use crate::{BuildingKind, PersonKind, Random, SceneryKind, ThingClass, Timber};
 /// Where Armageddon's arena heights are in the executable, and the side
 /// of the square of cells they are for.
 const ARENA_HEIGHTS_AT: u32 = 0x59da28;
+/// Where the table of spell models is, and how long a row of it.
+const SPELLS_AT: u32 = 0x5a80d0;
+const SPELL_ROW: u32 = 0x3e;
 pub const ARENA_CELLS: usize = 24;
 
 /// How many models the game numbers.
@@ -300,10 +303,9 @@ impl Default for Rules {
             shaman_dead_gain: 0,
             start_mana: 42000,
             most_mana: 1_000_000,
+            // What each spell is and sends is read from the executable
+            // ([`Rules::take_executable`]).
             spells: {
-                // Built in, the guardian army (9) is a spell a tribe may
-                // have, but where only one plays it is made none of
-                // (`0x4c3200`), and that is all `pop-sim` plays.
                 let costs = [
                     0, 12000, 18000, 27000, 41000, 61000, 67000, 92000, 150000, 205000, 308000,
                     461000, 600000, 680000, 760000, 840000, 920000, 12000, 999999, 18100, 999999,
@@ -313,29 +315,12 @@ impl Default for Rules {
                     0, 2048, 2048, 6144, 4096, 6144, 4096, 4096, 6144, 4096, 4096, 4096, 5120,
                     3072, 4096, 4096, 3072, 8192, 8192, 2048, 2048, 10240,
                 ];
-                let effects = [
-                    0, 0, 0, 17, 20, 21, 13, 16, 22, 12, 23, 18, 24, 19, 26, 31, 15, 73, 86, 82,
-                    87, 88,
-                ];
                 let mut spells = [Spell::default(); SPELLS];
                 for (model, spell) in spells.iter_mut().enumerate().skip(1) {
                     spell.cost = costs[model];
                     spell.range = ranges[model];
-                    spell.follows = matches!(model, 1..=7 | 9 | 17 | 19 | 20);
-                    spell.sent_back = matches!(model, 1..=5);
-                    spell.shot = 1;
-                    spell.effects = [effects[model], 0, 0, 0, 0];
                     spell.most = if matches!(model, 17 | 18) { 1 } else { 4 };
-                    spell.sort = match model {
-                        1 | 9 => 0,
-                        18 | 20 | 21 => 2,
-                        _ => 1,
-                    };
                 }
-                // Burn and Blast make more where they land.
-                spells[1].effects = [5, 3, 39, 0, 0];
-                spells[2].shot = 4;
-                spells[2].effects = [5, 3, 78, 38, 0];
                 spells
             },
             near_buildings: 3,
@@ -389,10 +374,27 @@ impl Rules {
     }
 
     /// Takes what the game has in its executable and in no file: where
-    /// Armageddon raises its arena to (`0x59da28`).
+    /// Armageddon raises its arena to (`0x59da28`), and of each spell
+    /// what it is and what it sends (the balance file has its cost, its
+    /// charges and its range).
     pub fn take_executable(&mut self, exe: &pop_assets::executable::Executable) {
         if let Some(heights) = exe.u16s::<{ ARENA_CELLS * ARENA_CELLS }>(ARENA_HEIGHTS_AT) {
             self.arena_heights = heights.to_vec();
+        }
+        for (model, spell) in self.spells.iter_mut().enumerate().skip(1) {
+            let Some(row) =
+                exe.bytes::<{ SPELL_ROW as usize }>(SPELLS_AT + model as u32 * SPELL_ROW)
+            else {
+                continue;
+            };
+            // Built in, the guardian army (9) is a spell a tribe may have,
+            // but where only one plays it is made none of (`0x4c3200`),
+            // and that is all `pop-sim` plays.
+            spell.sort = if model == 9 { 0 } else { row[0] };
+            spell.follows = row[0x1b] & 0x40 != 0;
+            spell.shot = row[0x27];
+            spell.effects = [row[0x28], row[0x29], row[0x2a], row[0x2b], row[0x2c]];
+            spell.sent_back = row[0x2f] != 0;
         }
     }
 

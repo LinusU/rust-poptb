@@ -72,7 +72,8 @@ fn main() {
             Rules::default()
         }
     };
-    // Without the executable Armageddon raises no arena.
+    // Without the executable Armageddon raises no arena, and no spell is
+    // one a tribe may have.
     match pop_assets::executable::Executable::load(&game) {
         Ok(exe) => rules.take_executable(&exe),
         Err(e) => eprintln!("Could not read the game's executable: {e}"),
