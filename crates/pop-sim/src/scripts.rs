@@ -815,9 +815,18 @@ impl Run<'_> {
                     _ => {}
                 }
             }
-            // The player's shaman, on a prison's cell, is held in it.
+            // The player makes no site of its own, and the cells about
+            // its site are nobody's (`0x48e1ea`).
             0xa5 => {
                 self.at += 1;
+                crate::prison::no_site(self.world, Tribe::Blue);
+            }
+            // The player makes a site of its own again, its shaman sent
+            // to it as the loader does; on a prison's cell she is held
+            // in it (`0x4f1b90`).
+            0xaf => {
+                self.at += 1;
+                self.world.tribes[Tribe::Blue.index()].no_site = false;
                 crate::prison::hold_shaman(self.world, Tribe::Blue);
             }
             // Whether fights are quick: off, they are.

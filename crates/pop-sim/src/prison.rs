@@ -29,7 +29,7 @@ const EDGE: i32 = 360;
 const PACED: i32 = 12;
 const AT_EDGE: i32 = 0xc;
 
-/// What `0xa5` does for a tribe (`0x419880`): its shaman, standing on a
+/// What `0xaf` does for a tribe (`0x419880`): its shaman, standing on a
 /// prison's cell, is held in it, unless she is past saving; the tribe
 /// then makes no site of its own and the cells about its site are
 /// nobody's. (Otherwise she is sent to make her site anew: not ported.)
@@ -98,7 +98,7 @@ pub fn hold_loaded(world: &mut World) {
 
 /// The tribe makes no site of its own, and the cells about its site are
 /// nobody's (`0x44ff80`).
-fn no_site(world: &mut World, tribe: Tribe) {
+pub(crate) fn no_site(world: &mut World, tribe: Tribe) {
     let state = &mut world.tribes[tribe.index()];
     state.no_site = true;
     let site = state.site;
