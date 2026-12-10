@@ -7,17 +7,21 @@
 //! within a few cells of where the view looks stands for the first two,
 //! and the trees within the view's reach for the third.
 //!
-//! (Not ported: `0xc3` kept going while something shielded is drawn,
-//! `0x87cb4c`; the three loudest of five kinds of thing in view,
-//! `0x489a30`; and `0x54` outside the game.)
+//! It also keeps sounds going: the land's ambience (`0x489a30`), the
+//! three loudest of five loops by how much of the land near the view is
+//! low, coast, high or sea. (Not ported: `0x54` outside the game, nor
+//! the hum, `0xc3`, while something shielded is drawn, `0x87cb4c`.)
 
+use std::collections::HashMap;
+
+use bevy::audio::Volume;
 use bevy::prelude::*;
 use pop_render::GameWorld;
 use pop_render::ViewFocus;
 use pop_render::globe::cells_of;
 use pop_world::{SceneryKind, ThingClass};
 
-use crate::sounds::Interface;
+use crate::sounds::{Interface, Library};
 
 /// The sea about the view (one in 256 frames, all near it at sea, but in
 /// land style 30), and the trees in view (one in 128 frames: `0xc2` in
@@ -72,6 +76,90 @@ pub(crate) fn play(
                 _ => TREES,
             };
             interface.0.push((sound, None));
+        }
+    }
+}
+
+/// The land's loops: low land, coast, high land, one never heard, and
+/// sea (`0x1d`, `0x1e`, `0x1f`, `0x21`, `0x20`; the sea's `0xd5` in land
+/// style 16, and `199`, `200`, `201`, `0x21`, `202` in style 30).
+fn land_loops(style: u8) -> [u16; 5] {
+    match style {
+        16 => [0x1d, 0x1e, 0x1f, 0x21, 0xd5],
+        30 => [199, 200, 0xc9, 0x21, 0xca],
+        _ => [0x1d, 0x1e, 0x1f, 0x21, 0x20],
+    }
+}
+
+/// Land above this is high (as `0x467bdc` splits the land drawn).
+const HIGH: u16 = 0x200;
+
+/// How many of the loops are heard at once.
+const HEARD_LOOPS: usize = 3;
+
+/// The sounds kept going, as `0x489770` starts its loops (with flag 5)
+/// and stops the hum (`0x48b010`).
+pub(crate) fn keep_going(
+    mut commands: Commands,
+    world: Res<GameWorld>,
+    focus: Res<ViewFocus>,
+    library: Res<Library>,
+    mut going: Local<HashMap<u16, Entity>>,
+    playing: Query<(), With<PlaybackSettings>>,
+) {
+    let world = &world.0;
+    let (fx, fz) = (focus.cells.x.floor() as i32, focus.cells.y.floor() as i32);
+    let (mut sea, mut low, mut high) = (0u32, 0u32, 0u32);
+    for dz in -NEAR..=NEAR {
+        for dx in -NEAR..=NEAR {
+            let (x, z) = ((fx + dx).rem_euclid(128), (fz + dz).rem_euclid(128));
+            if world.land.is_sea(x, z) {
+                sea += 1;
+            } else if world.land.height(x, z) > HIGH {
+                high += 1;
+            } else {
+                low += 1;
+            }
+        }
+    }
+    let near = (sea + low + high).max(1);
+    // The coast is as `0x489a30` reckons it: twice the lesser of the sea
+    // and the low land, not over the land drawn.
+    let levels = [
+        (low << 8) / near,
+        2 * sea.min(low),
+        (high << 8) / near,
+        0,
+        (sea << 8) / near,
+    ];
+    let mut order: Vec<usize> = (0..levels.len()).collect();
+    order.sort_by_key(|&i| std::cmp::Reverse(levels[i]));
+    let loops = land_loops(world.info.land_style);
+    let wanted: Vec<u16> = order
+        .into_iter()
+        .take(HEARD_LOOPS)
+        .filter(|&i| levels[i] != 0)
+        .map(|i| loops[i])
+        .collect();
+    going.retain(|sound, entity| {
+        let keep = wanted.contains(sound) && playing.contains(*entity);
+        if !keep {
+            commands.entity(*entity).try_despawn();
+        }
+        keep
+    });
+    for sound in wanted {
+        if going.contains_key(&sound) {
+            continue;
+        }
+        if let Some((sample, volume)) = library.pick(sound, 0) {
+            let entity = commands
+                .spawn((
+                    AudioPlayer(sample),
+                    PlaybackSettings::LOOP.with_volume(Volume::Linear(volume)),
+                ))
+                .id();
+            going.insert(sound, entity);
         }
     }
 }

@@ -49,14 +49,14 @@ const SOUNDS: u16 = 0x100;
 /// The samples, in the bank's order, and the original's row for each of
 /// its sounds.
 #[derive(Resource, Default)]
-struct Library {
+pub(crate) struct Library {
     samples: Vec<Handle<Pcm>>,
     sounds: HashMap<u16, [u8; 12]>,
 }
 
 impl Library {
     /// One of a sound's samples, chosen by a number, and how loud it is.
-    fn pick(&self, sound: u16, choice: u32) -> Option<(Handle<Pcm>, f32)> {
+    pub(crate) fn pick(&self, sound: u16, choice: u32) -> Option<(Handle<Pcm>, f32)> {
         let row = self.sounds.get(&sound)?;
         let first = u16::from_le_bytes([row[0], row[1]]) as usize;
         let count = (row[5] as usize).max(1);
@@ -85,7 +85,15 @@ impl Plugin for SoundsPlugin {
             .init_resource::<Library>()
             .init_resource::<Interface>()
             .add_systems(Startup, load_library)
-            .add_systems(Update, (crate::ambient::play, play_what_happens).chain());
+            .add_systems(
+                Update,
+                (
+                    crate::ambient::play,
+                    crate::ambient::keep_going,
+                    play_what_happens,
+                )
+                    .chain(),
+            );
     }
 }
 
