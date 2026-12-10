@@ -179,9 +179,8 @@ pub(crate) fn watch(world: &mut World, thing: &mut Thing) {
         return;
     }
     // A firewarrior looks once it may shoot again, for what it may shoot
-    // at. A shaman looks only under a few orders (kinds 4, 19 and 28; of
-    // them kind 4 is not ported), for enemy preachers and shamans as a
-    // preacher does. A preacher preaching with some listening to him does
+    // at. A shaman looks only under a few orders (kinds 4, 19 and 28),
+    // for enemy preachers and shamans as a preacher does. A preacher preaching with some listening to him does
     // not look.
     match kind {
         PersonKind::Firewarrior => {
@@ -192,7 +191,7 @@ pub(crate) fn watch(world: &mut World, thing: &mut Thing) {
         PersonKind::Shaman => {
             if matches!(
                 thing.person.and_then(|person| person.order()),
-                Some(Order::Attack { .. } | Order::AttackThing(_))
+                Some(Order::Attack { .. } | Order::AttackThing(_) | Order::Follow(_))
             ) {
                 preacher_looks(world, thing, tribe);
             }
