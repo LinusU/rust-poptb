@@ -752,8 +752,8 @@ impl World {
             }
         }
         // Nobody walks through the cell of a stone head or a portal.
-        // (The original lets some portals be walked through; which is
-        // not known.)
+        // (The original lets a portal whose byte `0x88` is 1 be walked
+        // through, but nothing sets that byte.)
         for thing in things.iter().filter(|thing| !thing.dormant) {
             if let ThingClass::Scenery(SceneryKind::StoneHead | SceneryKind::Portal) = thing.class {
                 let (cx, cz) = thing.pos.cell();
