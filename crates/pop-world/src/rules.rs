@@ -13,6 +13,14 @@ const ARENA_HEIGHTS_AT: u32 = 0x59da28;
 /// Where the table of spell models is, and how long a row of it.
 const SPELLS_AT: u32 = 0x5a80d0;
 const SPELL_ROW: u32 = 0x3e;
+/// Where the table of people models is (by model, the kind's number
+/// plus one), and how long a row; at 2 of a row is its row of the table
+/// of movement, and in that, at 6, how fast it runs at the least.
+const PEOPLE_AT: u32 = 0x5a7064;
+const PEOPLE_ROW: u32 = 50;
+const MOVEMENT_AT: u32 = 0x5a7b90;
+const MOVEMENT_ROW: u32 = 26;
+const RUN_AT: u32 = 6;
 pub const ARENA_CELLS: usize = 24;
 
 /// How many models the game numbers.
@@ -24,7 +32,8 @@ pub struct Rules {
     /// turn, by [`PersonKind`]. A stretch of walking is done at this or
     /// up to a quarter more.
     pub pace: [i32; 8],
-    /// How fast each kind of person runs at the least (`0x5a7b96`).
+    /// How fast each kind of person runs at the least (`0x5a7b96`, by the
+    /// kind's row of movement).
     pub run: [i32; 8],
     /// How many turns each kind of person fidgets for when it does, by
     /// [`PersonKind`]; 0 for those that do not. (The original has the
@@ -254,7 +263,8 @@ impl Default for Rules {
     fn default() -> Self {
         Self {
             pace: [40, 64, 48, 48, 64, 32, 56, 140],
-            run: [56, 110, 110, 110, 110, 64, 100, 140],
+            // Read from the executable ([`Rules::take_executable`]).
+            run: [0; 8],
             fidget: [0, 12, 12, 0, 0, 24, 0, 0],
             // (These are the balance file's as the game comes, not what
             // is built in, which has not all been read.)
@@ -374,12 +384,21 @@ impl Rules {
     }
 
     /// Takes what the game has in its executable and in no file: where
-    /// Armageddon raises its arena to (`0x59da28`), and of each spell
+    /// Armageddon raises its arena to (`0x59da28`), how fast each kind of
+    /// person runs at the least, and of each spell
     /// what it is and what it sends (the balance file has its cost, its
     /// charges and its range).
     pub fn take_executable(&mut self, exe: &pop_assets::executable::Executable) {
         if let Some(heights) = exe.u16s::<{ ARENA_CELLS * ARENA_CELLS }>(ARENA_HEIGHTS_AT) {
             self.arena_heights = heights.to_vec();
+        }
+        for (kind, run) in self.run.iter_mut().enumerate() {
+            let Some([row]) = exe.bytes::<1>(PEOPLE_AT + (kind as u32 + 1) * PEOPLE_ROW + 2) else {
+                continue;
+            };
+            if let Some(speed) = exe.bytes::<2>(MOVEMENT_AT + row as u32 * MOVEMENT_ROW + RUN_AT) {
+                *run = i16::from_le_bytes(speed) as i32;
+            }
         }
         for (model, spell) in self.spells.iter_mut().enumerate().skip(1) {
             let Some(row) =
