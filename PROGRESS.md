@@ -807,8 +807,10 @@ Each step is checked against the oracle.
    passed over by those it looks like (`spy-disguise`; J disguises the
    picked spies). Its messages are shown (`0x92`
    to `0x95`, `poptb/src/told.rs`). Not ported, of what
-   the campaign's scripts do, is what `0x98` does to a message and the
-   boxes of help during a fly-by (`0xb9`). Messages are marks at the
+   the campaign's scripts do, is what `0x98` does to a message. A box of
+   help in a fly-by (`0xb9`) has the original's text about the head or the
+   building at its place (`poptb/src/flyby.rs`; the box about a building
+   seen on level 1). Messages are marks at the
    foot of the right side that open and shut by a click, open of
    themselves (`0x9f`) or go after a time (`0x97`); the marks' look,
    their falling and the box are not the original's.

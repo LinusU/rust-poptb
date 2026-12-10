@@ -123,6 +123,14 @@ bit `0x20000` opens its window of itself once its mark has come to rest
 (`0x4314c0`). One whose time runs out is thrown away. What the bits of
 `0x98` to `0x9e` do has not been read.
 
+A box of help in a fly-by (`0xb9`: a half cell, 0 for a stone head or 1
+for a building, from a time and over a time) is the fly-by's event of
+type 5 (`0x449240`, `0x44d7f0`). Its text's number comes from
+`0x4f0f90`: for a building, from its row at `0x5a722c` (`0x4c` a model),
+the second number if another tribe's; for a head, by the trigger under
+it (`0x379` of kind 3, `0x383` of kind 5, `0x382` or `0x381` by what it
+is linked to, else `0x378`), or `0x37b` to `0x37d` by the head's `0x8b`.
+
 The last of those, `0x4ec6f0`, is where the things take their turns. It
 does nothing while bit 1 of `0x89c661` is set, the game being paused.
 In order, as far as it has been read:
