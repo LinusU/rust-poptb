@@ -769,6 +769,7 @@ pub(crate) fn update(world: &mut World, id: ThingId) {
         ThingClass::Scenery(SceneryKind::Fire) => fire::flame_turn(world, id),
         ThingClass::Scenery(SceneryKind::Stump) => wood::stump_turn(world, id),
         ThingClass::Scenery(SceneryKind::Rock) => rocks::turn(world, id),
+        ThingClass::Scenery(SceneryKind::Portal) => stand_on_ground(world, id),
         ThingClass::Marker(10, unseen::SOUL) => souls::turn(world, id),
         ThingClass::Marker(10, unseen::PIECE) => pieces::turn(world, id),
         ThingClass::Marker(10, unseen::RUIN) => downfall::ruin_turn(world, id),
@@ -779,6 +780,17 @@ pub(crate) fn update(world: &mut World, id: ThingId) {
         ThingClass::Marker(6, pop_world::DISCOVERY_MARKER) => discoveries::mark_turn(world, id),
         _ => {}
     }
+}
+
+/// A turn of scenery that only stands (state 1, `0x4a6f40`, for what does
+/// not grow): jolted, it is put back on the ground (`0x4a80b0`). The
+/// land never moves without jolting what stands about it, so putting it
+/// there every turn comes to the same.
+fn stand_on_ground(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    thing.height = world.land.height_at(thing.pos);
 }
 
 /// The people of a tribe that its player can give orders to.
