@@ -501,6 +501,57 @@ how many frames are drawn, ours does not make them: on level 10 the
 original's first, on turn 272, as a tree sinks in a channel, puts the
 slots of what is made after them out of step.
 
+**Plans on the land.** A shape (type 9) has look type 0 and flag `0x10`
+at `0x35`, so it is not drawn as a thing. Its cells are marked on the
+land instead. Drawing the land a row of cells at a time (`0x46d070`),
+after each cell's two triangles, a cell with any of flags `0x2001c80`
+is drawn over (`0x474ba0`): one with `0x880` (the building being
+placed, `0x80`, its cells it may not cover also `0x100`, and its yard
+`0x800`, all set by `0x4b9190` as it is placed) with the flags
+`0x180` of the cell, and otherwise one with `0x400` (a shape's, set as
+it is laid out) only if its tribe (the low four bits of `0x0b`, one
+more than the tribe) is the player's. Another tribe's shape is not
+shown at all.
+
+The cell is drawn over with a tile of the style's object textures (the
+table at `0x5d2510`, `BL320-?.DAT`), both its triangles, as draw kind 8
+(`0x46eb80`). Which tile, and turned how far, depends on which cells
+round it have the flags it was drawn for. Of the four beside it, bit 1
+is set if the one before it along z lacks them, 4 the one after, 2
+the one after along x and 8 the one before:
+
+| Bits | Tile | Turns | Bits | Tile | Turns |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 5 | 2 | 9 | 6 | 2 |
+| 2 | 5 | 3 | 10 | 2 | 0 |
+| 3 | 6 | 3 | 11 | 3 | 0 |
+| 4 | 5 | 0 | 12 | 6 | 1 |
+| 5 | 2 | 1 | 13 | 3 | 3 |
+| 6 | 6 | 0 | 14 | 3 | 2 |
+| 7 | 3 | 1 | 15 | 7 | 0 |
+| 8 | 5 | 1 | | | |
+
+With all four beside it marked, the four on its corners are looked at
+(`0x10` before along both, `0x20` after along x and before along z,
+`0x80` after along both, `0x40` before along x and after along z):
+`0x10` gives tile 4 turned 2, `0x20` 4 turned 3, `0x40` 4 turned 1,
+`0x80` 4 turned 0, `0x30` tile 0 turned 2, `0x50` 0 turned 1, `0xa0` 0
+turned 3, `0xc0` 0 turned 0, `0xf0` tile 1, and anything else (none
+among them) tile `0xf`. The tile is `0x30` more than that: tiles `0x30`
+to `0x37` of the bank are a plan's edges, ends, corners and a lone
+cell, `0x3f` its inside. A cell of one being placed that it may not
+cover (`0x100`) has the same tile tinted `0xffff2020`. A turn moves the
+corners of the tile round the cell (`0x5a2f30`, the corners of a
+triangle for each of four turns): unturned, the tile's left edge lies
+along the cell's first x and its last row along its first z. The yard
+(`0x800`) has tile `0xf2`, a marker cut out of its tile, instead,
+turned with the view.
+
+(Ours: `pop_render::plans`, fed by `poptb`'s `laying.rs` with the
+player's own shapes not yet begun and the building being placed. Its
+cells it may not cover are those `pop_sim::build::preview` finds unfit
+one by one; the yard's tile is not turned with the view.)
+
 ### Things in a cell
 
 The things standing in a cell are a list from the cell record's slot at
