@@ -233,9 +233,9 @@ fn look_of(thing: &Thing, markers: bool) -> Option<Look> {
             effect::DEBRIS => DEBRIS,
             effect::SPLASH => SPLASH,
             effect::FUNNEL => TWISTER,
-            // A swarm keeps the hidden look; an insect is of look type
-            // 26, whose drawer (kind 13) is not looked into.
-            effect::INSECT | effect::MOTE => EMBERS,
+            // A swarm keeps the hidden look; an insect is drawn by
+            // `draw_insects`.
+            effect::MOTE => EMBERS,
             _ => return None,
         },
         _ => return None,
@@ -435,6 +435,53 @@ pub fn draw_streaks(
         let (start, _) = focus.place(from, height);
         let (end, _) = focus.place(to, height + rise);
         gizmos.line(start, end, atlas.streak);
+    }
+}
+
+/// How wide each of an insect's squares is drawn, in cells: the
+/// original's are 7 pixels across (`0x46ae12`).
+const INSECT_SIZE: f32 = 0.05;
+/// The colour of an insect: the original's is one it picks as it runs
+/// (`0x89c6f5`, a dark one), and one turn in sixteen its tribe's
+/// (`0x510f3a`, by a draw from the seed of what is only seen): neither
+/// followed.
+/// How many lines fill each square.
+const INSECT_LINES: usize = 8;
+const INSECT_COLOUR: Color = Color::srgb(0.05, 0.04, 0.03);
+
+/// Draws each insect as the original does (look type 26, drawer kind
+/// 13, `0x46ef46`): a small square where it is and one at each of the
+/// five places about it it keeps (`0x76`).
+pub fn draw_insects(
+    world: Res<GameWorld>,
+    focus: Res<ViewFocus>,
+    land: Res<RenderLand>,
+    camera: Query<&Transform, With<Camera3d>>,
+    mut gizmos: Gizmos,
+) {
+    let Ok(camera) = camera.single() else {
+        return;
+    };
+    let (right, up) = (
+        camera.right() * INSECT_SIZE / 2.0,
+        camera.up() * INSECT_SIZE / 2.0,
+    );
+    for thing in world.0.things() {
+        let Some(Effect::Insect { about, .. }) = thing.effect else {
+            continue;
+        };
+        let at = cells_of(thing.pos);
+        let height = (thing.height as f32 / HEIGHT_UNITS_PER_CELL).max(land.height_at(at));
+        let offsets = std::iter::once((0, 0)).chain(about.chunks(2).map(|p| (p[0], p[1])));
+        for (dx, dz) in offsets {
+            let place = at + Vec2::new(dx as f32, dz as f32) / UNITS_PER_CELL;
+            let (point, _) = focus.place(place, height);
+            // A filled square: lines across it, side to side.
+            for step in 0..=INSECT_LINES {
+                let along = up * (step as f32 * 2.0 / INSECT_LINES as f32 - 1.0);
+                gizmos.line(point - right + along, point + right + along, INSECT_COLOUR);
+            }
+        }
     }
 }
 
