@@ -1324,6 +1324,15 @@ impl Run<'_> {
                 self.at += 1;
                 crate::to_marker::make(self.world, self.tribe, marker);
             }
+            // So many of its people are to follow its shaman
+            // (`0x4e68e0`), and those following her are to come home
+            // (`0x4f3280`).
+            0x4a => {
+                let count = self.next_value();
+                self.at += 1;
+                crate::to_escort::make(self.world, self.tribe, count);
+            }
+            0x4b => crate::to_escort::recall(self.world, self.tribe),
             _ => {
                 // Not ported: its operands are passed over.
                 self.at = first + operands(command);
