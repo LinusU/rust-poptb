@@ -137,6 +137,9 @@ pub mod packet {
     pub const UNLOAD: u8 = 0x60;
     /// The first inside a building comes out (`0x43f1a6`).
     pub const LET_OUT: u8 = 0x2b;
+    /// Those in a building or vehicle, or working on a shape, are picked
+    /// or let go (`0x4405ca`).
+    pub const PICK_IN: u8 = 0x67;
     /// Another: gives the tribe every spell that charges.
     pub const ALL_SPELLS: u8 = 0x44;
     pub const CAST: u8 = 0x6e;
@@ -307,6 +310,14 @@ pub enum Command {
         vehicle: ThingId,
         all: bool,
     },
+    /// Picks, or lets go of, those inside a building, aboard a vehicle or
+    /// working on a shape (`0x4405ca`), adding to those picked; one aboard
+    /// a vehicle brings those aboard with it.
+    PickIn {
+        tribe: Tribe,
+        thing: ThingId,
+        pick: bool,
+    },
     /// Has the first inside a building come out (`0x43f1a6`, with
     /// `0x407490`), as the panel's button for it does.
     LetOut {
@@ -442,6 +453,11 @@ impl Command {
                 at: WorldPos::new(b as u16, (b >> 16) as u16),
             }),
             packet::FILL_SPELLS => Some(Self::FillSpells { tribe }),
+            packet::PICK_IN => Some(Self::PickIn {
+                tribe,
+                thing: ThingId(b & 0xffff),
+                pick: a != 0,
+            }),
             packet::LET_OUT => Some(Self::LetOut {
                 tribe,
                 building: ThingId(a),
@@ -661,6 +677,7 @@ impl Command {
                 all,
             } => (tribe, packet::UNLOAD, vehicle.0, all as u32),
             Self::LetOut { tribe, building } => (tribe, packet::LET_OUT, building.0, 0),
+            Self::PickIn { tribe, thing, pick } => (tribe, packet::PICK_IN, pick as u32, thing.0),
             Self::AllSpells { tribe } => (tribe, packet::ALL_SPELLS, 0, 0),
             Self::Make { .. } | Self::AdjustLand { .. } => return None,
         })
@@ -942,6 +959,39 @@ fn followers(world: &mut World, tribe: Tribe) -> impl Iterator<Item = &mut pop_w
     })
 }
 
+/// Picks, or lets go of, those in a thing (`0x4405ca`): the places of a
+/// building, the seats of a vehicle, the workers of a shape. Only the
+/// tribe's own followers may be picked (`0x4e3430`); one aboard a vehicle
+/// brings those aboard with it (`0x4458d0`).
+fn pick_in(world: &mut World, tribe: Tribe, id: ThingId, pick: bool) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let inside: Vec<ThingId> = if let Some(record) = thing.building {
+        record.inside.iter().flatten().copied().collect()
+    } else if let Some(record) = thing.vehicle {
+        record.aboard.iter().flatten().copied().collect()
+    } else if let Some(shape) = thing.shape {
+        shape.workers.iter().flatten().copied().collect()
+    } else {
+        return;
+    };
+    for one in inside {
+        let aboard: Vec<ThingId> = world
+            .things
+            .get(one)
+            .and_then(|thing| thing.person?.vehicle)
+            .and_then(|vehicle| world.things.get(vehicle)?.vehicle)
+            .map(|record| record.aboard.iter().flatten().copied().collect())
+            .unwrap_or_default();
+        for follower in followers(world, tribe) {
+            if follower.id == one || aboard.contains(&follower.id) {
+                follower.selected = pick;
+            }
+        }
+    }
+}
+
 /// Gives the tribe's picked people an order, replacing what they were
 /// doing (`0x444f60`); a shaman's order only the shaman.
 fn tell(world: &mut World, tribe: Tribe, order: Order) {
@@ -1102,6 +1152,7 @@ pub fn apply(world: &mut World, command: &Command) {
         Command::FillSpells { tribe } => mana::fill(world, tribe),
         Command::Unload { vehicle, all, .. } => vehicles::unload(world, vehicle, all),
         Command::LetOut { building, .. } => huts::let_out(world, building),
+        Command::PickIn { tribe, thing, pick } => pick_in(world, tribe, thing, pick),
         Command::AllSpells { tribe } => {
             for (model, spell) in world.rules.spells.iter().enumerate().skip(1) {
                 if spell.sort == 1 {
