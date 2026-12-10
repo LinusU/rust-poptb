@@ -65,6 +65,7 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
         STANDING | AFLOAT => stand(world, id),
         GOING => go(world, id),
         ADRIFT => drift(world, id),
+        BEACHED => beached(world, id),
         SINKING => {
             sink(world, id);
             return;
@@ -77,6 +78,48 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
         record.thrown = false;
         record.shaken = false;
     }
+}
+
+/// The least life a beached vehicle is given.
+const BEACHED_LIFE: i16 = 0xa0;
+/// How far a beached vehicle's lean comes back a turn, and the lean it
+/// comes to either way.
+const SETTLES_BY: u16 = 8;
+const LEANS_TO: u16 = 0x200;
+
+/// A turn of a beached vehicle (state 8, `0x4648a0`): jolted, it is kept
+/// on the ground; on land all over its lean settles towards upright or
+/// lying on its side, else it is in its own state again.
+fn beached(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    let ThingClass::Vehicle(kind) = thing.class else {
+        return;
+    };
+    let Some(record) = thing.vehicle.as_mut() else {
+        return;
+    };
+    if record.shaken {
+        thing.height = thing.height.max(world.land.height_at(thing.pos));
+    }
+    let (cx, cz) = thing.pos.cell();
+    if !world.land.is_all_land(cx as i32, cz as i32) {
+        // Its own state is the one it is set up in (`0x5a7942`).
+        let state = match kind {
+            pop_world::VehicleKind::Boat => STANDING,
+            pop_world::VehicleKind::Balloon => AFLOAT,
+        };
+        set_state(world, id, state);
+        return;
+    }
+    let lean = record.lean;
+    if lean != 0 && lean < LEANS_TO {
+        record.lean = lean + SETTLES_BY;
+    } else if (0x800 - LEANS_TO + 1..0x800).contains(&lean) {
+        record.lean = lean - SETTLES_BY;
+    }
+    record.lean &= 0x7ff;
 }
 
 /// How far a sinking vehicle goes down a turn, how far it tips, to at
@@ -717,6 +760,22 @@ fn set_state(world: &mut World, id: ThingId, state: u8) {
         SINKING => {
             record.speed = 0;
             record.flags |= 0x1_0000;
+        }
+        // Beached it stops, those aboard get out where they may (not
+        // ported), and it is given a little life of its own, and a lean
+        // if it had none (`0x464710`).
+        BEACHED => {
+            record.speed = 0;
+            record.flags |= 0x1_0000;
+            record.life = BEACHED_LIFE + (world.random.next() & 0x7f) as i16;
+            if record.lean == 0 {
+                record.lean = if world.random.next() & 1 == 0 {
+                    0xffff
+                } else {
+                    1
+                };
+            }
+            record.lean &= 0x7ff;
         }
         _ => {}
     }
