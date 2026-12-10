@@ -1227,39 +1227,41 @@ pub(crate) fn go_in(world: &mut World, thing: &mut Thing, building: ThingId) -> 
     if full && matches!(at, stage::AT_YARD | stage::TO_DOOR) {
         return turned_away(thing, lines_up);
     }
-    match at {
-        stage::AT_YARD => {
-            thing.person.as_mut().unwrap().stage = stage::TO_DOOR;
-            set_off(world, thing);
-            let Some((door, _)) = building_front_and_yard(world, building) else {
-                return true;
-            };
-            turn_to(thing, door);
-            if let Some(motion) = thing.motion.as_mut() {
-                motion.entering = Entering::Finished;
-            }
-            go_straight(world, thing, door);
-            let Some(record) = world
-                .things
-                .get_mut(building)
-                .and_then(|target| target.building.as_mut())
-            else {
-                return true;
-            };
-            if record.coming as usize >= room {
-                return turned_away(thing, lines_up);
-            }
-            if !record.crowded {
-                record.coming_for = 16;
-                if record.coming < 0x78 {
-                    record.coming += 1;
-                }
-                if record.coming as usize > room {
-                    record.crowded = true;
-                }
-            }
-            false
+    // Setting off for the door goes on at once into the look at whether
+    // it is there.
+    if at == stage::AT_YARD {
+        thing.person.as_mut().unwrap().stage = stage::TO_DOOR;
+        set_off(world, thing);
+        let Some((door, _)) = building_front_and_yard(world, building) else {
+            return true;
+        };
+        turn_to(thing, door);
+        if let Some(motion) = thing.motion.as_mut() {
+            motion.entering = Entering::Finished;
         }
+        go_straight(world, thing, door);
+        let Some(record) = world
+            .things
+            .get_mut(building)
+            .and_then(|target| target.building.as_mut())
+        else {
+            return true;
+        };
+        if record.coming as usize >= room {
+            return turned_away(thing, lines_up);
+        }
+        if !record.crowded {
+            record.coming_for = 16;
+            if record.coming < 0x78 {
+                record.coming += 1;
+            }
+            if record.coming as usize > room {
+                record.crowded = true;
+            }
+        }
+        at = stage::TO_DOOR;
+    }
+    match at {
         stage::TO_DOOR => {
             let goal = thing.person.map_or(thing.pos, |person| person.goal);
             if thing.age & 1 == 0 && near(goal, thing.pos, THERE) {
