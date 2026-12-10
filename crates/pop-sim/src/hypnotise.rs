@@ -10,7 +10,7 @@ const WORKS_ON: i16 = 5;
 const GOES_ON: i16 = 16;
 
 /// Makes a Hypnotise in the middle of the cell it comes down in, on the
-/// ground there. (The original also plays a sound.)
+/// ground there, heard as it is (`0x50e9e0`, sound `0x2a`).
 pub fn make(world: &mut World, tribe: Tribe, at: WorldPos) {
     let at = WorldPos::new((at.x & 0xfe00) + 0x100, (at.z & 0xfe00) + 0x100);
     let ground = world.land.height_at(at);
@@ -22,7 +22,11 @@ pub fn make(world: &mut World, tribe: Tribe, at: WorldPos) {
     };
     thing.height = ground;
     thing.effect = Some(Effect::Hypnotise { turns: 0 });
+    crate::sounds::at(world, at, CAST_SOUND);
 }
+
+/// The sound of Hypnotise as it is cast.
+const CAST_SOUND: u16 = 0x2a;
 
 /// Whom Hypnotise takes (`0x50eab0`): a person who is not the shaman,
 /// the angel or a wild man, and not invisible; of another tribe, or of

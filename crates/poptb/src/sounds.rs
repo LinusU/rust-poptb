@@ -136,7 +136,6 @@ fn on_appearing(thing: &Thing) -> Option<u16> {
             effect::EROSION => 169,
             effect::SWAMP => 170,
             effect::INVISIBILITY => 49,
-            effect::HYPNOTISE => 42,
             effect::CONVERT => 5,
             effect::BRIDGE => 41,
             effect::FLATTENING => 171,
