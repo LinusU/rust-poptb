@@ -446,15 +446,32 @@ impl World {
                 }),
                 _ => None,
             };
-            let Some(thing) = things.make(read.class, read.tribe, read.pos) else {
+            // A discovery set up in a vault of knowledge already standing
+            // (`0x4fab89`) hangs at its second place (`0x404540`), as high
+            // above the ground as that is; elsewhere 800 above it.
+            let in_vault = match (raw.kind, raw.model) {
+                (ThingKind::General, DISCOVERY) => {
+                    covering(&things, shapes, read.pos).and_then(|vault| {
+                        let ThingClass::Building(kind @ BuildingKind::VaultOfKnowledge) =
+                            vault.class
+                        else {
+                            return None;
+                        };
+                        let tribe = vault.tribe.map_or(0, Tribe::index);
+                        let corner = vault.building?.corner;
+                        shapes.place_on(kind, tribe, vault.look, corner, vault.angle, 1)
+                    })
+                }
+                _ => None,
+            };
+            let at = in_vault.map_or(read.pos, |(place, _)| place);
+            let Some(thing) = things.make(read.class, read.tribe, at) else {
                 continue;
             };
             thing.angle = read.angle;
-            thing.height = land.height_at(read.pos);
+            thing.height = land.height_at(at);
             if (raw.kind, raw.model) == (ThingKind::General, DISCOVERY) {
-                // It hangs in the air. (One in a vault of knowledge hangs
-                // higher still; by how much is not known.)
-                thing.height += DISCOVERY_HEIGHT;
+                thing.height += in_vault.map_or(DISCOVERY_HEIGHT, |(_, above)| above);
                 thing.discovery = Some(Discovery {
                     what: raw.extra[0],
                     which: raw.extra[1] as u32,
@@ -523,7 +540,7 @@ impl World {
                 // A discovery that is there from the start is marked.
                 if (raw.kind, raw.model) == (ThingKind::General, DISCOVERY) && raw.extra[2] == 1 {
                     if let Some(mark) =
-                        things.make(ThingClass::Marker(6, DISCOVERY_MARKER), None, read.pos)
+                        things.make(ThingClass::Marker(6, DISCOVERY_MARKER), None, at)
                     {
                         mark.height = height;
                         mark.mark = Some(Mark {
