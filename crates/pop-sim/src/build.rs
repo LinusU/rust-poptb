@@ -1287,7 +1287,7 @@ fn waiting(world: &mut World, thing: &mut Thing, site: &Shape) -> Option<u8> {
                         turn_at_once(thing, bearing(dx, dz) & 0xff);
                     }
                     stand(thing);
-                    // It is heard at work (`0x495a06`).
+                    // It is heard at work (`0x495ad1`).
                     crate::sounds::with_flags(world, thing.pos, AT_WORK, AT_WORK_FLAGS);
                     thing.person.as_mut()?.countdown = (world.random.next() & 0xf) as i16 + 0x10;
                 } else {
