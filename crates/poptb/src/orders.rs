@@ -87,6 +87,7 @@ impl Plugin for OrdersPlugin {
                     groups,
                     drain,
                     shape_land,
+                    call_to_arms,
                 )
                     .run_if(resource_exists::<RenderLand>),
             );
@@ -428,6 +429,17 @@ fn shape_land(
         at: (point(to.x), point(to.z)),
     });
     giving.interface.0.push((crate::sounds::ORDERED, None));
+}
+
+/// V has the player's guard towers call their people to arms, as the
+/// panel's action `0xbf` does (packet `0x7c`).
+fn call_to_arms(keys: Res<ButtonInput<KeyCode>>, mut giving: Giving) {
+    if keys.just_pressed(KeyCode::KeyV) {
+        giving
+            .orders
+            .0
+            .push(Command::CallToArms { tribe: player() });
+    }
 }
 
 /// Ctrl and a digit 1 to 5 stores the picked as that group (packet

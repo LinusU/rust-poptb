@@ -61,7 +61,7 @@ fn describe_level(world: Res<GameWorld>, mut text: Query<&mut Text, With<HudText
     };
     for mut text in &mut text {
         text.0 = format!(
-            "{ending}Level {}  ·  landscape {}  ·  {} tribes\nWASD move   Q/E turn   R/F tilt   wheel zoom   PgUp/PgDn level   B/T/Esc build   U/Y let out of a vehicle/building   I pick those in it   O pick one   [Ctrl+]1-5 group   G dry a swamp   [ ] lower/raise land   F5/F9 save/load   H hide",
+            "{ending}Level {}  ·  landscape {}  ·  {} tribes\nWASD move   Q/E turn   R/F tilt   wheel zoom   PgUp/PgDn level   B/T/Esc build   U/Y let out of a vehicle/building   I pick those in it   O pick one   [Ctrl+]1-5 group   G dry a swamp   [ ] lower/raise land   V towers call to arms   F5/F9 save/load   H hide",
             info.number,
             char::from_digit(info.land_style as u32, 36).unwrap_or('?'),
             info.num_players,
