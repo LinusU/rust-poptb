@@ -636,7 +636,7 @@ and then copies them out. Its record:
 
 | Offset | Size | What |
 | --- | --- | --- |
-| `0x68` | 1 | What sets it off: 0 people near, 1 turns, 2 the script, 3 a shaman near, 4 the player's shaman, 5 a shaman near |
+| `0x68` | 1 | What sets it off: 0 people near, 1 turns, 2 a tribe beaten, 3 a shaman near, 4 the player's shaman, 5 a shaman near |
 | `0x69` | 1 | How many rings of cells about it count |
 | `0x6a` | 1 | One in how many times it goes off when set off (0: always) |
 | `0x6b` | 1 | How many times it goes off (0: for ever) |
@@ -689,7 +689,10 @@ Its turn:
   nearer, up to `0x9a`; otherwise the count is 0 and it falls back 1,
   to 0. It is never set off of itself: the shaman sets it off (see "The
   order to pray at a vault"). It also pins itself to the query panel
-  (`0x509290`, not ported). Kind 2 is not ported.
+  (`0x509290`, not ported). Kind 2 is set off once the tribe at `0x8e`
+  is beaten (`0x419480`): `0xc20` of the tribe 0, or `0x949` above
+  `0x60`. Only one trigger has it, on level 18, waiting for red; red is
+  not beaten in any recording, so it has only been seen to wait.
 * Set off (or with flag 2), at a draw of one in `0x6a` it goes off; one
   of kind 3 first waits `0x33` turns (`0x9e`).
 * Going off, each thing it is linked to is copied out where it is
