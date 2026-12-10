@@ -12,6 +12,22 @@ pub(crate) fn at(world: &mut World, pos: WorldPos, sound: u16) {
     with_flags(world, pos, sound, 0);
 }
 
+/// Plays a sound heard everywhere alike (with no thing, `0x48a050`).
+pub(crate) fn everywhere(world: &mut World, sound: u16) {
+    keep(
+        world,
+        Heard {
+            sound,
+            at: None,
+            flags: 0,
+            thing: None,
+            unless_sounding: false,
+            stops: false,
+            voice: None,
+        },
+    );
+}
+
 /// Plays a sound at a thing with flags of the original's, which it
 /// keeps with the sound for the mixer (with bit `0x10` the thing's
 /// `0x33` too): what they do is not followed.

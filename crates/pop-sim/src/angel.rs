@@ -307,6 +307,7 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> bool {
     let breathes = wings.breath != 0;
     if breathes {
         wings.breath -= 1;
+        crate::sounds::at(world, thing.pos, BREATHING);
     }
     if wings.struck {
         wings.struck = false;
@@ -336,6 +337,9 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> bool {
     let mut attack = Attack::default();
     let flies_on = match person.stage {
         1 => {
+            if person.entered {
+                crate::sounds::at(world, thing.pos, BURSTS);
+            }
             rise(world, thing, figure);
             true
         }
@@ -364,6 +368,7 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> bool {
             false
         }
         8 => {
+            crate::sounds::everywhere(world, BURSTS);
             end(world, thing);
             return true;
         }
@@ -389,6 +394,13 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> bool {
     hold_in_mouth(world, thing, figure, &attack);
     false
 }
+
+/// The sounds of the angel breathing fire, and of it bursting forth as
+/// it first rises and as it ends (every turn of its end, heard
+/// everywhere). (Its wings beating, `0xdb`, go by its frames: not
+/// followed.)
+const BREATHING: u16 = 0xdc;
+const BURSTS: u16 = 0xb2;
 
 /// How long the angel fades for at its end, how high it hovers and how
 /// fast it climbs then.
