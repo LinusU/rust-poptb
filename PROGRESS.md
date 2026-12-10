@@ -284,9 +284,10 @@ Each step is checked against the oracle.
    folded the other way: as it places them, those cells are folded
    otherwise than they end up. What the draws decide for people (life,
    facing, timers) is kept in them, and every level's people start out as
-   the original's, all of their record compared. Left: on level 10 the player
-   having no site of its own after the first turn; why those three
-   cells are folded otherwise as things are placed. (No level of the
+   the original's, all of their record compared. (On level 10 the player
+   has no site of its own from the first turn: its script begins with
+   `0xa5`.) Left: why those three cells are folded otherwise as things
+   are placed. (No level of the
    game has stones of a site in its file, so how the original raises
    such stones as it loads is left.)
 4. Things table and movement. Done:
@@ -732,7 +733,9 @@ Each step is checked against the oracle.
    and `play` match the original on all 1000 turns, and on level 3, with
    two computer players, `turns` has the tribes, the seed and the routes
    the same on all 4000 turns recorded (four people differ for a turn
-   now and then, without it spreading). Level 10's green has its shaman
+   now and then, without it spreading). On level 10 `turns` matches on
+   all 400 turns recorded (`script-level-10`), and `play` until splashes
+   the original's drawing makes on turn 272. Level 10's green has its shaman
    cast at a marker (kind `0xe`, `pop-sim::to_cast`) and reads how many
    times she has cast. A player takes boats and balloons lying idle
    (kind `0x12`, `pop-sim::to_take`), ported but never checked: only
