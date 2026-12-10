@@ -1487,11 +1487,9 @@ const LEAVES_THE_GROUND: i16 = 0x50;
 /// downhill (`0x4ebc20`). It moves by how fast it is thrown, no lower
 /// than the ground, and falls faster; coming down it stops falling. On
 /// the ground it slows, harder on land all over, where it spins slower
-/// too; in the air a little. It is then to take a step and to look round.
-/// Whether it flew.
-///
-/// (Where it scrapes along the ground, the dust or spray it raises is
-/// not ported.)
+/// too; in the air a little. Scraping along the ground on an even turn,
+/// not just come down, it raises dust on land and spray on the sea. It is
+/// then to take a step and to look round. Whether it flew.
 fn fly(world: &mut World, id: ThingId) -> bool {
     let Some(thing) = world.things.get(id) else {
         return false;
@@ -1500,6 +1498,7 @@ fn fly(world: &mut World, id: ThingId) -> bool {
         return false;
     };
     let (mut pos, mut angle, mut height) = (thing.pos, thing.angle, thing.height);
+    let (age, tribe) = (thing.age, thing.tribe);
     if record.velocity == [0; 3] && record.spin == 0 {
         return false;
     }
@@ -1535,13 +1534,15 @@ fn fly(world: &mut World, id: ThingId) -> bool {
     let ground = world.land.height_at(pos);
     height = ((height as i32 + y) as i16).max(ground);
     y -= FALL as i32;
-    if y != 0 && height <= ground {
+    let came_down = y != 0 && height <= ground;
+    if came_down {
         height = ground;
         y = 0;
     }
     let (cx, cz) = pos.cell();
+    let on_land = world.land.is_all_land(cx as i32, cz as i32);
     let slowing = if height <= ground {
-        if world.land.is_all_land(cx as i32, cz as i32) {
+        if on_land {
             record.spin = (record.spin as i32 * 16 / 32) as i16;
             ON_LAND
         } else {
@@ -1553,6 +1554,7 @@ fn fly(world: &mut World, id: ThingId) -> bool {
     if low {
         height = ground;
     }
+    let scrapes = height <= ground && x != 0 && z != 0 && !came_down && age & 1 == 0;
     let slowed = |along: i32| {
         if along.abs() < slowing {
             0
@@ -1569,6 +1571,13 @@ fn fly(world: &mut World, id: ThingId) -> bool {
         thing.angle = angle;
         thing.height = height;
         thing.vehicle = Some(record);
+    }
+    if scrapes {
+        if on_land {
+            crate::quake::throw_debris(world, tribe, pos, height);
+        } else {
+            crate::effects::splash(world, tribe, (pos, height));
+        }
     }
     true
 }

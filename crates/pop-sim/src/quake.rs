@@ -247,7 +247,7 @@ fn split(world: &mut World, (x, z): (u8, u8), way: u8, tribe: Option<Tribe>) {
 }
 
 /// Debris thrown up from the ground (model 3, set up at `0x50bf60`).
-fn throw_debris(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16) {
+pub(crate) fn throw_debris(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16) {
     let Some(debris) = world
         .things
         .make(ThingClass::Marker(7, effect::DEBRIS), tribe, at)
