@@ -1715,6 +1715,7 @@ pub(crate) fn take_away(world: &mut World, id: ThingId, site: &Shape) {
         wood::end_search_for(world, Quarter::of(yard));
     }
     world.things.remove(id);
+    mark_yard(world, site, false);
     for (cx, cz, _) in cells(world, site, cell::COVERED) {
         world.land.take(cx, cz, None);
     }
