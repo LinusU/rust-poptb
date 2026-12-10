@@ -781,7 +781,7 @@ Each step is checked against the oracle.
    ported too, unchecked: only script command `0x2f`, which no level
    uses, makes them. A script asks after its spells, how many are
    listening to a preacher and whether its shaman is free (commands
-   `0x31`, `0x46`, `0x8c` and `0x6b`), and sets off or takes away
+   `0x31`, `0x46`, `0x4e`, `0x8c` and `0x6b`), and sets off or takes away
    triggers (`0x7b`, `0x8f`), ported, unchecked. Nearly beaten, from
    level 3 on, it makes a last stand (`0xc1`, `pop-sim::last_stand`):
    it thinks and grows no more and all its people go for the player's

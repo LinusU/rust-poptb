@@ -3448,6 +3448,12 @@ And of those that do more:
 * `0x4b` (`0x4f3280`): no operands. Each of the tribe's people
   following the shaman, as counted above, is sent to walk to the
   middle of the tribe's land (`0x4f6020`) instead (`0x43b2a0`).
+* `0x4e` (`0x492240`, `0x4f30a0`): a building's model, a half cell (x,
+  z), a tribe, a reach and a variable. The first of the tribe's
+  finished buildings (state 2, list at `0x885`) of that model within
+  twice the reach of the half cell along both axes puts the mean of
+  how far it is off along x and along z, each with its sign, into the
+  variable; with none, 0.
 
 The rest give the player tasks, set its people to things, send
 messages and the like, and are not ported: their operands are passed
