@@ -35,8 +35,9 @@ const FRAMES_PER_SECOND: f32 = 12.0;
 /// steps one on each frame it draws, about three a turn of the twelve a
 /// second.
 const OWN_FRAMES_PER_SECOND: f32 = 36.0;
-/// How much of what is behind an effect's own animation it hides.
-const OWN_SEEN: f32 = 0.6;
+/// How much of what is behind it a faint effect hides: the original's
+/// see-through sprites are drawn at its alpha `0x5d570c`, 85 of 255.
+const FAINT_SEEN: f32 = 85.0 / 255.0;
 
 /// A run of frames of the bank, and how large it is drawn.
 #[derive(Debug, Clone, Copy)]
@@ -52,6 +53,9 @@ struct Look {
     /// An effect's own animation, from `hfx0-0`, played from when it is
     /// first seen, and only once if so.
     own: Option<Plays>,
+    /// Drawn see-through (bit `0x4000` of its look's flags, from byte 10
+    /// of its look type's row): debris and puffs.
+    faint: bool,
 }
 
 /// Whether an effect's own animation is played only once (its look's
@@ -71,6 +75,7 @@ const fn look(first: usize, count: usize, scale: f32, centred: bool) -> Look {
         centred,
         solid: false,
         own: None,
+        faint: false,
     }
 }
 
@@ -82,6 +87,7 @@ const fn solid(first: usize, count: usize) -> Look {
         centred: false,
         solid: true,
         own: None,
+        faint: false,
     }
 }
 
@@ -95,6 +101,16 @@ const fn own(first: usize, count: usize, once: Plays) -> Look {
         centred: false,
         solid: false,
         own: Some(once),
+        faint: false,
+    }
+}
+
+/// An effect's own animation drawn see-through, as debris and puffs
+/// are.
+const fn faint(first: usize, count: usize) -> Look {
+    Look {
+        faint: true,
+        ..own(first, count, Plays::Loops)
     }
 }
 
@@ -143,8 +159,8 @@ fn own_sprite(index: usize) -> bool {
 fn own_look(model: u8) -> Option<Look> {
     use Plays::{Loops, Once};
     Some(match model {
-        effect::DEBRIS => own(314, 4, Loops),
-        effect::PUFF => own(322, 4, Loops),
+        effect::DEBRIS => faint(314, 4),
+        effect::PUFF => faint(322, 4),
         effect::GLARE => own(1361, 8, Loops),
         effect::FLASH => own(1099, 9, Once),
         effect::BLOOD => own(1108, 12, Once),
@@ -204,7 +220,7 @@ fn look_of(thing: &Thing, markers: bool) -> Option<Look> {
             if matches!(thing.effect, Some(Effect::Particle { fading: true, .. })) =>
         {
             let first = if model == effect::DEBRIS { 318 } else { 326 };
-            own(first, 4, Plays::Loops)
+            faint(first, 4)
         }
         ThingClass::Marker(7, model) if let Some(look) = own_look(model) => look,
         // Those the original hides (bit `0x10` of the look's flags, with
@@ -304,6 +320,7 @@ pub struct EffectAtlas {
     glowing: Sheet,
     solid: Sheet,
     own: Sheet,
+    faint: Sheet,
     /// The colour a leg of Lightning's bolt is drawn in.
     streak: Color,
 }
@@ -350,20 +367,32 @@ impl EffectAtlas {
             images,
             materials,
         );
-        // Effects' own animations are drawn see-through: how the
-        // original blends them is not looked into.
+        // Effects' own animations are drawn solid, but for those whose
+        // look is see-through (record `0x51` of the original's sprites,
+        // `0x4f95a0`, at its alpha). (The original also tints the others
+        // by their shade, byte `0x3c`, through a table it builds as it
+        // runs, `0x516270`: not followed.)
+        let own_material = |alpha_mode, seen| StandardMaterial {
+            base_color: Color::srgba(1.0, 1.0, 1.0, seen),
+            alpha_mode,
+            unlit: true,
+            double_sided: true,
+            cull_mode: None,
+            ..default()
+        };
         let own = Sheet::build(
             &world,
             &palette,
             own_sprite,
-            StandardMaterial {
-                base_color: Color::srgba(1.0, 1.0, 1.0, OWN_SEEN),
-                alpha_mode: AlphaMode::Blend,
-                unlit: true,
-                double_sided: true,
-                cull_mode: None,
-                ..default()
-            },
+            own_material(AlphaMode::Mask(0.5), 1.0),
+            images,
+            materials,
+        );
+        let faint = Sheet::build(
+            &world,
+            &palette,
+            own_sprite,
+            own_material(AlphaMode::Blend, FAINT_SEEN),
             images,
             materials,
         );
@@ -372,6 +401,7 @@ impl EffectAtlas {
             glowing,
             solid,
             own,
+            faint,
             streak: Color::srgb_u8(r, g, b),
         })
     }
@@ -418,11 +448,14 @@ enum Kind {
     Glowing,
     Solid,
     Own,
+    Faint,
 }
 
 impl Look {
     fn kind(&self) -> Kind {
-        if self.own.is_some() {
+        if self.faint {
+            Kind::Faint
+        } else if self.own.is_some() {
             Kind::Own
         } else if self.solid {
             Kind::Solid
@@ -438,6 +471,7 @@ impl EffectAtlas {
             Kind::Glowing => &self.glowing,
             Kind::Solid => &self.solid,
             Kind::Own => &self.own,
+            Kind::Faint => &self.faint,
         }
     }
 }
@@ -452,8 +486,8 @@ pub fn spawn_effect_batches(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     atlas: &EffectAtlas,
-) -> [Entity; 3] {
-    [Kind::Glowing, Kind::Solid, Kind::Own].map(|kind| {
+) -> [Entity; 4] {
+    [Kind::Glowing, Kind::Solid, Kind::Own, Kind::Faint].map(|kind| {
         let sheet = atlas.sheet(kind);
         crate::sprites::spawn_batch(
             commands,
@@ -492,6 +526,7 @@ pub fn update_effects(
     let mut glowing = Quads::default();
     let mut solid = Quads::default();
     let mut own = Quads::default();
+    let mut faint = Quads::default();
     let now = time.elapsed_secs();
     first_seen
         .0
@@ -506,6 +541,7 @@ pub fn update_effects(
             Kind::Glowing => &mut glowing,
             Kind::Solid => &mut solid,
             Kind::Own => &mut own,
+            Kind::Faint => &mut faint,
         };
         let frame = if let Some(once) = look.own {
             let since = now - *first_seen.0.entry(thing.id).or_insert(now);
@@ -576,6 +612,7 @@ pub fn update_effects(
             Kind::Glowing => &mut glowing,
             Kind::Solid => &mut solid,
             Kind::Own => &mut own,
+            Kind::Faint => &mut faint,
         });
         if let Some(mut mesh) = meshes.get_mut(&handle.0) {
             mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, quads.positions);
