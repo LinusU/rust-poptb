@@ -537,6 +537,9 @@ pub(crate) fn cast_at(world: &mut World, tribe: Tribe, spell: u8, target: ThingI
 /// sending it lifts her.
 const ABOVE_CASTER: i16 = 0x60;
 const LIFTED: i16 = 0x30;
+/// The sound of Blast's shot as it is sent.
+const BLAST_SENT: u16 = 0xa1;
+
 /// Lightning's model, how far above where it is cast its shot is sent,
 /// and how far short of it towards the caster.
 const LIGHTNING: u8 = 3;
@@ -545,7 +548,8 @@ const LIGHTNING_SHORT: i32 = 0x600;
 
 /// A spell sends its shot from its caster to where it is cast
 /// (`0x4c21e0`), and the shot lifts her off her feet, unless she stands
-/// in a building's cell. Whether a shot was made.
+/// in a building's cell. Blast's is heard where the spell is (sound
+/// `0xa1`). Whether a shot was made.
 fn send(world: &mut World, cast: &mut Cast, tribe: Tribe, spell: u8, caster: ThingId) -> bool {
     let Some(me) = world.things.get(caster) else {
         return false;
@@ -578,6 +582,9 @@ fn send(world: &mut World, cast: &mut Cast, tribe: Tribe, spell: u8, caster: Thi
     ) else {
         return false;
     };
+    if rules.shot == pop_world::thing::shot::BLAST {
+        crate::sounds::at(world, cast.to, BLAST_SENT);
+    }
     (cast.aim, cast.aim_height) = (cast.to, to_height);
     (cast.to, cast.to_height) = (to, to_height);
     cast.from = from;

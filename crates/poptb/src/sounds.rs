@@ -122,7 +122,6 @@ fn load_library(
 /// The original's sound for a thing as it appears.
 fn on_appearing(thing: &Thing) -> Option<u16> {
     Some(match thing.class {
-        ThingClass::Marker(8, shot::BLAST) => 161,
         ThingClass::Marker(8, shot::CINDER | shot::BOMB) => 188,
         ThingClass::Marker(7, model) => match model {
             effect::BURST | effect::FLASH => 178,
