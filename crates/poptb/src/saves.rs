@@ -62,8 +62,10 @@ fn load(
     mut list: ResMut<LevelList>,
     mut played: ResMut<Played>,
     mut orders: ResMut<Orders>,
+    net: Option<Res<crate::net::Net>>,
 ) {
-    if !keys.just_pressed(KeyCode::F9) {
+    // The other players' games could not follow.
+    if !keys.just_pressed(KeyCode::F9) || net.is_some() {
         return;
     }
     let path = quicksave();

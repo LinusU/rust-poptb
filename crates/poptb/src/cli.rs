@@ -27,6 +27,12 @@ Options:
   --drag FRAME:X,Y:X,Y drag a box with the left button on a frame, from one
                        pixel to another; may be given more than once
   --markers            mark triggers and discoveries, as F3 does
+  --host PORT          host a game of several players on a port, and wait
+                       for the others to join; the host plays the first
+                       tribe
+  --players N          how many play in a hosted game (default 2)
+  --join HOST:PORT     join a game hosted there, playing the tribe and the
+                       level the host gives
 
 Controls: WASD/arrows move, Q/E or right-drag rotate, wheel zooms,
 R/F tilt, PageUp/PageDown switch level, F3 marks triggers (a flag)
@@ -62,6 +68,9 @@ pub struct Args {
     pub frames: u32,
     pub clicks: Vec<Click>,
     pub markers: bool,
+    pub host: Option<u16>,
+    pub players: usize,
+    pub join: Option<String>,
 }
 
 impl Args {
@@ -81,6 +90,9 @@ impl Args {
             frames: 90,
             clicks: Vec::new(),
             markers: false,
+            host: None,
+            players: 2,
+            join: None,
         };
         let mut it = std::env::args().skip(1);
         while let Some(arg) = it.next() {
@@ -126,6 +138,9 @@ impl Args {
                     args.clicks.push((frame, from, to));
                 }
                 "--markers" => args.markers = true,
+                "--host" => args.host = Some(num(&value("--host")?)?),
+                "--players" => args.players = num(&value("--players")?)?,
+                "--join" => args.join = Some(value("--join")?),
                 other if other.starts_with('-') => return Err(format!("unknown option {other}")),
                 other => args.game = other.into(),
             }

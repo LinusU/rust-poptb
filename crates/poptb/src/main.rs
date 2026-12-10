@@ -7,6 +7,7 @@ mod hud;
 mod laying;
 mod levels;
 mod minimap;
+mod net;
 mod orders;
 mod overlay;
 mod panel;
@@ -45,9 +46,27 @@ fn main() {
             }
         };
     let levels = Level::available(&game);
-    let number = args
+    let mut number = args
         .level
         .unwrap_or_else(|| levels.first().copied().unwrap_or(1));
+    // In a game of several players the host says which level, and which
+    // tribe is whose.
+    let net = match (args.host, &args.join) {
+        (Some(port), _) => Some(net::Net::host(port, args.players.clamp(2, 4), number)),
+        (None, Some(address)) => Some(net::Net::join(address).map(|(net, welcome)| {
+            number = welcome.level;
+            orders::choose_player(welcome.tribe);
+            net
+        })),
+        (None, None) => None,
+    };
+    let net = match net.transpose() {
+        Ok(net) => net,
+        Err(e) => {
+            eprintln!("Could not start the game of several players: {e}");
+            std::process::exit(1);
+        }
+    };
     let shapes = match BuildingShapes::load(&game) {
         Ok(shapes) => shapes,
         Err(e) => {
@@ -94,7 +113,12 @@ fn main() {
             std::process::exit(1);
         }
     };
-    for _ in 0..args.turns {
+    if let Some(net) = &net {
+        net::set_up(&mut world, net);
+    }
+    // Nor are turns played ahead in a game of several players.
+    let ahead = if net.is_some() { 0 } else { args.turns };
+    for _ in 0..ahead {
         script.play_turn(&mut world, &mut Vec::new(), None, &mut game::Log::default());
     }
 
@@ -148,6 +172,10 @@ fn main() {
     .insert_resource(camera::OrbitCamera::from_args(&args))
     .add_systems(Update, (switch_level, levels::move_on));
 
+    if let Some(net) = net {
+        app.insert_resource(net);
+    }
+
     if let Some(path) = args.screenshot.clone() {
         app.insert_resource(ScreenshotJob {
             path,
@@ -180,7 +208,11 @@ fn switch_level(
     mut list: ResMut<LevelList>,
     mut world: ResMut<GameWorld>,
     mut played: ResMut<game::Played>,
+    net: Option<Res<net::Net>>,
 ) {
+    if net.is_some() {
+        return;
+    }
     let step: i32 = if keys.just_pressed(KeyCode::PageDown) {
         1
     } else if keys.just_pressed(KeyCode::PageUp) {

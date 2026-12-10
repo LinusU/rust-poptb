@@ -25,6 +25,11 @@ pub fn player() -> Tribe {
     PLAYER.get().copied().unwrap_or(Tribe::Blue)
 }
 
+/// Chooses the tribe at the mouse, before the game begins: once only.
+pub fn choose_player(tribe: Tribe) {
+    let _ = PLAYER.set(tribe);
+}
+
 /// How near the pointer has to be to a person to mean it, in pixels.
 const REACH: f32 = 16.0;
 /// How tall a person is taken to be when pointed at, in cells.

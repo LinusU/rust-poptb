@@ -112,6 +112,15 @@ impl Script {
         Ok(Self(script))
     }
 
+    /// The orders to give on a turn.
+    pub fn orders_on(&self, turn: u64) -> impl Iterator<Item = Command> + '_ {
+        self.0
+            .orders
+            .iter()
+            .filter(move |(at, _)| *at == turn)
+            .map(|(_, command)| command.clone())
+    }
+
     /// The orders given so far, to be given again on the same turns.
     pub fn from_played(played: &Played) -> Self {
         Self(played.0.clone())
@@ -216,7 +225,28 @@ fn run_turn(
     looking: Res<Looking>,
     mut orders: ResMut<Orders>,
     mut played: ResMut<Played>,
+    net: Option<ResMut<crate::net::Net>>,
 ) {
+    if let Some(mut net) = net {
+        // The player's own orders from `--commands` are given for their
+        // turns.
+        if let Some(turn) = net.giving(world.0.tick) {
+            let me = crate::orders::player();
+            orders.0.extend(
+                script
+                    .orders_on(turn)
+                    .filter(|command| command.to_packet().is_some_and(|(tribe, ..)| tribe == me)),
+            );
+        }
+        play_together(
+            &mut world.0,
+            &mut net,
+            &mut orders.0,
+            looking.0,
+            &mut played.0,
+        );
+        return;
+    }
     // The orders go as the original's packets would carry them, so that
     // what is played is what a saved game gives again: a walk, for one,
     // ends in the middle of a half cell.
@@ -231,4 +261,38 @@ fn run_turn(
         })
         .collect();
     script.play_turn(&mut world.0, &mut sent, looking.0, &mut played.0);
+}
+
+/// A turn of a game of several players: this player's orders go to the
+/// others, and the turn is played once every player's are in, each
+/// player looking where it said.
+fn play_together(
+    world: &mut pop_world::World,
+    net: &mut crate::net::Net,
+    orders: &mut Vec<Command>,
+    looking: Option<View>,
+    log: &mut Log,
+) {
+    net.hear();
+    net.give(world.tick, orders, looking);
+    let turn = world.tick;
+    let Some((commands, views)) = net.take(turn) else {
+        return;
+    };
+    for (tribe, view) in views {
+        let state = &mut world.tribes[tribe.index()];
+        state.view = view.at;
+        state.view_angle = view.angle;
+    }
+    pop_sim::step(world, &commands);
+    // Every player's game should be the same: what to compare if not.
+    if turn % 100 == 0 {
+        info!(
+            "turn {turn}: seed {:08x}, {} things",
+            world.random.seed,
+            world.things().count()
+        );
+    }
+    log.orders
+        .extend(commands.into_iter().map(|command| (turn, command)));
 }

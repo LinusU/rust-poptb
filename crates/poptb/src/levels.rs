@@ -78,7 +78,12 @@ pub fn move_on(
     mut orders: ResMut<Orders>,
     mut script: ResMut<Script>,
     mut ended_at: Local<Option<u64>>,
+    net: Option<Res<crate::net::Net>>,
 ) {
+    // A game of several players ends with its level.
+    if net.is_some() {
+        return;
+    }
     let Some(ending) = Ending::of(&world.0) else {
         *ended_at = None;
         return;
