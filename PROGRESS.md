@@ -273,9 +273,9 @@ Each step is checked against the oracle.
    shaman walking, and a level's boats are set up where the original
    puts them (levels 5 and 22). One made on a building's cells rests at
    its yard (level 25's wild man), and a shaman on a prison's cells is
-   held in it (level 15). Left: keep what the draws
-   decide (life, facing, timers) in the things; on level 79 22
-   people the original has in state 0; "Atlantis set" (level 10); stones of a site
+   held in it (level 15), and a trigger's people are put away in state 0
+   (level 79). Left: keep what the draws
+   decide (life, facing, timers) in the things; "Atlantis set" (level 10); stones of a site
    that are in a level file (the original raises them as it loads).
 4. Things table and movement. Done:
    * the land as the original sets it up (how each cell is folded, exact

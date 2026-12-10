@@ -9263,7 +9263,13 @@ of the file in file order, and making a thing draws numbers. Level 4 draws
 When everything is made, whatever a trigger (`General` model 6) is linked
 to is put away until the trigger goes off: it enters state 0 and leaves
 its map cell's list. This goes for people, effects, discoveries, stone
-heads and other triggers alike. A person draws once when that happens. The links are ten thing numbers at offset 6 of the
+heads and other triggers alike. A person draws once when that happens:
+its speed, as entering state 0 draws it (`0x4d2740`), and it is shown
+as `0x28`, its idle count 0. They are put away trigger by trigger, the
+last trigger in the file first, each in the order of its links (on level
+79 the 22 people would otherwise draw one another's speeds). The copy a
+trigger makes takes the state with the rest (`0x4ede10`), and a person's
+turn in state 0 does nothing (`0x4d32b0`), so it stands there. The links are ten thing numbers at offset 6 of the
 trigger's extra bytes, one more than the index in the file. Last, each
 shaman is given an order (kind 18, to its reincarnation site), which draws
 her speed: tribe by tribe, not in file order (on level 22 the two would
