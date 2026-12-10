@@ -539,6 +539,16 @@ impl Raw<'_> {
                 turns: self.i16_at(0x6c),
                 beacon: self.id_at(0x6e),
             }),
+            // One put away is not set up yet.
+            (7, pop_sim::atlantis::ATLANTIS_RISE) if self.state() != 0 => Some(Effect::Rising {
+                stage: self.0[0x2d],
+                offset: self.i16_at(0x1c),
+                turns: self.i16_at(0x6c),
+                heard: self.u16_at(0x70) != 0,
+                // Any recorded was there as the list was made.
+                listed: true,
+                tribe: Tribe::from_owner(self.0[0x72] as i8).unwrap_or(Tribe::Blue),
+            }),
             (7, effect::GHOST_ARMY) => Some(Effect::GhostArmy {
                 turns: self.i16_at(0x6c),
             }),
@@ -830,7 +840,13 @@ impl Raw<'_> {
             coming: self.0[0xad] as i8,
             coming_for: self.0[0xae],
             crowded: self.u32_at(0x14) & 0x40 != 0,
-            sprog: if vault { 0 } else { self.i16_at(0xa4) },
+            // Riding on the island of Atlantis (state 6), it is what it
+            // rides on.
+            sprog: if vault || self.state() == 6 {
+                0
+            } else {
+                self.i16_at(0xa4)
+            },
             growth: self.i16_at(0xa0),
             wood_search: self.0[0x66],
             no_wood: !trainer && self.u32_at(0x14) & 0x1000 != 0,
@@ -1087,7 +1103,18 @@ impl Raw<'_> {
             effect,
             shot,
             stone,
-            riding: None,
+            // A building in state 6, its add-on in state 10 and scenery in
+            // state 13 ride on what the island of Atlantis comes up with.
+            riding: match (kind, self.state()) {
+                (2, 6) => self.id_at(0xa4),
+                (6, 10) if model == pop_world::building::ADD_ON => self.id_at(0xa4),
+                (5, 13) => self.id_at(0x95),
+                _ => None,
+            }
+            .map(|on| pop_world::Riding {
+                on,
+                lift: self.i16_at(0x1c),
+            }),
             group,
             shape,
             building,
@@ -1937,6 +1964,8 @@ pub fn turns(
     rules.take_executable(&exe);
     rules.take_animations(&pop_assets::anim::Animations::load(game)?);
     let mut world = World::from_level(&level, &BuildingShapes::load(game)?, rules);
+    // What an Atlantis set sinks, it keeps a record of before the first turn.
+    pop_sim::atlantis::keep_records(&mut world);
     pop_sim::build::stand_all(&mut world);
     let mut land = world.land.clone();
 
