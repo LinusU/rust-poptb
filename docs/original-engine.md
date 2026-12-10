@@ -9411,6 +9411,21 @@ throw it off the shore, spinning, and once down it drifts off empty.
 Every turn of every thing comes out the same in `turns` and `play`
 over the 400 turns.
 
+## Sounds
+
+The game plays a sound with `0x48a050(thing, sound, flags)` (211 calls,
+almost all with the number written out). Its row of 12 bytes at
+`0x5acf60` + 12 × sound gives the first of its samples (`u16` at 0), how
+many to choose among at random (byte 5), and how loud it is (byte 10,
+of 127); with an option (`0x895db6`) and byte 11 set, the `u16` at 2 and
+byte 6 instead. Samples count from 1 in the order of `soundd2.sdt`: sound
+1 is `chop1` to `chop5`, 4 is `drink1` to `drink7`, 20 `build1` to
+`build5`, 83 a building burning, 161 Blast's shot, 162 Lightning, 178 a
+burst. With a thing, the sound is heard by how far it is from where the
+player looks (`0x450450`, not at all past `0x9000000`), its loudness
+scaled by that; bit 1 of the flags plays it without a thing. (Its
+channels and the rest are the mixer's, `QMixer.dll`.)
+
 ## Loading a level
 
 Checked by `pop-oracle check` on every level that starts. Of those 38
