@@ -845,10 +845,11 @@ calls in parts of the original not yet ported are not heard. Left:
   are not drawn. A fire is drawn as its own object model, 5, which
   only banks 2 to 6 have, so on other levels only its smoke and glow
   show, as in the original; a burning building's flames are the fires
-  it sets. The shots seen in the recordings (Blast's, Fire's) play
-  their own looks. Effects and shots no recording shows (a blaze, an
-  ember, a scorch, a bomb, a cinder) are drawn with the run of frames
-  of `HFX20-0` that looks most like them
+  it sets. Shots play their own looks, and so do the effects no
+  recording shows (a blaze, an ember, a scorch, torn leaves), as their
+  set-up gives them; a swarm keeps the hidden look. An insect (look
+  type 26, drawer kind 13, not looked into) is still drawn with the run
+  of frames of `HFX20-0` that looks most like it
   (Lightning's bolt is drawn as the original draws its legs, each a
   line in colour `0x2f` to where the next begins, `0x46fc30`);
 * followers carry wood in their arms, swing at a tree or a building
