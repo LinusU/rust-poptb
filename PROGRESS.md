@@ -837,8 +837,12 @@ calls in parts of the original not yet ported are not heard. Left:
   it on each frame it draws, those that play once then gone
   (`pop-render::effects`); they are drawn see-through, as the
   original's blending is not looked into, and only by their model, not
-  their state. Other effects, shots, fires and burning buildings are
-  drawn with the run of frames of `HFX20-0` that looks most like them;
+  their state; those the original hides (look 0, bit `0x10` of its
+  flags: bursts, impacts, Blast, Lightning's strike and bolt and more)
+  are not drawn. Other effects, shots, fires and burning buildings are
+  drawn with the run of frames of `HFX20-0` that looks most like them
+  (a streak goes to a drawer of the original's own, `0x46fc30`, not
+  looked into);
 * followers carry wood in their arms, swing at a tree or a building
   under way, crouch to dig, kneel to a head or at a vault, fight hand
   to hand, listen to a preacher, celebrate and struggle in an angel's
