@@ -827,10 +827,11 @@ rules for sounds that go on, sounds spoken for a tribe and a sound not
 started again within 250 ms. The front end plays those alone; the
 calls in parts of the original not yet ported are not heard. Left:
 
-* a building under way is drawn only squashed to how far it has come
-  (the player's own shapes laid out and the building being placed are
-  marked on the land with the original's tiles, `pop-render::plans`,
-  the yard's marker turned with the building); the effects seen in the
+* a building under way is drawn by the faces its stage shows (bits 0
+  to 3 of a face's second flags, `pop-render::things`; the player's own
+  shapes laid out and the building being placed are marked on the land
+  with the original's tiles, `pop-render::plans`, the yard's marker
+  turned with the building); the effects seen in the
   recordings play their own animation, the run of `hfx0-0` sprites
   their look names, stepped about three a turn as the original steps
   it on each frame it draws, those that play once then gone
