@@ -38,3 +38,17 @@ pub fn turn(world: &mut World, id: ThingId) {
         world.things.remove(id);
     }
 }
+
+/// A patrol there (case `0x16` of `0x432590`): the first glimmer in the
+/// cell counts its turns afresh.
+pub(crate) fn patrolled(world: &mut World, at: pop_world::WorldPos) {
+    let (cx, cz) = at.cell();
+    let first = world.things.in_cell(cx, cz).find(|&id| {
+        world.things.get(id).is_some_and(|thing| {
+            thing.class == pop_world::ThingClass::Marker(10, pop_world::thing::unseen::GLIMMER)
+        })
+    });
+    if let Some(glimmer) = first.and_then(|id| world.things.get_mut(id)) {
+        glimmer.effect = Some(Effect::Glimmering { turns: 0 });
+    }
+}

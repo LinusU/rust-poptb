@@ -728,9 +728,8 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         // Whether it is there yet is only looked at every fourth turn.
         // Done, it rests where it was sent, or by the yard of a building
         // that stands there (flag `0x20` of the kind, `0x432520`).
-        // Patrolling, it walks so too. (There, the first thing of type
-        // 10, model 16, in the cell has its `0x70` cleared: none such is
-        // ported.)
+        // Patrolling, it walks so too, and there the first glimmer in
+        // the cell counts its turns afresh.
         Order::Walk(to) | Order::Patrol(to) => {
             let there = thing.age & 3 == 0
                 && match afloat_at(world, thing).filter(|_| matches!(order, Order::Walk(_))) {
@@ -740,6 +739,9 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
                         dx.abs() < reach(kind) && dz.abs() < reach(kind)
                     }
                 };
+            if there && matches!(order, Order::Patrol(_)) {
+                crate::glimmer::patrolled(world, thing.pos);
+            }
             (Some(huts::rest_at(world, to)), there)
         }
         Order::MakeSite(at) => (Some(huts::rest_at(world, at)), site::make(world, thing, at)),
