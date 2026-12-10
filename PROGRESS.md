@@ -847,7 +847,10 @@ calls in parts of the original not yet ported are not heard. Left:
   blue, black for a burn mark; the shades are those the recordings
   show for each model, and 15, which reads past the table, untinted),
   and
-  only by their model, not their state; those the original hides (look 0, bit `0x10` of its
+  by their model (the recordings show no other effect changing its
+  look with its state: what does change it is the maker, as a hut's
+  sparkle as a brave is made is given look 41, `0x404f53`, which is
+  followed); those the original hides (look 0, bit `0x10` of its
   flags: bursts, impacts, Blast, Lightning's strike and bolt and more)
   are not drawn. A fire is drawn as its own object model, 5, which
   only banks 2 to 6 have, so on other levels only its smoke and glow
