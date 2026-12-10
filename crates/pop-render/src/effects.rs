@@ -288,6 +288,7 @@ pub struct EffectAtlas {
     faint: Sheet,
     /// The colour each shade tints a sprite with, from none on.
     tints: [Color; TINTED_SHADES],
+    insect: Color,
     /// The colour a leg of Lightning's bolt is drawn in.
     streak: Color,
 }
@@ -348,15 +349,33 @@ impl EffectAtlas {
             materials,
         );
         let tints = tints(game, style)?;
+        let insect = nearest(&style.palette, INSECT_NEAR);
         let [r, g, b] = palette.rgb(STREAK_COLOUR);
         Ok(Self {
             solid,
             own,
             faint,
             tints,
+            insect,
             streak: Color::srgb_u8(r, g, b),
         })
     }
+}
+
+/// The palette's colour nearest to one, as the original picks colours
+/// for its interface (`0x526660`).
+fn nearest(palette: &Palette, want: [u8; 3]) -> Color {
+    let distance = |rgb: [u8; 3]| -> i32 {
+        rgb.iter()
+            .zip(want)
+            .map(|(&a, b)| (a as i32 - b as i32).pow(2))
+            .sum()
+    };
+    let best = (0..=255u8)
+        .map(|index| palette.rgb(index))
+        .min_by_key(|&rgb| distance(rgb))
+        .unwrap_or(want);
+    Color::srgb_u8(best[0], best[1], best[2])
 }
 
 /// How many shades, from none on, tint a sprite within the original's
@@ -428,13 +447,13 @@ pub fn draw_streaks(
 /// How wide each of an insect's squares is drawn, in cells: the
 /// original's are 7 pixels across (`0x46ae12`).
 const INSECT_SIZE: f32 = 0.05;
-/// The colour of an insect: the original's is one it picks as it runs
-/// (`0x89c6f5`, a dark one), and one turn in sixteen its tribe's
-/// (`0x510f3a`, by a draw from the seed of what is only seen): neither
-/// followed.
 /// How many lines fill each square.
 const INSECT_LINES: usize = 8;
-const INSECT_COLOUR: Color = Color::srgb(0.05, 0.04, 0.03);
+/// The colour an insect is drawn in: the original's is the palette's
+/// nearest to this (`0x89c6f5`, picked by `0x42adc0` as the palette is
+/// set), but for one turn in sixteen, by a draw from the seed of what is
+/// only seen, its tribe's (`0x510f3a`), which is not followed.
+const INSECT_NEAR: [u8; 3] = [0x0c, 0x0c, 0x0c];
 
 /// Draws each insect as the original does (look type 26, drawer kind
 /// 13, `0x46ef46`): a small square where it is and one at each of the
@@ -444,9 +463,10 @@ pub fn draw_insects(
     focus: Res<ViewFocus>,
     land: Res<RenderLand>,
     camera: Query<&Transform, With<Camera3d>>,
+    atlas: Option<Res<EffectAtlas>>,
     mut gizmos: Gizmos,
 ) {
-    let Ok(camera) = camera.single() else {
+    let (Ok(camera), Some(atlas)) = (camera.single(), atlas) else {
         return;
     };
     let (right, up) = (
@@ -466,7 +486,7 @@ pub fn draw_insects(
             // A filled square: lines across it, side to side.
             for step in 0..=INSECT_LINES {
                 let along = up * (step as f32 * 2.0 / INSECT_LINES as f32 - 1.0);
-                gizmos.line(point - right + along, point + right + along, INSECT_COLOUR);
+                gizmos.line(point - right + along, point + right + along, atlas.insect);
             }
         }
     }
