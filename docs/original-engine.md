@@ -3248,6 +3248,12 @@ And of those that do more:
 * `0x40` (`0x490440`): four entries or -1. A task is made that sends
   people to their markers, one entry after another (`0x4e6550`; see
   "Tasks"), held to it if flag `0x800` is set, which it clears.
+* `0x41` (`0x492090`): four entries or -1. Of each entry's markers
+  (`0x476` and `0x477` of the tribe, -1 for none), those of the tribe
+  who guard or patrol about them, as a task counts them (`0x4f3720`, as
+  `0x4f3880`), are told to walk (`0x43b2a0`) to the corner of the half
+  cell in the middle of the tribe's land (`0x4f6020`, `& 0xfefe`).
+  Tribe 3 in `atlantis-rise` calls its firewarriors back so on turn 517.
 * `0x43`: a count and a kind of person (`0x4e6640`). With a task free
   (`0x462730`) and any of its people at ease or building (`0x4f67b0`,
   `0x4f6730`), a task of kind 6 is made with the first finished
