@@ -267,8 +267,9 @@ Each step is checked against the oracle.
    world until it goes off. A follower starts out shown standing, the
    shaman walking, and a level's boats are set up where the original
    puts them (levels 5 and 22). Left: keep what the draws
-   decide (life, facing, timers) in the things; on level 6 a shaman's
-   place; "Atlantis set" (level 10); stones of a site
+   decide (life, facing, timers) in the things; on level 15 a shaman
+   starting in state 42, on level 25 a wild man's rest, on level 79 22
+   people the original has in state 0; "Atlantis set" (level 10); stones of a site
    that are in a level file (the original raises them as it loads).
 4. Things table and movement. Done:
    * the land as the original sets it up (how each cell is folded, exact
