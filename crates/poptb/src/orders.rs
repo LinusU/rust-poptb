@@ -86,6 +86,7 @@ impl Plugin for OrdersPlugin {
                     let_out,
                     groups,
                     drain,
+                    shape_land,
                 )
                     .run_if(resource_exists::<RenderLand>),
             );
@@ -392,6 +393,41 @@ fn drain(
         });
         giving.interface.0.push((crate::sounds::ORDERED, None));
     }
+}
+
+/// `]` raises and `[` lowers the land round the grid point nearest the
+/// pointer, as the panel's actions `0xc3` and `0xc2` do (packet `0x85`,
+/// and the click). (The original offers them only in a mode, flag `0x20`
+/// of `0x89d17c`, near the tribe's `0x89dad9`; here always.)
+fn shape_land(
+    window: Single<&Window>,
+    camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    focus: Res<ViewFocus>,
+    land: Res<RenderLand>,
+    mut giving: Giving,
+) {
+    let raise = keys.just_pressed(KeyCode::BracketRight);
+    if !raise && !keys.just_pressed(KeyCode::BracketLeft) {
+        return;
+    }
+    let (camera, camera_transform) = *camera;
+    let Some(cells) = window
+        .cursor_position()
+        .and_then(|pointer| camera.viewport_to_world(camera_transform, pointer).ok())
+        .and_then(|ray| ground_under(ray, &focus, &land))
+    else {
+        return;
+    };
+    let to = world_pos(cells);
+    // The nearest grid point (`(byte + 1) & 0xfe`).
+    let point = |units: u16| ((units >> 8) as u8).wrapping_add(1) & 0xfe;
+    giving.orders.0.push(Command::ShapeLand {
+        tribe: player(),
+        raise,
+        at: (point(to.x), point(to.z)),
+    });
+    giving.interface.0.push((crate::sounds::ORDERED, None));
 }
 
 /// Ctrl and a digit 1 to 5 stores the picked as that group (packet
