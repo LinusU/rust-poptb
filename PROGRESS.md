@@ -156,8 +156,12 @@ Decisions:
   `pop-assets::executable` reads the bytes at an address from the user's
   `D3DPopTB.exe` (by the sections of its PE image); a table read that way
   is taken into `Rules` at start-up. An executable whose SHA-256 is not
-  the reference build's is not read. Not yet: moving the tables copied
-  so far over to it.
+  the reference build's is not read. Read from it so far: the spells'
+  table (but for what the balance file sets), the flags of scenery, how
+  fast people run at the least, how much life they get back, and what
+  of the people table the balance file does not set. Not yet: the
+  default numbers the balance file always replaces, and the smaller
+  tables kept as constants in `pop-sim`.
 
 Tools on this machine: `llvm-objdump` (Homebrew LLVM) disassembles the
 executable. Kuna (`~/.local/bin/kuna`, from github.com/Noelo-Lab/kuna)
