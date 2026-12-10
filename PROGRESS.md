@@ -419,6 +419,19 @@ Each step is checked against the oracle.
      `0x25d` of the language file, shown across the top of the screen
      with the pop-up's sound `0xe3`, `poptb/src/told.rs`; the original's
      box for it is not built). Every recording's tribes agree.
+   * what the guard towers watch (`pop-sim::lookout`, from the
+     disassembly; no recording has a manned tower): a tower with someone
+     in its first place marks the cells in as many rings round it as
+     that one's kind sees (`0x1e` of its row of the people table) and
+     more the higher it stands (`0x502090`, `0x40b450`), each turn after
+     the census (the original only when a tribe's towers change). At
+     the end of a person's turn, every 16th of its own (`0x4da2a0`), one
+     of a tribe not allied to the player where the player's towers
+     watch sets off the alarm (`0x23`, every 32nd turn, four times as
+     often where a warrior of the player's watches; forgotten after 96
+     turns, `0x4f0e00`), unless a spy disguised as the player's own; and
+     a spy disguised as a tribe whose tower with a spy inside watches is
+     found out.
    * clearing the ground of trees and piles of wood (stage 3): felled,
      the wood taken to the yard; a tree on ground being levelled comes
      down with it; what a felled tree leaves is in no cell's list.
@@ -833,7 +846,7 @@ it there (`poptb/src/spells.rs`). Sounds are played by the original's
 own numbers for them (its samples and loudness read from the original's
 row for each), as loud as they are near where the camera looks
 (`poptb/src/sounds.rs`). The simulation keeps those it plays where the
-original does (`pop-sim::sounds`, about 133 of the original's 211
+original does (`pop-sim::sounds`, about 135 of the original's 211
 calls: shots, chopping and building, buildings burning, worn or
 shaken, spells and their effects as they are set up, Flatten,
 Armageddon, the angel, vehicles, vaults, sinking heads, a site's
@@ -845,7 +858,8 @@ once, a shaman's return, a soul's wood falling, wild men roaming or at a tree or
 a tree or in the water only while the wild man is not sounding, which
 only the front end knows), the answers of people told an order, a leveller's dig (`0x4974e9`),
 the crowd cheering once the player has won, on a draw of the sound
-seed every turn, `0x41c050`), with the mixer's
+seed every turn, `0x41c050`, the alarm of an intruder where the
+player's towers watch, `0x23`), with the mixer's
 rules for sounds that go on, sounds spoken for a tribe and a sound not
 started again within 250 ms. The front end plays those, the click of
 an order given, a building laid out, refused where it cannot stand or
@@ -856,10 +870,7 @@ many spies, preachers, shamans and others are picked, `0x489c40`); the
 calls in parts of the original not yet ported are not heard: most are
 the interface's (its panel buttons and message boxes), some go by
 frames drawn (the angel's wings, mana flying to the panel, a
-decoration's `0xc1`), and the alarm of an intruder (`0x23`,
-`0x4f0e00`, set at `0x4da2a0` by one of another tribe in a cell the
-player's people see) wants the cells' sight, bits 4 to 7 of `0x8a03ef`
-of a cell, which is not kept. Left:
+decoration's `0xc1`). Left:
 
 * a building under way is drawn by the faces its stage shows (bits 0
   to 3 of a face's second flags, `pop-render::things`; the player's own
