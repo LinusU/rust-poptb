@@ -1414,7 +1414,7 @@ pub(crate) fn leave(world: &mut World, thing: &mut Thing, building: ThingId) {
 /// A person goes into a building (`0x407150`): it takes the first free
 /// place there, its orders are taken away, it stands still and is off
 /// the map.
-fn take_in(world: &mut World, thing: &mut Thing, building: ThingId) {
+pub(crate) fn take_in(world: &mut World, thing: &mut Thing, building: ThingId) {
     let Some(record) = world
         .things
         .get_mut(building)

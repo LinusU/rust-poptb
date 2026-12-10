@@ -46,6 +46,7 @@ pub mod mana;
 pub mod melee;
 pub mod motion;
 pub mod people;
+pub mod prison;
 pub mod pieces;
 mod preach;
 pub mod quake;

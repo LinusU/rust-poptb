@@ -40,11 +40,11 @@ pub fn default_state(world: &World, kind: PersonKind) -> State {
 }
 
 /// Whether a person is past saving (flag `0x100000`, set going into
-/// states 2, 3, 27, 40 and 44): a new order or finding its feet does not put
+/// states 2, 3, 27, 40, 42 and 44): a new order or finding its feet does not put
 /// it in its default state again, nor does being scorched set it on
 /// fire.
 pub(crate) fn past_saving(state: State) -> bool {
-    matches!(state.0, 2 | 3 | 27 | 40 | 44)
+    matches!(state.0, 2 | 3 | 27 | 40 | 42 | 44)
 }
 
 /// How many turns one struck by Lightning stands before it dies.
@@ -245,6 +245,7 @@ pub fn update(world: &mut World, id: ThingId) {
             None
         }
         Some(State::STRUCK) => struck(&mut thing),
+        Some(crate::prison::HELD) => crate::prison::turn(world, &mut thing),
         Some(State::SHOOTING_BACK) => fights::shoot_back(world, &mut thing),
         Some(crate::preach::LISTENING) => match crate::listeners::turn(world, &mut thing) {
             crate::listeners::Listened::On => None,

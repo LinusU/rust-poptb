@@ -886,7 +886,7 @@ fn set_stage(thing: &mut Thing, stage: u8) {
 
 /// What people in the arena are shown doing (rows of `0x5a6d50`, turned
 /// into first frames by `0x5a6858`): followers, then the shaman.
-mod look {
+pub(crate) mod look {
     pub const STAND: [u16; 2] = [0x30, 0x1a8];
     pub const WALK: [u16; 2] = [0x28, 0x268];
     pub const STAND_WITH_WOOD: [u16; 2] = [0x50, 0x1a8];
@@ -896,7 +896,7 @@ mod look {
 
 /// Shows one standing or walking (`0x4d3ff0`), with wood if it has some,
 /// or fallen if it has lost its footing.
-fn show(thing: &mut Thing, how: [u16; 2]) {
+pub(crate) fn show(thing: &mut Thing, how: [u16; 2]) {
     let shaman = usize::from(thing.class == ThingClass::Person(PersonKind::Shaman));
     let fallen = thing.motion.is_some_and(|motion| motion.lost_footing);
     if fallen && let Some(motion) = thing.motion.as_mut() {
