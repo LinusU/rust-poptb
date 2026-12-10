@@ -60,7 +60,7 @@ impl Ending {
     pub fn of(world: &World) -> Option<Self> {
         if world.won {
             Some(Self::Won)
-        } else if world.tribes[pop_world::Tribe::Blue.index()].out != 0 {
+        } else if world.tribes[crate::orders::player().index()].out != 0 {
             Some(Self::Lost)
         } else {
             None

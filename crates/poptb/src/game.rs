@@ -171,7 +171,7 @@ impl Script {
             .find(|(at, _)| *at == turn)
             .map(|(_, view)| *view)
             .or(looking);
-        let player = &mut world.tribes[Tribe::Blue.index()];
+        let player = &mut world.tribes[crate::orders::player().index()];
         if let Some(view) = view
             && (player.view, player.view_angle) != (view.at, view.angle)
         {

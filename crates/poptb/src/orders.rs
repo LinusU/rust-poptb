@@ -17,8 +17,13 @@ use crate::game::Orders;
 use crate::laying::Laying;
 use crate::overlay::OverOverlay;
 
-/// The tribe at the mouse.
-pub const PLAYER: Tribe = Tribe::Blue;
+/// The tribe at the mouse, once it is chosen.
+static PLAYER: std::sync::OnceLock<Tribe> = std::sync::OnceLock::new();
+
+/// The tribe at the mouse: the first, unless another was chosen.
+pub fn player() -> Tribe {
+    PLAYER.get().copied().unwrap_or(Tribe::Blue)
+}
 
 /// How near the pointer has to be to a person to mean it, in pixels.
 const REACH: f32 = 16.0;
@@ -73,7 +78,7 @@ impl Plugin for OrdersPlugin {
 }
 
 fn is_follower(thing: &Thing) -> bool {
-    thing.tribe == Some(PLAYER)
+    thing.tribe == Some(player())
         && !thing.dormant
         && matches!(thing.class, ThingClass::Person(kind) if pop_sim::people::takes_orders(kind))
 }
@@ -133,7 +138,7 @@ pub(crate) fn point_and_click(
         *turned += motion.delta.length();
     }
     if buttons.just_released(MouseButton::Right) && *turned < STILL {
-        orders.0.push(Command::Deselect { tribe: PLAYER });
+        orders.0.push(Command::Deselect { tribe: player() });
     }
     // A click while a building is laid out or a spell picked is for
     // that, and one on the map or a panel for that.
@@ -167,7 +172,7 @@ pub(crate) fn point_and_click(
             };
             if foot.cmpge(low).all() && foot.cmple(high).all() {
                 orders.0.push(Command::Select {
-                    tribe: PLAYER,
+                    tribe: player(),
                     thing: thing.id,
                     add: add || !first,
                 });
@@ -201,7 +206,7 @@ pub(crate) fn point_and_click(
 
     if let Some((_, thing)) = pointed_at {
         orders.0.push(Command::Select {
-            tribe: PLAYER,
+            tribe: player(),
             thing,
             add,
         });
@@ -219,14 +224,14 @@ pub(crate) fn point_and_click(
             Command::Queue {
                 place: 1,
                 command: Box::new(Command::Walk {
-                    tribe: PLAYER,
+                    tribe: player(),
                     to,
                     keep_picked: true,
                 }),
             }
         } else {
             Command::Walk {
-                tribe: PLAYER,
+                tribe: player(),
                 to,
                 keep_picked: true,
             }

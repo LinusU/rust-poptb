@@ -14,7 +14,7 @@ use pop_sim::Command;
 use pop_world::{BuildingKind, ThingClass, Tribe, World};
 
 use crate::game::Orders;
-use crate::orders::{PLAYER, ground_under, point_and_click, world_pos};
+use crate::orders::{ground_under, player, point_and_click, world_pos};
 
 /// The building being laid out, and the way it faces.
 #[derive(Resource, Default, Clone, Copy)]
@@ -37,7 +37,7 @@ impl Plugin for LayingPlugin {
 /// vault of knowledge and a prison, which a level may allow but nobody
 /// builds.
 pub(crate) fn may_build(world: &World) -> Vec<BuildingKind> {
-    let state = &world.tribes[PLAYER.index()];
+    let state = &world.tribes[player().index()];
     let allowed = state.buildings | state.buildings_once;
     (1..32)
         .filter(|number| allowed & (1 << number) != 0)
@@ -104,7 +104,7 @@ fn lay_out(
     // The half cell under the pointer.
     let pos = world_pos(cells);
     let at = ((pos.x >> 8) as u8, (pos.z >> 8) as u8);
-    let fits = pop_sim::build::may_stand(&world.0, PLAYER, kind, facing, at);
+    let fits = pop_sim::build::may_stand(&world.0, player(), kind, facing, at);
     let colour = if fits {
         Color::srgb(0.4, 1.0, 0.4)
     } else {
@@ -115,7 +115,7 @@ fn lay_out(
     }
     if buttons.just_pressed(MouseButton::Left) && fits {
         orders.0.push(Command::Build {
-            tribe: PLAYER,
+            tribe: player(),
             kind,
             facing,
             at,

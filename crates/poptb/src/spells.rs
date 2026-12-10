@@ -11,7 +11,7 @@ use pop_world::World;
 
 use crate::game::Orders;
 use crate::hud::HudVisible;
-use crate::orders::{PLAYER, ScriptedClicks, ground_under, left_click, world_pos};
+use crate::orders::{ScriptedClicks, ground_under, left_click, player, world_pos};
 use crate::overlay::{OverOverlay, TakesClicks, across};
 
 /// The spell picked to cast, by its model.
@@ -79,7 +79,7 @@ fn name(spell: u8) -> Option<&'static str> {
 
 /// The spells the player's tribe has, with their charges.
 fn spells(world: &World) -> Vec<(u8, u8)> {
-    let state = &world.tribes[PLAYER.index()];
+    let state = &world.tribes[player().index()];
     (1..32u8)
         .filter(|&spell| state.spells & (1 << spell) != 0 && name(spell).is_some())
         .map(|spell| (spell, state.charges[spell as usize] & 0xf))
@@ -164,7 +164,7 @@ fn press_panel(
         visible.get() && across(pointer, node, transform).is_some()
     });
     if let Some((Button(spell), ..)) = pressed {
-        let charged = world.0.tribes[PLAYER.index()].charges[*spell as usize] & 0xf > 0;
+        let charged = world.0.tribes[player().index()].charges[*spell as usize] & 0xf > 0;
         casting.0 = match casting.0 {
             Some(picked) if picked == *spell => None,
             _ if charged => Some(*spell),
@@ -180,7 +180,7 @@ fn shade_panel(
     mut buttons: Query<(&Button, &mut BackgroundColor)>,
 ) {
     for (Button(spell), mut background) in &mut buttons {
-        let charged = world.0.tribes[PLAYER.index()].charges[*spell as usize] & 0xf > 0;
+        let charged = world.0.tribes[player().index()].charges[*spell as usize] & 0xf > 0;
         background.0 = if casting.0 == Some(*spell) {
             CHOSEN
         } else if charged {
@@ -240,7 +240,7 @@ fn cast(
         return;
     };
     orders.0.push(Command::Cast {
-        tribe: PLAYER,
+        tribe: player(),
         spell: spell | 0x80,
         at: world_pos(cells),
     });
