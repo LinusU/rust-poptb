@@ -775,10 +775,17 @@ Each step is checked against the oracle.
    every copy plays the same game: on map 84, a blue and a red player
    giving `fight-prison`'s orders had the same seed and things at every
    hundredth turn. The tribes they play are played as the first is
-   (`pop_sim::players`). Not yet: going on when a player leaves, saving
-   such a game, and moving on to the next level; whether the original's
-   own games of several players do anything else differently is not
-   looked into.
+   (`pop_sim::players`), and who is beaten and who has won goes as in
+   the original's games of several players (`0x418e30` with bit 8 of
+   `0x89c661`): a tribe with nobody left is beaten, the first too, and
+   those left win once one is left or all are allied. A while after,
+   the level begins again for every player on the same turn. When a
+   player leaves, the host tells the rest the last turn it gave orders
+   for, and its tribe is played with none after it (the host leaving
+   ends the game). F5 saves such a game, with how many played and
+   where each looked, and the save plays again the same. Not looked
+   into: what else the original's games of several players do
+   differently.
 
 ### The front end
 
