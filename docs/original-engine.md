@@ -9280,12 +9280,15 @@ fits, else the middle of the first cell of rings 0 to 16 with no flag
 `0x200`, 4 or 2, no other vehicle and, with nobody aboard, some land
 (flags `0x3d` of its kind's row). It is kept from a cell only by
 another balloon in it (`0x517e50`), and drifted there it goes back into
-state 2.
+state 2. It is never beached: the life countdown beaches only a vehicle
+without flag 1. Its life run out (`balloon-rise`), it goes into state
+6, as a boat into 5: speed 0, those aboard put out, flag `0x1_0000`.
+In state 6 it rises `0x50` a turn, and at `0x400` or higher breaks up
+as a vehicle wrecked on land does (pieces of model 144, a wave).
 
 ### What is not ported
 
-* A balloon rising to pieces (6);
-  the dust or spray where a thrown vehicle scrapes along the ground.
+* The dust or spray where a thrown vehicle scrapes along the ground.
 * A balloon going under a driver (states 3 and 4).
 * Waiting for others walking to get in (`0x465c50`).
 * Those aboard shown as they go (`0x4d3ea0`) and bobbing (`0xa0`).

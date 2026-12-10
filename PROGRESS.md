@@ -659,8 +659,9 @@ Each step is checked against the oracle.
    (`boat-beached-aboard`, 450 turns, all the same), and as it is
    wrecked. A balloon waits in its own state, hovering over the ground
    as it bobs, and empty drifts to land (`balloon-drift`, 1500 turns,
-   all the same). Left of vehicles: a balloon going under a driver,
-   and rising to pieces as its life runs out.
+   all the same); its life run out, it rises and breaks up
+   (`balloon-rise`, 5200 turns, all the same). Left of vehicles: a
+   balloon going under a driver.
 9. The computer players' script interpreter (`cpscr`/`cpatr`). Each
    player's record and script are loaded by the number the header gives
    it, and the script runs every turn (`pop-sim::scripts`): its blocks,
