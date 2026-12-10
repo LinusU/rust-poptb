@@ -2,6 +2,8 @@
 //! them into the world once enough people of a tribe come to them. See
 //! "Triggers" in `docs/original-engine.md`.
 
+use crate::effects;
+use pop_world::thing::effect;
 use pop_world::trigger::{
     self, ARMED, COUNTING, PEOPLE_NEAR, PLAYER_SHAMAN, SCRIPT, SET_OFF, SHAMAN_NEAR,
     SHAMAN_NEAR_TOO, TOLD, TURNS, WAITED_LONGER,
@@ -408,6 +410,9 @@ fn go_off(world: &mut World, id: ThingId, record: &mut trigger::Trigger) {
             dormant: false,
             ..template
         };
+        if template.class == ThingClass::Marker(7, effect::BOLT) {
+            effects::arm_bolt(world, new);
+        }
         crate::update(world, new);
         // A stone head copied out once the game is under way rises out of
         // the ground (state 11, `0x4a5ef0`).

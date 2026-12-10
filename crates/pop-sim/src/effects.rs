@@ -313,6 +313,19 @@ const FRIENDS_THROWN: u32 = 5;
 /// Makes one of what a spell does where it comes down (made by the
 /// spell's turn, `0x4c1d10`, once its shot has landed): `aim` is where
 /// it was cast at, and how high. Only the effects of Blast and Lightning
+/// Sets up a bolt of lightning that is already a thing, as one a trigger
+/// lets out is: aimed where it stands, to take its turn at once.
+pub(crate) fn arm_bolt(world: &mut World, id: ThingId) {
+    let Some(aim) = world.things.get(id).map(|thing| thing.pos) else {
+        return;
+    };
+    let aim_height = world.land.height_at(aim);
+    if let Some(thing) = world.things.get_mut(id) {
+        thing.height = aim_height + BOLT_ABOVE;
+        thing.effect = Some(Effect::Bolt { aim, aim_height });
+    }
+}
+
 /// are ported.
 pub fn spell_effect(
     world: &mut World,
