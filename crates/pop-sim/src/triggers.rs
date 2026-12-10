@@ -467,7 +467,13 @@ fn go_off(world: &mut World, id: ThingId, record: &mut trigger::Trigger) {
         return;
     }
     for link in record.links.into_iter().flatten() {
-        if !linked_elsewhere(world, id, link) {
+        // A glow is not taken away but made to fade, which one held by
+        // a trigger never gets a turn to do (`0x4ef180`).
+        let glow = world
+            .things
+            .get(link)
+            .is_some_and(|thing| thing.class == ThingClass::Marker(7, effect::GLOW));
+        if !glow && !linked_elsewhere(world, id, link) {
             crate::discoveries::remove(world, link);
         }
     }
