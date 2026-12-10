@@ -816,8 +816,8 @@ each of its 211 calls is not ported. Left:
 
 * a building under way is drawn only squashed to how far it has come
   (the player's own shapes laid out and the building being placed are
-  marked on the land with the original's tiles, `pop-render::plans`;
-  the yard's marker is not turned with the view); the effects seen in the
+  marked on the land with the original's tiles, `pop-render::plans`,
+  the yard's marker turned with the building); the effects seen in the
   recordings play their own animation, the run of `hfx0-0` sprites
   their look names, stepped about three a turn as the original steps
   it on each frame it draws, those that play once then gone
