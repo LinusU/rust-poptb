@@ -9492,9 +9492,12 @@ middle of the nearest (`0x466fc0` with `0x4651b0`).
 
 * The dust or spray where a thrown vehicle scrapes along the ground.
 * A balloon driver's flag `0x800_0000` of `0x10` (set as an order of a
-  kind with flag `0x4000` begins, `0x432df0`, and cleared as any other
-  begins) is not kept: it is taken to be set while the driver's order
-  is a walk or a boarding.
+  kind with flag `0x4000` begins, `0x432df0`, for the shaman flag
+  `0x10_0000`, and cleared as any other begins) is not kept: it is
+  taken to be set while the driver holds such an order. The kinds are a
+  walk (3) and going into a vehicle (`0x16`); for the shaman a walk,
+  going to fight (19), fighting (21) and kinds 28 and 29, which are not
+  ported.
 * Those aboard shown as they go (`0x4d3ea0`) and bobbing (`0xa0`).
 * A second boat from the same hut, with the first still lying off the
   shore: the original sends it to the cell beside where ours does, by a
