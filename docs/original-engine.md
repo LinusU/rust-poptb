@@ -9286,10 +9286,40 @@ without flag 1. Its life run out (`balloon-rise`), it goes into state
 In state 6 it rises `0x50` a turn, and at `0x400` or higher breaks up
 as a vehicle wrecked on land does (pieces of model 144, a wave).
 
+People get into one from within `0x438` of it on both axes (`0x435160`:
+the `i16` at `0x5a7949` of its row, `0x400`, and `0x38`), and getting
+in each gets flag `0x200_0000` of `0x10` (bit 2 of `0x13`), which
+getting out clears. With it, one aboard finds no route (`0x4e9e80`):
+sent somewhere it goes straight for its place (`0x4ec3f0`). The driver
+going, the balloon goes into its going state (`0x5a7943`), 4: its
+heading is its angle. In state 4 (`0x4641d0`) it is as a boat in 3,
+but steps as a balloon (`0x4e89a0`): not held back (`0x9f`), it goes on
+along its heading at its speed, and another balloon in that cell holds
+it back 9 turns (flag `0x8_0000`); out of the cell of the driver's next
+place it turns towards that, at most 170 a turn (`0x5a7b90` of its
+row). Held back, with flag `0x8_0000` (cleared) it slows to 24/32 and
+picks a way to swing (`0x9c`): from another balloon in the cell, not
+held back, a quarter of a turn from straight away (a draw, odd one way),
+else any way (a draw & `0x7ff`); it goes that way at its speed. Without
+a driver it goes on only into a cell a vehicle may be in, else stops.
+Either way it then rises or falls. The driver takes it on (`0x4eb9a0`):
+within `0x40f` of the driver's next place, a driver with flag
+`0x800_0000` of `0x10` has it come in to land (flag 1) where a balloon
+may be (`0x464f90`), else moves the place to the nearest that fits
+(`0x464ae0`), or failing that has all aboard take up their orders
+again; any other driver gets out towards its goal. Driven no more and
+barely moving, at the middle of a cell it may stop in (as it drifts
+there) it stops, in state 2; otherwise it moves 12 a turn towards the
+middle of the nearest (`0x466fc0` with `0x4651b0`).
+
 ### What is not ported
 
 * The dust or spray where a thrown vehicle scrapes along the ground.
-* A balloon going under a driver (states 3 and 4).
+* A balloon flying past another without its driver (`0x4e89a0`) is
+  taken to be kept out of cells a vehicle may not be in; its driver's
+  flag `0x800_0000` of `0x10` (set as an order of a kind with flag
+  `0x4000` begins, `0x432df0`) is taken to be set while the driver's
+  order is a walk or a boarding.
 * Waiting for others walking to get in (`0x465c50`).
 * Those aboard shown as they go (`0x4d3ea0`) and bobbing (`0xa0`).
 * A second boat from the same hut, with the first still lying off the

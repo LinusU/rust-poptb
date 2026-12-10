@@ -660,8 +660,11 @@ Each step is checked against the oracle.
    wrecked. A balloon waits in its own state, hovering over the ground
    as it bobs, and empty drifts to land (`balloon-drift`, 1500 turns,
    all the same); its life run out, it rises and breaks up
-   (`balloon-rise`, 5200 turns, all the same). Left of vehicles: a
-   balloon going under a driver.
+   (`balloon-rise`, 5200 turns, all the same). People board one from
+   as far as its place to get in by, and sent somewhere go straight
+   with no route while it flies them there under its driver and comes
+   down (`balloon-fly`, 700 turns, all the same). Vehicles are ported;
+   left of them are the details listed in the doc.
 9. The computer players' script interpreter (`cpscr`/`cpatr`). Each
    player's record and script are loaded by the number the header gives
    it, and the script runs every turn (`pop-sim::scripts`): its blocks,
