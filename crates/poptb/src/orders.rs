@@ -267,7 +267,9 @@ pub(crate) fn point_and_click(
 /// click). Y lets the first inside the player's building under the
 /// pointer out (action `0x74`: packet `0x2b`, and the click). I picks
 /// those in the player's building or vehicle under the pointer (action
-/// `0x76`: packet `0x67`, and the click).
+/// `0x76`: packet `0x67`, and the click). O picks the player's person
+/// under the pointer, or lets go of it (action `0x7d`: packet `0x2a`, and
+/// the click).
 fn let_out(
     window: Single<&Window>,
     camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
@@ -280,7 +282,8 @@ fn let_out(
     let vehicles = keys.just_pressed(KeyCode::KeyU);
     let buildings = keys.just_pressed(KeyCode::KeyY);
     let picks = keys.just_pressed(KeyCode::KeyI);
-    if !vehicles && !buildings && !picks {
+    let toggles = keys.just_pressed(KeyCode::KeyO);
+    if !vehicles && !buildings && !picks && !toggles {
         return;
     }
     let Some(pointer) = window.cursor_position() else {
@@ -295,6 +298,7 @@ fn let_out(
                 && match thing.class {
                     ThingClass::Vehicle(_) => vehicles || picks,
                     ThingClass::Building(_) => buildings || picks,
+                    ThingClass::Person(_) => toggles,
                     _ => false,
                 }
         })
@@ -319,6 +323,13 @@ fn let_out(
         giving.orders.0.push(Command::LetOut {
             tribe: player(),
             building: thing,
+        });
+    }
+    if toggles {
+        giving.orders.0.push(Command::Toggle {
+            tribe: player(),
+            thing,
+            alone: false,
         });
     }
     if vehicles || picks {
