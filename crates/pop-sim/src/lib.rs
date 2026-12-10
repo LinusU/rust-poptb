@@ -856,14 +856,46 @@ pub(crate) fn update(world: &mut World, id: ThingId) {
 /// not grow, as a portal; and state 10, `0x4a8b00`, as a decoration):
 /// jolted, it is put back on the ground (`0x4a80b0`). The land never
 /// moves without jolting what stands about it, so putting it there every
-/// turn comes to the same. (A decoration jolted where there is no land
-/// then sinks, state 2: not ported.)
+/// turn comes to the same. A decoration then where there is no land
+/// sinks (state 2, `0x4a6fd0`): [`DECORATION_SINKS_BY`] a turn, gone once
+/// [`DECORATION_SUNK`] under the ground, and stands again if the land
+/// comes back under it. (Bit `0x80` of its row's flags, `0x5a79c6`,
+/// which would keep it up, is set on neither decoration.)
 fn stand_on_ground(world: &mut World, id: ThingId) {
+    let decoration = world
+        .things
+        .get(id)
+        .is_some_and(|thing| matches!(thing.class, ThingClass::Scenery(SceneryKind::Decoration(_))));
+    let on_land = world
+        .things
+        .get(id)
+        .is_some_and(|thing| world.land.is_set_up_ground(thing.pos));
     let Some(thing) = world.things.get_mut(id) else {
         return;
     };
-    thing.height = world.land.height_at(thing.pos);
+    if thing.sinking {
+        if on_land {
+            thing.sinking = false;
+            return;
+        }
+        thing.height -= DECORATION_SINKS_BY;
+        if (thing.height as i32) <= world.land.height_at(thing.pos) as i32 - DECORATION_SUNK {
+            world.things.remove(id);
+        }
+        return;
+    }
+    let ground = world.land.height_at(thing.pos);
+    if thing.height != ground {
+        thing.height = ground;
+        thing.sinking = decoration && !on_land;
+    }
 }
+
+/// How far a sinking decoration goes down a turn, and how far under the
+/// ground it is gone (its row of the scenery table, `0x5a79bc` and
+/// `0x5a79be`).
+const DECORATION_SINKS_BY: i16 = 16;
+const DECORATION_SUNK: i32 = 500;
 
 /// The people of a tribe that its player can give orders to.
 fn followers(world: &mut World, tribe: Tribe) -> impl Iterator<Item = &mut pop_world::Thing> {

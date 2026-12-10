@@ -1168,6 +1168,8 @@ impl Raw<'_> {
             // `0x65` and `0x61`, never set at the end of a turn (see
             // `but_for_show`).
             shaken_from: None,
+            sinking: matches!(class, ThingClass::Scenery(SceneryKind::Decoration(_)))
+                && self.state() == 2,
             vehicle: matches!(class, ThingClass::Vehicle(_)).then(|| Vehicle {
                 state: self.state(),
                 aboard: std::array::from_fn(|seat| self.id_at(0x7a + 2 * seat)),

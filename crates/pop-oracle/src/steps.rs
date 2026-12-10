@@ -139,6 +139,7 @@ impl Recorded {
             discovery: None,
             mark: None,
             shaken_from: None,
+            sinking: false,
             vehicle: None,
             person: None,
             motion: Some(Motion {

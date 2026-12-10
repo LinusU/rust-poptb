@@ -1602,6 +1602,8 @@ pub struct Thing {
     /// shook it (`0x65` set, the cell at `0x61`), to be drawn shaken. The
     /// drawing clears it.
     pub shaken_from: Option<(u8, u8)>,
+    /// A decoration sinking off land (state 2 of scenery, `0x4a6fd0`).
+    pub sinking: bool,
 }
 
 /// The mark that shows a discovery found at the start (general model 10,
@@ -1759,6 +1761,7 @@ impl Thing {
             discovery: None,
             mark: None,
             shaken_from: None,
+            sinking: false,
         })
     }
 }
