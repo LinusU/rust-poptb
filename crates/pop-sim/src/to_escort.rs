@@ -26,6 +26,9 @@ mod field {
     pub const TRIED: usize = 0x0e;
 }
 
+/// Where in the task's record each kind's share is kept.
+const SHARES: usize = 2;
+
 /// The kinds it gathers, in the order it goes through them, each with the
 /// attribute that gives its share of those wanted, in a hundred.
 const KINDS: [(PersonKind, usize); 5] = [
@@ -59,6 +62,10 @@ pub(crate) fn make(world: &mut World, tribe: Tribe, count: i32) {
     }
     if let Some(task) = computer.tasks.iter_mut().find(|task| !task.in_use()) {
         tasks::begin(task, KIND, [count as u32, 0, 0], stage::BEGIN);
+        // The shares are as they were when it was made.
+        for (kind, (_, attribute)) in KINDS.into_iter().enumerate() {
+            task.more[SHARES + kind] = computer.attributes[attribute];
+        }
     }
 }
 
@@ -123,8 +130,8 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
 fn share_out(world: &mut World, tribe: Tribe, index: usize) {
     let mut already = following(world, tribe).len() as i32;
     let computer = &mut world.tribes[tribe.index()].computer;
-    let shares = KINDS.map(|(_, attribute)| computer.attributes[attribute] as i32);
     let task = &mut computer.tasks[index];
+    let shares: [i32; KINDS.len()] = std::array::from_fn(|kind| task.more[SHARES + kind] as i32);
     task.set_i32(field::GATHERED, 0);
     task.set_u8(field::TRIED, 0);
     task.stage = stage::WAITING;
