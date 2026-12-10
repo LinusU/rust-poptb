@@ -2145,6 +2145,29 @@ fn hold_in_mouth(world: &mut World, thing: &Thing, figure: ThingId, attack: &Att
     }
 }
 
+/// Gives the blood a level puts down, outside any trigger, the time it
+/// is there, as any set up has.
+pub(crate) fn blood_loaded(world: &mut World) {
+    let held: Vec<ThingId> = world
+        .things
+        .iter()
+        .filter_map(|thing| thing.trigger)
+        .flat_map(|trigger| trigger.links.into_iter().flatten())
+        .collect();
+    let blood: Vec<ThingId> = world
+        .things
+        .iter()
+        .filter(|thing| thing.class == ThingClass::Marker(7, effect::BLOOD))
+        .map(|thing| thing.id)
+        .filter(|id| !held.contains(id))
+        .collect();
+    for id in blood {
+        if let Some(thing) = world.things.get_mut(id) {
+            thing.effect = Some(Effect::Passing { life: BLOOD_LIFE });
+        }
+    }
+}
+
 /// The height of what stands highest in the cell a place is in
 /// (`0x44e860`): the ground's, and half the height of the model of the
 /// building standing there, or else of the first of the cell's scenery

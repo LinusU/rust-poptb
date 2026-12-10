@@ -914,6 +914,8 @@ pub fn begin(world: &mut World) {
     atlantis::sink_loaded(world);
     // A level's way out to sea digs as one a boat hut makes does.
     effects::channels_loaded(world);
+    // Blood a level puts down is there only a while.
+    angel::blood_loaded(world);
     // The level's buildings set their ground as it is loaded.
     let buildings: Vec<ThingId> = world
         .things
