@@ -242,6 +242,9 @@ fn make(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16, face
     turn(world, id);
 }
 
+/// The sound of a piece coming down on land.
+const LANDS: u16 = 0x13;
+
 /// A turn of a piece (`0x502660`): it goes round in the whirlwind it is
 /// caught up in, if any, and otherwise flies (`0x4e7a80`); it turns
 /// over. Come down on a cell of sea it is gone, and a splash is made
@@ -280,7 +283,10 @@ pub fn turn(world: &mut World, id: ThingId) {
         effects::splash(world, tribe, (at, height));
         return;
     }
-    effects::landing_dust(world, tribe, at, height);
+    // The dust it raises is heard (`0x502660`).
+    if effects::landing_dust(world, tribe, at, height) {
+        crate::sounds::at(world, at, LANDS);
+    }
     let even = world.random.next() & 1 == 0;
     if even && piece.bounce >= BOUNCES_FROM {
         piece.bounce >>= 1;

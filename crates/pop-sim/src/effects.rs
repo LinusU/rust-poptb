@@ -227,18 +227,21 @@ const LANDING_DUST_SPEED: i32 = 20;
 
 /// Raises dust where one comes down from the air: a piece of debris that
 /// rises straight up and fades. Nothing in it draws from the game's seed.
-pub fn landing_dust(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16) {
+/// Whether it was made.
+pub fn landing_dust(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16) -> bool {
     let (things, land) = (&mut world.things, &world.land);
-    if let Some(dust) = make(things, land, effect::DEBRIS, tribe, at, height) {
-        dust.effect = Some(Effect::Particle {
-            yaw: 0,
-            pitch: 0,
-            speed: LANDING_DUST_SPEED,
-            life: LANDING_DUST_LIFE,
-            fading: false,
-            drift: Drift::default(),
-        });
-    }
+    let Some(dust) = make(things, land, effect::DEBRIS, tribe, at, height) else {
+        return false;
+    };
+    dust.effect = Some(Effect::Particle {
+        yaw: 0,
+        pitch: 0,
+        speed: LANDING_DUST_SPEED,
+        life: LANDING_DUST_LIFE,
+        fading: false,
+        drift: Drift::default(),
+    });
+    true
 }
 
 /// Leaves debris behind a shot that flies at its own speed: it rises
