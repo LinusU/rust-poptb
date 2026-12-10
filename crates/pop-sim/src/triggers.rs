@@ -3,8 +3,8 @@
 //! "Triggers" in `docs/original-engine.md`.
 
 use pop_world::trigger::{
-    self, ARMED, COUNTING, PEOPLE_NEAR, PLAYER_SHAMAN, SET_OFF, SHAMAN_NEAR, SHAMAN_NEAR_TOO, TOLD,
-    TURNS, WAITED_LONGER,
+    self, ARMED, COUNTING, PEOPLE_NEAR, PLAYER_SHAMAN, SCRIPT, SET_OFF, SHAMAN_NEAR,
+    SHAMAN_NEAR_TOO, TOLD, TURNS, WAITED_LONGER,
 };
 use pop_world::{PersonKind, SceneryKind, State, Thing, ThingClass, ThingId, Tribe, World};
 
@@ -85,6 +85,7 @@ pub fn turn(world: &mut World, id: ThingId) {
             record.counts[0] += 1;
             off = record.most <= record.counts[0];
         }
+        SCRIPT => off = beaten(world, record.most),
         PLAYER_SHAMAN => {
             record.top = Some(PLAYER);
             if age & 3 == 0 {
@@ -477,4 +478,18 @@ fn linked_elsewhere(world: &World, id: ThingId, link: ThingId) -> bool {
         || world.things.get(link).is_some_and(|thing| {
             thing.class == ThingClass::Marker(6, 6) && like_in_cell(world, thing).is_some()
         })
+}
+
+/// How long a tribe is out of the game before a trigger of kind 2 waiting
+/// for it takes it to be beaten (`0x949`).
+const OUT_LONG_ENOUGH: i32 = 0x60;
+
+/// Whether the tribe a trigger of kind 2 waits for (`0x8e`) is beaten
+/// (`0x419480`): not playing (`0xc20`), or out of the game for long
+/// enough.
+fn beaten(world: &World, tribe: i16) -> bool {
+    let Some(state) = world.tribes.get(tribe as usize) else {
+        return false;
+    };
+    !state.in_play || state.out > OUT_LONG_ENOUGH
 }
