@@ -262,10 +262,12 @@ pub(crate) fn point_and_click(
 }
 
 /// U lets one of those aboard the player's vehicle under the pointer out
-/// by it, as the panel's button does (action `0x75` of `0x4aab80`: packet
-/// `0x60` for the first aboard, and the click; the packet `0x67` it sends
-/// after is not ported). Y lets the first inside the player's building
-/// under the pointer out (action `0x74`: packet `0x2b`, and the click).
+/// by it and picks the rest, as the panel's button does (action `0x75` of
+/// `0x4aab80`: packets `0x60` for the first aboard and `0x67`, and the
+/// click). Y lets the first inside the player's building under the
+/// pointer out (action `0x74`: packet `0x2b`, and the click). I picks
+/// those in the player's building or vehicle under the pointer (action
+/// `0x76`: packet `0x67`, and the click).
 fn let_out(
     window: Single<&Window>,
     camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
@@ -277,7 +279,8 @@ fn let_out(
 ) {
     let vehicles = keys.just_pressed(KeyCode::KeyU);
     let buildings = keys.just_pressed(KeyCode::KeyY);
-    if !vehicles && !buildings {
+    let picks = keys.just_pressed(KeyCode::KeyI);
+    if !vehicles && !buildings && !picks {
         return;
     }
     let Some(pointer) = window.cursor_position() else {
@@ -290,8 +293,8 @@ fn let_out(
         .filter(|thing| {
             thing.tribe == Some(player())
                 && match thing.class {
-                    ThingClass::Vehicle(_) => vehicles,
-                    ThingClass::Building(_) => buildings,
+                    ThingClass::Vehicle(_) => vehicles || picks,
+                    ThingClass::Building(_) => buildings || picks,
                     _ => false,
                 }
         })
@@ -306,18 +309,25 @@ fn let_out(
     let Some((_, thing)) = under else {
         return;
     };
-    giving.orders.0.push(if vehicles {
-        Command::Unload {
+    if vehicles {
+        giving.orders.0.push(Command::Unload {
             tribe: player(),
             vehicle: thing,
             all: false,
-        }
-    } else {
-        Command::LetOut {
+        });
+    } else if buildings {
+        giving.orders.0.push(Command::LetOut {
             tribe: player(),
             building: thing,
-        }
-    });
+        });
+    }
+    if vehicles || picks {
+        giving.orders.0.push(Command::PickIn {
+            tribe: player(),
+            thing,
+            pick: true,
+        });
+    }
     giving.interface.0.push((crate::sounds::ORDERED, None));
 }
 
