@@ -838,8 +838,11 @@ calls in parts of the original not yet ported are not heard. Left:
   it on each frame it draws, those that play once then gone
   (`pop-render::effects`); they are drawn solid but for debris and
   puffs, drawn at a third as the original draws a look with bit
-  `0x4000` of its flags (the tint the original gives the others by
-  their shade, through a table built as it runs, is not followed), and
+  `0x4000` of its flags; the others are tinted by their shade as the
+  original tints them, by the style's `al0-X` table (cream, brown, pale
+  blue, black for a burn mark; the shades are those the recordings
+  show for each model, and 15, which reads past the table, untinted),
+  and
   only by their model, not their state; those the original hides (look 0, bit `0x10` of its
   flags: bursts, impacts, Blast, Lightning's strike and bolt and more)
   are not drawn. A fire is drawn as its own object model, 5, which
