@@ -2447,8 +2447,18 @@ things take their turns, unless bit 2 of `0x89c666` or `0x20` of
   first unshielded), it is beaten: `0x949` goes up by 1, the game is
   lost, and `0x41b8b0`.
 
-(With bit 8 of `0x89c661`, a game of several human players, it goes
-otherwise: not ported.)
+With bit 8 of `0x89c661`, a game of several human players, it goes
+otherwise after the first step (`pop_sim::defeat`):
+
+* Each of the four tribes in play and not out that has nobody
+  (`0x91d`) is beaten, `0x949` 1 and `0x41b8b0`, the player's own too
+  (for that, the interface is told the game is lost).
+* Of those left, if two or more and every two of them are allied both
+  ways (the table at `0x9608b6`, a bit for each tribe), or if one, each
+  has won: once, bit 1 of its `0x941` is set and its people but angels
+  (model 8), unless past saving, go into state 41; for the player's
+  own the interface is told the game is won. Then `0x4164b0` (the
+  interface's, not looked into).
 
 A tribe beaten (`0x41b8b0`), unless a computer player's (bit 1 of
 `0x93f`), has an effect of model 77 made that sinks its stones as
