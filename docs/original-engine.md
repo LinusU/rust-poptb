@@ -4899,9 +4899,9 @@ looks afresh for a way.
 Buildings: their cells stop the search unless the searcher may go
 into them (see "One step"), a search from inside one starts
 at its door, and nothing is searched between two cells of the same
-building. (Only the cells of a building begun during the game stop the
-search in `pop-sim`; those of the buildings a level comes with do not
-yet.) Boats, and with them everything about water in a route. The
+building. (In `pop-sim` the cells of the buildings a level comes with
+stop it too, marked as they set their ground before the first turn:
+`l1-round-hut` walks round one.) Boats, and with them everything about water in a route. The
 check every sixteenth turn
 that a route is still good (`0x4ebab0`), which only ever fails for
 routes over water.
