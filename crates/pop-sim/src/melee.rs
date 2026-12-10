@@ -3,7 +3,7 @@
 //! hand" in `docs/original-engine.md`.
 
 use pop_world::thing::{MELEE_PLACES, unseen};
-use pop_world::{
+use pop_world::{tally, 
     Melee, PersonKind, Quarter, Slope, State, Thing, ThingClass, ThingId, Tribe, World, WorldPos,
 };
 
@@ -366,6 +366,9 @@ fn turn(world: &mut World, id: ThingId) {
                 person.fight = None;
             }
         }
+        if let Some(winner) = melee.winner {
+            world.tallies[winner.index()][tally::FIGHTS_WON] += 1;
+        }
         world.things.remove(id);
         return;
     }
@@ -709,8 +712,7 @@ fn damage(world: &World, thing: &Thing) -> i32 {
 
 /// One strikes another, which is hurt, and unless `clean` strikes back
 /// (`0x4a39c0`); one killing the other gives its task credit for it
-/// (`0x4f3190`). (The original also keeps count of who killed whom,
-/// `0x41b550`.)
+/// (`0x4f3190`). Each killed so is a fight its tribe lost.
 fn hurt_each_other(world: &mut World, struck: &mut Thing, striker: &mut Thing, clean: bool) {
     let to_struck = damage(world, striker);
     let to_striker = damage(world, struck);
@@ -723,6 +725,13 @@ fn hurt_each_other(world: &mut World, struck: &mut Thing, striker: &mut Thing, c
     }
     if struck.person.is_some_and(|person| person.life < 1) {
         crate::to_war::killed(world, striker, struck);
+    }
+    for one in [struck, striker] {
+        if let Some(tribe) = one.tribe
+            && one.person.is_some_and(|person| person.life <= 0)
+        {
+            world.tallies[tribe.index()][tally::FIGHTS_LOST] += 1;
+        }
     }
 }
 

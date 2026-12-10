@@ -347,6 +347,23 @@ pub struct Told {
     pub opens: bool,
 }
 
+/// What is counted of each tribe, by its place in [`World::tallies`].
+pub mod tally {
+    pub const FIGHTS_WON: usize = 0;
+    pub const FIGHTS_LOST: usize = 1;
+    /// Counted of the player at this machine only.
+    pub const TRIBES_DESTROYED: usize = 2;
+    pub const FOLLOWERS_KILLED: usize = 3;
+    pub const SHAMAN_KILLS: usize = 5;
+    pub const FOLLOWERS_LOST: usize = 6;
+    pub const SHAMAN_DEATHS: usize = 8;
+    pub const VAULTS_RAIDED: usize = 9;
+    /// A bit for each spell, and for each building, that vaults gave.
+    pub const VAULT_SPELLS: usize = 10;
+    pub const VAULT_BUILDINGS: usize = 11;
+    pub const COUNT: usize = 12;
+}
+
 /// What a level's script does with the player's camera and controls. A
 /// place is a half cell, an angle of 2048 to the turn, and times are in
 /// tenths of a second.
@@ -475,6 +492,9 @@ pub struct World {
     /// A game of several human players (bit 8 of `0x89c661`): who is
     /// beaten and who has won goes otherwise.
     pub several_players: bool,
+    /// What each tribe has done in the level, for the screen at its end
+    /// (`0x969dc6`; see [`tally`]).
+    pub tallies: [[u32; tally::COUNT]; 4],
     /// Turns left of the count that has a tribe's fall heard (`0x89d166`).
     pub fall_heard: u8,
     /// How much the player's view is to shake this turn (`0x89ce82`, with
@@ -1134,6 +1154,7 @@ impl World {
             allies: level.header.default_allies,
             vehicles_sent_to: Vec::new(),
             won: false,
+            tallies: [[0; tally::COUNT]; 4],
             several_players: false,
             fall_heard: 0,
             shake: 0,

@@ -3,7 +3,7 @@
 //! "Discoveries" in `docs/original-engine.md`.
 
 use pop_world::thing::{ANGEL_FIGURE, discovery};
-use pop_world::{BuildingKind, Figure, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::{tally, BuildingKind, Figure, ThingClass, ThingId, Tribe, World, WorldPos};
 
 /// How far above the ground a discovery hangs, and its glow a little
 /// below it.
@@ -77,6 +77,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     }
     if let Some(tribe) = Tribe::ALL.get(record.finder as usize).copied() {
         give(world, tribe, &record);
+        tally_vault(world, tribe, &record);
     }
     put(world, id, record);
     remove(world, id);
@@ -196,6 +197,25 @@ fn make_glow(world: &mut World, at: WorldPos) -> Option<ThingId> {
         ..Figure::default()
     });
     Some(glow.id)
+}
+
+/// Counts a vault raided (`0x41b580`): each spell or building one gives
+/// is counted the first time only.
+fn tally_vault(world: &mut World, tribe: Tribe, record: &pop_world::Discovery) {
+    if record.how != 1 {
+        return;
+    }
+    let row = match record.what {
+        discovery::SPELL => tally::VAULT_SPELLS,
+        discovery::BUILDING => tally::VAULT_BUILDINGS,
+        _ => return,
+    };
+    let bit = 1 << (record.which & 0x1f);
+    let tallies = &mut world.tallies[tribe.index()];
+    if tallies[row] & bit == 0 {
+        tallies[row] |= bit;
+        tallies[tally::VAULTS_RAIDED] += 1;
+    }
 }
 
 /// Gives a discovery to a tribe: a building it may build, or for how 3

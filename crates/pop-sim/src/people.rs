@@ -6,7 +6,7 @@
 //! [`crate::followers`] for a tribe's people. See "People" in
 //! `docs/original-engine.md`.
 
-use pop_world::{
+use pop_world::{tally, 
     Aim, Entering, FULL_TURN, Motion, Order, Pass, Person, PersonKind, State, Thing, ThingClass,
     ThingId, Tribe, World, WorldPos,
 };
@@ -630,6 +630,7 @@ fn die(world: &mut World, thing: &mut Thing) -> bool {
         return false;
     }
     souls::rise(world, thing);
+    tally_death(world, thing);
     if thing.class == ThingClass::Person(PersonKind::Shaman)
         && let Some(tribe) = thing.tribe
     {
@@ -640,6 +641,23 @@ fn die(world: &mut World, thing: &mut Thing) -> bool {
     census::removed(world, thing);
     world.things.remove(thing.id);
     true
+}
+
+/// Counts a death for the tribe it was of and the one that killed it
+/// (in `0x4d5cf0`).
+fn tally_death(world: &mut World, thing: &Thing) {
+    let killer = thing.person.and_then(|person| person.killer);
+    let (lost, killed) = if thing.class == ThingClass::Person(PersonKind::Shaman) {
+        (tally::SHAMAN_DEATHS, tally::SHAMAN_KILLS)
+    } else {
+        (tally::FOLLOWERS_LOST, tally::FOLLOWERS_KILLED)
+    };
+    if let Some(tribe) = thing.tribe {
+        world.tallies[tribe.index()][lost] += 1;
+        if let Some(killer) = killer {
+            world.tallies[killer.index()][killed] += 1;
+        }
+    }
 }
 
 /// A person is removed (`0x4d4b50`): its route is given up (`0x4ea460`),

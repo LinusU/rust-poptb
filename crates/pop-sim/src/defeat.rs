@@ -95,6 +95,7 @@ pub fn check(world: &mut World) {
         if census::everyone(world, tribe) == 0 {
             world.tribes[tribe.index()].out = 1;
             beaten(world, tribe);
+            world.tallies[player.index()][pop_world::tally::TRIBES_DESTROYED] += 1;
         } else {
             all_beaten = false;
         }
