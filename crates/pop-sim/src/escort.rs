@@ -90,6 +90,23 @@ pub(crate) fn dropped(world: &mut World, thing: &Thing) {
         let state = &mut world.tribes[tribe.index()];
         state.followers = (state.followers - had).max(0);
         state.followers_changed = true;
+        if state.followers != 0 {
+            return;
+        }
+        // With none left, a shaman on her way draws her speed anew.
+        let Some(shaman) = crate::spells::shaman(world, tribe) else {
+            return;
+        };
+        if let Some(shaman) = world.things.get_mut(shaman)
+            && let (Some(person), Some(motion)) = (shaman.person, shaman.motion.as_mut())
+            && motion.speed != 0
+        {
+            motion.speed = world.rules.roll_speed_for(
+                PersonKind::Shaman,
+                person.bloodlust != 0,
+                &mut world.random,
+            );
+        }
     }
 }
 
