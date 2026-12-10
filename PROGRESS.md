@@ -841,8 +841,8 @@ calls in parts of the original not yet ported are not heard. Left:
   flags: bursts, impacts, Blast, Lightning's strike and bolt and more)
   are not drawn. Other effects, shots, fires and burning buildings are
   drawn with the run of frames of `HFX20-0` that looks most like them
-  (a streak goes to a drawer of the original's own, `0x46fc30`, not
-  looked into);
+  (Lightning's bolt is drawn as the original draws its legs, each a
+  line in colour `0x2f` to where the next begins, `0x46fc30`);
 * followers carry wood in their arms, swing at a tree or a building
   under way, crouch to dig, kneel to a head or at a vault, fight hand
   to hand, listen to a preacher, celebrate and struggle in an angel's
