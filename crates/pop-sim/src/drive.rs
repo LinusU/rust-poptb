@@ -18,6 +18,7 @@ const GOING: u8 = 3;
 const ADRIFT: u8 = 7;
 const BEACHED: u8 = 8;
 const SINKING: u8 = 5;
+const RISING: u8 = 6;
 
 /// Of a boat's row of the movement table (12, at `0x5a7b94`): its top
 /// speed, and its least.
@@ -57,7 +58,8 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
         record.kept -= 1;
     }
     // A balloon's going anywhere is not ported: it stays where it is.
-    if kind == VehicleKind::Balloon && !matches!(record.state, STANDING | AFLOAT | ADRIFT) {
+    if kind == VehicleKind::Balloon && !matches!(record.state, STANDING | AFLOAT | ADRIFT | RISING)
+    {
         return;
     }
     let moved = fly(world, id);
@@ -68,6 +70,10 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
         BEACHED => beached(world, id),
         SINKING => {
             sink(world, id);
+            return;
+        }
+        RISING => {
+            rise(world, id);
             return;
         }
         _ => {}
@@ -181,6 +187,24 @@ fn sink(world: &mut World, id: ThingId) {
     thing.height -= SINKS_BY;
     if thing.height <= GONE_AT {
         world.things.remove(id);
+    }
+}
+
+/// How fast a wrecked balloon rises, and how high it goes before it
+/// breaks up.
+const RISES_AT: i16 = 0x50;
+const BREAKS_AT: i16 = 0x400;
+
+/// A turn of a wrecked balloon (state 6, `0x463780`): it rises, and high
+/// enough breaks up as a vehicle wrecked on land does.
+fn rise(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    thing.height += RISES_AT;
+    if thing.height >= BREAKS_AT {
+        let thing = thing.clone();
+        break_up(world, &thing);
     }
 }
 
@@ -917,7 +941,7 @@ fn own_state(kind: VehicleKind) -> u8 {
 }
 
 fn set_state(world: &mut World, id: ThingId, state: u8) {
-    if matches!(state, SINKING | BEACHED) {
+    if matches!(state, SINKING | RISING | BEACHED) {
         put_out(world, id);
     }
     let Some(thing) = world.things.get_mut(id) else {
@@ -952,7 +976,7 @@ fn set_state(world: &mut World, id: ThingId, state: u8) {
             };
         }
         // Wrecked it stops, and those aboard get out (`0x463370`).
-        SINKING => {
+        SINKING | RISING => {
             record.speed = 0;
             record.flags |= 0x1_0000;
         }
@@ -1039,11 +1063,15 @@ fn look_round(world: &mut World, id: ThingId, moved: bool) {
     }
     record.life -= 1;
     if record.life < 1 {
-        // Wrecked, it sinks (not ported further).
+        // Wrecked, a boat sinks, a balloon rises.
         if record.state == BEACHED {
             record.flags |= 0x40_0000;
         }
-        set_state(world, id, SINKING);
+        let state = match kind {
+            VehicleKind::Boat => SINKING,
+            VehicleKind::Balloon => RISING,
+        };
+        set_state(world, id, state);
         return;
     }
     if record.speed != 0 || record.got_in != 0 {
