@@ -74,6 +74,25 @@ pub(crate) fn keep_up(world: &mut World, thing: &mut Thing, shaman: ThingId) -> 
     false
 }
 
+/// Counts out the orders to follow the shaman that a person has, as
+/// they are about to be taken from it (`0x4364d0`).
+pub(crate) fn dropped(world: &mut World, thing: &Thing) {
+    let (Some(tribe), Some(person)) = (thing.tribe, thing.person) else {
+        return;
+    };
+    let had = person
+        .orders
+        .iter()
+        .flatten()
+        .filter(|order| matches!(order, pop_world::Order::Escort(_)))
+        .count() as i16;
+    if had != 0 {
+        let state = &mut world.tribes[tribe.index()];
+        state.followers = (state.followers - had).max(0);
+        state.followers_changed = true;
+    }
+}
+
 /// Whether two places are within a reach of each other along both axes.
 fn within(a: WorldPos, b: WorldPos, reach: i32) -> bool {
     let along = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs();
@@ -94,17 +113,18 @@ pub(crate) fn turn(world: &mut World) {
         }
         let state = &mut world.tribes[index];
         state.followers_changed = false;
-        // Nobody follows her with an order of the kind (none is given
-        // one in ours).
-        state.followers = 0;
-        let following = world.things().any(|thing| {
-            thing.tribe.map(|tribe| tribe.index()) == Some(index)
-                && thing.person.is_some_and(|person| {
-                    matches!(person.order(), Some(pop_world::Order::Escort(_)))
-                        && !person.order_cancelled()
-                })
-        });
-        if following {
+        let following = world
+            .things()
+            .filter(|thing| {
+                thing.tribe.map(|tribe| tribe.index()) == Some(index)
+                    && thing.person.is_some_and(|person| {
+                        matches!(person.order(), Some(pop_world::Order::Escort(_)))
+                            && !person.order_cancelled()
+                    })
+            })
+            .count();
+        world.tribes[index].followers = following as i16;
+        if following != 0 {
             continue;
         }
         let Some(thing) = world.things.get(shaman) else {

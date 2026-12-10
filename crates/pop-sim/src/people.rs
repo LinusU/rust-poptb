@@ -761,6 +761,7 @@ fn order_now(world: &mut World, id: ThingId, orders: &[Order], from_player: bool
     // The order it had is taken away, and with it the group it walked
     // in for it.
     groups::leave(&mut thing, &world.rules, &mut world.random);
+    crate::escort::dropped(world, &thing);
     let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) else {
         return;
     };

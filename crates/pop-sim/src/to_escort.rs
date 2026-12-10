@@ -93,6 +93,10 @@ fn following(world: &World, tribe: Tribe) -> Vec<ThingId> {
 pub(crate) fn recall(world: &mut World, tribe: Tribe) {
     let middle = to_build::middle(&world.tribes[tribe.index()].computer);
     for id in following(world, tribe) {
+        let Some(had) = world.things.get(id).cloned() else {
+            continue;
+        };
+        crate::escort::dropped(world, &had);
         people::send_all(world, id, &[Order::Walk(tasks::place(middle))]);
     }
 }
