@@ -119,7 +119,7 @@ fn lay_out(
             .push((cell, if fits { Mark::Fits } else { Mark::Unfit }));
     }
     if let Some(yard) = yard {
-        plans.0.push((yard, Mark::Yard));
+        plans.0.push((yard, Mark::Yard(facing)));
     }
     if buttons.just_pressed(MouseButton::Left) && fits {
         orders.0.push(Command::Build {

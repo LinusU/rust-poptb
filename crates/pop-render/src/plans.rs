@@ -47,8 +47,9 @@ pub enum Mark {
     Fits,
     /// The building being placed would cover it, and may not.
     Unfit,
-    /// The yard of the building being placed.
-    Yard,
+    /// The yard of the building being placed, which faces the way given
+    /// (0 to 3, a quarter turn each).
+    Yard(u8),
 }
 
 /// The cells to mark this frame, set by the game.
@@ -226,7 +227,7 @@ pub fn update_plans(
     let yards: HashSet<(i32, i32)> = plans
         .0
         .iter()
-        .filter(|(_, mark)| *mark == Mark::Yard)
+        .filter(|(_, mark)| matches!(mark, Mark::Yard(_)))
         .map(|&(cell, _)| wrap(cell))
         .collect();
     let (mut positions, mut normals, mut uvs, mut colours, mut indices) =
@@ -235,7 +236,7 @@ pub fn update_plans(
         let cell = wrap((x, z));
         // The yard is drawn in place of the edge, and the cells of the
         // one being placed in place of those laid out.
-        if mark != Mark::Yard && yards.contains(&cell) {
+        if !matches!(mark, Mark::Yard(_)) && yards.contains(&cell) {
             continue;
         }
         if mark == Mark::LaidOut && placing.contains(&cell) {
@@ -246,8 +247,10 @@ pub fn update_plans(
             _ => &placing,
         };
         let (slot, turn) = match mark {
-            // (The original turns the yard's tile with the view.)
-            Mark::Yard => (YARD, 2),
+            // The yard's marker is turned with the building (`0x474ba0`:
+            // the first triangle's corners turned `5 - facing`, one more on
+            // a cell not folded, the second's two more than the first's).
+            Mark::Yard(facing) => (YARD, 2u8.wrapping_sub(facing) & 3),
             _ => {
                 let (tile, turn) =
                     tile_for(|dx, dz| set.contains(&wrap((cell.0 + dx, cell.1 + dz))));
