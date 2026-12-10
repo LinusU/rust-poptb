@@ -866,11 +866,12 @@ an order given, a building laid out, refused where it cannot stand or
 turned, something told popping up (`0xe3`), one let out of the
 player's vehicle under the pointer with U (action `0x75`: packet
 `0x60`, `Command::Unload`, ported from the handler at `0x440514` and
-tried on `boat-across`, which the original was never sent; its packet
-`0x67` after is not ported), and one let out of the player's building
+tried on `boat-across`, which the original was never sent; then packet
+`0x67`, `Command::PickIn`, `0x4405ca`, picking the rest aboard), and one let out of the player's building
 under the pointer with Y (action `0x74`: packet `0x2b`,
 `Command::LetOut`, `0x407490` with no one named, tried on
-`fight-trainer`) (`0x25`, `0x24`, `0x26`, in cases `0x77` and `0x7b` of the
+`fight-trainer`), and those in the player's building or vehicle under
+the pointer picked with I (action `0x76`: packet `0x67`) (`0x25`, `0x24`, `0x26`, in cases `0x77` and `0x7b` of the
 panel's actions at `0x4aab80`,
 whose jump table is at `0x4ad814` by `0x4ad8dc`) and the answer of the people the player picks (by how
 many spies, preachers, shamans and others are picked, `0x489c40`); the
