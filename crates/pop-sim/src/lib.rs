@@ -137,6 +137,8 @@ pub mod packet {
     pub const UNLOAD: u8 = 0x60;
     /// The first inside a building comes out (`0x43f1a6`).
     pub const LET_OUT: u8 = 0x2b;
+    /// One person is picked, or let go if picked (`0x43ef7c`).
+    pub const TOGGLE: u8 = 0x2a;
     /// Those in a building or vehicle, or working on a shape, are picked
     /// or let go (`0x4405ca`).
     pub const PICK_IN: u8 = 0x67;
@@ -310,6 +312,14 @@ pub enum Command {
         vehicle: ThingId,
         all: bool,
     },
+    /// Picks one person, or lets go of it if picked (`0x43ef7c`), keeping
+    /// the others picked; those aboard its vehicle with it unless
+    /// `alone`.
+    Toggle {
+        tribe: Tribe,
+        thing: ThingId,
+        alone: bool,
+    },
     /// Picks, or lets go of, those inside a building, aboard a vehicle or
     /// working on a shape (`0x4405ca`), adding to those picked; one aboard
     /// a vehicle brings those aboard with it.
@@ -453,6 +463,11 @@ impl Command {
                 at: WorldPos::new(b as u16, (b >> 16) as u16),
             }),
             packet::FILL_SPELLS => Some(Self::FillSpells { tribe }),
+            packet::TOGGLE => Some(Self::Toggle {
+                tribe,
+                thing: ThingId(b & 0xffff),
+                alone: a & 2 != 0,
+            }),
             packet::PICK_IN => Some(Self::PickIn {
                 tribe,
                 thing: ThingId(b & 0xffff),
@@ -677,6 +692,11 @@ impl Command {
                 all,
             } => (tribe, packet::UNLOAD, vehicle.0, all as u32),
             Self::LetOut { tribe, building } => (tribe, packet::LET_OUT, building.0, 0),
+            Self::Toggle {
+                tribe,
+                thing,
+                alone,
+            } => (tribe, packet::TOGGLE, if alone { 2 } else { 0 }, thing.0),
             Self::PickIn { tribe, thing, pick } => (tribe, packet::PICK_IN, pick as u32, thing.0),
             Self::AllSpells { tribe } => (tribe, packet::ALL_SPELLS, 0, 0),
             Self::Make { .. } | Self::AdjustLand { .. } => return None,
@@ -959,6 +979,31 @@ fn followers(world: &mut World, tribe: Tribe) -> impl Iterator<Item = &mut pop_w
     })
 }
 
+/// Picks one person, or lets go of it if picked (`0x43ef7c`). One not
+/// picked is picked if it may be (`0x4e3430`), and those aboard its
+/// vehicle too unless `alone`; one picked is let go of, with those aboard
+/// always. (The flag `0x10000000` set by `a`'s bit 4 is not ported.)
+fn toggle(world: &mut World, tribe: Tribe, id: ThingId, alone: bool) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let picked = thing.selected;
+    let aboard: Vec<ThingId> = thing
+        .person
+        .and_then(|person| person.vehicle)
+        .and_then(|vehicle| world.things.get(vehicle)?.vehicle)
+        .map(|record| record.aboard.iter().flatten().copied().collect())
+        .unwrap_or_default();
+    if !picked && !followers(world, tribe).any(|follower| follower.id == id) {
+        return;
+    }
+    for follower in followers(world, tribe) {
+        if follower.id == id || (aboard.contains(&follower.id) && (picked || !alone)) {
+            follower.selected = !picked;
+        }
+    }
+}
+
 /// Picks, or lets go of, those in a thing (`0x4405ca`): the places of a
 /// building, the seats of a vehicle, the workers of a shape. Only the
 /// tribe's own followers may be picked (`0x4e3430`); one aboard a vehicle
@@ -1153,6 +1198,11 @@ pub fn apply(world: &mut World, command: &Command) {
         Command::Unload { vehicle, all, .. } => vehicles::unload(world, vehicle, all),
         Command::LetOut { building, .. } => huts::let_out(world, building),
         Command::PickIn { tribe, thing, pick } => pick_in(world, tribe, thing, pick),
+        Command::Toggle {
+            tribe,
+            thing,
+            alone,
+        } => toggle(world, tribe, thing, alone),
         Command::AllSpells { tribe } => {
             for (model, spell) in world.rules.spells.iter().enumerate().skip(1) {
                 if spell.sort == 1 {
