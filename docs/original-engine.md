@@ -121,7 +121,10 @@ Script opcodes change the record last made (`0x6841e7`): `0x97` its time
 each, from `0x200` (`0x48eb10`) to `0x20000` (`0x48ecd0`). A record with
 bit `0x20000` opens its window of itself once its mark has come to rest
 (`0x4314c0`). One whose time runs out is thrown away. What the bits of
-`0x98` to `0x9e` do has not been read.
+`0x98` to `0x9e` do has not been read, beyond that only the message
+list's own handling is where they would show: bit `0x200` (`0x98`) is
+read as the window is opened, choosing how it looks, and nothing in the
+simulation reads any of them.
 
 A box of help in a fly-by (`0xb9`: a half cell, 0 for a stone head or 1
 for a building, from a time and over a time) is the fly-by's event of
