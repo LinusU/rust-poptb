@@ -634,6 +634,11 @@ impl Raw<'_> {
                 ],
                 thrown: self.u32_at(0x0c) & 0x2000 != 0,
             }),
+            (7, effect::SPARK) if self.state() == SPARKLING && self.0[0x3a] == SPARKLE_LOOK => {
+                Some(Effect::Sparkle {
+                    life: self.i16_at(0x6c),
+                })
+            }
             (7, effect::SPARK) if self.state() == SPARKLING => Some(Effect::Passing {
                 life: self.i16_at(0x6c),
             }),
@@ -1872,6 +1877,8 @@ fn differences(ours: &Thing, theirs: &Thing) -> Vec<String> {
 
 /// The state of a spark that only shows for a while.
 const SPARKLING: u8 = 47;
+/// The look a hut's sparkle is given as it is made (`0x404f53`).
+const SPARKLE_LOOK: u8 = 41;
 
 /// In place of a state, for the things made during a turn.
 const MADE: u8 = 255;

@@ -97,7 +97,7 @@ pub(crate) fn smoke(
 pub fn sparkle(world: &mut World, tribe: Tribe, at: WorldPos) {
     let (things, land) = (&mut world.things, &world.land);
     if let Some(spark) = make(things, land, effect::SPARK, Some(tribe), at, 0) {
-        spark.effect = Some(Effect::Passing { life: SPARKLE_LIFE });
+        spark.effect = Some(Effect::Sparkle { life: SPARKLE_LIFE });
     }
 }
 
@@ -1544,6 +1544,13 @@ pub fn update(world: &mut World, id: ThingId) {
                 world.things.remove(id);
             } else if let Some(thing) = world.things.get_mut(id) {
                 thing.effect = Some(Effect::Passing { life: life - 1 });
+            }
+        }
+        Some(Effect::Sparkle { life }) => {
+            if life <= 1 {
+                world.things.remove(id);
+            } else if let Some(thing) = world.things.get_mut(id) {
+                thing.effect = Some(Effect::Sparkle { life: life - 1 });
             }
         }
         _ => {}

@@ -126,7 +126,10 @@ fn solid_sprite(index: usize) -> bool {
 
 /// The sprites of `hfx0-0` of effects' own animations.
 fn own_sprite(index: usize) -> bool {
-    (314..330).contains(&index) || (1099..1401).contains(&index) || (1584..1593).contains(&index)
+    (314..330).contains(&index)
+        || (1099..1401).contains(&index)
+        || (1441..1449).contains(&index)
+        || (1584..1593).contains(&index)
 }
 
 /// The own animation of each effect seen in the recordings, by its model:
@@ -198,6 +201,12 @@ fn look_of(thing: &Thing, markers: bool) -> Option<Look> {
         {
             let first = if model == effect::DEBRIS { 318 } else { 326 };
             faint(first, 4)
+        }
+        // A hut's sparkle as a brave is made has a look of its own.
+        ThingClass::Marker(7, effect::SPARK)
+            if matches!(thing.effect, Some(Effect::Sparkle { .. })) =>
+        {
+            own(1441, 8, Plays::Loops)
         }
         ThingClass::Marker(7, model) if let Some(look) = own_look(model) => look,
         // Any other effect is not drawn here: those the original hides
@@ -403,6 +412,10 @@ fn shade_of(thing: &Thing) -> Option<usize> {
     let ThingClass::Marker(7, model) = thing.class else {
         return None;
     };
+    // A hut's sparkle, by its own look, is untinted (shade 15).
+    if matches!(thing.effect, Some(Effect::Sparkle { .. })) {
+        return None;
+    }
     Some(match model {
         effect::SPARK | effect::TRAIL | effect::SPLASH | effect::HALO | effect::EMBER => 0,
         effect::DUST => 4,
