@@ -4227,7 +4227,12 @@ it works out, each checked against the original's memory on map 84:
   eight points around it each have some point above the sea among
   themselves and their own eight neighbours. So a hollow inland is never
   at sea level. This is done after the folds, which are not worked out
-  again for it.
+  again for it; but as a level begins the cells are folded again on the
+  points lifted (its loader sets the whole map up a second time,
+  `0x484cc0`): read from the original's memory on levels 11, 13, 24 and
+  80, where a lifted point turns a cell's fold. The things the level
+  begins with stand at the heights of those folds, but for a wild man on
+  level 24 (cell 112, 112), at the height of the fold before.
 * **The shore.** Call a point "near land" if it or any of the eight around
   it is above the sea. A cell with all four corners near land is land, one
   with none is sea. Any other is shore, and only part of it can be stood
