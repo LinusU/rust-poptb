@@ -8,19 +8,17 @@
 //! an option, `0x895db6`, and byte 11 set, the `u16` at 2 and byte 6 are
 //! taken instead: not followed.) The simulation keeps the sounds it plays
 //! where the original does (`World::heard`), which are played as they
-//! come; where it does not yet, the front end plays the original's number
-//! for a few effects and shots as they appear. Each is as loud as it is
-//! near where the camera looks, and not heard far off.
+//! come, each as loud as it is near where the camera looks, and not heard
+//! far off.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::num::NonZero;
 
 use bevy::audio::{AddAudioSource, Decodable, Volume};
 use bevy::prelude::*;
 use pop_assets::sound::SoundBank;
 use pop_render::{GameFiles, GameWorld, ViewFocus};
-use pop_world::thing::effect;
-use pop_world::{Thing, ThingClass, ThingId, WorldPos};
+use pop_world::{ThingId, WorldPos};
 
 /// How far off, in cells, a sound is still heard.
 const HEARD_WITHIN: f32 = 24.0;
@@ -117,24 +115,10 @@ fn load_library(
     }
 }
 
-/// The original's sound for a thing as it appears.
-fn on_appearing(thing: &Thing) -> Option<u16> {
-    Some(match thing.class {
-        ThingClass::Marker(7, model) => match model {
-            effect::BURST => 178,
-            effect::FIRESTORM => 179,
-            effect::SHIELD => 195,
-            _ => return None,
-        },
-        _ => return None,
-    })
-}
-
-/// What was seen last frame, to tell what is new.
+/// The level last seen, to tell when a new one opens.
 #[derive(Default)]
 struct Seen {
     level: Option<u16>,
-    things: HashSet<ThingId>,
 }
 
 fn play_what_happens(
@@ -155,7 +139,6 @@ fn play_what_happens(
     // Everything of a level is new as it opens: none of it is heard.
     let quiet = seen.level != Some(world.info.number);
     seen.level = Some(world.info.number);
-    let mut things = HashSet::new();
     for quiet in played.iter().filter(|played| played.stops) {
         if let Some(thing) = quiet.thing
             && let Some(&(sound, entity)) = sounding.get(&thing)
@@ -166,7 +149,7 @@ fn play_what_happens(
         }
     }
     let me = crate::orders::player();
-    let mut heard: Vec<(u16, Option<WorldPos>, u32, Option<(ThingId, bool)>)> = played
+    let heard: Vec<(u16, Option<WorldPos>, u32, Option<(ThingId, bool)>)> = played
         .iter()
         .filter(|played| !played.stops)
         .filter_map(|played| match played.voice {
@@ -183,19 +166,6 @@ fn play_what_happens(
             )
         })
         .collect();
-    let guessed = |sound: u16, thing: &Thing| (sound, Some(thing.pos), thing.id.0, None);
-    for thing in world.things().filter(|thing| !thing.dormant) {
-        things.insert(thing.id);
-        if !seen.things.contains(&thing.id)
-            && let Some(sound) = on_appearing(thing)
-        {
-            heard.push(guessed(sound, thing));
-        }
-    }
-    *seen = Seen {
-        level: seen.level,
-        things,
-    };
     if quiet {
         return;
     }
