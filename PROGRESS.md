@@ -836,9 +836,11 @@ calls in parts of the original not yet ported are not heard. Left:
   recordings play their own animation, the run of `hfx0-0` sprites
   their look names, stepped about three a turn as the original steps
   it on each frame it draws, those that play once then gone
-  (`pop-render::effects`); they are drawn see-through, as the
-  original's blending is not looked into, and only by their model, not
-  their state; those the original hides (look 0, bit `0x10` of its
+  (`pop-render::effects`); they are drawn solid but for debris and
+  puffs, drawn at a third as the original draws a look with bit
+  `0x4000` of its flags (the tint the original gives the others by
+  their shade, through a table built as it runs, is not followed), and
+  only by their model, not their state; those the original hides (look 0, bit `0x10` of its
   flags: bursts, impacts, Blast, Lightning's strike and bolt and more)
   are not drawn. Other effects, shots, fires and burning buildings are
   drawn with the run of frames of `HFX20-0` that looks most like them
