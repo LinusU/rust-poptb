@@ -393,7 +393,7 @@ impl World {
                     })
             })
         }
-        let mut land = Land::from_heights(level.heights.clone());
+        let mut land = Land::as_loaded(level.heights.clone());
         let mut random = Random::new(LEVEL_SEED);
         let mut things = Things::new();
         let mut shamans = Vec::new();
@@ -612,6 +612,9 @@ impl World {
                 thing.height = land.height_at(pos);
             }
         }
+        // The things are put on the land as the loader leaves it; then it
+        // is folded as it stands.
+        land.fold_again();
         // What a trigger is linked to stays out of the world until the
         // trigger goes off, and a person put away like that draws once.
         let mut dormant = std::collections::BTreeSet::new();
