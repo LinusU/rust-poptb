@@ -674,7 +674,8 @@ Each step is checked against the oracle.
    disassembly; level 18's waits as in the original). A discovery of
    mana is given, from the disassembly; none can be reached to see it
    in a recording. Finding a discovery by
-   an order of kind 29 is described but not ported: every discovery in
+   an order of kind 29 is ported from the disassembly
+   (`Order::Find`, `pop-sim::discoveries::finder`): every discovery in
    the game is found as its trigger goes off, so it is never reached. A
    boat with a driver is
    ported (`pop-sim::drive`, `boat-work` recorded for 2300 turns): it
@@ -929,10 +930,12 @@ over the land drawn near), the three loudest started with flag 5 when
 not already going (`0x5acf69`); `0x74a2f4` and `0x87cb48` are the land
 drawn near not at sea, low (to `0x200`) and high. Here the points near
 the view's middle stand for those drawn.
-Of the calls left, those in the game's own turns: a wild
-man won over (state 32, `0x4d9420`, sound 5 as the brave is made) and
-internal model 16 in state 15 (`0x502eb0`, `0xc0` going on, sparkles,
-gone after 3000 turns or off land) are never reached, as kind 29 is not:
+Of the calls in the game's own turns, a wild man won over (state 32,
+`0x4d9420`, sound 5 as the brave is made; `pop-sim::convert::won_over`)
+and internal model 16 in state 15 (`0x502eb0`, `0xc0` going on, gone
+after 3000 turns or off land, its count renewed by a patrol;
+`pop-sim::glimmer`, its sparkles not followed) are ported from the
+disassembly, but never reached, as kind 29 is not:
 nothing writes state 32 (only `0x4eced6` reads it), the internal models
 the code makes are 1, 7, 8, 9, `0xa`, `0xc`, `0x12` and `0x13`, and no
 level's things are internal. The rest are the menus' widgets (`0x44bf50`: `0x60`,
