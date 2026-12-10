@@ -325,6 +325,12 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> Siege {
             if fresh {
                 thing.person.as_mut().unwrap().fresh = false;
                 stand(thing);
+                crate::sounds::with_flags(
+                    world,
+                    thing.pos,
+                    crate::sounds::CHOPPING,
+                    crate::sounds::CHOPPING_FLAGS,
+                );
                 let turns = (world.random.next() & 0xf) as i16 + 8;
                 thing.person.as_mut().unwrap().countdown = turns;
             }

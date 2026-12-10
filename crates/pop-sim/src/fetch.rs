@@ -34,6 +34,9 @@ mod stage {
     pub const BRINGING: u8 = 5;
 }
 
+/// The sound of taking wood from a pile, heard every turn of it.
+const FROM_A_PILE: u16 = 10;
+
 /// It looks for wood once within this of where it was told, on both
 /// axes.
 const NEAR_ENOUGH: i32 = 0x837;
@@ -121,10 +124,20 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing, at: WorldPos) -> bool {
                 // It is not to be found in a group any more.
                 person.groups = false;
                 person.countdown = if lying { A_BREATH } else { A_FELLING };
+                crate::sounds::with_flags(
+                    world,
+                    thing.pos,
+                    crate::sounds::CHOPPING,
+                    crate::sounds::CHOPPING_FLAGS,
+                );
             }
             let person = thing.person.as_mut().unwrap();
             person.countdown -= 1;
             if person.countdown > 0 {
+                // Taking from a pile is heard every turn.
+                if class == ThingClass::Scenery(SceneryKind::WoodPile) {
+                    crate::sounds::at(world, thing.pos, FROM_A_PILE);
+                }
                 return false;
             }
             wood::take(world, thing, wood);

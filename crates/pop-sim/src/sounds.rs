@@ -26,6 +26,11 @@ pub(crate) fn with_flags(world: &mut World, pos: WorldPos, sound: u16, flags: u1
     );
 }
 
+/// Chopping (or taking from a pile of wood), as one sets about it; the
+/// flags have the sound go with the chopping.
+pub(crate) const CHOPPING: u16 = 1;
+pub(crate) const CHOPPING_FLAGS: u16 = 0x10;
+
 fn keep(world: &mut World, heard: Heard) {
     if world.heard.len() >= HEARD_KEPT {
         world.heard.remove(0);

@@ -2634,6 +2634,15 @@ fn fetch_wood_turn(world: &mut World, thing: &mut Thing, wood_for: &WoodFor) -> 
                         person.fresh = false;
                         person.countdown = if tree { A_FELLING } else { A_BREATH };
                         stand(thing);
+                        // Only a tree is heard chopped.
+                        if tree {
+                            crate::sounds::with_flags(
+                                world,
+                                thing.pos,
+                                crate::sounds::CHOPPING,
+                                crate::sounds::CHOPPING_FLAGS,
+                            );
+                        }
                     }
                     if rested(world, thing) {
                         wood::take(world, thing, target);
@@ -2943,6 +2952,12 @@ fn clearing(world: &mut World, thing: &mut Thing, site: &Shape) -> Option<u8> {
                 thing.person.as_mut()?.fresh = false;
                 stand(thing);
                 thing.person.as_mut()?.countdown = A_FELLING;
+                crate::sounds::with_flags(
+                    world,
+                    thing.pos,
+                    crate::sounds::CHOPPING,
+                    crate::sounds::CHOPPING_FLAGS,
+                );
             }
             let ThingClass::Person(kind) = thing.class else {
                 return None;

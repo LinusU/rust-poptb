@@ -151,8 +151,8 @@ fn on_appearing(thing: &Thing) -> Option<u16> {
 }
 
 /// What a brave under an order to build sets about, by the stage and
-/// activity of the order: cutting a tree, or working on a building under
-/// way (see `pop_render::sprites`).
+/// activity of the order: working on a building under way (see
+/// `pop_render::sprites`).
 fn at_work(world: &World, thing: &Thing) -> Option<u16> {
     let person = thing.person.as_ref()?;
     let Some(Order::Build(shape)) = person.order() else {
@@ -162,7 +162,6 @@ fn at_work(world: &World, thing: &Thing) -> Option<u16> {
         return None;
     }
     match (person.stage, person.activity) {
-        (7, 4) if person.wood == 0 => Some(CHOPPING),
         (2, 4)
             if world
                 .things
@@ -176,8 +175,7 @@ fn at_work(world: &World, thing: &Thing) -> Option<u16> {
     }
 }
 
-/// The original's sounds of chopping, building and a building burning.
-const CHOPPING: u16 = 1;
+/// The original's sounds of building and a building burning.
 const BUILDING: u16 = 20;
 const BURNING: u16 = 83;
 
