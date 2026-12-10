@@ -217,6 +217,7 @@ fn cast(
     over_overlay: Res<OverOverlay>,
     mut casting: ResMut<Casting>,
     mut orders: ResMut<Orders>,
+    mut interface: ResMut<crate::sounds::Interface>,
 ) {
     let Some(spell) = casting.0 else {
         return;
@@ -244,5 +245,6 @@ fn cast(
         spell: spell | 0x80,
         at: world_pos(cells),
     });
+    interface.0.push(crate::sounds::ORDERED);
     casting.0 = None;
 }
