@@ -69,10 +69,20 @@ impl Library {
 
 pub struct SoundsPlugin;
 
+/// The sounds the interface plays itself, heard everywhere alike: the
+/// original's click as the player gives an order (`0x6a`; `0x4aa8b0`
+/// for a walk, `0x4ac45b` for a spell cast).
+#[derive(Resource, Default)]
+pub(crate) struct Interface(pub(crate) Vec<u16>);
+
+/// The click of an order given.
+pub(crate) const ORDERED: u16 = 0x6a;
+
 impl Plugin for SoundsPlugin {
     fn build(&self, app: &mut App) {
         app.add_audio_source::<Pcm>()
             .init_resource::<Library>()
+            .init_resource::<Interface>()
             .add_systems(Startup, load_library)
             .add_systems(Update, play_what_happens);
     }
@@ -131,6 +141,7 @@ fn play_what_happens(
     mut sounding: Local<HashMap<ThingId, (u16, Entity)>>,
     playing: Query<(), With<PlaybackSettings>>,
     time: Res<Time>,
+    mut interface: ResMut<Interface>,
 ) {
     // Taken without marking the world changed, which would have the
     // panels filled anew every frame.
@@ -149,7 +160,7 @@ fn play_what_happens(
         }
     }
     let me = crate::orders::player();
-    let heard: Vec<(u16, Option<WorldPos>, u32, Option<(ThingId, bool)>)> = played
+    let mut heard: Vec<(u16, Option<WorldPos>, u32, Option<(ThingId, bool)>)> = played
         .iter()
         .filter(|played| !played.stops)
         .filter_map(|played| match played.voice {
@@ -166,6 +177,11 @@ fn play_what_happens(
             )
         })
         .collect();
+    heard.extend(
+        std::mem::take(&mut interface.0)
+            .into_iter()
+            .map(|sound| (sound, None, world.tick as u32, None)),
+    );
     if quiet {
         return;
     }

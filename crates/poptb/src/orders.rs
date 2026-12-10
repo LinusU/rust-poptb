@@ -117,6 +117,13 @@ pub(crate) fn world_pos(cells: Vec2) -> WorldPos {
 }
 
 #[allow(clippy::too_many_arguments)]
+/// Where the player's orders go, and the click heard as one is given.
+#[derive(bevy::ecs::system::SystemParam)]
+pub(crate) struct Giving<'w> {
+    orders: ResMut<'w, Orders>,
+    interface: ResMut<'w, crate::sounds::Interface>,
+}
+
 pub(crate) fn point_and_click(
     window: Single<&Window>,
     camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
@@ -130,7 +137,7 @@ pub(crate) fn point_and_click(
     laying: Res<Laying>,
     casting: Res<crate::spells::Casting>,
     over_overlay: Res<OverOverlay>,
-    mut orders: ResMut<Orders>,
+    mut giving: Giving,
     mut pressed: ResMut<Pressed>,
     mut turned: Local<f32>,
     mut frame: Local<u32>,
@@ -143,7 +150,7 @@ pub(crate) fn point_and_click(
         *turned += motion.delta.length();
     }
     if buttons.just_released(MouseButton::Right) && *turned < STILL {
-        orders.0.push(Command::Deselect { tribe: player() });
+        giving.orders.0.push(Command::Deselect { tribe: player() });
     }
     // A click while a building is laid out or a spell picked is for
     // that, and one on the map or a panel for that.
@@ -176,7 +183,7 @@ pub(crate) fn point_and_click(
                 continue;
             };
             if foot.cmpge(low).all() && foot.cmple(high).all() {
-                orders.0.push(Command::Select {
+                giving.orders.0.push(Command::Select {
                     tribe: player(),
                     thing: thing.id,
                     add: add || !first,
@@ -210,7 +217,7 @@ pub(crate) fn point_and_click(
         .min_by(|a, b| a.0.total_cmp(&b.0));
 
     if let Some((_, thing)) = pointed_at {
-        orders.0.push(Command::Select {
+        giving.orders.0.push(Command::Select {
             tribe: player(),
             thing,
             add,
@@ -225,7 +232,7 @@ pub(crate) fn point_and_click(
         // With shift held the walk is added to what they were told
         // before, as the original's packet `0x58` does.
         let to = world_pos(cells);
-        orders.0.push(if add {
+        giving.orders.0.push(if add {
             Command::Queue {
                 place: 1,
                 command: Box::new(Command::Walk {
@@ -241,6 +248,7 @@ pub(crate) fn point_and_click(
                 keep_picked: true,
             }
         });
+        giving.interface.0.push(crate::sounds::ORDERED);
     }
 }
 
