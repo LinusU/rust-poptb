@@ -12,6 +12,10 @@ use crate::{Result, format_err};
 /// The name of the executable in the game's directory.
 const NAME: &str = "d3dpoptb.exe";
 
+/// The SHA-256 of the build whose tables we know where to find (GOG
+/// 1.02): another build may have them elsewhere, so it is not read.
+const SHA256: &str = "815ba8a550f571c38b602cf3386f65aab942667a4a2d9c7096b3660deac2eacd";
+
 /// A section: where its memory starts (relative to the image's base), how
 /// much there is of it, and where its bytes are in the file and how many.
 #[derive(Debug, Clone, Copy)]
@@ -45,6 +49,13 @@ impl Executable {
             path: path.clone(),
             source,
         })?;
+        let found = crate::sha256::hex(&crate::sha256::digest(&bytes));
+        if found != SHA256 {
+            return Err(format_err(
+                NAME,
+                format!("not the build whose tables are known (SHA-256 {found})"),
+            ));
+        }
         Self::parse(bytes)
     }
 

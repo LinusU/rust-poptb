@@ -17,6 +17,7 @@ pub mod object3d;
 pub mod object_texture;
 pub mod palette;
 mod reader;
+pub mod sha256;
 pub mod smoke;
 pub mod sound;
 pub mod sprite;
