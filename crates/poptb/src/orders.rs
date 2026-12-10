@@ -218,10 +218,18 @@ pub(crate) fn point_and_click(
         orders.0.push(if add {
             Command::Queue {
                 place: 1,
-                command: Box::new(Command::Walk { tribe: PLAYER, to }),
+                command: Box::new(Command::Walk {
+                    tribe: PLAYER,
+                    to,
+                    keep_picked: true,
+                }),
             }
         } else {
-            Command::Walk { tribe: PLAYER, to }
+            Command::Walk {
+                tribe: PLAYER,
+                to,
+                keep_picked: true,
+            }
         });
     }
 }

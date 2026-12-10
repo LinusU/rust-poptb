@@ -176,10 +176,12 @@ pub enum Command {
     Deselect {
         tribe: Tribe,
     },
-    /// Sends the picked people somewhere.
+    /// Sends the picked people somewhere. Picked after as with
+    /// [`Command::Enter`].
     Walk {
         tribe: Tribe,
         to: WorldPos,
+        keep_picked: bool,
     },
     /// Has the picked people do what a command tells them once they are
     /// done with what they were told before: the order is added to their
@@ -320,6 +322,7 @@ impl Command {
                     ((b & 0xff) << 8 | 0x80) as u16,
                     ((b >> 8 & 0xff) << 8 | 0x80) as u16,
                 ),
+                keep_picked: b & 0x20000 != 0,
             }),
             // Read as the packet `0x20` on with the flag to keep those
             // picked set, which is all it does differently.
@@ -400,11 +403,14 @@ impl Command {
 
 impl Command {
     /// For a command that tells the picked people to do something: the
-    /// tribe, what they are told, and whether they stay picked after. A
-    /// walk keeps them picked.
+    /// tribe, what they are told, and whether they stay picked after.
     pub fn order(&self) -> Option<(Tribe, Order, bool)> {
         Some(match *self {
-            Self::Walk { tribe, to } => (tribe, Order::Walk(to), true),
+            Self::Walk {
+                tribe,
+                to,
+                keep_picked,
+            } => (tribe, Order::Walk(to), keep_picked),
             Self::Enter {
                 tribe,
                 building,
@@ -458,11 +464,15 @@ impl Command {
             Self::Select { tribe, thing, add } => (tribe, packet::SELECT, add as u32, thing.0),
             Self::SelectAll { tribe } => (tribe, packet::SELECT_ALL, 0, 0),
             Self::Deselect { tribe } => (tribe, packet::DESELECT, 0, 0),
-            Self::Walk { tribe, to } => (
+            Self::Walk {
+                tribe,
+                to,
+                keep_picked,
+            } => (
                 tribe,
                 packet::ORDER,
                 packet::WALK,
-                (to.x >> 8) as u32 | ((to.z >> 8) as u32) << 8,
+                (to.x >> 8) as u32 | ((to.z >> 8) as u32) << 8 | keep(keep_picked),
             ),
             Self::Queue { place, ref command } => {
                 let (tribe, kind, a, b) = command.to_packet()?;
