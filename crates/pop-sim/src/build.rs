@@ -3536,10 +3536,14 @@ fn make_shape(world: &mut World, id: ThingId) -> Option<ThingId> {
     Some(shape)
 }
 
+/// The sound of a shaken building losing a stage.
+const SHAKEN_APART: u16 = 0x12;
+
 /// A building shaken (effect 14, set up at `0x50fe60`, which is gone
 /// again at once but takes a slot): the building in the cell where it is
 /// made, if any, loses a log (`0x4980a0`), and if that takes it down a
-/// stage the faces that stage no longer shows break off.
+/// stage the faces that stage no longer shows break off, heard (sound
+/// `0x12`).
 pub(crate) fn shake(world: &mut World, tribe: Option<Tribe>, at: WorldPos) {
     let marker = world
         .things
@@ -3567,6 +3571,7 @@ pub(crate) fn shake(world: &mut World, tribe: Option<Tribe>, at: WorldPos) {
                 crate::pieces::Breaking::From(record.progress),
                 crate::pieces::How::Flung,
             );
+            crate::sounds::at(world, before.pos, SHAKEN_APART);
         }
     }
     if let Some(marker) = marker {
