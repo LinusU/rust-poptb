@@ -25,9 +25,8 @@ pub const GLOW_LASTS: u8 = 6;
 /// are, it is given to the tribe that found it and is gone. A spell
 /// given so is the tribe's, with a charge more, or for how 3, a charge
 /// more and one more use of it once; a building the tribe may build, or
-/// for how 3 build once. (Mana, `0x41a500`, is not ported; nor is how it is
-/// found when not straight away, by one under an order of kind 29 in its
-/// cell, looked for every fourth turn.)
+/// for how 3 build once. (Mana, `0x41a500`, is not ported.) One not found
+/// straight away is found, on every fourth turn, by [`finder`].
 pub fn turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -40,6 +39,14 @@ pub fn turn(world: &mut World, id: ThingId) {
         record.glow = hang(world, id, record.glow);
     }
     if record.until_given == 0 {
+        if thing_age(world, id) & 3 == 0
+            && let Some(tribe) = finder(world, id)
+        {
+            record.finder = tribe.index() as u8;
+            record.until_given = UNTIL_GIVEN;
+            record.glow_left = GLOW_LASTS;
+            crate::sounds::everywhere(world, FOUND_BY_ONE_SENT);
+        }
         put(world, id, record);
         return;
     }
@@ -247,4 +254,29 @@ pub fn reveal(world: &mut World, id: ThingId) {
     if record.until_given >= 2 {
         record.until_given = 1;
     }
+}
+
+/// The sound of a discovery found by one sent to it (`0x4fafb4`).
+const FOUND_BY_ONE_SENT: u16 = 0x70;
+
+fn thing_age(world: &World, id: ThingId) -> u8 {
+    world.things.get(id).map_or(1, |thing| thing.age)
+}
+
+/// The tribe of the first in a discovery's cell (`0x4faf18`) of a tribe,
+/// under orders or stuck (state 10 or 33) and carrying out an order of
+/// kind 29 not cancelled. (The original also passes over one with flag
+/// `0x800` of `0x10`: not followed.)
+fn finder(world: &World, id: ThingId) -> Option<Tribe> {
+    let (cx, cz) = world.things.get(id)?.pos.cell();
+    world.things.in_cell(cx, cz).find_map(|other| {
+        let other = world.things.get(other)?;
+        let person = other.person?;
+        let finding = matches!(
+            person.state,
+            pop_world::State::UNDER_ORDERS | pop_world::State(33)
+        ) && matches!(person.order(), Some(pop_world::Order::Find(_)))
+            && !person.order_cancelled();
+        other.tribe.filter(|_| finding)
+    })
 }
