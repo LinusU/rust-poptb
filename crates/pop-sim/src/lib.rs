@@ -62,6 +62,7 @@ mod sabotage;
 pub mod scripts;
 mod shaman_spells;
 mod shore_blast;
+pub mod sculpt;
 pub mod shots;
 mod siege;
 pub mod site;
@@ -137,6 +138,8 @@ pub mod packet {
     pub const UNLOAD: u8 = 0x60;
     /// The first inside a building comes out (`0x43f1a6`).
     pub const LET_OUT: u8 = 0x2b;
+    /// The land round a grid point raised or lowered (`0x442140`).
+    pub const SHAPE_LAND: u8 = 0x85;
     /// A spell's effects made at once, without the shaman (`0x441fdd`).
     pub const CAST_AT_ONCE: u8 = 0x84;
     /// The sender's swamp by a place dries up (`0x4415cf`).
@@ -320,6 +323,13 @@ pub enum Command {
         vehicle: ThingId,
         all: bool,
     },
+    /// Raises or lowers the land round a grid point, given in half cells
+    /// (`0x442140`, effect model 44 or 45).
+    ShapeLand {
+        tribe: Tribe,
+        raise: bool,
+        at: (u8, u8),
+    },
     /// Makes a spell's effects at once, without the shaman
     /// (`0x441fdd`): at `to`, and from the two-cell square `from`.
     CastAtOnce {
@@ -488,6 +498,11 @@ impl Command {
                 at: WorldPos::new(b as u16, (b >> 16) as u16),
             }),
             packet::FILL_SPELLS => Some(Self::FillSpells { tribe }),
+            packet::SHAPE_LAND => Some(Self::ShapeLand {
+                tribe,
+                raise: a != 0,
+                at: (b as u8, (b >> 8) as u8),
+            }),
             packet::CAST_AT_ONCE => Some(Self::CastAtOnce {
                 tribe,
                 spell: (a >> 27) as u8,
@@ -736,6 +751,12 @@ impl Command {
                 all,
             } => (tribe, packet::UNLOAD, vehicle.0, all as u32),
             Self::LetOut { tribe, building } => (tribe, packet::LET_OUT, building.0, 0),
+            Self::ShapeLand { tribe, raise, at } => (
+                tribe,
+                packet::SHAPE_LAND,
+                raise as u32,
+                u32::from(at.0) | u32::from(at.1) << 8,
+            ),
             Self::CastAtOnce {
                 tribe,
                 spell,
@@ -1316,6 +1337,7 @@ pub fn apply(world: &mut World, command: &Command) {
             alone,
         } => toggle(world, tribe, thing, alone),
         Command::Drain { tribe, at } => swamp::drain(world, tribe, at),
+        Command::ShapeLand { tribe, raise, at } => sculpt::shape(world, tribe, raise, at),
         Command::CastAtOnce {
             tribe,
             spell,
