@@ -659,6 +659,49 @@ pub(crate) fn place_for(
     }
 }
 
+/// The nearest place for a balloon to drift to (`0x4651b0`): the middle
+/// of the nearest cell, rings 0 to 16 about it, with no building on it,
+/// no tree in it, no other vehicle and, unless someone is aboard, some
+/// land. (Cells with flag 4 are not for one either; not kept.) `None`
+/// if the cell it is in is such a cell already, or none is found.
+pub(crate) fn balloon_place(world: &World, id: ThingId, at: WorldPos) -> Option<WorldPos> {
+    let aboard = world
+        .things
+        .get(id)
+        .and_then(|thing| thing.vehicle)
+        .is_some_and(|record| record.got_in != 0);
+    let fits = |cx: i32, cz: i32| {
+        let (x, z) = (cx.rem_euclid(128), cz.rem_euclid(128));
+        let mut things = world
+            .things
+            .in_cell(x as usize, z as usize)
+            .filter_map(|other| world.things.get(other));
+        !world.land.standing(x, z)
+            && (aboard || !world.land.is_set_up_sea(x, z))
+            && !things.any(|thing| {
+                (thing.id != id && matches!(thing.class, ThingClass::Vehicle(_)))
+                    || matches!(
+                        thing.class,
+                        ThingClass::Scenery(pop_world::SceneryKind::Tree(_))
+                    )
+            })
+    };
+    let (cx, cz) = at.cell();
+    let (cx, cz) = (cx as i32, cz as i32);
+    if fits(cx, cz) {
+        return None;
+    }
+    crate::rings::cells_from(0, 0, PLACE_RINGS)
+        .map(|(dx, dz)| (cx + dx, cz + dz))
+        .find(|&(x, z)| fits(x, z))
+        .map(|(x, z)| {
+            WorldPos::new(
+                ((x.rem_euclid(128) * 2 + 1) << 8) as u16,
+                ((z.rem_euclid(128) * 2 + 1) << 8) as u16,
+            )
+        })
+}
+
 /// The nearest open sea or shallows a vehicle may be in, to send one to
 /// (`0x464ce0`): the place itself, else the middle of the nearest cell,
 /// rings 0 to 16 about it; else the place itself.

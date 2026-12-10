@@ -57,7 +57,7 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
         record.kept -= 1;
     }
     // A balloon's going anywhere is not ported: it stays where it is.
-    if kind == VehicleKind::Balloon && !matches!(record.state, STANDING | AFLOAT) {
+    if kind == VehicleKind::Balloon && !matches!(record.state, STANDING | AFLOAT | ADRIFT) {
         return;
     }
     let moved = fly(world, id);
@@ -143,12 +143,7 @@ fn beached(world: &mut World, id: ThingId) {
     }
     let (cx, cz) = thing.pos.cell();
     if !world.land.is_all_land(cx as i32, cz as i32) {
-        // Its own state is the one it is set up in (`0x5a7942`).
-        let state = match kind {
-            pop_world::VehicleKind::Boat => STANDING,
-            pop_world::VehicleKind::Balloon => AFLOAT,
-        };
-        set_state(world, id, state);
+        set_state(world, id, own_state(kind));
         return;
     }
     let lean = record.lean;
@@ -794,6 +789,18 @@ enum Way {
 
 fn in_way(world: &World, id: ThingId, to: WorldPos) -> Way {
     let (cx, cz) = to.cell();
+    // A balloon is kept only from a cell with another balloon in it
+    // (`0x517e50`).
+    if world.things.get(id).map(|thing| thing.class)
+        == Some(ThingClass::Vehicle(VehicleKind::Balloon))
+    {
+        let other = world.things.in_cell(cx, cz).any(|other| {
+            other != id
+                && world.things.get(other).map(|thing| thing.class)
+                    == Some(ThingClass::Vehicle(VehicleKind::Balloon))
+        });
+        return if other { Way::Vehicle } else { Way::Clear };
+    }
     let (cx, cz) = (cx as i32, cz as i32);
     if world.land.land_corners(cx, cz) == 4 {
         return Way::Land;
@@ -901,6 +908,14 @@ fn driver(world: &mut World, id: ThingId) -> Option<ThingId> {
 }
 
 /// The vehicle goes into a state (`0x463370`).
+/// The state a vehicle is set up in, its own (`0x5a7942`).
+fn own_state(kind: VehicleKind) -> u8 {
+    match kind {
+        VehicleKind::Boat => STANDING,
+        VehicleKind::Balloon => AFLOAT,
+    }
+}
+
 fn set_state(world: &mut World, id: ThingId, state: u8) {
     if matches!(state, SINKING | BEACHED) {
         put_out(world, id);
@@ -909,6 +924,10 @@ fn set_state(world: &mut World, id: ThingId, state: u8) {
         return;
     };
     let angle = thing.angle;
+    // A balloon at rest is set at the height it keeps over the ground.
+    if state == AFLOAT {
+        thing.height = (world.land.height_at(thing.pos) as i32 + FLIES_AT) as i16;
+    }
     let Some(record) = thing.vehicle.as_mut() else {
         return;
     };
@@ -921,6 +940,7 @@ fn set_state(world: &mut World, id: ThingId, state: u8) {
             record.flags &= !(flag::LANDING | flag::IN_LANDING_CELL);
             record.flags |= flag::LOOK_ROUND;
         }
+        AFLOAT => record.speed = 0,
         GOING => {
             record.swing = 0;
             record.flags &= !(flag::LANDING | flag::IN_LANDING_CELL);
@@ -1215,8 +1235,14 @@ fn drift(world: &mut World, id: ThingId) {
             .things
             .get(id)
             .map_or(WorldPos::default(), |thing| thing.pos);
-        let (to, until) = match crate::vehicles::place_for(world, id, VehicleKind::Boat, pos, None)
-        {
+        let balloon = world.things.get(id).map(|thing| thing.class)
+            == Some(ThingClass::Vehicle(VehicleKind::Balloon));
+        let place = if balloon {
+            crate::vehicles::balloon_place(world, id, pos).ok_or(pos)
+        } else {
+            crate::vehicles::place_for(world, id, VehicleKind::Boat, pos, None)
+        };
+        let (to, until) = match place {
             Ok(to) => (to, 0x80),
             Err(_) => {
                 let way = (world.random.next() & 0x7ff) as i32;
@@ -1264,8 +1290,9 @@ fn drift(world: &mut World, id: ThingId) {
         let (dx, dz) = pos.delta_to(drift_to);
         stands = at_rest(world, id) && dx.abs() < 0x50 && dz.abs() < 0x50;
     }
-    if stands {
-        set_state(world, id, STANDING);
+    if stands && let Some(ThingClass::Vehicle(kind)) = world.things.get(id).map(|thing| thing.class)
+    {
+        set_state(world, id, own_state(kind));
     }
 }
 
