@@ -754,8 +754,9 @@ when it plays them, are not ported. Left:
   to hand, listen to a preacher, celebrate and struggle in an angel's
   claws as the original's animation groups have them, and a preacher
   kneels, preaches, raises his arms and waves as the simulation sets
-  his drawing, and a shaman casts (`pop-render::sprites`); the wild
-  doing anything but standing and walking are drawn as standing.
+  his drawing, and a shaman casts (`pop-render::sprites`). The wild
+  are drawn standing, walking or in an angel's claws: the original has
+  no other drawing for them (the rest of their groups are `0xffff`).
 
 ## Viewer: next
 
