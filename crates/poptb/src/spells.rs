@@ -205,6 +205,9 @@ fn toggle_panel(visible: Res<HudVisible>, mut panel: Single<&mut Visibility, Wit
 
 /// With a spell picked, a click on the land has the shaman cast it there
 /// (once near enough, flag `0x80`); Escape or a right click puts it away.
+/// With Ctrl held its effects are made there at once, without the shaman
+/// (packet `0x84`, as the panel's action `0xc4` sends), cast from there
+/// too.
 #[allow(clippy::too_many_arguments)]
 fn cast(
     window: Single<&Window>,
@@ -241,11 +244,23 @@ fn cast(
     else {
         return;
     };
-    orders.0.push(Command::Cast {
-        tribe: player(),
-        spell: spell | 0x80,
-        at: world_pos(cells),
-    });
+    let at = world_pos(cells);
+    orders.0.push(
+        if keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight) {
+            Command::CastAtOnce {
+                tribe: player(),
+                spell: spell & 0x7f,
+                from: ((at.x >> 8) as u8, (at.z >> 8) as u8),
+                to: at,
+            }
+        } else {
+            Command::Cast {
+                tribe: player(),
+                spell: spell | 0x80,
+                at,
+            }
+        },
+    );
     interface.0.push((crate::sounds::ORDERED, None));
     casting.0 = None;
 }
