@@ -9674,10 +9674,17 @@ away (`0x22`), a tribe cheering as its people are sent in (`0x2d`, from
 rest, at least 2, is 1) and as the fight begins or, on an even draw,
 while the crowd cheers (`0x30`, and every tribe after it too); the
 angel breathing fire (`0xdc`), rising (`0xb2`) and every turn of its
-end (`0xb2`, with no thing). Not followed: the angel's wings (`0xdb`,
-by its frames), and the voice telling the player one of theirs found
-no way (`0xe1`, a shaman `0xe2`, `0x4d9580`), which goes by when the
-player last gave an order.
+end (`0xb2`, with no thing). One found no way (`0x4d9580`) tells its
+own player so (`0xe1`, a shaman `0xe2`), out of Armageddon, if the
+player told their people to walk at most two turns before (`0x89bc22`,
+set as the walk is ordered, `0x4aa8b0`). Not followed: the angel's
+wings (`0xdb`, by its frames).
+
+Of the 62 calls with no thing, most are the interface's: `0x6a` is
+the click as the player gives an order, after its packet is sent (a
+walk, `0x4aa8b0`, which also puts a marker where it was clicked,
+effect 61; a cast, `0x4ac45b`; and orders about a thing, packets
+`0x2a`, `0x2b`, `0x40`, `0x60`, `0x67`).
 
 ## Loading a level
 
