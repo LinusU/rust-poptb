@@ -221,12 +221,25 @@ const MISTAKEN: usize = 2048;
 /// The bits of [`Land::fit`].
 const FIT_ANY: u8 = 1;
 const FIT_GENTLE: u8 = 2;
+/// How many cells the original's loader sets up at a time.
+const LOAD_BATCH: usize = 0x400;
 /// How many quarters of cells there are.
 const QUARTERS: usize = 4 * MAP_SIZE * MAP_SIZE;
 
 impl Land {
-    /// The land of a level, set up the way the original does it on loading.
+    /// The land of a level, set up the way the original does it on loading,
+    /// with every cell folded as its corners now stand.
     pub fn from_heights(heights: Vec<u16>) -> Self {
+        let mut land = Self::as_loaded(heights);
+        land.fold_again();
+        land
+    }
+
+    /// The land of a level as the original's loader leaves it: some cells
+    /// are still folded as they were before the points round them were
+    /// lifted (see [`Land::set_up_as_loaded`]). The level's things are put
+    /// on this land, and then it is folded again ([`Land::fold_again`]).
+    pub fn as_loaded(heights: Vec<u16>) -> Self {
         assert_eq!(heights.len(), MAP_SIZE * MAP_SIZE);
         let mut land = Self {
             heights,
@@ -256,15 +269,7 @@ impl Land {
                 land.judge_slope(x, z);
             }
         }
-        land.lift_inland_points();
-        // As a level begins, the original's cells are folded as the
-        // points lifted are (its loader sets the whole map up again,
-        // `0x484cc0`): they are folded again.
-        for z in 0..MAP_SIZE as i32 {
-            for x in 0..MAP_SIZE as i32 {
-                land.folds[index(x, z)] = land.fold_of(x, z);
-            }
-        }
+        land.set_up_as_loaded();
         land.judge_all_shallows();
         land.judge_all_kinds();
         land.judge_all_footing();
@@ -727,19 +732,76 @@ impl Land {
 
     /// Points at sea level that are surrounded by land are not sea: the
     /// original lifts them one step, which is what keeps a hollow from
-    /// being taken for water.
-    fn lift_inland_points(&mut self) {
+    /// being taken for water. Its loader sets the whole map up twice
+    /// (`0x484cc0`, `0x44ddf0` going over it again), in batches of `0x400`
+    /// cells a row at a time from cell 64,64, over 129 rows of 129 so that
+    /// the first row and column come round again (`0x44df40`). A batch
+    /// first folds its cells and notes which have land at one of the nine
+    /// points round them, and only then lifts its points: a cell is folded
+    /// before the points of its batch are lifted. A point is lifted when the
+    /// four cells it is a corner of are inland, and a cell is inland when
+    /// its four corners' cells have land near; a cell not set up yet counts
+    /// as inland.
+    fn set_up_as_loaded(&mut self) {
+        let side = MAP_SIZE as i32 + 1;
+        let mut near_land = vec![false; MAP_SIZE * MAP_SIZE];
+        // A cell not yet set up is of kind 0, which is land.
+        let mut inland = vec![true; MAP_SIZE * MAP_SIZE];
+        let mut batched = vec![false; MAP_SIZE * MAP_SIZE];
+        let mut batch = Vec::with_capacity(LOAD_BATCH);
+        for _ in 0..2 {
+            for z in 0..side {
+                for x in 0..side {
+                    let (x, z) = ((x + 64) & 127, (z + 64) & 127);
+                    if std::mem::replace(&mut batched[index(x, z)], true) {
+                        continue;
+                    }
+                    batch.push((x, z));
+                    if batch.len() == LOAD_BATCH {
+                        self.set_up_batch(&mut batch, &mut near_land, &mut inland);
+                        batched.fill(false);
+                    }
+                }
+            }
+            self.set_up_batch(&mut batch, &mut near_land, &mut inland);
+            batched.fill(false);
+        }
+    }
+
+    fn set_up_batch(
+        &mut self,
+        batch: &mut Vec<(i32, i32)>,
+        near_land: &mut [bool],
+        inland: &mut [bool],
+    ) {
         let around =
             |x: i32, z: i32| (-1..=1).flat_map(move |dz| (-1..=1).map(move |dx| (x + dx, z + dz)));
-        let near_land: Vec<bool> = (0..MAP_SIZE as i32)
-            .flat_map(|z| (0..MAP_SIZE as i32).map(move |x| (x, z)))
-            .map(|(x, z)| around(x, z).any(|(x, z)| self.height(x, z) != 0))
-            .collect();
+        for &(x, z) in batch.iter() {
+            self.folds[index(x, z)] = self.fold_of(x, z);
+            near_land[index(x, z)] = around(x, z).any(|(x, z)| self.height(x, z) != 0);
+        }
+        for &(x, z) in batch.iter() {
+            inland[index(x, z)] = [(x, z), (x + 1, z), (x, z + 1), (x + 1, z + 1)]
+                .iter()
+                .all(|&(x, z)| near_land[index(x, z)]);
+        }
+        for &(x, z) in batch.iter() {
+            if self.height(x, z) == 0
+                && [(x, z), (x, z - 1), (x - 1, z - 1), (x - 1, z)]
+                    .iter()
+                    .all(|&(x, z)| inland[index(x, z)])
+            {
+                self.heights[index(x, z)] = 1;
+            }
+        }
+        batch.clear();
+    }
+
+    /// Folds every cell as its corners stand.
+    pub fn fold_again(&mut self) {
         for z in 0..MAP_SIZE as i32 {
             for x in 0..MAP_SIZE as i32 {
-                if self.height(x, z) == 0 && around(x, z).all(|(x, z)| near_land[index(x, z)]) {
-                    self.heights[index(x, z)] = 1;
-                }
+                self.folds[index(x, z)] = self.fold_of(x, z);
             }
         }
     }
