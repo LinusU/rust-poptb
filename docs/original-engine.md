@@ -3463,6 +3463,26 @@ And of those that do more:
   same about a place, to go to from the box.
 * `0x97`, `0x98`, `0x9f`: how long the last box stays, and flags of
   it; not ported.
+* `0x53` (`0x4901e0`): a half cell and a way to face (of 2048 to the
+  turn): the camera is put there (`0x417ca0`), unless bit 1 of
+  `0x89c66c` is set.
+* `0x54`, `0x55`: the player's input is held off (bit `0x20000000` of
+  `0x89c669`, `0x4af0a0` with `0x80`) and let go (`0x4af1c0`), unless
+  `0xc2` has set bit `0x1000000`.
+* `0xb1` to `0xba`: a flight of the camera, kept at `0x969bd2`. `0xb1`
+  clears it. `0xb5` (a half cell, a start and a length), `0xb6` (an
+  angle, start, length) and `0xb7` (a zoom of -100 to 100, start,
+  length) add events, at most 32, kept in order of start. `0xba` gives
+  where it is to end: a half cell, an angle and a zoom. `0xb4` says
+  whether the player may skip to there. `0xb2` sets it off
+  (`0x448ee0`), the input held off with bit `0x40`, and `0xb3` stops it
+  (`0x449000`). It sets off six frames later, the starts and lengths
+  scaled by a tenth of the frame rate (kept within 8 to 24), so they
+  are tenths of a second. A move goes the short way round the world,
+  a turn the short way round too, each eased in and out. A zoom blends
+  between two views (by its sign) that are set up as the game starts;
+  which sign is nearer is not established. `0xb8`, `0xb9` and `0xbb`
+  add a thing or a box to the flight; not ported.
 * `0x49` (`0x4923b0`): a count, four markers and the token `0x450`
   (boats, model 1) or `0x451` (balloons, model 3). A free task is put
   to use, kind `0x1b` (`0x4e6880`), with the count and the model

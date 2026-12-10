@@ -807,10 +807,13 @@ Each step is checked against the oracle.
    passed over by those it looks like (`spy-disguise`; J disguises the
    picked spies). Its messages are shown, one after another, at the top of the
    screen (`0x92` to `0x95`, `poptb/src/told.rs`). Not ported, of what
-   the campaign's scripts do, is only what is seen: the fly-bys of
-   the camera (`0xb1` to `0xba`), the camera put at a place (`0x53`),
-   the player's input held off (`0x54`, `0x55`) and how a message's
-   box behaves (`0x97`, `0x98`, `0x9f`).
+   the campaign's scripts do, is how a message's box behaves (`0x97`,
+   `0x98`, `0x9f`) and the boxes of help during a fly-by (`0xb9`).
+   The camera is put at a place (`0x53`), flown about (`0xb1` to
+   `0xb7`, `0xba`) and the player held off (`0x54`, `0x55`;
+   `poptb/src/flyby.rs`), eased and zoomed by our own rule, a positive
+   zoom taken to move out; seen on level 1, not compared with the
+   original.
    Guarding between markers (commands `0x37`, `0x38`), which levels 13,
    21 and 38 use (ported, never checked), makes a task of kind `0x18`, and so do its people hit
    on its land (`pop-sim::attacked`). (`0x4c6680`, an attack on tribe 0's
