@@ -187,7 +187,7 @@ Read from the handler with Kuna but not tried yet:
 | Type | What |
 | --- | --- |
 | `0x37`–`0x3e` | As `0x57`–`0x5e` but the selection stays. The eight types are the eight places in a person's queue of orders; the first replaces the queue. |
-| `0x58`–`0x5e` | Append an order to the queue (`0x435cb0`): the type names the second to eighth place, but the order goes into each picked person's first empty place from the one it has reached on, round the end, or before the queue (`0x436d00` with -1) if none is empty. Then each is put in its default state, as for `0x57`, keeping its other orders. Ported for walks. |
+| `0x58`–`0x5e` | Append an order to the queue (`0x435cb0`): the type names the second to eighth place, but the order goes into each picked person's first empty place from the one it has reached on, round the end, or before the queue (`0x436d00` with -1) if none is empty. Then each is put in its default state, as for `0x57`, keeping its other orders. Ported for every order `0x57` is ported for (`walk-queued`, `l1-queued-enter`). |
 | `0x2a`, `0x46`–`0x47`, `0x53`–`0x55`, `0x61`, `0x66`–`0x67`, `0x6d`, `0x71`–`0x72`, `0x77`, `0x79`, `0x7d`, `0x7f`–`0x81` | Other ways to select: toggle one, control groups (`0x46` stores, `0x47` recalls), by model, by what they are doing, the people in a building, a dragged box (`0x6d` replaces, `0x79` adds). |
 | `0x2b`, `0x43`, `0x60` | Send people out of a building or vehicle. |
 | `0x3f`, `0x7e` | Stop. |
