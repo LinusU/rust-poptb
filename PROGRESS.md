@@ -637,8 +637,8 @@ Each step is checked against the oracle.
    (order kind 15, `pop-sim::sabotage`) is ported (`spy-sabotage`, 600
    turns): it walks to the hut's door, crouches, lays its charge, steps
    back and sets the hut burning, and `turns` and `play` match on every
-   turn. Left of them: triggers of kind 2
-   (the script). A discovery of mana is given, from the disassembly;
+   turn. A trigger of kind 2 goes off once a tribe is beaten (from the
+   disassembly; level 18's waits as in the original). A discovery of mana is given, from the disassembly;
    none can be reached to see it in a recording. Finding a discovery by
    an order of kind 29 is described but not ported: every discovery in
    the game is found as its trigger goes off, so it is never reached. A
