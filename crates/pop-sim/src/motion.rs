@@ -470,12 +470,34 @@ pub struct Landing {
 pub struct Moved {
     pub found_feet: bool,
     pub landed: Option<Landing>,
+    /// It left the ground this turn, rising as fast as this as the turn
+    /// began.
+    pub took_off: Option<i32>,
 }
 
 /// Moves a person through one turn: turns it towards its aim and steps it
 /// forward over the land. [`Thing::age`] is to have been counted up for
 /// the turn already. `pace` is its kind's walking pace.
 pub fn advance(
+    thing: &mut Thing,
+    land: &Land,
+    pace: i32,
+    pass: Pass,
+    way_out: Option<WayOut>,
+) -> Moved {
+    let before = thing
+        .motion
+        .map(|motion| (motion.airborne, motion.velocity[1]));
+    let mut moved = advance_on(thing, land, pace, pass, way_out);
+    if let Some((false, rising)) = before
+        && thing.motion.is_some_and(|motion| motion.airborne)
+    {
+        moved.took_off = Some(rising);
+    }
+    moved
+}
+
+fn advance_on(
     thing: &mut Thing,
     land: &Land,
     pace: i32,

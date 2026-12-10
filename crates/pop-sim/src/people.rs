@@ -163,6 +163,9 @@ pub fn update(world: &mut World, id: ThingId) {
             Pass { among, ..pass },
             way_out,
         );
+        if let Some(rising) = moved.took_off {
+            took_off(world, &thing, rising);
+        }
         if let Some(landing) = moved.landed {
             came_down(world, &mut thing, landing);
         }
@@ -390,13 +393,50 @@ pub(crate) fn disguise(world: &World, thing: &mut Thing, tribe: u8) {
 const HARD_LANDING: i32 = 200;
 const FALL_HURT: i32 = 700;
 
+/// How fast one comes down to be heard landing, and how fast one is to
+/// rise as it leaves the ground to be heard.
+const HEARD_LANDING: i32 = 100;
+const HEARD_RISING: i32 = 0x5a;
+/// The sounds of one coming down hard, and of the shaman; of one thrown
+/// up, and of the player's shaman and another's leaving the ground.
+const LANDING: u16 = 9;
+const SHAMAN_LANDING: u16 = 0x1b;
+const THROWN_UP: u16 = 0xc4;
+const SHAMAN_THROWN_UP: (u16, u16) = (0x1a, 0x89);
+
+/// A person leaves the ground (`0x4e6d00`, flag `0x400` of `0x10` newly
+/// set): the shaman is heard, and anyone else rising faster than
+/// [`HEARD_RISING`] as the turn began.
+fn took_off(world: &mut World, thing: &Thing, rising: i32) {
+    match (thing.class, thing.tribe) {
+        (ThingClass::Person(PersonKind::Shaman), Some(tribe)) => {
+            crate::sounds::voice(world, thing.pos, tribe, SHAMAN_THROWN_UP);
+        }
+        _ if rising > HEARD_RISING => crate::sounds::at(world, thing.pos, THROWN_UP),
+        _ => {}
+    }
+}
+
 /// A person comes down from the air (`0x4e6d00`): dust rises where it
 /// lands, and one off its feet that comes down hard on the land is hurt.
-/// (Coming down at 100 or more, a sound is played too.)
+/// Coming down on the land at [`HEARD_LANDING`] or more, one still alive
+/// is heard (but for the wild).
 fn came_down(world: &mut World, thing: &mut Thing, landing: motion::Landing) {
     let (cx, cz) = landing.at.cell();
-    if landing.falling >= HARD_LANDING && !world.land.is_sea(cx as i32, cz as i32) {
-        crate::melee::hurt(&world.rules, thing, None, FALL_HURT, false);
+    if landing.falling >= HEARD_LANDING && !world.land.is_sea(cx as i32, cz as i32) {
+        if landing.falling >= HARD_LANDING {
+            crate::melee::hurt(&world.rules, thing, None, FALL_HURT, false);
+        }
+        let sound = match thing.class {
+            ThingClass::Person(PersonKind::Shaman) => Some(SHAMAN_LANDING),
+            ThingClass::Person(PersonKind::Wild) => None,
+            _ => Some(LANDING),
+        };
+        if let Some(sound) = sound
+            && thing.person.is_some_and(|person| person.life >= 1)
+        {
+            crate::sounds::at(world, thing.pos, sound);
+        }
     }
     effects::landing_dust(world, thing.tribe, landing.at, landing.height);
 }
