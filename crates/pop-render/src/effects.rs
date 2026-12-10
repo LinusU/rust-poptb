@@ -114,8 +114,6 @@ const fn faint(first: usize, count: usize) -> Look {
     }
 }
 
-const SMALL_FLAME: Look = look(312, 8, 1.0, false);
-const FIREBALL: Look = look(320, 8, 1.2, true);
 const BURST: Look = look(135, 15, 1.0, true);
 const SMOKE: Look = look(20, 11, 1.0, false);
 const DUST: Look = look(105, 13, 0.8, false);
@@ -209,8 +207,9 @@ fn look_of(thing: &Thing, markers: bool) -> Option<Look> {
             // Its own animation, as the recordings show it.
             shot::BLAST => own(1123, 16, Plays::Loops),
             shot::FIRE => own(1120, 4, Plays::Loops),
-            shot::BOMB => FIREBALL,
-            shot::CINDER => SMALL_FLAME,
+            // A volcano's (`0x4bc500`), not in the recordings.
+            shot::BOMB => own(1248, 4, Plays::Loops),
+            shot::CINDER => own(1120, 4, Plays::Loops),
             _ => return None,
         },
         // Fading, debris and puffs show the four sprites after their
