@@ -169,6 +169,9 @@ pub struct Person {
     /// towards its tribe, as one just converted does (flag `0x40000` of
     /// `0x10`).
     pub go_back: bool,
+    /// Under an order that keeps it to its feet, a guard's or a patrol's
+    /// (flag 8 of `0x10`): it takes no vehicle on its way.
+    pub keeps_to_foot: bool,
     /// A wild man the level's script set apart (bit 2 of `0x7f`): no hut
     /// makes a brave of him, and one converting him does not send the
     /// brave back.

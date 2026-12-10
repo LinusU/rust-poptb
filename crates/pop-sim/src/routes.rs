@@ -1018,12 +1018,13 @@ fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Opt
     // One in a vehicle may go over from the water to the land and back
     // (unless with flag `0x2000000` of `0x10`, not kept), and so may one
     // of a tribe with flag `0x20` at `0x93d`, a computer player's (unless
-    // with flag 8 of `0x10` or `0x2000` of `0x14`, not kept), taking a
+    // with flag 8 of `0x10`, or `0x2000` of `0x14`, not kept), taking a
     // boat on the way (`0x4ea970`).
     let in_vehicle = thing.person.is_some_and(|person| person.vehicle.is_some());
     let over_water = thing
         .tribe
-        .is_some_and(|tribe| world.tribes[tribe.index()].player == crate::build::COMPUTER);
+        .is_some_and(|tribe| world.tribes[tribe.index()].player == crate::build::COMPUTER)
+        && !thing.person.is_some_and(|person| person.keeps_to_foot);
     let switching = in_vehicle || over_water;
     let walking = matches!(
         thing.person.and_then(|person| person.order()),

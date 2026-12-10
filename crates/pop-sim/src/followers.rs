@@ -425,6 +425,12 @@ fn rest_when_stopped(world: &World, thing: &Thing, order: Order) -> Option<World
     Some(huts::rest_at(world, place))
 }
 
+/// Whether an order keeps one to its feet (flag `0x40000` of its kind's
+/// row at `0x5a7dca`).
+fn keeps_to_foot(order: Order) -> bool {
+    matches!(order, Order::Guard { .. } | Order::Patrol(_))
+}
+
 /// What going into a state sets up, for the states of followers.
 pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {
@@ -472,6 +478,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
             motion.blocked = 0;
             let person = thing.person.as_mut()?;
             person.groups = order.walks_in_groups();
+            person.keeps_to_foot = keeps_to_foot(order);
             person.until_group = groups::SETTLING;
             person.activity = 0;
             person.fresh = true;
@@ -765,6 +772,10 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         }
         routes::give_up(&mut world.routes, thing);
         return Some(crate::stuck::STUCK);
+    }
+    // Every eighth turn of its age the order is asked again.
+    if !cancelled && thing.age & 7 == 0 {
+        thing.person.as_mut()?.keeps_to_foot = keeps_to_foot(order);
     }
     let (place, done) = match order {
         // A cancelled one is done with.

@@ -932,6 +932,8 @@ pub(crate) fn enter_drawn(world: &mut World, thing: &mut Thing, state: State, dr
     }
     // Whatever group it walked in will find that it has gone.
     person.in_group = false;
+    // Nor is it kept to its feet, until an order says so again.
+    person.keeps_to_foot = false;
     // Nor is it at shooting (`0x4d2740`).
     person.shooting = false;
     motion.facing_held = false;
