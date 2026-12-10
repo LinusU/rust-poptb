@@ -155,8 +155,9 @@ Decisions:
   executable's data (addresses in `docs/original-engine.md`).
   `pop-assets::executable` reads the bytes at an address from the user's
   `D3DPopTB.exe` (by the sections of its PE image); a table read that way
-  is taken into `Rules` at start-up. Not yet: checking the executable by
-  its SHA-256, and moving the tables copied so far over to it.
+  is taken into `Rules` at start-up. An executable whose SHA-256 is not
+  the reference build's is not read. Not yet: moving the tables copied
+  so far over to it.
 
 Tools on this machine: `llvm-objdump` (Homebrew LLVM) disassembles the
 executable. Kuna (`~/.local/bin/kuna`, from github.com/Noelo-Lab/kuna)
