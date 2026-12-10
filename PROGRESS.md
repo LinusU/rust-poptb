@@ -851,8 +851,10 @@ calls in parts of the original not yet ported are not heard. Left:
   it sets. Shots play their own looks, and so do the effects no
   recording shows (a blaze, an ember, a scorch, torn leaves), as their
   set-up gives them; a swarm keeps the hidden look, and its insects are
-  drawn as the original's six small squares each (`0x46ef46`), in a
-  dark colour rather than the one the original picks as it runs
+  drawn as the original's six small squares each (`0x46ef46`), in the
+  palette's colour nearest (12, 12, 12) as the original's (its turns
+  in its tribe's colour, one in sixteen by a draw only seen, are not
+  followed)
   (Lightning's bolt is drawn as the original draws its legs, each a
   line in colour `0x2f` to where the next begins, `0x46fc30`);
 * followers carry wood in their arms, swing at a tree or a building
