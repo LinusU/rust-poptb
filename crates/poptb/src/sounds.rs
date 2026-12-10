@@ -124,14 +124,11 @@ fn on_appearing(thing: &Thing) -> Option<u16> {
     Some(match thing.class {
         ThingClass::Marker(8, shot::CINDER | shot::BOMB) => 188,
         ThingClass::Marker(7, model) => match model {
-            effect::BURST | effect::FLASH => 178,
+            effect::BURST => 178,
             effect::IMPACT => 182,
-            effect::STRIKE => 162,
             effect::FIRESTORM => 179,
             effect::INVISIBILITY => 49,
-            effect::BRIDGE => 41,
             effect::SHIELD => 195,
-            effect::GHOST_ARMY => 168,
             effect::SPLASH => 44,
             _ => return None,
         },

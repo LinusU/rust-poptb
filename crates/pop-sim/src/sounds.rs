@@ -95,6 +95,26 @@ fn spoken(world: &mut World, pos: WorldPos, tribe: Tribe, own: u16, others: Opti
     );
 }
 
+/// The effects made this turn that are heard as they are set up
+/// (`0x509c10`): the ghost army (`0xa8`), a land bridge (`0xab` and
+/// `0x29`), Lightning's strike (`0xa2`), and the flash, the blood, the
+/// scorch and the blaze of a blow (`0xb2`).
+pub(crate) fn effects_set_up(world: &mut World) {
+    use pop_world::thing::effect;
+    for (model, pos) in std::mem::take(&mut world.things.effects_made) {
+        let sounds: &[u16] = match model {
+            effect::GHOST_ARMY => &[0xa8],
+            effect::BRIDGE => &[0xab, 0x29],
+            effect::STRIKE => &[0xa2],
+            effect::FLASH | effect::BLOOD | effect::SCORCH | effect::BLAZE => &[0xb2],
+            _ => &[],
+        };
+        for &sound in sounds {
+            at(world, pos, sound);
+        }
+    }
+}
+
 fn keep(world: &mut World, heard: Heard) {
     if world.heard.len() >= HEARD_KEPT {
         world.heard.remove(0);

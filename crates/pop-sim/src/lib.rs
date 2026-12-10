@@ -796,6 +796,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     world.things.end_turn();
     followers::cancel_orders(world);
     routes::end_turn(&mut world.routes);
+    sounds::effects_set_up(world);
     world.tick += 1;
 }
 
