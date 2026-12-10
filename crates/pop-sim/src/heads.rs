@@ -52,8 +52,9 @@ pub fn sinks(world: &mut World, id: ThingId) -> bool {
 /// (700 for kind 1, 600 for 2, else 550), and it is gone (`0x4a6e20`),
 /// leaving its cell free to walk through.
 ///
-/// (Every 32nd turn of its own it also plays a sound and shakes the
-/// buildings about it, `0x4a9030`: not ported.)
+/// Every 32nd turn of its own it is heard (sound `0x9f`, as a vault
+/// moving). (It then also shakes the buildings about it, `0x4a9030`: not
+/// ported.)
 pub fn sink_turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get_mut(id) else {
         return;
@@ -86,6 +87,13 @@ pub fn sink_turn(world: &mut World, id: ThingId) {
     }
     head.sunk += head.by;
     thing.head = Some(head);
+    if thing.age & 0x1f == 0 {
+        let pos = thing.pos;
+        crate::sounds::at(world, pos, crate::vaults::MOVING);
+    }
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
     let deepest = match head.kind {
         1 => DEEPEST[0],
         2 => DEEPEST[1],

@@ -343,7 +343,7 @@ pub(crate) fn emptied_turn(world: &mut World, id: ThingId) {
 }
 
 /// The sound of a vault moving: opening, closing, or sinking.
-const MOVING: u16 = 0x9f;
+pub(crate) const MOVING: u16 = 0x9f;
 
 /// A vault is heard as it opens and as it closes (`0x43c7a0`).
 fn heard(world: &mut World, vault: ThingId) {
