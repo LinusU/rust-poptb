@@ -80,7 +80,8 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
     }
 }
 
-/// Everyone aboard a beached vehicle gets out (`0x464710`), the first
+/// Everyone aboard a wrecked or beached vehicle gets out (`0x463370`,
+/// `0x464710`), the first
 /// seat taken first, towards the place by it to get out at
 /// (`0x466190`): each is to rest in the middle of the cell it is in, or
 /// of the yard of a building there, with no spot, and takes up its
@@ -792,7 +793,7 @@ fn driver(world: &mut World, id: ThingId) -> Option<ThingId> {
 
 /// The vehicle goes into a state (`0x463370`).
 fn set_state(world: &mut World, id: ThingId, state: u8) {
-    if state == BEACHED {
+    if matches!(state, SINKING | BEACHED) {
         put_out(world, id);
     }
     let Some(thing) = world.things.get_mut(id) else {
@@ -821,8 +822,7 @@ fn set_state(world: &mut World, id: ThingId, state: u8) {
                 (angle + 0x400) & 0x7ff
             };
         }
-        // Wrecked it stops, and those aboard get out where they may (not
-        // ported).
+        // Wrecked it stops, and those aboard get out (`0x463370`).
         SINKING => {
             record.speed = 0;
             record.flags |= 0x1_0000;
