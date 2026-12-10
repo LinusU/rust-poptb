@@ -545,12 +545,19 @@ corners of the tile round the cell (`0x5a2f30`, the corners of a
 triangle for each of four turns): unturned, the tile's left edge lies
 along the cell's first x and its last row along its first z. The yard
 (`0x800`) has tile `0xf2`, a marker cut out of its tile, instead,
-turned with the view.
+turned with the building: its first triangle by `5 - facing`, one more
+on a cell not folded, and its second two more than that. The facing is
+the byte at 2 of the row for the kind being placed (`0x5a8858`, `0x12`
+bytes a row, the row chosen by `0x895de0`), which a turn of the
+building steps round from 0 to 3 (`0x4ace3a`). An ordinary tile's
+first triangle has its turn from the table above, three more on a
+folded cell, and its second two more: so the yard is the cell turned
+`2 - facing`.
 
 (Ours: `pop_render::plans`, fed by `poptb`'s `laying.rs` with the
 player's own shapes not yet begun and the building being placed. Its
 cells it may not cover are those `pop_sim::build::preview` finds unfit
-one by one; the yard's tile is not turned with the view.)
+one by one.)
 
 ### Things in a cell
 
