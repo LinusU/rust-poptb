@@ -67,18 +67,6 @@ enum Plays {
     Once,
 }
 
-const fn look(first: usize, count: usize, scale: f32, centred: bool) -> Look {
-    Look {
-        first,
-        count,
-        scale,
-        centred,
-        solid: false,
-        own: None,
-        faint: false,
-    }
-}
-
 const fn solid(first: usize, count: usize) -> Look {
     Look {
         first,
@@ -114,13 +102,6 @@ const fn faint(first: usize, count: usize) -> Look {
     }
 }
 
-const BURST: Look = look(135, 15, 1.0, true);
-const SMOKE: Look = look(20, 11, 1.0, false);
-const DUST: Look = look(105, 13, 0.8, false);
-const EMBERS: Look = look(32, 11, 1.0, true);
-const DEBRIS: Look = look(231, 9, 1.0, true);
-const SPLASH: Look = look(199, 19, 1.0, false);
-const TWISTER: Look = look(280, 15, 1.5, false);
 /// The two kinds of plant (scenery models 7 and 8) and a wood pile
 /// (model 11): the sprite their look names (the `u16` at `0x12` of the
 /// model's row at `0x5a79a8`), from the table the original fills from
@@ -222,22 +203,11 @@ fn look_of(thing: &Thing, markers: bool) -> Option<Look> {
             faint(first, 4)
         }
         ThingClass::Marker(7, model) if let Some(look) = own_look(model) => look,
-        // Those the original hides (bit `0x10` of the look's flags, with
-        // look 0: Kindling, a burst, an impact, Blast, Lightning's wave,
-        // strike and bolt, a vent, a whirlwind) are not drawn: what is
-        // seen of them is what they make.
-        ThingClass::Marker(7, model) => match model {
-            effect::FLASH => BURST,
-            effect::PUFF | effect::GUST => SMOKE,
-            effect::DUST => DUST,
-            effect::DEBRIS => DEBRIS,
-            effect::SPLASH => SPLASH,
-            effect::FUNNEL => TWISTER,
-            // A swarm keeps the hidden look; an insect is drawn by
-            // `draw_insects`.
-            effect::MOTE => EMBERS,
-            _ => return None,
-        },
+        // Any other effect is not drawn here: those the original hides
+        // (bit `0x10` of the look's flags, with look 0: Kindling, a
+        // burst, an impact, Blast, Lightning's wave, strike and bolt, a
+        // vent, a whirlwind, a swarm) show only by what they make, and
+        // Lightning's bolt and insects have drawers of their own.
         _ => return None,
     })
 }
