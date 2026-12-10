@@ -1,8 +1,7 @@
 //! The end of a level: whether it was completed, and what was done in it,
 //! under the original's own words for them (the language file's). The
 //! original draws this on a panel of its own, with the spells and
-//! buildings vaults gave; neither is ours. Its counts of buildings
-//! destroyed are not kept.
+//! buildings vaults gave; neither is ours.
 
 use bevy::prelude::*;
 use pop_render::GameWorld;
@@ -32,13 +31,15 @@ const TIME_TAKEN: u16 = 740;
 
 /// The counts shown, each with the number of its label, in the
 /// original's order (`0x5add30`).
-const COUNTS: [(u16, usize); 8] = [
+const COUNTS: [(u16, usize); 10] = [
     (741, tally::FIGHTS_WON),
     (742, tally::FIGHTS_LOST),
     (743, tally::TRIBES_DESTROYED),
     (744, tally::FOLLOWERS_KILLED),
+    (745, tally::BUILDINGS_RAZED),
     (746, tally::SHAMAN_KILLS),
     (747, tally::FOLLOWERS_LOST),
+    (748, tally::BUILDINGS_LOST),
     (749, tally::SHAMAN_DEATHS),
     (750, tally::VAULTS_RAIDED),
 ];

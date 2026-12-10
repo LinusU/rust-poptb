@@ -354,8 +354,11 @@ pub mod tally {
     /// Counted of the player at this machine only.
     pub const TRIBES_DESTROYED: usize = 2;
     pub const FOLLOWERS_KILLED: usize = 3;
+    /// Buildings of others', counted of whoever damaged them last.
+    pub const BUILDINGS_RAZED: usize = 4;
     pub const SHAMAN_KILLS: usize = 5;
     pub const FOLLOWERS_LOST: usize = 6;
+    pub const BUILDINGS_LOST: usize = 7;
     pub const SHAMAN_DEATHS: usize = 8;
     pub const VAULTS_RAIDED: usize = 9;
     /// A bit for each spell, and for each building, that vaults gave.

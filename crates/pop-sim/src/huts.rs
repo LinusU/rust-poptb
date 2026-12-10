@@ -299,6 +299,7 @@ fn wear(world: &mut World, id: ThingId, kind: BuildingKind, age: u8) {
         .map_or(0, |record| record.progress);
     if site.wood <= 0 {
         build::take_away(world, shape, &site);
+        downfall::count_lost(world, id);
         downfall::remove(world, id);
     }
     if stage >= 1 {

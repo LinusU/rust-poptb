@@ -8,6 +8,7 @@
 //! sea, sinking as it goes. `docs/original-engine.md` has the details
 //! under "Buildings brought down".
 
+use pop_world::tally;
 use pop_world::thing::unseen;
 use pop_world::{Ruin, ThingClass, ThingId, Tribe, World};
 
@@ -67,8 +68,7 @@ pub(crate) fn come_down(world: &mut World, id: ThingId, why: u8) {
 /// ruin. Unless more came to it than it holds, its cells are free again
 /// (`0x403860`); and it is gone.
 ///
-/// (Neither the count of buildings brought down, `0x41b550`, is ported,
-/// nor what a guard tower, temple or prison coming down does to its
+/// (Not ported: what a guard tower, temple or prison coming down does to its
 /// tribe.)
 pub(crate) fn turn(world: &mut World, id: ThingId) {
     let Some(record) = world
@@ -103,8 +103,9 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
 /// A building is removed (`0x403820`, by way of `0x4ef180`): unless more
 /// came to it than it holds, it is pulled down first.
 ///
-/// (The count of buildings lost by its tribe, `0x41b550`, is not ported.)
+/// Whoever damaged it last has it counted (`0x41b550`).
 pub(crate) fn remove(world: &mut World, id: ThingId) {
+    count_razed(world, id);
     if world
         .things
         .get(id)
@@ -114,6 +115,27 @@ pub(crate) fn remove(world: &mut World, id: ThingId) {
         pull_down(world, id);
     }
     world.things.remove(id);
+}
+
+/// Counts a building gone for whoever damaged it last (`0xaf`), if
+/// anyone did.
+pub(crate) fn count_razed(world: &mut World, id: ThingId) {
+    let by = world
+        .things
+        .get(id)
+        .and_then(|thing| thing.building)
+        .and_then(|record| record.burned_by);
+    if let Some(by) = by {
+        world.tallies[by.index()][tally::BUILDINGS_RAZED] += 1;
+    }
+}
+
+/// Counts a building lost to its own tribe, as one burned or worn away
+/// is.
+pub(crate) fn count_lost(world: &mut World, id: ThingId) {
+    if let Some(tribe) = world.things.get(id).and_then(|thing| thing.tribe) {
+        world.tallies[tribe.index()][tally::BUILDINGS_LOST] += 1;
+    }
 }
 
 /// Those inside a building come out of it, one at a time (`0x407490`).

@@ -208,7 +208,7 @@ const BURNING_FLAGS: u16 = 0x40;
 /// Until [`LOSES_A_LOG_AT`] it is heard burning (sound `0x53`, played
 /// every turn it is not sounding already). (The shape is
 /// marked as burned by the tribe that burned the building, `0xa0`: not
-/// ported. Nor is the count of buildings burned down, `0x41b550`.)
+/// ported.)
 pub(crate) fn turn(world: &mut World, id: ThingId) {
     let Some(record) = world
         .things
@@ -257,6 +257,7 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
     let site = *site;
     if site.wood < 1 {
         build::take_away(world, shape, &site);
+        downfall::count_lost(world, id);
         downfall::remove(world, id);
     }
 }

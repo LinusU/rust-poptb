@@ -3771,6 +3771,7 @@ fn lose_logs(world: &mut World, id: ThingId, logs: u8) {
     };
     if site.wood < 1 {
         take_away(world, shape, &site);
+        crate::downfall::count_lost(world, id);
         crate::downfall::remove(world, id);
     }
 }
@@ -3911,6 +3912,8 @@ pub(crate) fn grow_hut(world: &mut World, id: ThingId, next: BuildingKind) {
     let ThingClass::Building(kind) = old.class else {
         return;
     };
+    // The hut it was goes as any building does, counted if damaged.
+    crate::downfall::count_razed(world, id);
     let (tribe, look, angle, corner) = (old.tribe, old.look, old.angle, record.corner);
     let index = tribe.map_or(0, Tribe::index);
     // The new building draws a look, but keeps the hut's (`0x40b170`).
