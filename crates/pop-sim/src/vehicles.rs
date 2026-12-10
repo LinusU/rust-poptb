@@ -529,13 +529,30 @@ pub fn set_up_loaded(world: &mut World) {
         world.things.move_to(id, at);
         let ground = world.land.height_at(at);
         let angle = shore_way(world_shore(&world.land, at), 0);
+        let life = world.rules.vehicle_life[kind as usize];
         if let Some(thing) = world.things.get_mut(id) {
             thing.height = match kind {
                 VehicleKind::Balloon => ground + BALLOON_WAITS,
                 VehicleKind::Boat => ground,
             };
             thing.angle = angle;
+            thing.vehicle = Some(fresh(kind, thing.tribe, life, false));
         }
+    }
+}
+
+/// The record of a vehicle newly set up (`0x463370`): a boat in state 1,
+/// looking round at once, a balloon in state 2.
+fn fresh(kind: VehicleKind, tribe: Option<Tribe>, life: i16, by_hut: bool) -> Vehicle {
+    let balloon = kind == VehicleKind::Balloon;
+    Vehicle {
+        state: if balloon { 2 } else { 1 },
+        flags: if by_hut { flag::MADE_BY_HUT } else { 0 }
+            | flag::SET_UP
+            | if balloon { 0 } else { flag::LOOK_ROUND },
+        life,
+        last_in: tribe,
+        ..Vehicle::default()
     }
 }
 
@@ -566,15 +583,7 @@ pub(crate) fn set_up(
         ground
     };
     thing.angle = angle;
-    thing.vehicle = Some(Vehicle {
-        state: if balloon { 2 } else { 1 },
-        flags: if by_hut { flag::MADE_BY_HUT } else { 0 }
-            | flag::SET_UP
-            | if balloon { 0 } else { flag::LOOK_ROUND },
-        life,
-        last_in: tribe,
-        ..Vehicle::default()
-    });
+    thing.vehicle = Some(fresh(kind, tribe, life, by_hut));
     Some(id)
 }
 
