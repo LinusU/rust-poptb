@@ -2787,7 +2787,9 @@ blows whose life is gone (`0x4a39c0`). 2, tribes destroyed, the
 player's alone, as another is found beaten. As a person dies
 (`0x4d5cf0`): for a shaman 8 of its tribe and 5 of the killer's
 (`0xb0`), for any other 6 and 3. 4 and 7 are buildings destroyed, an
-enemy's (by the tribe at `0xaf`) and one's own. 9, vaults raided: each
+enemy's (by the tribe at `0xaf`) and one's own: 4 as any building
+goes whose `0xaf` names a tribe (removed, grown out of, come down, or a
+vault sunk), 7 as one burns out or wears away to no wood. 9, vaults raided: each
 spell (bit of 10) or building (bit of 11) that a discovery given as 1
 gives, the first time (`0x41b580`). The screen's lines are texts 741 to
 750 in the order of the table at `0x5add30`, under 735 to 740, with 248
