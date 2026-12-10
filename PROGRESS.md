@@ -799,7 +799,7 @@ Each step is checked against the oracle.
    kind 30), who ring her where she stands, and calls them home (`0x4a`,
    `0x4b`, task `0x1c`, `pop-sim::to_escort`, checked). It sends firewarriors in boats
    or balloons round four markers (`0x49`, task `0x1b`,
-   `pop-sim::to_patrol`, unchecked). A raid on an enemy's building by one of its spies
+   `pop-sim::to_patrol`, checked with balloons and a script of our own). A raid on an enemy's building by one of its spies
    (kind `0xd`, `pop-sim::to_raid`) is ported, unchecked as no level
    switches it on, though the sabotage it sends the spy to is checked.
    An attack's preachers preach at places about where it is going and,
