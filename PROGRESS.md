@@ -369,7 +369,8 @@ Each step is checked against the oracle.
    models 15 and 16 (state 8) do nothing. A decoration then off land
    sinks (state 2, `0x4a6fd0`), 16 a turn until 500 under the ground,
    and stands again if the land comes back (no recording shows it).
-   Not yet: models 20 and 21, which no level seen has. (A stone sinking away is ported: a site's
+   (There are no models 20 and 21: the scenery table ends with 19, and
+   what would be their rows is the table of movement at `0x5a7b90`.) (A stone sinking away is ported: a site's
    stones under Armageddon and a beaten tribe's, `cast-armageddon`, and a
    rock sinking into the sea, `pop-sim::rocks`.) (`pop-oracle steps` is the older check of the walking
    step alone and can go.)
