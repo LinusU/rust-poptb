@@ -844,10 +844,11 @@ Each step is checked against the oracle.
    blue on level 10 in `atlantis-rise` (turn 591).
    A game is saved as the level, the turn and every order given until
    then, the original's packets one to a line (`poptb/src/saves.rs`, F5
-   and F9); loading plays the level again from its start. Ten seconds
-   after a level is won the next one opens, and ten seconds after the
-   player is beaten the level begins again (`poptb/src/levels.rs`; the
-   original's own end screen is not drawn). A beaten tribe's buildings
+   and F9); loading plays the level again from its start. A level won
+   or lost shows what was done in it under the original's words, and the
+   space bar opens the next level or begins it again
+   (`poptb/src/ending.rs`, `levels.rs`; not the original's panel, and
+   without the buildings destroyed or the vaults' spells and buildings). A beaten tribe's buildings
    fall, damaged more every turn until they are gone (`beaten-hut`).
    Games of several human players (`poptb/src/net.rs`): one copy hosts
    (`--host PORT --players N`) and the others join (`--join HOST:PORT`);

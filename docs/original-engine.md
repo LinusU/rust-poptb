@@ -2750,6 +2750,19 @@ things take their turns, unless bit 2 of `0x89c666` or `0x20` of
   life (`0x4da080`, by nobody). On level 10 green's script says blue
   has lost on turn 591 of `atlantis-rise`.
 
+**What is counted for the end of a level** (`0x969dc6`, twelve dwords a
+tribe, cleared by `0x41b520`; `0x41b550` adds to one). 0, fights won:
+the winner of a melee as it ends. 1, fights lost: each of two exchanging
+blows whose life is gone (`0x4a39c0`). 2, tribes destroyed, the
+player's alone, as another is found beaten. As a person dies
+(`0x4d5cf0`): for a shaman 8 of its tribe and 5 of the killer's
+(`0xb0`), for any other 6 and 3. 4 and 7 are buildings destroyed, an
+enemy's (by the tribe at `0xaf`) and one's own. 9, vaults raided: each
+spell (bit of 10) or building (bit of 11) that a discovery given as 1
+gives, the first time (`0x41b580`). The screen's lines are texts 741 to
+750 in the order of the table at `0x5add30`, under 735 to 740, with 248
+or 249 above and 250 below.
+
 With bit 8 of `0x89c661`, a game of several human players, it goes
 otherwise after the first step (`pop_sim::defeat`):
 
