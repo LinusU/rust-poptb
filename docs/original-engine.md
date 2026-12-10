@@ -554,10 +554,15 @@ first triangle has its turn from the table above, three more on a
 folded cell, and its second two more: so the yard is the cell turned
 `2 - facing`.
 
+`0x4b9190` marks a cell `0x100` when `0x44ee50` refuses it, when the
+tribe has as many buildings and shapes as it may (`0x41b4c0`, its
+counts at `0x925` and `0x929` together 80 or more: then every cell), or
+when a thing of type 10, model 16 is in it.
+
 (Ours: `pop_render::plans`, fed by `poptb`'s `laying.rs` with the
 player's own shapes not yet begun and the building being placed. Its
 cells it may not cover are those `pop_sim::build::preview` finds unfit
-one by one.)
+one by one, or all of them when the tribe may build no more.)
 
 ### Things in a cell
 
