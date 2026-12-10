@@ -74,6 +74,8 @@ impl Plugin for OrdersPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<ScriptedClicks>()
             .init_resource::<Pressed>()
+            // Kept even when nothing is heard, as on unattended runs.
+            .init_resource::<crate::sounds::Interface>()
             .add_systems(Startup, spawn_box)
             .add_systems(
                 Update,

@@ -23,6 +23,7 @@ pub struct SpellsPlugin;
 impl Plugin for SpellsPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Casting>()
+            .init_resource::<crate::sounds::Interface>()
             .add_systems(Startup, spawn_panel)
             .add_systems(
                 Update,
