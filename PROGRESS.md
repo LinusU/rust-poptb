@@ -520,7 +520,8 @@ Each step is checked against the oracle.
    long. A computer player hit on its land sends four firewarriors
    there (`pop-sim::attacked`). From a guard tower's cells it sees and
    shoots further, waits longer and hurts as a tower does
-   (`tower-fire`). A firewarrior shot and thrown turns on its shooter,
+   (`tower-fire`); inside one it stays in to fight (`tower-stay`, 300
+   turns, `turns` and `play` matching on every turn). A firewarrior shot and thrown turns on its shooter,
    and as it finds its feet shoots back (`fire-back`, 300 turns, `turns`
    and `play` matching on every turn); the angel of death shot at
    goes for its shooter (`angel-fire`, 300 turns, matching on every
