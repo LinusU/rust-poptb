@@ -950,8 +950,11 @@ kept and gone back to (`0xdd`, `0xde`; Ctrl+Alt+1-4 and Alt+1-4,
 (`0x6a`). Not heard: a panel page opened by a key (`0x6d`), the boxes'
 bounce (`0xe4`) and the discovery's banner (`0xce`, `0xcd`), which the
 port does not draw; the shaman conjured at her site (effect 91, `0xc5`,
-`0xb2`), which nothing found makes; and the island of Atlantis raised
-again (`0x478ee0`, `0xaf`, `0xb0`), not ported. What was left of the
+`0xb2`), which nothing found makes. The island of Atlantis is raised
+again (`0x478ee0`, `0xaf`, `0xb0`), on level 10 when a trigger goes off:
+`atlantis-rise` matches the rise but for a few points by the new shore
+that the original's setting up of the land lifts. A stone head a
+trigger brings out of the ground (state 11, `0x4a8950`) is not ported. What was left of the
 drawing is done:
 
 * a building under way is drawn by the faces its stage shows (bits 0
