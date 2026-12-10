@@ -511,8 +511,12 @@ fn sprog(world: &mut World, id: ThingId, kind: BuildingKind) {
     make_brave(world, id, tribe);
 }
 
-/// A hut makes a brave at its front (`0x404c80`). A wild man goes for it,
-/// the one counted last. A spark shows at its yard, and the brave is to
+/// The sound of a hut making a brave.
+const BRAVE_MADE: u16 = 0x28;
+
+/// A hut makes a brave at its front (`0x404c80`), heard only by the
+/// tribe's own player (sound `0x28`). A wild man goes for it, the one
+/// counted last. A spark shows at its yard, and the brave is to
 /// rest beyond the yard, where the hut looks for braves to call in.
 fn make_brave(world: &mut World, id: ThingId, tribe: Tribe) {
     let Some(hut) = world.things.get(id) else {
@@ -525,6 +529,7 @@ fn make_brave(world: &mut World, id: ThingId, tribe: Tribe) {
     let Some(brave) = people::make(world, PersonKind::Brave, tribe, front, angle) else {
         return;
     };
+    crate::sounds::to_its_player(world, front, tribe, BRAVE_MADE);
     // The wild man counted last dies for it, unless he is being won
     // over by a tribe (state 32) or the level spared him. (Nor with bit
     // `0x10` of his `0x0e`: not ported.)
