@@ -673,6 +673,12 @@ fn set_state(world: &mut World, id: ThingId, state: u8) {
                 (angle + 0x400) & 0x7ff
             };
         }
+        // Wrecked it stops, and those aboard get out where they may (not
+        // ported).
+        SINKING => {
+            record.speed = 0;
+            record.flags |= 0x1_0000;
+        }
         _ => {}
     }
     let ground = world.land.height_at(thing.pos);
