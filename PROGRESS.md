@@ -271,10 +271,10 @@ Each step is checked against the oracle.
    the oracle can start. Things a trigger is linked to are kept out of the
    world until it goes off. A follower starts out shown standing, the
    shaman walking, and a level's boats are set up where the original
-   puts them (levels 5 and 22). Left: keep what the draws
-   decide (life, facing, timers) in the things; on level 15 a shaman
-   given her site order to a prison's cells (the original turns her
-   aside to a free place, `0x4e9b40`), on level 25 a wild man's rest, on level 79 22
+   puts them (levels 5 and 22). One made on a building's cells rests at
+   its yard (level 25's wild man), and a shaman on a prison's cells is
+   held in it (level 15). Left: keep what the draws
+   decide (life, facing, timers) in the things; on level 79 22
    people the original has in state 0; "Atlantis set" (level 10); stones of a site
    that are in a level file (the original raises them as it loads).
 4. Things table and movement. Done:
