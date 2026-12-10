@@ -257,6 +257,10 @@ pub struct Spell {
     /// An enemy's shield where its shot lands sends the shot off again
     /// (`0x2f`).
     pub sent_back: bool,
+    /// How long it ought to take to charge, in seconds, as the advisor
+    /// reckons it (the `i16` at `0x3a`, which the balance file's
+    /// `SPELL_X_OPT_S` replaces).
+    pub charging_time: i16,
 }
 
 /// The names the balance file gives the spells, by model.
@@ -499,6 +503,9 @@ impl Rules {
             spell.shot = row[0x27];
             spell.effects = [row[0x28], row[0x29], row[0x2a], row[0x2b], row[0x2c]];
             spell.sent_back = row[0x2f] != 0;
+            if spell.charging_time == 0 {
+                spell.charging_time = i16::from_le_bytes([row[0x3a], row[0x3b]]);
+            }
         }
     }
 
@@ -766,6 +773,9 @@ impl Rules {
             }
             if let Some(most) = constants.get(&format!("SP_1_OFF_MAX_{most}")) {
                 spell.most = most as u8;
+            }
+            if let Some(seconds) = constants.get(&format!("SPELL_{cost}_OPT_S")) {
+                spell.charging_time = seconds as i16;
             }
         }
         if let Some(cells) = constants.get("NEAR_BLDG_CELLS") {
