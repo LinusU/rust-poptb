@@ -504,11 +504,13 @@ Each step is checked against the oracle.
    in to land and bobbing with each shot; nobody goes for those aboard
    (`fight-boat`, 600 turns, `turns` and `play` matching on every
    turn). The shaman watches for enemy preachers and shamans only under
-   an order to attack (kinds 19 and 28; kind 4 is not ported), and is
+   an order to attack or follow (kinds 4, 19 and 28), and is
    shown fighting as herself (`shaman-attack`, 400 turns, `turns` and
    `play` matching on every turn). Sent after a thing (kind 28,
    `attack-thing`, 400 turns) she walks after the red shaman and fights
-   her, `turns` and `play` matching on every turn. A firewarrior fights from afar
+   her, and told to follow her (kind 4, `follow-thing`, 400 turns) she
+   walks after her until her watch sees her; `turns` and `play` match on
+   every turn of both. A firewarrior fights from afar
    (`pop-sim::fights`, `fire-hut`): it watches for what it may shoot at
    as far as its height lets it, stops where it may, and shoots, the
    others in its cell taking turns, choosing what to shoot at its own
