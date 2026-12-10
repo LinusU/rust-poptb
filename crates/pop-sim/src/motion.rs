@@ -522,6 +522,13 @@ fn advance_on(
         thing.pos = thing.pos.offset(motion.velocity[0], motion.velocity[2]);
         let height = thing.height as i32 + motion.velocity[1];
         motion.velocity[1] -= GRAVITY;
+        // Out of a building or stone head it comes into, the way it came,
+        // going on as it was (`0x4e9be0` with 0); all but the angel of
+        // death, whose row of movement has flag 4 at `0x06`.
+        let (cx, cz) = thing.pos.cell();
+        if kind != PersonKind::AngelOfDeath && land.bounces_off(cx as i32, cz as i32, pass) {
+            back_out_of(land, &mut thing.pos, &mut motion.velocity, false);
+        }
         thing.height = kept_up(&motion, height, land.height_at(thing.pos) as i32);
     }
     if motion.lost_footing {
