@@ -243,7 +243,8 @@ fn wear(world: &mut World, id: ThingId, kind: BuildingKind, age: u8) {
     let Some(shape) = build::reshape(world, id) else {
         return;
     };
-    if was.finished() {
+    // One riding on an island coming up (state 6) is not finished.
+    if was.finished() && before.riding.is_none() {
         if let Some(record) = world
             .things
             .get_mut(id)
