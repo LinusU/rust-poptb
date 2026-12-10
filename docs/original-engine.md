@@ -2653,7 +2653,14 @@ things take their turns, unless bit 2 of `0x89c666` or `0x20` of
   "People"), and the game is over (the interface's part not ported).
 * If it has nobody (or its `0x93f` has bit 2, when its people are
   first unshielded), it is beaten: `0x949` goes up by 1, the game is
-  lost, and `0x41b8b0`.
+  lost, and `0x41b8b0`. Bits 2 and 4 of `0x93f` (`0x20000` and
+  `0x40000` of `0x93d`) are the player's alone, set by a computer
+  player's script: tokens `0x491` (`0x49a1f0`, lost) and `0x492`
+  (`0x49a1c0`, won), neither with an operand. Lost so, each of the
+  player's people (its list at `0x881`) has flags `0x8000` (shielded)
+  and `0x80000` (in a bloodlust) of `0x14` taken off and loses all its
+  life (`0x4da080`, by nobody). On level 10 green's script says blue
+  has lost on turn 591 of `atlantis-rise`.
 
 With bit 8 of `0x89c661`, a game of several human players, it goes
 otherwise after the first step (`pop_sim::defeat`):
