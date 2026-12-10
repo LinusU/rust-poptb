@@ -1333,6 +1333,24 @@ impl Run<'_> {
                 crate::to_escort::make(self.world, self.tribe, count);
             }
             0x4b => crate::to_escort::recall(self.world, self.tribe),
+            // Looks for a finished building of a model that a tribe has
+            // near a half cell, and puts how far off it is into a
+            // variable (`0x492240`, `0x4f30a0`).
+            0x4e => {
+                let model = self.next_value();
+                let x = self.next_value();
+                let z = self.next_value();
+                let operand = self.next();
+                let of = match operand {
+                    0x45e..=0x461 => operand as i32 - 0x45e,
+                    _ => self.value(operand),
+                };
+                let reach = self.next_value().wrapping_mul(2);
+                let to = self.next();
+                self.at += 1;
+                let off = building_off(self.world, of, model, (x as u8, z as u8), reach);
+                self.store(to, off);
+            }
             _ => {
                 // Not ported: its operands are passed over.
                 self.at = first + operands(command);
@@ -1350,6 +1368,40 @@ impl Run<'_> {
             _ => {}
         }
     }
+}
+
+/// How far off a tribe's first finished building of a model is that lies
+/// within a reach of a half cell along both axes: the mean of the half
+/// cells it is off along x and along z, each with its sign; 0 with none
+/// (`0x4f30a0`).
+fn building_off(world: &World, of: i32, model: i32, at: (u8, u8), reach: i32) -> i32 {
+    let apart = |there: u8, here: u8| {
+        let d = there as i32 - here as i32;
+        if d < -0x80 {
+            d + 0x100
+        } else if d > 0x80 {
+            d - 0x100
+        } else {
+            d
+        }
+    };
+    // Newest first, as a tribe's list of buildings has them.
+    world
+        .things
+        .turn_order()
+        .into_iter()
+        .filter_map(|id| world.things.get(id))
+        .filter(|thing| thing.tribe.map(|tribe| tribe.index() as i32) == Some(of))
+        .filter(|thing| {
+            matches!(thing.class, ThingClass::Building(kind) if kind.number() as i32 == model)
+                && thing.building.is_some_and(|building| building.finished())
+        })
+        .find_map(|thing| {
+            let x = apart((thing.pos.x >> 8) as u8 & 0xfe, at.0);
+            let z = apart((thing.pos.z >> 8) as u8 & 0xfe, at.1);
+            (x.abs() <= reach && z.abs() <= reach).then_some((x + z) / 2)
+        })
+        .unwrap_or(0)
 }
 
 /// Spares the wild men in the cells of a square about a half cell,
