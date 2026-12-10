@@ -4363,8 +4363,14 @@ the tribe's to build on).
 * 2: `0x16` and `0x18` 0; the vehicle of `0x4f92b0` at `0x16` and stage
   3, or with none stage `0xc`.
 * 3: `0x20` and `0x23` 0. Without the vehicle, stage 2. A balloon
-  (models 3 and 4) works out a place by `0x4cec10` (not ported). A
-  boat's driver (`0x7a`), or stage 2 without one. If the boat is not at
+  (models 3 and 4): `0x21` is 1 with more balloons (got into, driven by
+  one of the tribe at ease) than attribute `0x26`, else 0; `0x12` is the
+  middle of the land, or the first of the nine half cells about it that
+  a balloon may come down in (`0x4cec10` with 3: `0x465440`, no
+  building, no vehicle, land at a corner or more). Within `0x1400` of
+  there and at rest by its land, the balloon gets flags `0x200` and
+  `1 << (tribe + 3)` and it is stage 8 with someone aboard, else 2;
+  otherwise stage 4. A boat's driver (`0x7a`), or stage 2 without one. If the boat is not at
   rest and its driver finds a way to the middle of the land
   (`0x4f3a70`), `0x12` is the place after the last of the route's
   places over the water, or that one if it is the last. With none over
@@ -4386,11 +4392,17 @@ the tribe's to build on).
   stage 2.
 * 6: stage 7.
 * 7: those gathered are sent to walk (kind 3) to `0x1e` if `0x20`, then
-  to `0x12`; with `0x21` (balloons) to get out at the middle of the land
+  to `0x12`; with `0x21` (a balloon to spare) to get out at the middle
+  of the land
   (kind `0x17`); let go, stage `0xc`, and with `0x23` the vehicle gets
   flag `0x200`.
-* 8 to 11: those aboard a vehicle that cannot go home over the water
-  are told to get out at the middle of the land (not ported).
+* 8: without the vehicle, or with no more of its sort driven than
+  attribute `0x25` (boats) or `0x26` (balloons), stage 2. With the flag
+  to gather (`0x4f63a0`), stage 9 and `0x5b1` 20.
+* 9: everyone in its seats goes into state 14 (unless past saving),
+  stage 10. 10: stage 11.
+* 11: those gathered are told to get out at the middle of the land
+  (kind `0x17`), let go, stage 2.
 * `0xc`: no vehicle keeps flag `1 << (tribe + 3)` (`0x4f7660`);
   `0x4f6840`, and the task ends.
 
