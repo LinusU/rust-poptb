@@ -20,7 +20,7 @@ use pop_assets::GameDir;
 use pop_assets::palette::Palette;
 use pop_assets::sprite::SpriteBank;
 use pop_world::thing::{effect, shot};
-use pop_world::{SceneryKind, Thing, ThingClass};
+use pop_world::{Effect, SceneryKind, Thing, ThingClass};
 
 use crate::GameWorld;
 use crate::globe::{HEIGHT_UNITS_PER_CELL, MODEL_UNITS_PER_CELL, ViewFocus, cells_of};
@@ -199,6 +199,14 @@ fn look_of(thing: &Thing, markers: bool) -> Option<Look> {
             shot::CINDER => SMALL_FLAME,
             _ => return None,
         },
+        // Fading, debris and puffs show the four sprites after their
+        // own, as the recordings do (state 4).
+        ThingClass::Marker(7, model @ (effect::DEBRIS | effect::PUFF))
+            if matches!(thing.effect, Some(Effect::Particle { fading: true, .. })) =>
+        {
+            let first = if model == effect::DEBRIS { 318 } else { 326 };
+            own(first, 4, Plays::Loops)
+        }
         ThingClass::Marker(7, model) if let Some(look) = own_look(model) => look,
         ThingClass::Marker(7, model) => match model {
             effect::BLAZE | effect::KINDLING => FLAMES,
