@@ -1568,13 +1568,15 @@ pub(crate) fn smoke(world: &mut World, id: ThingId) {
 }
 
 /// How long one inside a building stands before it stands still: the
-/// length of its walking animation (`0x4d3250`), six turns for a
-/// follower (all walk alike, `0x5a6858`), five for a shaman.
+/// length of its walking animation (`0x4d3250`), six frames for a
+/// follower (all walk alike, `0x5a6858`), five for a shaman; a
+/// firewarrior shows each twice.
 fn settling_in(class: ThingClass) -> i16 {
-    match class {
+    let frames = match class {
         ThingClass::Person(PersonKind::Shaman) => 5,
         _ => 6,
-    }
+    };
+    crate::fights::shown_for(class, frames)
 }
 
 /// Going into state 21, of being inside a building. It is marked as
