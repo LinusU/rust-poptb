@@ -544,6 +544,18 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                     }
                     go_to(world, thing, to);
                 }
+                // Told to follow the shaman, it is counted among those
+                // who do (case 9 of `0x432df0`).
+                Order::Escort(shaman) => {
+                    let person = thing.person.as_mut()?;
+                    person.target = Some(shaman);
+                    person.stage = 0;
+                    if let Some(tribe) = thing.tribe {
+                        let state = &mut world.tribes[tribe.index()];
+                        state.followers += 1;
+                        state.followers_changed = true;
+                    }
+                }
                 Order::Guard { .. } => crate::guard::begin(world, thing, order),
                 // Sent to attack, it makes for the corner of the order's
                 // cell (flag `0x800` of the order's kind, `0x432df0`).
@@ -859,6 +871,12 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         }
         Order::AttackThing(_) => {
             let done = fights::order_turn(world, thing, order);
+            (done.then(|| huts::rest_after(world, thing)), done)
+        }
+        // Done, it rests where it stands, or by the building it stands
+        // in.
+        Order::Escort(shaman) => {
+            let done = crate::escort::keep_up(world, thing, shaman);
             (done.then(|| huts::rest_after(world, thing)), done)
         }
         Order::Follow(target) => {

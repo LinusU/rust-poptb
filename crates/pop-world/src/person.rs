@@ -655,6 +655,9 @@ pub enum Order {
     /// cell is, but after the thing, wherever it goes; it is done once
     /// the thing is gone.
     AttackThing(ThingId),
+    /// Follow its shaman (kind 30), keeping near her; done once she is
+    /// gone or in a vehicle.
+    Escort(ThingId),
     /// Follow a thing (kind 4): after it wherever it goes, and into the
     /// yard of a building it goes into, where it is done.
     Follow(ThingId),
@@ -694,6 +697,7 @@ impl Order {
             | Self::AttackThing(thing)
             | Self::Find(thing)
             | Self::Follow(thing)
+            | Self::Escort(thing)
             | Self::Dismantle(thing) => Some(thing),
             Self::Walk(_)
             | Self::Patrol(_)
@@ -740,6 +744,7 @@ impl Order {
             | Self::Preach(_)
             | Self::PreachFrom(_)
             | Self::PreachHere(_)
+            | Self::Escort(_)
             | Self::Disguise(_) => 1,
             Self::Worship(_) | Self::Pray(_) => 3,
         }
@@ -750,7 +755,8 @@ impl Order {
     pub fn turns_on_shooter(self) -> bool {
         matches!(
             self,
-            Self::Walk(_)
+            Self::Escort(_)
+                | Self::Walk(_)
                 | Self::Build(_)
                 | Self::Fetch(..)
                 | Self::Enter(_)
@@ -785,6 +791,7 @@ impl Order {
                 | Self::LayWood(_)
                 | Self::Worship(_)
                 | Self::Follow(_)
+                | Self::Escort(_)
                 | Self::AttackThing(_)
         )
     }

@@ -141,6 +141,7 @@ impl Raw<'_> {
                 )),
                 0x17 => Some(Order::GetOut(place)),
                 27 => Some(Order::Worship(thing)),
+                30 => Some(Order::Escort(thing)),
                 33 => Some(Order::Pray(thing)),
                 29 => Some(Order::Find(thing)),
                 21 => Some(Order::Fight {

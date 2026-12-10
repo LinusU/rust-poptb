@@ -5,10 +5,67 @@
 //! as well every preacher told to preach from a building (kind `0x1f`),
 //! as the order is begun (`0x432df0`). Once the count has changed, the
 //! tribe's people are counted anew, those following her only; finding
-//! none, the shaman draws a new speed for walking. (Following her, kind
-//! `0x1e`, is not ported, nor what those following her do.)
+//! none, the shaman draws a new speed for walking. Those
+//! following her keep near her ([`keep_up`]).
 
-use pop_world::{PersonKind, World};
+use pop_world::{PersonKind, Thing, ThingId, World, WorldPos};
+
+use crate::people::go_to;
+
+/// How near the shaman one following her is content to be, and how far
+/// she may be from where it is going before it makes for her anew, along
+/// both axes.
+const NEAR: i32 = 0x337;
+const ASTRAY: i32 = 0x1b8;
+
+/// A turn of following the shaman (`0x43daa0`). Whether it is done: once
+/// she is gone, or in a vehicle.
+///
+/// Newly at it, it sets off to her, or to the yard of the building she
+/// is in. Then every fourth turn, with her further than [`NEAR`] along
+/// either axis, it sets off anew if where it is going is [`ASTRAY`] or
+/// more from her. (A flag of `0x76`, set while she is far, lets it
+/// not stop to talk: not ported.)
+pub(crate) fn keep_up(world: &mut World, thing: &mut Thing, shaman: ThingId) -> bool {
+    let Some(her) = world.things.get(shaman) else {
+        return true;
+    };
+    if her.person.is_none_or(|person| person.vehicle.is_some()) {
+        return true;
+    }
+    let mut to = her.pos;
+    let inside = her.person.is_some_and(|person| person.inside);
+    let (cx, cz) = her.pos.cell();
+    if inside
+        && let Some(built) = world.land.built(cx as i32, cz as i32)
+        && let Some(yard) = crate::build::building_yard(world, built.building)
+    {
+        to = yard;
+    }
+    let Some(person) = thing.person else {
+        return true;
+    };
+    if person.stage == 0 {
+        if let Some(person) = thing.person.as_mut() {
+            person.stage = 1;
+        }
+        go_to(world, thing, to);
+        return false;
+    }
+    if thing.age & 3 != 0 || within(to, thing.pos, NEAR) {
+        return false;
+    }
+    if !within(person.goal, to, ASTRAY - 1) {
+        go_to(world, thing, to);
+    }
+    false
+}
+
+/// Whether two places are within a reach of each other along both axes.
+fn within(a: WorldPos, b: WorldPos, reach: i32) -> bool {
+    let along = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs();
+    along(a.x, b.x) <= reach && along(a.z, b.z) <= reach
+}
 
 pub(crate) fn turn(world: &mut World) {
     for index in 0..world.tribes.len() {
@@ -27,6 +84,16 @@ pub(crate) fn turn(world: &mut World) {
         // Nobody follows her with an order of the kind (none is given
         // one in ours).
         state.followers = 0;
+        let following = world.things().any(|thing| {
+            thing.tribe.map(|tribe| tribe.index()) == Some(index)
+                && thing.person.is_some_and(|person| {
+                    matches!(person.order(), Some(pop_world::Order::Escort(_)))
+                        && !person.order_cancelled()
+                })
+        });
+        if following {
+            continue;
+        }
         let Some(thing) = world.things.get(shaman) else {
             continue;
         };
