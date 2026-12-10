@@ -9,6 +9,7 @@ pub mod globe;
 pub mod grass;
 pub mod land_field;
 pub mod models;
+pub mod plans;
 pub mod sky;
 pub mod sprites;
 pub mod style;
@@ -84,6 +85,7 @@ impl Plugin for PopRenderPlugin {
         .init_resource::<ViewFocus>()
         .init_resource::<effects::ShowMarkers>()
         .init_resource::<effects::FirstSeen>()
+        .init_resource::<plans::Plans>()
         .add_systems(Update, setup_level.run_if(level_changed))
         // Everything that follows the camera or the world runs late, in
         // one place, so that all of it sees the same state each frame.
@@ -103,6 +105,7 @@ impl Plugin for PopRenderPlugin {
                 things::shake_things,
                 sprites::update_sprites,
                 effects::update_effects,
+                plans::update_plans,
             )
                 .chain()
                 .run_if(resource_exists::<RenderLand>)
@@ -214,6 +217,11 @@ fn setup_level(
                 cull_mode: None,
                 ..default()
             });
+            let tiles =
+                plans::PlanTiles::build(&textures, &style.palette, &mut images, &mut materials);
+            let batch = tiles.spawn_batch(&mut commands, &mut meshes);
+            commands.entity(batch).insert(LevelScoped);
+            commands.insert_resource(tiles);
             commands.insert_resource(things::ThingModels::new(
                 bank,
                 style.palette.clone(),
