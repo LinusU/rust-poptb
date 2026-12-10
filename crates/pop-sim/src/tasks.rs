@@ -126,7 +126,6 @@ pub(crate) fn guard_markers(
     begin(task, TO_MARKERS, [0; 3], stage::BEGIN);
     for entry in 0..4 {
         task.set_i16(field::FIRST + 2 * entry, -1);
-        task.set_i16(field::SECOND + 2 * entry, -1);
     }
     task.set_i16(field::FIRST, markers[0] as i16);
     task.set_i16(field::SECOND, markers[1] as i16);
