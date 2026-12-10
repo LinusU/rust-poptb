@@ -9650,6 +9650,29 @@ caught in a whirlwind (`0xd2`) and leaves torn off (`0xd4`); one going
 under the water (`0x11`); one thrown up fast (`0xc4`, rising more than
 `0x5a`) and coming down hard (9, the shaman `0x1b`, at 100 or more).
 
+Effects are heard as they are set up (`0x509c10`): the ghost army
+(`0xa8`), a land bridge (`0xab` and `0x29`), Lightning's strike
+(`0xa2`), a blow's flash, blood, scorch and blaze (`0xb2`); a splash, a
+gust on the sea (`0x2c`); a fireball coming down, on the sea `0x55`,
+else `0xb6` (`0x511800`). Also: Invisibility taking anyone (`0x31`); a
+builder at work (`0x14`, flag `0x10`); a volcano's thrown shot
+(`0xbc`); a boat breaking up (`0x4d`), a balloon (`0x4c`), each going
+on its way (`0x4f`, `0x4e`, flag `0x40`, unless sounding); a building
+worn down losing wood while at stage 1 or more (`0x34`); a shaken one
+losing a stage (`0x12`); a boat hut finished (`0xd7`); a vault opening,
+closing and sinking, every 32nd turn (`0x9f`); a blow as the swing ends
+(`0xd`); a piece coming down on land (`0x13`); Armageddon made
+(`0xaf`), its arena beginning to rise (`0xb0`), each thing it clears
+away (`0x22`), a tribe cheering as its people are sent in (`0x2d`, from
+6 there `0x2e`, from 18 `0x2f`, when a draw modulo a quarter of the
+rest, at least 2, is 1) and as the fight begins or, on an even draw,
+while the crowd cheers (`0x30`, and every tribe after it too); the
+angel breathing fire (`0xdc`), rising (`0xb2`) and every turn of its
+end (`0xb2`, with no thing). Not followed: the angel's wings (`0xdb`,
+by its frames), and the voice telling the player one of theirs found
+no way (`0xe1`, a shaman `0xe2`, `0x4d9580`), which goes by when the
+player last gave an order.
+
 ## Loading a level
 
 Checked by `pop-oracle check` on every level that starts. Of those 38
