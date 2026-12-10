@@ -137,6 +137,10 @@ pub mod packet {
     pub const UNLOAD: u8 = 0x60;
     /// The first inside a building comes out (`0x43f1a6`).
     pub const LET_OUT: u8 = 0x2b;
+    /// The picked are stored as a group (`0x43f525`).
+    pub const STORE_GROUP: u8 = 0x46;
+    /// A group is picked (`0x43f572`).
+    pub const RECALL_GROUP: u8 = 0x47;
     /// One person is picked, or let go if picked (`0x43ef7c`).
     pub const TOGGLE: u8 = 0x2a;
     /// Those in a building or vehicle, or working on a shape, are picked
@@ -312,6 +316,12 @@ pub enum Command {
         vehicle: ThingId,
         all: bool,
     },
+    /// Stores the tribe's picked people as a group (`0x43f525`), and takes
+    /// the rest out of it.
+    StoreGroup { tribe: Tribe, group: u8 },
+    /// Picks those in a group (`0x43f572`), letting go of the others first
+    /// unless `add`.
+    RecallGroup { tribe: Tribe, group: u8, add: bool },
     /// Picks one person, or lets go of it if picked (`0x43ef7c`), keeping
     /// the others picked; those aboard its vehicle with it unless
     /// `alone`.
@@ -463,6 +473,15 @@ impl Command {
                 at: WorldPos::new(b as u16, (b >> 16) as u16),
             }),
             packet::FILL_SPELLS => Some(Self::FillSpells { tribe }),
+            packet::STORE_GROUP => Some(Self::StoreGroup {
+                tribe,
+                group: a as u8,
+            }),
+            packet::RECALL_GROUP => Some(Self::RecallGroup {
+                tribe,
+                group: a as u8,
+                add: b != 0,
+            }),
             packet::TOGGLE => Some(Self::Toggle {
                 tribe,
                 thing: ThingId(b & 0xffff),
@@ -692,6 +711,10 @@ impl Command {
                 all,
             } => (tribe, packet::UNLOAD, vehicle.0, all as u32),
             Self::LetOut { tribe, building } => (tribe, packet::LET_OUT, building.0, 0),
+            Self::StoreGroup { tribe, group } => (tribe, packet::STORE_GROUP, group as u32, 0),
+            Self::RecallGroup { tribe, group, add } => {
+                (tribe, packet::RECALL_GROUP, group as u32, add as u32)
+            }
             Self::Toggle {
                 tribe,
                 thing,
@@ -979,6 +1002,58 @@ fn followers(world: &mut World, tribe: Tribe) -> impl Iterator<Item = &mut pop_w
     })
 }
 
+/// Stores the picked as a group (`0x43f525`): each of the tribe's people
+/// picked is put in it, and each not picked is taken out of it. (Bit 0 it
+/// sets with it is not ported.)
+fn store_group(world: &mut World, tribe: Tribe, group: u8) {
+    let bit = 1u8.checked_shl(group.into()).unwrap_or(0) & 0x7e;
+    for thing in world.things.iter_mut() {
+        if thing.tribe != Some(tribe) || thing.person.is_none() {
+            continue;
+        }
+        if thing.selected {
+            thing.groups |= bit;
+        } else {
+            thing.groups &= !bit;
+        }
+    }
+}
+
+/// Picks a group (`0x43f572`): on the first in it that may be picked, all
+/// the others are let go of unless `add`; each in it is picked, with those
+/// aboard its vehicle.
+fn recall_group(world: &mut World, tribe: Tribe, group: u8, add: bool) {
+    let bit = 1u8.checked_shl(group.into()).unwrap_or(0) & 0x7e;
+    let members: Vec<ThingId> = followers(world, tribe)
+        .filter(|thing| thing.groups & bit != 0)
+        .map(|thing| thing.id)
+        .collect();
+    if members.is_empty() {
+        return;
+    }
+    if !add {
+        for thing in world.things.iter_mut() {
+            if thing.tribe == Some(tribe) {
+                thing.selected = false;
+            }
+        }
+    }
+    for id in members {
+        let aboard: Vec<ThingId> = world
+            .things
+            .get(id)
+            .and_then(|thing| thing.person?.vehicle)
+            .and_then(|vehicle| world.things.get(vehicle)?.vehicle)
+            .map(|record| record.aboard.iter().flatten().copied().collect())
+            .unwrap_or_default();
+        for follower in followers(world, tribe) {
+            if follower.id == id || aboard.contains(&follower.id) {
+                follower.selected = true;
+            }
+        }
+    }
+}
+
 /// Picks one person, or lets go of it if picked (`0x43ef7c`). One not
 /// picked is picked if it may be (`0x4e3430`), and those aboard its
 /// vehicle too unless `alone`; one picked is let go of, with those aboard
@@ -1203,6 +1278,8 @@ pub fn apply(world: &mut World, command: &Command) {
             thing,
             alone,
         } => toggle(world, tribe, thing, alone),
+        Command::StoreGroup { tribe, group } => store_group(world, tribe, group),
+        Command::RecallGroup { tribe, group, add } => recall_group(world, tribe, group, add),
         Command::AllSpells { tribe } => {
             for (model, spell) in world.rules.spells.iter().enumerate().skip(1) {
                 if spell.sort == 1 {
