@@ -191,6 +191,10 @@ pub(crate) fn catch_fire(world: &mut World, id: ThingId) {
     set_burning(world, id);
 }
 
+/// The sound of a building burning, and its flags.
+const BURNING: u16 = 0x53;
+const BURNING_FLAGS: u16 = 0x40;
+
 /// A turn of a burning building (`0x408ab0`). It counts down, and when
 /// its time is up it is a building under way again (state 1). With
 /// [`RUN_OUT_AT`] turns left those inside come out, each as one stung
@@ -201,8 +205,9 @@ pub(crate) fn catch_fire(world: &mut World, id: ThingId) {
 /// nobody for wood for a while (`Rules::smoulders_for`). With no wood left, the
 /// building and its shape are gone.
 ///
-/// (Until [`LOSES_A_LOG_AT`] it makes a sound, and the shape is marked
-/// as burned by the tribe that burned the building, `0xa0`: neither is
+/// Until [`LOSES_A_LOG_AT`] it is heard burning every turn (sound `0x53`,
+/// unless flag `0x10` of `0x10`, which is not ported). (The shape is
+/// marked as burned by the tribe that burned the building, `0xa0`: not
 /// ported. Nor is the count of buildings burned down, `0x41b550`.)
 pub(crate) fn turn(world: &mut World, id: ThingId) {
     let Some(record) = world
@@ -224,6 +229,12 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
     record.burning = Some(left);
     if left == RUN_OUT_AT {
         run_out(world, id);
+    }
+    if left > LOSES_A_LOG_AT {
+        if let Some(at) = world.things.get(id).map(|thing| thing.pos) {
+            crate::sounds::with_flags(world, at, BURNING, BURNING_FLAGS);
+        }
+        return;
     }
     if left != LOSES_A_LOG_AT {
         return;

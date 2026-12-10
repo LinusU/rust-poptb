@@ -175,9 +175,8 @@ fn at_work(world: &World, thing: &Thing) -> Option<u16> {
     }
 }
 
-/// The original's sounds of building and a building burning.
+/// The original's sound of building.
 const BUILDING: u16 = 20;
-const BURNING: u16 = 83;
 
 /// What was seen last frame, to tell what is new.
 #[derive(Default)]
@@ -185,7 +184,6 @@ struct Seen {
     level: Option<u16>,
     things: HashSet<ThingId>,
     working: HashSet<ThingId>,
-    burning: HashSet<ThingId>,
 }
 
 fn play_what_happens(
@@ -204,7 +202,6 @@ fn play_what_happens(
     seen.level = Some(world.info.number);
     let mut things = HashSet::new();
     let mut working = HashSet::new();
-    let mut burning = HashSet::new();
     let mut heard: Vec<(u16, Option<WorldPos>, u32)> = played
         .iter()
         .enumerate()
@@ -224,21 +221,11 @@ fn play_what_happens(
                 heard.push(guessed(sound, thing));
             }
         }
-        if thing
-            .building
-            .is_some_and(|building| building.burning.is_some())
-        {
-            burning.insert(thing.id);
-            if !seen.burning.contains(&thing.id) {
-                heard.push(guessed(BURNING, thing));
-            }
-        }
     }
     *seen = Seen {
         level: seen.level,
         things,
         working,
-        burning,
     };
     if quiet {
         return;
