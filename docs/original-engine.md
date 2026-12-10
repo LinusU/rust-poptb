@@ -9525,8 +9525,16 @@ In a computer player's hut (`0xc1f` of its tribe 1) everyone still
 inside then comes out (`0x407490`) and lets go of their orders
 (`0x436ca0`: the queue and what is put before it emptied, `0xa6` 0,
 flag `0x8000000` of `0x0c` and `0x200` of `0x10` cleared). One coming
-out keeps standing as high as it did inside until it steps into another
-cell (not ported: it is put on the ground at once).
+out of a vehicle hut keeps standing as high as it did inside while it
+is on that hut's cells.
+
+A balloon hut (a row without flag `0x200`) differs. The balloon comes
+out where its hull was being made, not on the marked cell, which the hut
+needs all the same; it stands as high above the ground as the hull did
+(116); and the driver is sent to what `0x464ae0` finds, with no driver,
+for a point `0xc00` from there, the way drawn from the game's seed
+(`& 0x7ff`). A boat's driver has bit 1 of `0x77` cleared as it takes the
+boat out; a balloon's keeps it.
 
 A vehicle fits a cell (`0x464f90`) that has no other vehicle in it; a
 boat besides one with no building standing in it, in the shallows, and
@@ -9682,9 +9690,9 @@ but has one thing fewer than the original while a puff of the full
 tower's smoke is up.
 
 How high one stands on a tower (`0x1c`, from `0x404540` as it goes in,
-`0x4d80e0`) goes when it next moves: the step of a moving thing
-(`0x4e6d00`) sets it to 0 unless its cell is a building's whose row has
-a word at `0x5a724e`, and no row has. On level 5 red's preacher who
+`0x4d80e0`) goes as it comes out, or moves: `0x4e6d00` sets it to 0
+unless its cell is a building's whose row has a word at `0x5a724e`,
+which only the boat huts' (70) and the balloon huts' (116) have. On level 5 red's preacher who
 comes out of a tower on turn 1827 so has it 0 that turn.
 
 `scenarios/boat-work.jsonl` builds a boat hut as `build-boat` does,
