@@ -37,6 +37,9 @@ const SPOT_SIGHT: usize = 0x10;
 const KNEEL: i16 = 8;
 /// Turns he preaches before he looks whether he has another order.
 const PREACHES_FOR: i16 = 0x347;
+/// How far into his count one told to preach where he stands goes on
+/// with nobody listening.
+const DONE_HERE_AFTER: i16 = 0x21;
 /// Turns he turns slowly about for, when he does (`0xaa`).
 const TURNING: i8 = 0x28;
 /// With fewer listening than this he turns to face the first of them,
@@ -329,6 +332,16 @@ pub(crate) fn preach(world: &mut World, thing: &mut Thing, at: WorldPos, here: b
             if thing.person.is_some_and(|person| person.preach.few) {
                 face(world, thing, towards);
             }
+        }
+        // Told to preach where he stands, he is done once nobody listens
+        // to him past the first `0x21` turns of his count (`0x43a4d0`).
+        if let Some(person) = thing.person
+            && here
+            && person.countdown >= DONE_HERE_AFTER
+            && !person.preach.heard
+        {
+            done = true;
+            let_go(world, thing, person.moving_up);
         }
     }
     // As he is drawn, what he is shown doing moves on a frame a turn,
