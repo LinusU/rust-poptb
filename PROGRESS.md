@@ -784,10 +784,11 @@ Each step is checked against the oracle.
    `0x31`, `0x46`, `0x4e`, `0x8c` and `0x6b`, all checked; see below),
    and sets off or takes away
    triggers (`0x7b`, `0x8f`), checked on level 5 with a script of our
-   own. Not ported, found by that: the effect level 5's trigger links
+   own. Found by that and ported: the effect level 5's trigger links
    (model 91), which has an Angel of death hatch out of a stone head
-   (`0x479890`, then the angel's stages 10 on in `0x4db980`); the
-   trigger goes off as in the original and no angel comes. On levels 3, 5 and 7
+   and let four more out of itself. The test follows it for 330 turns
+   and the angel parts from the original on two of 2332 angel turns.
+   The head's breaking up is not drawn. On levels 3, 5 and 7
    the tribes match on all 3000 turns recorded, and on level 4 too. Nearly beaten, from
    level 3 on, it makes a last stand (`0xc1`, `pop-sim::last_stand`):
    it thinks and grows no more and all its people go for the player's

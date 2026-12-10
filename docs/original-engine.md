@@ -948,9 +948,29 @@ what command `0x76` does for its tribe (`0x41aeb0`) and is gone. Level
 `0x86`.
 
 **The angel from a head** (model 91, state `0x4c`; turn at `0x479890`).
-Not ported. Level 5 links one to a trigger: an Angel of death (type 1,
-model 8, sub-state 10) hatches out of the stone head in its cell, which
-breaks apart in stages.
+Level 5 links one to a trigger. With no angel yet it makes an Angel of
+death (type 1, model 8) of its tribe at stage 10, 600 above the stone
+head in its cell (kind 5, `0x97`), facing the other way. The head's
+look (`0x9d`, a model of the level's bank) then breaks up: from stage 3
+down to 0 (`0x78` of the head) the faces that stage shows and the one
+below does not, two a turn (three every fourth), the first skipped one
+more each time, gently, each raising landing dust where it has flown
+to. Meanwhile the angel turns about, more wildly each other turn (up to
+`0xaa`). Then the effect waits a turn, stirs the angel (`0xa8` 4) for
+24 turns, lets it go (`0xa8` 2), has the sinking head wait no longer
+(`0x7c` 1) and is gone.
+
+The angel (`0x4db980`) at stage 11 hangs still 600 above the ground
+until stirred, leaps 64 and climbs, then hovers 18 turns and goes to
+stage 12. There, as part 1 (`0x7c`), it lets out two more angels
+(`0x4dd700`: copies of itself at stage 13, parts 2 and 3), moves them
+to its sides by `0x74` a turn for a while, has each let out one more
+(parts 4 and 5), moves those, and sends all four off (stage 17: after
+16 turns a part, a way drawn, then hunting). Any part keeps an angel
+from ever running out of time or kills. Part 1, once it flies about,
+is given the route number 1 as a mark: it then goes for the second
+tribe's shaman wherever she is. (Not ported: that in a network game or
+once the game is over, flag 6 of `0x89c664`, the mark is taken off.)
 
 **Levelling** (model 8, state 7; turn at `0x50c840`). A shaman starts
 one where her tribe's reincarnation site is to stand. A tribe has one at
