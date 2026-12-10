@@ -601,6 +601,18 @@ fn make(world: &mut World, tribe: Tribe, class: ThingClass, at: WorldPos) {
         wood::pile(world, at);
         return;
     }
+    // A portal is set up as scenery is (`0x4a67d0`), as a tree is but
+    // with no wood; and nobody walks through its cell (`0x403c10`).
+    if class == ThingClass::Scenery(SceneryKind::Portal) {
+        let at = WorldPos::new((at.x & 0xfe00) + 0x100, (at.z & 0xfe00) + 0x100);
+        let height = world.land.height_at(at);
+        if let Some(thing) = world.things.make(class, None, at) {
+            thing.height = height;
+            let (cx, cz) = at.cell();
+            world.land.set_blocked(cx as i32, cz as i32, true);
+        }
+        return;
+    }
     if !matches!(
         class,
         ThingClass::Scenery(SceneryKind::Tree(_) | SceneryKind::Plant(_))
