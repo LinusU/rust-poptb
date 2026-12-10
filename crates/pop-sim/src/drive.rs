@@ -130,13 +130,14 @@ const TIPS_TO: u16 = 0x18d;
 const GONE_AT: i16 = -0xc0;
 
 /// A turn of a wrecked vehicle (state 5, `0x463780`): on the water it
-/// tips and goes down until it is gone. (On land it would break up:
-/// not ported.)
+/// tips and goes down until it is gone; on land it breaks up.
 fn sink(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get_mut(id) else {
         return;
     };
     if world.land.is_set_up_ground(thing.pos) {
+        let thing = thing.clone();
+        break_up(world, &thing);
         return;
     }
     if let Some(record) = thing.vehicle.as_mut()
@@ -148,6 +149,34 @@ fn sink(world: &mut World, id: ThingId) {
     if thing.height <= GONE_AT {
         world.things.remove(id);
     }
+}
+
+/// The models a boat and a balloon are drawn with.
+const BOAT_MODEL: usize = 143;
+const BALLOON_MODEL: usize = 144;
+
+/// A wrecked vehicle breaks up into the faces of its model (`0x407860`),
+/// gently if it was wrecked beached, sends out a wave as a building
+/// brought down does, and is gone. (The sound it makes is not ported.)
+fn break_up(world: &mut World, thing: &Thing) {
+    let ThingClass::Vehicle(kind) = thing.class else {
+        return;
+    };
+    let model = match kind {
+        pop_world::VehicleKind::Boat => BOAT_MODEL,
+        pop_world::VehicleKind::Balloon => BALLOON_MODEL,
+    };
+    let how = if thing
+        .vehicle
+        .is_some_and(|record| record.flags & 0x40_0000 != 0)
+    {
+        crate::pieces::How::Gently
+    } else {
+        crate::pieces::How::Flung
+    };
+    crate::pieces::break_up(world, thing, model, how);
+    crate::effects::wave(world, thing.tribe, thing.pos, false);
+    world.things.remove(thing.id);
 }
 
 /// How far down it bobs on each turn after someone lands in it or
