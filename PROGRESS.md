@@ -652,7 +652,7 @@ Each step is checked against the oracle.
    yet:
    the splashes about a hut going into the sea (`pile-quake`, where a
    pile of wood sinking off land matches), what else a ghost or a hypnotised person does differently, the Angel of
-   death attacking another angel or being struck down,
+   death being struck down,
    and the other spells. The site's
    levelling in `effects.rs` and its shots in `shots.rs` are effects and
    shots of the same machinery, and the pattern to follow.

@@ -1741,6 +1741,27 @@ Then:
 * With a route its life is kept at 16000; otherwise its turns left count
   down. Its life down to 2 or less, it is spent. Its breath counts down.
 * Struck, it goes to stage 16 unless busy; thrown, to stage 2.
+* Two angels (`0x4e0830`): attacking another, it closes in for `0x80`
+  turns, going round the way the other does not (`0xaa` the other's
+  less 1, no draw), at the other's height and `0xc00` from it. High
+  enough, and with the other on its feet, it makes for the place that
+  far from the other, `0x38` round from the side it is on (one way if
+  `0xaa` is 0, else the other), at `0x3c` (`0x6e` at one going `0x20`
+  or faster); within `0x437` of there it breathes fire for 3 turns on a
+  draw `& 0xf` of 1. It swoops at 200 without scattering anyone, and
+  within `0x137` the two clash: each takes from the other as much life
+  as it has itself (a half as `BLOODLUST_HEALTH` says from one in a
+  bloodlust), and with unequal lives each is the other's killer. The one
+  with no more life than the other is spent, both with as much. The
+  other is thrown, flung 800 the way this one faces and `0x8a` up; with
+  as much life this one too, the way the other faces. Each thrown counts
+  as one killed (`0xb2`). This one pulls up carrying nothing.
+* A spent angel with turns left, on a turn it looks to its end, breaks
+  its figure into the pieces of its model (`0x407860`), sends out a
+  wave (`0x50b6f0`: 3 turns, 2 rings, 5 at most, `0x62` up, `0x8c` away)
+  and goes to stage 8. The pieces start from the pose the figure was
+  last drawn in, which goes by the frames drawn, so they are not
+  matched.
 * Its stage, switched on stage less 1:
   * Stage 1 rises 100 above the ground, throws up two pieces of debris
     within `0x280` of it (a draw `& 0x7ff` for the way and one
@@ -1918,7 +1939,8 @@ Then:
   figure faces, tilted `0x293` more, lasts `0xc` turns, and is then
   gone without fading (`0x10` and `0x200`).
 
-Ported: all of it but being struck. `cast-angel` matches on every turn;
+Ported: all of it but being struck. `angel-angel` matches to turn 217,
+where the pieces' places part. `cast-angel` matches on every turn;
 the angel hunts about at stage 5 from turn 230, finding nobody near.
 Its 2700-turn run (`cast-angel-long`) matches too: from turn 699 it
 attacks, throws four, the red shaman among them, and hunts on; she
@@ -1926,8 +1948,7 @@ comes back at her site on turn 1264, and from turn 1466 the trees and
 pillars round its way count for where it flies. With red beaten on
 turn 1935 it hunts nobody; its turns run out and it fades from turn
 2609, bursting and gone on turn 2625. Not
-ported: stages 10 to 16 (being struck), attacking
-another angel (`0x4e0830`), people in vehicles, alliances, the spy's
+ported: stages 10 to 16 (being struck), people in vehicles, alliances, the spy's
 disguise, flag `0x10000` of `0x0c`, the search passing over buildings
 of model 10 while the angel's tribe has 1 at `0xc1f`, and the cells
 it shows to the player of its tribe. Of what stands highest, only
