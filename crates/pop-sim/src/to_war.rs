@@ -38,9 +38,11 @@ mod stage {
     pub const FIGHT: u16 = 0xf;
     pub const FIGHTING: u16 = 0x10;
     pub const SPELLS: u16 = 0xd;
+    pub const AFTER_SHAMAN: u16 = 0x11;
     pub const SPELLS_OR_ON: u16 = 0x12;
     pub const SPREADING: u16 = 0x13;
     pub const SPELLS_ON: u16 = 0x14;
+    pub const AT_MARKER: u16 = 0x15;
     pub const WAITING: u16 = 0x16;
     pub const OVER: u16 = 0x17;
 }
@@ -92,6 +94,8 @@ pub(crate) const SHARES: usize = 2;
 
 /// How long the player waits once it has its people.
 const AFTER_GATHERING: u8 = 20;
+/// How long it waits once its shaman has cast at the marker.
+const SPELL_WAIT: u8 = 0x20;
 
 /// How long they may be on their way before it goes on regardless.
 const LONG_ENOUGH: i32 = 0x708;
@@ -453,17 +457,17 @@ pub(crate) fn gather_then(world: &mut World, tribe: Tribe, index: usize, then: u
 /// * 7: by a marker yet to go by, gathers again: with way 3, `0xf`;
 ///   with 1, 9; else 8, which sends them there, then 6 and 7 again.
 ///   Else, with a first spell from 2 to `0x11` and a marker to cast
-///   at, `0x15` (not ported), else gathers for 9.
-/// * 9: with way 0 or 1, those held wait, and walk to the place
-///   (against a shaman, kind `0x1c`: not ported), then 10; with any
-///   other, `0xf`.
+///   at, `0x15` ([`cast_at_marker`]) and 7 again, else gathers for 9.
+/// * 9: with way 0 or 1, those held wait, and walk to the place, then
+///   10; with any other, `0xf`. Against a shaman they are sent after her
+///   instead (kind `0x1c`), and it goes on to `0x11` ([`after_shaman`]).
 /// * 10: see [`on_the_way`].
 /// * `0xb`: once it has the flag, `0xc`, which has them wait and walk to
 ///   where they came near, then 6 and on to `0xe`, which gathers for
 ///   `0xf`.
 /// * `0xf`: see [`fight`]; it gives up the flag, and `0x10`.
 /// * `0xd`: see [`shaman_casts`], then the stage to go on to.
-/// * `0x10`: see [`fighting`]. (`0x11` and `0x15` are not ported.)
+/// * `0x10`: see [`fighting`].
 /// * `0x14`: `0xd`, then 7.
 /// * `0x16`: after `0x2e` steps, on to the stage to go on to.
 /// * `0x17`: those held are let go, the script is told it is over
@@ -502,7 +506,9 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
             task.then = stage::SPELLS_OR_ON;
             task.set_i32(field::TIME, 0);
         }
-        stage::MARCHING => march(world, tribe, index, stage::OVER),
+        stage::MARCHING => march(world, tribe, index, stage::OVER, true),
+        stage::AFTER_SHAMAN => after_shaman(world, tribe, index),
+        stage::AT_MARKER => cast_at_marker(world, tribe, index),
         stage::SPELLS_OR_ON => {
             let task = task_mut(world, tribe, index);
             task.stage = if spells(task) {
@@ -517,7 +523,7 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
             if task.i16_at(field::BY) == -1 {
                 if first_spell(&task) && task.u8_at(field::CAST_AT) != 0xff {
                     let task = task_mut(world, tribe, index);
-                    task.stage = 0x15;
+                    task.stage = stage::AT_MARKER;
                     task.then = stage::ONWARD;
                     return;
                 }
@@ -542,13 +548,30 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
             task.set_i16(field::BY, -1);
         }
         stage::TO_PLACE => {
+            let shaman = Some(ThingId(task.made_with[0])).filter(|&id| {
+                world.things.get(id).is_some_and(|thing| {
+                    thing.class == ThingClass::Person(PersonKind::Shaman)
+                })
+            });
             if task.u8_at(field::WAY) > 1 {
-                task_mut(world, tribe, index).stage = stage::FIGHT;
+                // (After a shaman those held wait, and are given the
+                // order without being sent: they get others at `0x11`.)
+                if shaman.is_some() {
+                    wait_again(world, tribe, index);
+                    task_mut(world, tribe, index).stage = stage::AFTER_SHAMAN;
+                } else {
+                    task_mut(world, tribe, index).stage = stage::FIGHT;
+                }
                 return;
             }
             wait_again(world, tribe, index);
-            // (Against a shaman they are sent after her, kind `0x1c`, and
-            // on to `0x11`: not ported.)
+            if let Some(shaman) = shaman {
+                tasks::send(world, tribe, &[Order::AttackThing(shaman)], None);
+                tasks::done_gathering(&mut world.tribes[tribe.index()].computer, index);
+                tasks::let_go(world, tribe, None);
+                task_mut(world, tribe, index).stage = stage::AFTER_SHAMAN;
+                return;
+            }
             let mut orders = Vec::new();
             let by = task.i16_at(field::BY);
             if by != -1 {
@@ -1006,14 +1029,15 @@ pub(crate) fn in_use(world: &World, tribe: Tribe) -> i32 {
 /// stand. One fighting cuts the time short. Once all the rest stand
 /// still at ease (or the like), fight or preach, or the time is up, it
 /// goes on to the stage to go on to; with nobody held, the script is
-/// told they were lost and it is over. (With a marker for its shaman to
-/// cast at, she casts on the way: not ported.)
-pub(crate) fn march(world: &mut World, tribe: Tribe, index: usize, over: u16) {
+/// told they were lost and it is over. With `casts`, on foot, and a marker for
+/// its shaman to cast at, she casts on the way ([`cast_marching`]).
+pub(crate) fn march(world: &mut World, tribe: Tribe, index: usize, over: u16, casts: bool) {
     let in_use = in_use(world, tribe);
     let task = task_mut(world, tribe, index);
     task.set_i32(field::TIME, task.i32_at(field::TIME).wrapping_add(in_use));
     let mut nobody = true;
     let mut there = true;
+    let mut first = true;
     for id in held(world, tribe, index) {
         nobody = false;
         let Some(thing) = world.things.get(id) else {
@@ -1026,6 +1050,9 @@ pub(crate) fn march(world: &mut World, tribe: Tribe, index: usize, over: u16) {
         // (Or with flag `0x80000` of `0x0c`: not ported.)
         if matches!(person.state, State::MELEE | State::FIGHTING) {
             task_mut(world, tribe, index).set_i32(field::TIME, LONG_ENOUGH + 1);
+        }
+        if casts && task_mut(world, tribe, index).u8_at(field::CAST_AT) != 0xff {
+            cast_marching(world, tribe, index, id, &mut first);
         }
         if crate::to_attack::done_fighting(&person) {
             let_go(world, id, None, id, true);
@@ -1077,6 +1104,252 @@ pub(crate) fn apart_squared(a: u16, b: u16) -> i32 {
         along((a >> 8) as u8, (b >> 8) as u8),
     );
     x * x + z * z
+}
+
+/// On the way to a marker, with one to cast at: every fourth step the
+/// enemy buildings about the first held move the place ([`place_from`]),
+/// and the shaman casts the first spell she may, at the place or in a
+/// fight about where she stands, if she can pay for it and reaches.
+/// With none of its three spells left she walks back to the middle of
+/// the land.
+fn cast_marching(world: &mut World, tribe: Tribe, index: usize, id: ThingId, first: &mut bool) {
+    let task = *task_mut(world, tribe, index);
+    let steps = task.i32_at(field::STEPS);
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    if *first && steps & 3 == 0 {
+        *first = false;
+        let (buildings, _) = crate::to_attack::enemies_about(world, tribe, half_cell(thing.pos));
+        place_from(world, tribe, index, &buildings);
+    }
+    let at = task_mut(world, tribe, index).i16_at(field::AT) as u16;
+    let Some(me) = world.things.get(id) else {
+        return;
+    };
+    if me.class != ThingClass::Person(PersonKind::Shaman) {
+        return;
+    }
+    let Some(slot) = castable(world, tribe, &task) else {
+        if (0..3).all(|n| task.u8_at(field::SPELLS + n) == 0) {
+            home(world, tribe, id);
+        }
+        return;
+    };
+    let spell = task.u8_at(field::SPELLS + slot);
+    if !crate::to_cast::affordable(world, tribe, spell)
+        || !crate::spells::may_cast(world, tribe, me)
+        || steps & 3 != 0
+        || !crate::spells::may_cast_more(world, tribe, spell)
+    {
+        return;
+    }
+    let fighting = me
+        .person
+        .is_some_and(|person| matches!(person.state, State::MELEE | State::FIGHTING));
+    let about = if fighting {
+        crate::shaman_spells::half_cell(me)
+    } else {
+        at
+    };
+    if crate::shaman_spells::in_reach(world, me, about, spell)
+        && let Some(to) = crate::shaman_spells::place_for(world, tribe, spell, about)
+    {
+        crate::spells::computer_cast(world, tribe, spell, to);
+        task_mut(world, tribe, index).set_u8(field::SPELLS + slot, 0);
+    }
+}
+
+/// The first of its spells its shaman may still cast: not none, 6 or
+/// `0x13`, and not cast as often as its buckets allow (`0x4f4f60`).
+fn castable(world: &World, tribe: Tribe, task: &Task) -> Option<usize> {
+    (0..3).find(|&n| {
+        let spell = task.u8_at(field::SPELLS + n);
+        !matches!(spell, 0 | 6 | 0x13) && crate::spells::may_cast_more(world, tribe, spell)
+    })
+}
+
+/// Stage `0x15`: its shaman casts its first spell, from 2 to `0x11`, at
+/// the marker. It is struck off whether cast or not; one at ease out of
+/// reach gives up. Done, with no spell left or none she can pay for, she
+/// walks back to the middle of the land; and after a wait it goes on.
+fn cast_at_marker(world: &mut World, tribe: Tribe, index: usize) {
+    let task = *task_mut(world, tribe, index);
+    let Some(id) = crate::spells::shaman(world, tribe) else {
+        task_mut(world, tribe, index).stage = task.then;
+        return;
+    };
+    let mut done = !first_spell(&task);
+    let steps = task.i32_at(field::STEPS);
+    while !done {
+        let task = *task_mut(world, tribe, index);
+        let Some(me) = world.things.get(id) else {
+            return;
+        };
+        if !crate::spells::may_cast(world, tribe, me) || steps & 7 != 0 {
+            break;
+        }
+        if !first_spell(&task) {
+            done = true;
+            break;
+        }
+        let spell = task.u8_at(field::SPELLS);
+        if !crate::to_cast::affordable(world, tribe, spell) {
+            task_mut(world, tribe, index).set_u8(field::SPELLS, 0);
+            continue;
+        }
+        let at = tasks::marker(world, task.u8_at(field::CAST_AT) as i16);
+        let at_ease = me.person.is_some_and(|person| person.state.looks_up());
+        if crate::shaman_spells::in_reach(world, me, at, spell) {
+            if crate::spells::may_cast_more(world, tribe, spell) {
+                crate::spells::computer_cast(world, tribe, spell, at);
+            }
+            task_mut(world, tribe, index).set_u8(field::SPELLS, 0);
+        } else if at_ease {
+            done = true;
+            task_mut(world, tribe, index).set_u8(field::SPELLS, 0);
+        }
+        break;
+    }
+    if !done {
+        return;
+    }
+    let task = *task_mut(world, tribe, index);
+    let cheapest = (0..3)
+        .map(|n| task.u8_at(field::SPELLS + n))
+        .filter(|&spell| !matches!(spell, 0 | 6 | 0x13))
+        .map(|spell| {
+            if crate::shaman_spells::has(world, tribe, spell) == crate::shaman_spells::Has::Charged {
+                0
+            } else {
+                world.rules.spells[spell as usize].cost
+            }
+        })
+        .min();
+    if cheapest.is_none_or(|cost| world.tribes[tribe.index()].mana_pool < cost) {
+        home(world, tribe, id);
+    }
+    let task = task_mut(world, tribe, index);
+    task.set_u8(0x2e, SPELL_WAIT);
+    task.stage = stage::WAITING;
+}
+
+/// Stage `0x11`, after a shaman: while she lives and is not aboard a
+/// vehicle, those held at ease again are all that is waited for. Each
+/// other not following her goes for her, or fights about the building
+/// she is in; the
+/// attack's own shaman casts at her. Once all stand at ease, or she is
+/// gone, they walk back to the middle of the land and it is over. With
+/// her aboard a vehicle it fights about a building of her tribe's by the
+/// seed, or about one of its people (stage `0x10`).
+fn after_shaman(world: &mut World, tribe: Tribe, index: usize) {
+    let task = *task_mut(world, tribe, index);
+    let target = Some(ThingId(task.made_with[0])).filter(|&id| world.things.get(id).is_some());
+    if let Some(target) = target
+        && let Some(them) = world.things.get(target)
+    {
+        let aboard = them.person.is_some_and(|person| person.vehicle.is_some());
+        if aboard {
+            let enemy = Tribe::ALL
+                .into_iter()
+                .find(|other| other.index() == task.u8_at(field::TRIBE) as usize);
+            let found = enemy.and_then(|enemy| {
+                any_building(world, enemy).or_else(|| anyone(world, enemy))
+            });
+            let task = task_mut(world, tribe, index);
+            task.stage = stage::FIGHTING;
+            let Some(found) = found else {
+                task.stage = stage::OVER;
+                return;
+            };
+            let Some(at) = place_of(world, found) else {
+                return;
+            };
+            let what = match world.things.get(found).map(|thing| thing.class) {
+                Some(ThingClass::Building(kind)) => (2, kind as u8 + 1),
+                Some(ThingClass::Person(kind)) => (1, kind as u8 + 1),
+                _ => (0, 0),
+            };
+            let task = task_mut(world, tribe, index);
+            task.set_i16(field::AT, at as i16);
+            task.set_i16(field::FIRST_AT, at as i16);
+            task.made_with[0] = found.0;
+            task.set_u8(field::WHAT, what.0);
+            task.set_u8(field::WHICH, what.1);
+            for id in held(world, tribe, index) {
+                crate::to_attack::attack(world, id, at);
+            }
+            return;
+        }
+        let (there, inside) = (
+            half_cell(them.pos) & 0xfefe,
+            them.person.is_some_and(|person| person.inside),
+        );
+        let mut all_at_ease = true;
+        for id in held(world, tribe, index) {
+            let task = *task_mut(world, tribe, index);
+            let Some(thing) = world.things.get(id) else {
+                continue;
+            };
+            let (Some(person), ThingClass::Person(kind)) = (thing.person, thing.class) else {
+                continue;
+            };
+            if !person.state.looks_up() {
+                all_at_ease = false;
+            }
+            let carrying_out = |wanted: &dyn Fn(Order) -> bool| {
+                matches!(
+                    person.state,
+                    State::UNDER_ORDERS | crate::stuck::STUCK
+                ) && !person.order_cancelled()
+                    && person.order().is_some_and(wanted)
+            };
+            let fighting = matches!(person.state, State::MELEE | State::FIGHTING);
+            if kind != PersonKind::Shaman {
+                if inside {
+                    if !carrying_out(&|order| matches!(order, Order::Attack { .. })) && !fighting {
+                        crate::to_attack::attack(world, id, there);
+                    }
+                } else if !carrying_out(&|order| matches!(order, Order::Follow(_)))
+                    && !fighting
+                    && person.state != State(23)
+                {
+                    huts::tell(world, id, Order::AttackThing(target));
+                }
+                continue;
+            }
+            let Some(slot) = castable(world, tribe, &task) else {
+                home(world, tribe, id);
+                continue;
+            };
+            let spell = task.u8_at(field::SPELLS + slot);
+            if !crate::to_cast::affordable(world, tribe, spell) {
+                task_mut(world, tribe, index).set_u8(field::SPELLS + slot, 0);
+                continue;
+            }
+            if !crate::spells::may_cast(world, tribe, thing) || task.i32_at(field::STEPS) & 7 != 0 {
+                continue;
+            }
+            if crate::shaman_spells::in_reach(world, thing, there, spell)
+                && crate::spells::may_cast_more(world, tribe, spell)
+                && let Some(to) = crate::shaman_spells::place_for(world, tribe, spell, there)
+            {
+                crate::spells::computer_cast(world, tribe, spell, to);
+                task_mut(world, tribe, index).set_u8(field::SPELLS + slot, 0);
+            }
+        }
+        if !all_at_ease {
+            return;
+        }
+    }
+    let middle = crate::to_build::middle(&world.tribes[tribe.index()].computer);
+    for id in held(world, tribe, index) {
+        huts::tell(world, id, Order::Walk(corner(middle)));
+    }
+    let task = task_mut(world, tribe, index);
+    let number = task.i16_at(field::NUMBER) as u16;
+    task.stage = stage::OVER;
+    tell(world, tribe, number, told::CALLED_HOME);
 }
 
 /// The place it attacks moves to the front of the first of the enemy

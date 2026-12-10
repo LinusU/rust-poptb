@@ -296,7 +296,7 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
             task.then = stage::SPREADING;
             task.set_i32(field::TIME, 0);
         }
-        stage::MARCHING => crate::to_war::march(world, tribe, index, stage::OVER),
+        stage::MARCHING => crate::to_war::march(world, tribe, index, stage::OVER, false),
         stage::SPREADING => {
             crate::to_war::spread_out(world, tribe, index, stage::MARCHING, stage::SPELLS)
         }
