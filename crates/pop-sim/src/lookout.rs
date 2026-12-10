@@ -5,8 +5,8 @@
 //! a spy disguised as a tribe whose tower has a spy inside is found out
 //! where that tower watches.
 
-use pop_world::person::State;
-use pop_world::{BuildingKind, PersonKind, Thing, ThingClass, Tribe, Watch, World};
+use pop_world::person::{Order, State};
+use pop_world::{BuildingKind, PersonKind, Thing, ThingClass, ThingId, Tribe, Watch, World};
 
 use crate::rings;
 
@@ -181,4 +181,137 @@ fn forget(watch: &mut Watch) {
     watch.intruder = None;
     watch.intruder_cell = None;
     watch.intruder_kept = 0;
+}
+
+/// The tribe's guard towers call their people to arms (packet `0x7c`,
+/// `0x40bce0`, each of its buildings in turn by `0x40bd20`).
+pub(crate) fn call_to_arms(world: &mut World, tribe: Tribe) {
+    let towers: Vec<_> = world
+        .things()
+        .filter(|thing| {
+            thing.tribe == Some(tribe)
+                && thing.class == ThingClass::Building(BuildingKind::GuardTower)
+        })
+        .map(|thing| thing.id)
+        .collect();
+    for tower in towers {
+        call_from(world, tribe, tower);
+    }
+}
+
+/// The order kinds one under orders keeps to when its tower calls (flag
+/// `0x80` of the kind's row at `0x5a7dcc`): fighting, worshipping and
+/// preaching.
+fn keeps_to(order: Order) -> bool {
+    matches!(
+        order,
+        Order::Attack { .. }
+            | Order::Fight { .. }
+            | Order::Worship(_)
+            | Order::AttackThing(_)
+            | Order::PreachFrom(_)
+            | Order::PreachHere(_)
+            | Order::Pray(_)
+    )
+}
+
+/// A guard tower with a warrior first inside calls to arms (`0x40bd20`):
+/// it looks through the cells it watches (as [`mark`]) for an enemy of
+/// the warrior's on land and in no vehicle ([`crate::fights::is_enemy`]).
+/// Seeing one, the tribe's people in those cells but the warrior, and
+/// those inside its buildings that have taken those cells, are told to
+/// go and fight about the tower's yard (order 19 by `0x438730`, the
+/// reach twice the tower's less 4), before their queue (`0x436d00` with
+/// place -1), dropping what they were doing: each standing about, at
+/// rest, inside or the like (flag `0x10` of the state's row at
+/// `0x5a6f7a`), or under an order but one to fight, worship or preach.
+/// (The original also passes over one with flag `0x800000` or `0x10000`
+/// of `0x0c`, or seen through by `0x416d70`, or in state 23 or one with
+/// flag 4 of that row; and an order with flag 1 of its second byte
+/// counts as none. None of these is seen.)
+fn call_from(world: &mut World, tribe: Tribe, tower: ThingId) {
+    let Some(thing) = world.things.get(tower) else {
+        return;
+    };
+    let Some(warrior) = thing
+        .building
+        .and_then(|record| record.inside[0])
+        .and_then(|id| world.things.get(id))
+        .filter(|inside| inside.class == ThingClass::Person(PersonKind::Warrior))
+    else {
+        return;
+    };
+    let warrior = warrior.id;
+    let reach = reach(world, thing, PersonKind::Warrior);
+    if reach <= 0 {
+        return;
+    }
+    let (cx, cz) = thing.pos.cell();
+    let cells: Vec<(i32, i32)> = rings::cells(0, reach as usize)
+        .map(|(dx, dz)| {
+            (
+                (cx as i32 + dx).rem_euclid(128),
+                (cz as i32 + dz).rem_euclid(128),
+            )
+        })
+        .collect();
+    let seen = cells.iter().any(|&(x, z)| {
+        !world.land.is_sea(x, z)
+            && world
+                .things
+                .in_cell(x as usize, z as usize)
+                .filter_map(|id| world.things.get(id))
+                .any(|other| {
+                    other.tribe != Some(tribe)
+                        && !other.person.is_some_and(|their| their.vehicle.is_some())
+                        && crate::fights::is_enemy(world, PersonKind::Warrior, tribe, other)
+                })
+    });
+    if !seen {
+        return;
+    }
+    let Some((_, yard)) = crate::build::building_front_and_yard(world, tower) else {
+        return;
+    };
+    let wide = (reach as u8).wrapping_mul(2).wrapping_sub(4);
+    let order = Order::Attack {
+        cell: ((yard.x >> 8) as u8 & 0xfe, (yard.z >> 8) as u8 & 0xfe),
+        reach: (wide, wide),
+    };
+    let mut called = Vec::new();
+    for &(x, z) in &cells {
+        for id in world.things.in_cell(x as usize, z as usize) {
+            if let Some(one) = world.things.get(id)
+                && one.tribe == Some(tribe)
+                && one.person.is_some()
+                && id != warrior
+            {
+                called.push(id);
+            }
+        }
+        if let Some(record) = world
+            .land
+            .taken_by(x, z)
+            .and_then(|id| world.things.get(id))
+            .filter(|building| building.tribe == Some(tribe))
+            .and_then(|building| building.building)
+        {
+            called.extend(record.inside.iter().flatten().filter(|&&id| id != warrior));
+        }
+    }
+    called.sort_by_key(|id| id.0);
+    called.dedup();
+    for id in called {
+        let Some(person) = world.things.get_mut(id).and_then(|one| one.person.as_mut()) else {
+            continue;
+        };
+        let state = person.state;
+        let goes = matches!(
+            state.0,
+            1 | 4 | 10 | 11 | 12 | 13 | 14 | 17 | 18 | 19 | 21 | 30 | 33 | 35 | 36 | 43
+        ) && !(state.0 == 10 && person.order().is_some_and(keeps_to));
+        if goes {
+            person.give_over(order);
+        }
+    }
 }

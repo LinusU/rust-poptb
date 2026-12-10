@@ -138,6 +138,8 @@ pub mod packet {
     pub const UNLOAD: u8 = 0x60;
     /// The first inside a building comes out (`0x43f1a6`).
     pub const LET_OUT: u8 = 0x2b;
+    /// The tribe's guard towers call their people to arms (`0x44191c`).
+    pub const CALL_TO_ARMS: u8 = 0x7c;
     /// The land round a grid point raised or lowered (`0x442140`).
     pub const SHAPE_LAND: u8 = 0x85;
     /// A spell's effects made at once, without the shaman (`0x441fdd`).
@@ -323,6 +325,10 @@ pub enum Command {
         vehicle: ThingId,
         all: bool,
     },
+    /// Has each of the tribe's guard towers with a warrior inside that sees
+    /// an enemy send the tribe's people round it to fight there
+    /// (`0x44191c`).
+    CallToArms { tribe: Tribe },
     /// Raises or lowers the land round a grid point, given in half cells
     /// (`0x442140`, effect model 44 or 45).
     ShapeLand {
@@ -498,6 +504,7 @@ impl Command {
                 at: WorldPos::new(b as u16, (b >> 16) as u16),
             }),
             packet::FILL_SPELLS => Some(Self::FillSpells { tribe }),
+            packet::CALL_TO_ARMS => Some(Self::CallToArms { tribe }),
             packet::SHAPE_LAND => Some(Self::ShapeLand {
                 tribe,
                 raise: a != 0,
@@ -751,6 +758,7 @@ impl Command {
                 all,
             } => (tribe, packet::UNLOAD, vehicle.0, all as u32),
             Self::LetOut { tribe, building } => (tribe, packet::LET_OUT, building.0, 0),
+            Self::CallToArms { tribe } => (tribe, packet::CALL_TO_ARMS, 0, 0),
             Self::ShapeLand { tribe, raise, at } => (
                 tribe,
                 packet::SHAPE_LAND,
@@ -1337,6 +1345,7 @@ pub fn apply(world: &mut World, command: &Command) {
             alone,
         } => toggle(world, tribe, thing, alone),
         Command::Drain { tribe, at } => swamp::drain(world, tribe, at),
+        Command::CallToArms { tribe } => lookout::call_to_arms(world, tribe),
         Command::ShapeLand { tribe, raise, at } => sculpt::shape(world, tribe, raise, at),
         Command::CastAtOnce {
             tribe,
