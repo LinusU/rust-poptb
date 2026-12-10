@@ -356,8 +356,9 @@ Each step is checked against the oracle.
    file (`Rules::fidget` has them as the original counts them for the
    stock files, which for the warrior is not what the file's frames
    give); the turns of
-   scenery other than trees; a stone
-   sinking away. (`pop-oracle steps` is the older check of the walking
+   scenery other than trees. (A stone sinking away is ported: a site's
+   stones under Armageddon and a beaten tribe's, `cast-armageddon`, and a
+   rock sinking into the sea, `pop-sim::rocks`.) (`pop-oracle steps` is the older check of the walking
    step alone and can go.)
 5. Wood, building, huts, population and mana. **This is where the work
    is.** Done, in `pop-sim::build` and `pop-sim::wood`, described under
