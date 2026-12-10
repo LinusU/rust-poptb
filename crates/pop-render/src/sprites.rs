@@ -22,7 +22,7 @@ use pop_assets::sprite::{SpriteBank, SpriteImage};
 use pop_world::{FULL_TURN, Order, Person, PersonKind, State, Thing, ThingClass, World};
 
 use crate::GameWorld;
-use crate::globe::{MODEL_UNITS_PER_CELL, ViewFocus, cells_of};
+use crate::globe::{HEIGHT_UNITS_PER_CELL, MODEL_UNITS_PER_CELL, ViewFocus, cells_of};
 use crate::land_field::RenderLand;
 
 /// World units covered by one sprite pixel. Chosen so that a brave stands
@@ -593,7 +593,11 @@ pub fn update_sprites(
             continue;
         };
         let cells = cells_of(thing.pos);
-        let (foot, upright) = focus.place(cells, land.height_at(cells).max(0.0));
+        // One aboard a vehicle, getting out of one or thrown is drawn
+        // where it is in the air, never below the ground or the sea.
+        let ground = land.height_at(cells).max(0.0);
+        let height = (thing.height as f32 / HEIGHT_UNITS_PER_CELL).max(ground);
+        let (foot, upright) = focus.place(cells, height);
         let up = upright * Vec3::Y;
 
         // Which of the eight views of the figure the camera sees.
