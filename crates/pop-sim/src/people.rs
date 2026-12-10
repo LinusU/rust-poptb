@@ -270,6 +270,7 @@ pub fn update(world: &mut World, id: ThingId) {
     }
     fights::watch(world, &mut thing);
     followers::look_for_work(world, &mut thing);
+    crate::lookout::seen(world, &mut thing);
     if thing.tribe.is_some() && thing.person.is_some_and(|person| person.burning != 0) {
         effects::smoulder(world, &mut thing);
     }

@@ -1,8 +1,9 @@
 //! What the guard towers watch (`0x502090`): a tower with someone inside
 //! watches the cells round it, as far as that one sees and further the
-//! higher the tower stands.
+//! higher the tower stands. A spy disguised as a tribe whose tower has a
+//! spy inside is found out where that tower watches (`0x4da2a0`).
 
-use pop_world::{BuildingKind, PersonKind, Thing, ThingClass, Watch, World};
+use pop_world::{BuildingKind, PersonKind, Thing, ThingClass, Tribe, Watch, World};
 
 use crate::rings;
 
@@ -57,4 +58,44 @@ fn reach(world: &World, tower: &Thing, kind: PersonKind) -> i32 {
     let sees = world.rules.watches[kind as usize];
     let higher = tower.height as i32 * 64 * 50 / 100;
     sees + ((higher * sees) >> 16)
+}
+
+/// At the end of a person's turn, on every 16th turn of its own
+/// (`0x4da2a0`): a spy disguised as a tribe whose tower with a spy inside
+/// watches where it is, if not invisible, is found out.
+pub(crate) fn seen(world: &mut World, thing: &mut Thing) {
+    let (Some(tribe), Some(_)) = (thing.tribe, thing.person) else {
+        return;
+    };
+    if thing.age & 0xf != 0 {
+        return;
+    }
+    let at = Watch::at(thing.pos.cell());
+    found_out(world, thing, tribe, at);
+}
+
+/// A spy is found out where a tower of the tribe it is disguised as, with
+/// a spy inside, watches (`0x4da45a`).
+fn found_out(world: &World, thing: &mut Thing, tribe: Tribe, at: usize) {
+    if thing.class != ThingClass::Person(PersonKind::Spy)
+        || world.watch.by[at] & !(1 << tribe.index()) & 0xf == 0
+    {
+        return;
+    }
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    for watcher in 0..Tribe::ALL.len() {
+        if world.watch.spies[at] & 1 << watcher == 0 {
+            continue;
+        }
+        let looks = if person.disguise & 0x3f != 0 {
+            tribe.index()
+        } else {
+            (person.disguise >> 6) as usize
+        };
+        if looks == watcher && person.invisible == 0 {
+            person.disguise = (tribe.index() as u8) << 6;
+        }
+    }
 }
