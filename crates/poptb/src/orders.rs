@@ -88,6 +88,7 @@ impl Plugin for OrdersPlugin {
                     drain,
                     shape_land,
                     call_to_arms,
+                    picked_page,
                 )
                     .run_if(resource_exists::<RenderLand>),
             );
@@ -529,6 +530,25 @@ const OTHERS_ANSWER: [u16; 4] = [0x58, 0x43, 0x44, 0x45];
 const SHAMAN_ANSWERS: u16 = 0x18;
 
 /// Rings the feet of the people who are picked.
+/// The sound of the panel turning to the page of those picked
+/// (`0x47a550` going to page `0xc`, as the packets that pick ask it to).
+const PICKED_PAGE: u16 = 0x62;
+
+/// The panel turns to the page of those picked as the player comes to
+/// have someone picked, and is heard doing so. (The original turns back to
+/// it from its other pages too, when a pick is made; those pages are not
+/// built.)
+fn picked_page(world: Res<GameWorld>, mut was: Local<bool>, mut giving: Giving) {
+    let picked = world
+        .0
+        .things()
+        .any(|thing| thing.selected && thing.tribe == Some(player()) && is_follower(thing));
+    if picked && !*was {
+        giving.interface.0.push((PICKED_PAGE, None));
+    }
+    *was = picked;
+}
+
 fn mark_selected(
     world: Res<GameWorld>,
     focus: Res<ViewFocus>,
