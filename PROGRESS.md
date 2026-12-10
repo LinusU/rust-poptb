@@ -276,8 +276,9 @@ Each step is checked against the oracle.
    held in it (level 15), and a trigger's people are put away in state 0
    (level 79). Left: keep what the draws
    decide (life, facing, timers) in the things; on level 10 the player
-   having no site of its own after the first turn; stones of a site
-   that are in a level file (the original raises them as it loads).
+   having no site of its own after the first turn. (No level of the
+   game has stones of a site in its file, so how the original raises
+   such stones as it loads is left.)
 4. Things table and movement. Done:
    * the land as the original sets it up (how each cell is folded, exact
      ground height, the shore, and which quarters of cells can be
