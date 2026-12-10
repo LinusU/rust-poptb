@@ -2,13 +2,15 @@
 //!
 //! B picks the next building the player's tribe may build (and after the
 //! last, none), as does a button of the panel (`crate::panel`), T turns it a quarter, Escape puts it away. While one is
-//! picked the cells it would cover follow the pointer, green where it may
-//! stand and red where it may not, and a click lays it out there for the
-//! people picked to build. Shapes laid out and not yet begun are outlined
-//! in their tribe's colour.
+//! picked the cells it would cover follow the pointer, marked as the
+//! original marks them, red where it may not stand, and a click lays it
+//! out there for the people picked to build. The player's own shapes laid
+//! out and not yet begun are marked on the land too; other tribes' are
+//! not (see `pop_render::plans`).
 
 use bevy::prelude::*;
 use pop_render::land_field::RenderLand;
+use pop_render::plans::{Mark, Plans};
 use pop_render::{GameWorld, ViewFocus};
 use pop_sim::Command;
 use pop_world::{BuildingKind, ThingClass, Tribe, World};
@@ -26,7 +28,12 @@ impl Plugin for LayingPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<Laying>().add_systems(
             Update,
-            (pick, lay_out.after(point_and_click), draw_shapes)
+            (
+                pick,
+                draw_shapes,
+                lay_out.after(point_and_click).after(draw_shapes),
+            )
+                .before(pop_render::plans::update_plans)
                 .run_if(resource_exists::<RenderLand>),
         );
     }
@@ -85,7 +92,7 @@ fn lay_out(
     over_overlay: Res<crate::overlay::OverOverlay>,
     mut laying: ResMut<Laying>,
     mut orders: ResMut<Orders>,
-    mut gizmos: Gizmos,
+    mut plans: ResMut<Plans>,
 ) {
     let Some((kind, facing)) = laying.0 else {
         return;
@@ -105,13 +112,14 @@ fn lay_out(
     let pos = world_pos(cells);
     let at = ((pos.x >> 8) as u8, (pos.z >> 8) as u8);
     let fits = pop_sim::build::may_stand(&world.0, player(), kind, facing, at);
-    let colour = if fits {
-        Color::srgb(0.4, 1.0, 0.4)
-    } else {
-        Color::srgb(1.0, 0.3, 0.3)
-    };
-    for cell in pop_sim::build::would_cover(&world.0, kind, facing, at) {
-        outline(&mut gizmos, &focus, &land, cell, colour);
+    let (cells, yard) = pop_sim::build::preview(&world.0, player(), kind, facing, at);
+    for (cell, fits) in cells {
+        plans
+            .0
+            .push((cell, if fits { Mark::Fits } else { Mark::Unfit }));
+    }
+    if let Some(yard) = yard {
+        plans.0.push((yard, Mark::Yard));
     }
     if buttons.just_pressed(MouseButton::Left) && fits {
         orders.0.push(Command::Build {
@@ -122,31 +130,6 @@ fn lay_out(
         });
         laying.0 = None;
     }
-}
-
-/// Draws a square just inside a cell, on the land.
-fn outline(
-    gizmos: &mut Gizmos,
-    focus: &ViewFocus,
-    land: &RenderLand,
-    (x, z): (i32, i32),
-    colour: Color,
-) {
-    let corner = |dx: f32, dz: f32| {
-        let cells = Vec2::new(x as f32 + dx, z as f32 + dz);
-        focus.place(cells, land.height_at(cells).max(0.0) + 0.02).0
-    };
-    let (inset, far) = (0.06, 0.94);
-    gizmos.linestrip(
-        [
-            corner(inset, inset),
-            corner(far, inset),
-            corner(far, far),
-            corner(inset, far),
-            corner(inset, inset),
-        ],
-        colour,
-    );
 }
 
 /// A tribe's colour, for marks on the land.
@@ -160,23 +143,20 @@ pub(crate) fn colour_of(tribe: Option<Tribe>) -> Color {
     }
 }
 
-/// Outlines the cells of every shape whose building is not yet begun.
-fn draw_shapes(
-    world: Res<GameWorld>,
-    focus: Res<ViewFocus>,
-    land: Res<RenderLand>,
-    mut gizmos: Gizmos,
-) {
+/// Marks the cells of every shape of the player's own tribe whose
+/// building is not yet begun (`0x46d070`: flag `0x400` of the cell, its
+/// tribe the player's).
+fn draw_shapes(world: Res<GameWorld>, mut plans: ResMut<Plans>) {
+    plans.0.clear();
     for thing in world.0.things() {
         let (ThingClass::Shape, Some(shape)) = (thing.class, &thing.shape) else {
             continue;
         };
-        if shape.building.is_some() {
+        if shape.building.is_some() || thing.tribe != Some(player()) {
             continue;
         }
-        let colour = colour_of(thing.tribe);
         for cell in pop_sim::build::covered(&world.0, shape) {
-            outline(&mut gizmos, &focus, &land, cell, colour);
+            plans.0.push((cell, Mark::LaidOut));
         }
     }
 }
