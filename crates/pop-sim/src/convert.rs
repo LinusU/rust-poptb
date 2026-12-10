@@ -30,7 +30,9 @@ const HALO_FOR: i16 = 8;
 /// The stage a wild man at sea it reaches is put in.
 const AT_SEA: u8 = 3;
 
-/// Makes a Convert where the spell comes down.
+/// Makes a Convert where the spell comes down, heard as it is (sound
+/// `0xb4`; what the original then does to its channel, `0x48a810`, is
+/// not followed).
 pub fn make(world: &mut World, tribe: Tribe, at: WorldPos, height: i16) {
     let turns = waits(world, tribe);
     let ground = world.land.height_at(at);
@@ -42,7 +44,11 @@ pub fn make(world: &mut World, tribe: Tribe, at: WorldPos, height: i16) {
     };
     thing.height = height.max(ground);
     thing.effect = Some(Effect::Converting { turns });
+    crate::sounds::at(world, at, CAST_SOUND);
 }
+
+/// The sound of Convert as it is cast.
+const CAST_SOUND: u16 = 0xb4;
 
 fn computer(world: &World, tribe: Tribe) -> bool {
     world.tribes[tribe.index()].player == 1
