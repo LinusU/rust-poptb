@@ -848,8 +848,24 @@ pub(crate) fn enter_drawn(world: &mut World, thing: &mut Thing, state: State, dr
             person.target = None;
         }
         State::STRUCK => motion.speed = 0,
-        // Having found no way (`0x4d9580`), it stops.
-        crate::stuck::STUCK => motion.speed = 0,
+        // Having found no way (`0x4d9580`), it stops; out of Armageddon,
+        // within two turns of its player's last telling its people to
+        // walk, the player is told so (`0xe1`, of the shaman `0xe2`).
+        crate::stuck::STUCK => {
+            motion.speed = 0;
+            if let Some(tribe) = thing.tribe
+                && world.armageddon.is_none()
+                && world.walked_at[tribe.index()]
+                    .is_some_and(|at| world.tick.saturating_sub(at) <= 2)
+            {
+                let sound = if thing.class == ThingClass::Person(PersonKind::Shaman) {
+                    0xe2
+                } else {
+                    0xe1
+                };
+                crate::sounds::to_its_player_everywhere(world, tribe, sound);
+            }
+        }
         // Caught up in a whirlwind (`0x4d2740`): it stops, is off the
         // ground and kept where the whirlwind puts it, and is a little way
         // round in it already.

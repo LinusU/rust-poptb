@@ -96,6 +96,22 @@ pub(crate) fn to_its_player(world: &mut World, pos: WorldPos, tribe: Tribe, soun
     spoken(world, pos, tribe, sound, None);
 }
 
+/// Plays a sound for a tribe's own player alone, heard everywhere alike.
+pub(crate) fn to_its_player_everywhere(world: &mut World, tribe: Tribe, sound: u16) {
+    keep(
+        world,
+        Heard {
+            sound,
+            at: None,
+            flags: 1,
+            thing: None,
+            unless_sounding: false,
+            stops: false,
+            voice: Some((tribe, None)),
+        },
+    );
+}
+
 fn spoken(world: &mut World, pos: WorldPos, tribe: Tribe, own: u16, others: Option<u16>) {
     keep(
         world,
