@@ -1388,6 +1388,7 @@ impl Run<'_> {
             }
             // Has the last message open of itself (`0x48ecd0`).
             0x9f => {
+                self.at += 1;
                 if let Some(told) = self.world.told.last_mut() {
                     told.opens = true;
                 }
