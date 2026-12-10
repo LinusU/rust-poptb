@@ -233,7 +233,9 @@ fn look_of(thing: &Thing, markers: bool) -> Option<Look> {
             effect::DEBRIS => DEBRIS,
             effect::SPLASH => SPLASH,
             effect::FUNNEL => TWISTER,
-            effect::SWARM | effect::INSECT | effect::MOTE => EMBERS,
+            // A swarm keeps the hidden look; an insect is of look type
+            // 26, whose drawer (kind 13) is not looked into.
+            effect::INSECT | effect::MOTE => EMBERS,
             _ => return None,
         },
         _ => return None,
