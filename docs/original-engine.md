@@ -3011,14 +3011,15 @@ And of those that do more:
   about its land on its first turn. (Things of other types use `0x7f`
   for other ends; creatures, `0x446b60`, `0x447580`, read the same
   bit.)
-* `0xa5` takes no values and sends the player's shaman (tribe 0) to
-  her site as the loader does (`0x419880`). If she stands on a
-  prison's cell she is held there instead, unless she is past saving
-  (bit `0x10` of `0x0e`, as one held already is), and either way her
-  tribe gets bit `0x10000` of its flags and the cells about its site
-  are made nobody's, as `0x88` off does for the script's own. (Not on
-  a prison, she is sent to make her site anew: not ported.) Level 15's
-  script does so on the first turn, its shaman being held in a prison.
+* `0xa5` takes no values. It clears bit `0x10000` of the player's
+  (tribe 0's) flags (`0x4f1b90`) and sends her shaman to her site as
+  the loader does (`0x419880`). If she stands on a prison's cell she
+  is held there instead, unless she is past saving (bit `0x10` of
+  `0x0e`, as one held already is), and the tribe gets the bit back and
+  the cells about its site are made nobody's, as `0x88` off does for
+  the script's own. (Not on a prison, she is given the order anew: not
+  ported, and ours leaves the bit as it was.) Level 15's script does so
+  on the first turn, its shaman being held in a prison.
 
   Held (state 42, `0x4e2770`), she is past saving and no longer
   picked, works at the building of her cell (`0x89`) and may go about
