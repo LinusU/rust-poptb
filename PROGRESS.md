@@ -847,9 +847,9 @@ calls in parts of the original not yet ported are not heard. Left:
   show, as in the original; a burning building's flames are the fires
   it sets. Shots play their own looks, and so do the effects no
   recording shows (a blaze, an ember, a scorch, torn leaves), as their
-  set-up gives them; a swarm keeps the hidden look. An insect (look
-  type 26, drawer kind 13, not looked into) is still drawn with the run
-  of frames of `HFX20-0` that looks most like it
+  set-up gives them; a swarm keeps the hidden look, and its insects are
+  drawn as the original's six small squares each (`0x46ef46`), in a
+  dark colour rather than the one the original picks as it runs
   (Lightning's bolt is drawn as the original draws its legs, each a
   line in colour `0x2f` to where the next begins, `0x46fc30`);
 * followers carry wood in their arms, swing at a tree or a building
