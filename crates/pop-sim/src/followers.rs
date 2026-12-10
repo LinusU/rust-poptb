@@ -542,8 +542,10 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 settle(thing.motion.as_mut()?);
                 return Some(default_state(world, kind));
             }
-            // Already in the cell it is going to, it is at ease at once.
-            same_cell(thing.pos, thing.person?.goal).then_some(State::AT_EASE)
+            // Already in the cell it is going to, and not fidgeting, it
+            // is at ease at once.
+            (thing.person?.fidgeting == 0 && same_cell(thing.pos, thing.person?.goal))
+                .then_some(State::AT_EASE)
         }
         State::INSIDE => huts::begin_inside(world, thing),
         State::IN_VEHICLE => {
