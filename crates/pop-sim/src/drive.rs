@@ -655,7 +655,8 @@ const COMES_DOWN_NEAR: i32 = 0x40f;
 
 /// The driver takes the balloon on (`0x4eb9a0`): within reach of its
 /// next place, one under an order of its player (a walk or a boarding,
-/// flag `0x4000` of the order's kind: flag `0x800_0000` of `0x10`) has
+/// for the shaman a walk, an attack or a fight: flag `0x800_0000` of
+/// `0x10`) has
 /// it come in to land there if it may be there, else moves the place to
 /// the nearest one it may be at, or failing that has all aboard take up
 /// their orders again; any other gets out towards its goal.
@@ -676,10 +677,18 @@ fn take_on(world: &mut World, id: ThingId, driver: ThingId) {
     if dx.abs() > COMES_DOWN_NEAR || dz.abs() > COMES_DOWN_NEAR {
         return;
     }
-    let commanded = matches!(
-        record.order(),
-        Some(pop_world::person::Order::Walk(_) | pop_world::person::Order::Board(..))
-    );
+    // The flag is set as an order begins whose kind has flag `0x4000`
+    // (for the shaman, `0x10_0000`) in its row of `0x5a7dc4` (at
+    // `0x432df0`): a walk or a boarding; for the shaman a walk, an attack
+    // or a fight. It is taken to be set while such an order is held.
+    use pop_world::person::Order;
+    let commanded = match person.class {
+        ThingClass::Person(pop_world::PersonKind::Shaman) => matches!(
+            record.order(),
+            Some(Order::Walk(_) | Order::Attack { .. } | Order::Fight { .. })
+        ),
+        _ => matches!(record.order(), Some(Order::Walk(_) | Order::Board(..))),
+    };
     if !commanded {
         let mut person = person;
         crate::vehicles::get_out(world, &mut person, id, record.goal);
