@@ -349,7 +349,9 @@ fn sea_way(world: &World, ruin: &Ruin, angle: i32) -> Option<(i16, i16)> {
             };
             for (index, &(dx, dz)) in round.iter().enumerate() {
                 let (x, z) = (x.wrapping_add(dx as u8), z.wrapping_add(dz as u8));
-                if !world.land.is_sea((x >> 1) as i32, (z >> 1) as i32) {
+                // Sea by its cell as last set up (flag 2 of its kind's
+                // row at `0x5aa328`).
+                if !world.land.is_set_up_sea((x >> 1) as i32, (z >> 1) as i32) {
                     continue;
                 }
                 if index == 0 {
