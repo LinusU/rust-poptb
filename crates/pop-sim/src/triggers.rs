@@ -355,6 +355,9 @@ fn show(
     }
 }
 
+/// The sound of a discovery a trigger gives a tribe there and then.
+const FOUND_AT_ONCE: u16 = 0x70;
+
 /// A trigger goes off: copies out what it is linked to, and waits to be
 /// armed again, or is gone with it.
 fn go_off(world: &mut World, id: ThingId, record: &mut trigger::Trigger) {
@@ -412,6 +415,10 @@ fn go_off(world: &mut World, id: ThingId, record: &mut trigger::Trigger) {
             found.until_given = crate::discoveries::UNTIL_GIVEN;
             found.finder = record.top.map_or(0, Tribe::index) as u8;
             found.glow_left = crate::discoveries::GLOW_LASTS;
+            // Given to a tribe, it is heard everywhere (`0x4fbbb9`).
+            if record.top.is_some() {
+                crate::sounds::everywhere(world, FOUND_AT_ONCE);
+            }
         }
     }
     record.tally = 0;
