@@ -460,6 +460,10 @@ fn groups(keys: Res<ButtonInput<KeyCode>>, mut giving: Giving) {
     };
     let group = group as u8 + 1;
     let held = |a, b| keys.pressed(a) || keys.pressed(b);
+    // With Alt the digits keep views (`crate::views`).
+    if held(KeyCode::AltLeft, KeyCode::AltRight) {
+        return;
+    }
     giving
         .orders
         .0
