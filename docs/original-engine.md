@@ -5473,6 +5473,13 @@ route was cut short, and the person keeps it and sets flag `0x80000000`.
 At the start of its next turn, before the mover, the flag is cleared
 and, unless the person steers by a direction, it is sent to where it is
 going all over again (`0x4e9d80`): a new search from where it stands.
+One still short of the place it is making for looks ahead every 16
+turns of its age (`0x4ebab0`). On a route partly over water it looks
+for a boat (`0x4663c0`) in the first place over the water it has yet to
+leave; on a route to a vehicle (flag 2), in its last place. With none
+it sets flag `0x80000000` too. The search never finds a balloon, so one
+walking to a balloon asks the way every 16 turns.
+
 The same flag is set by the mover when a walk is blocked (see "One
 step"), so that one who had to go round something gets a fresh route
 from where that left it.
