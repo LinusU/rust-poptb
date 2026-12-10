@@ -432,7 +432,14 @@ How a sprite is blended: the list's kind 1 (`0x46895e`) takes the
 thing's shade (byte `0x3c`). From -15 to 15 it picks a colour table
 (`0x87f000` plus `0x1000` a step, built as the game runs), whose
 colour for `0x2f82` tints the sprite (`0x516270`, record `0x12` of the
-Direct3D sprites, `0x4f95a0`). Out of that range (-16), a look with
+Direct3D sprites, `0x4f95a0`). The tables are the style's `data/al0-X.dat` (64 KB, loaded at
+`0x87f000` by `0x4107f0`; with none the game builds them from three
+colours at `0x5ada20`), so shade *s* takes the byte at row `0x2f + 16s`,
+column `0x82`: on every style shade 0 is a cream, 4 a brown, 5 a pale
+blue and 7 black. From shade 14 up the row is past the table's end (it
+reads the game's state at `0x88f000` on). In the recordings sparks,
+trails, splashes and halos have shade 0, dust 4, funnels and gusts 4
+or 5, a burn mark 7, and the rest 15. Out of that range (-16), a look with
 bit `0x4000` of its flags (from byte 10 of its type's row, 64 for type
 1) is drawn see-through, record `0x51` at alpha `0x5d570c`, 85 of 255
 unless a screen fade sets it (`0x4fdbc0`); any other is drawn solid
