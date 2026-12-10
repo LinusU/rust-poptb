@@ -818,15 +818,14 @@ it there (`poptb/src/spells.rs`). Sounds are played by the original's
 own numbers for them (its samples and loudness read from the original's
 row for each), as loud as they are near where the camera looks
 (`poptb/src/sounds.rs`). The simulation keeps those it plays where the
-original does (`pop-sim::sounds`, about 45 of the original's 211
-calls: shots, chopping, buildings burning, most spells, people thrown,
-drowning, on fire, stung or converted, praying and preaching, wood laid
-down), with
-the mixer's rules for sounds that go on, sounds spoken for a tribe and
-a sound not started again within 250 ms; for the rest the front end
-plays a number for what it sees appear (Lightning, impacts, a
-firestorm, Invisibility, a land bridge, a shield, the ghost army,
-splashes, a brave working on a building). Left:
+original does (`pop-sim::sounds`, about 85 of the original's 211
+calls: shots, chopping and building, buildings burning, worn or
+shaken, spells and their effects as they are set up, Armageddon, the
+angel, vehicles, vaults, blows, people thrown, drowning, on fire, stung
+or converted, praying and preaching, wood laid down), with the mixer's
+rules for sounds that go on, sounds spoken for a tribe and a sound not
+started again within 250 ms. The front end plays those alone; the
+calls in parts of the original not yet ported are not heard. Left:
 
 * a building under way is drawn only squashed to how far it has come
   (the player's own shapes laid out and the building being placed are
