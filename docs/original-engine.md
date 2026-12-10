@@ -8143,9 +8143,10 @@ Scenery takes its turn by its state (`0x4a6450`, a table at
 `0x4a73d0`, 5 `0x4a7bd0` (burning), 6 `0x4a7eb0`, 7 sliding (`0x4e7a80`
 and more), 8 nothing, 9 `0x4a8370`, 10 `0x4a8b00`, 11 and 12
 `0x4a8950`, 13 `0x4f1530`. The state a model starts in is the byte at
-`0x5a79c1` of its row: 1 for trees, plants, portals (14) and model 20;
+`0x5a79c1` of its row: 1 for trees, plants and portals (14);
 10 for stone heads and the decorations (18, 19); 8 for models 15 and
-16. State 10 with the jolt flag clears it and puts the thing on the
+16. (The table ends with model 19: what would be the rows of 20 and
+21 is the table of movement at `0x5a7b90`.) State 10 with the jolt flag clears it and puts the thing on the
 ground; then, unless its row has flag `0x800000`, it is on no land and
 flag `0x100000` is clear, it goes into state 2 to sink. A head does
 more (`0x4a8ed0`, and the land about it is set up again). The debug
