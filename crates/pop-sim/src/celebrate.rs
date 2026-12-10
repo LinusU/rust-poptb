@@ -65,6 +65,12 @@ pub fn won(world: &mut World, tribe: pop_world::Tribe) {
         return;
     }
     world.won = true;
+    all_celebrate(world, tribe);
+}
+
+/// Each of a tribe's people but its angels, oldest first, celebrates,
+/// unless past saving.
+pub(crate) fn all_celebrate(world: &mut World, tribe: pop_world::Tribe) {
     let order: Vec<ThingId> = world.things.turn_order().into_iter().rev().collect();
     for id in order {
         let Some(mut thing) = world.things.get(id).cloned() else {

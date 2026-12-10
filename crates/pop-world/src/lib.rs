@@ -188,6 +188,9 @@ pub struct TribeState {
     pub followers: i16,
     /// Who follows its shaman changed this turn (`0x91b`).
     pub followers_changed: bool,
+    /// In a game of several players, it has won, and its people
+    /// celebrate (bit 1 of `0x941`).
+    pub won: bool,
     /// Mana come in that is yet to be shared out among its spells
     /// (`0x955`).
     pub mana_in: i32,
@@ -309,6 +312,9 @@ pub struct World {
     /// The player has won, and its people celebrate (bit `0x2000000` of
     /// `0x89c661`).
     pub won: bool,
+    /// A game of several human players (bit 8 of `0x89c661`): who is
+    /// beaten and who has won goes otherwise.
+    pub several_players: bool,
     /// Each tribe's computer player's script, by tribe (none for the
     /// first, the human player's).
     pub scripts: [Option<Script>; 4],
@@ -944,6 +950,7 @@ impl World {
             allies: level.header.default_allies,
             vehicles_sent_to: Vec::new(),
             won: false,
+            several_players: false,
             scripts: std::array::from_fn(|index| {
                 let script = index
                     .checked_sub(1)

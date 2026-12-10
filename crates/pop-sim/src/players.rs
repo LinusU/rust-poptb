@@ -14,10 +14,11 @@ const HUMAN: u8 = 2;
 /// computer. To be done as the level begins, before its first turn.
 pub fn play_by_human(world: &mut World, tribe: Tribe) {
     let first = world.tribes[Tribe::Blue.index()].clone();
-    let state = &mut world.tribes[tribe.index()];
-    if !state.in_play {
+    if !world.tribes[tribe.index()].in_play {
         return;
     }
+    world.several_players = true;
+    let state = &mut world.tribes[tribe.index()];
     state.player = HUMAN;
     state.spells = first.spells;
     state.not_charging = first.not_charging;

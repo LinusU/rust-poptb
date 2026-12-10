@@ -24,9 +24,8 @@ const ANGEL_LEFT: i16 = 2;
 ///
 /// Each beaten tribe's count of being out goes up first, unless it is
 /// past `0x5f`. With every other tribe beaten the player has won: its
-/// people celebrate (see [`celebrate::won`]), and the game is over. (The
-/// game with several human players, bit 8 of `0x89c661`, is not
-/// ported.)
+/// people celebrate (see [`celebrate::won`]), and the game is over. In a
+/// game of several human players it goes otherwise: see [`several`].
 pub fn check(world: &mut World) {
     let turn = world.tick + 1;
     if !turn.is_multiple_of(EVERY) || turn <= EVERY {
@@ -36,6 +35,10 @@ pub fn check(world: &mut World) {
         if state.out != 0 && state.in_play && state.out <= OUT_MOST {
             state.out += OUT_MORE;
         }
+    }
+    if world.several_players {
+        several(world);
+        return;
     }
     let player = Tribe::Blue;
     if world.tribes[player.index()].out != 0 {
@@ -61,6 +64,41 @@ pub fn check(world: &mut World) {
     }
     if all_beaten {
         celebrate::won(world, player);
+    }
+}
+
+/// In a game of several human players (`0x418e30`, bit 8 of
+/// `0x89c661`), each tribe in the game not out yet that has nobody left
+/// is beaten, the player's own too. Of those left, if there is
+/// one, or all of them are allied with each other both ways, they have
+/// won: the people of each celebrate, once (bit 1 of `0x941`).
+fn several(world: &mut World) {
+    let mut left = Vec::new();
+    for tribe in Tribe::ALL {
+        let state = &world.tribes[tribe.index()];
+        if state.out != 0 || !state.in_play {
+            continue;
+        }
+        if census::everyone(world, tribe) != 0 {
+            left.push(tribe);
+        } else {
+            world.tribes[tribe.index()].out = 1;
+            beaten(world, tribe);
+        }
+    }
+    let allied = left.iter().all(|&tribe| {
+        left.iter()
+            .all(|&other| world.allied(tribe, Some(other)) && world.allied(other, Some(tribe)))
+    });
+    if left.is_empty() || !allied {
+        return;
+    }
+    world.won = true;
+    for tribe in left {
+        if !world.tribes[tribe.index()].won {
+            world.tribes[tribe.index()].won = true;
+            celebrate::all_celebrate(world, tribe);
+        }
     }
 }
 
