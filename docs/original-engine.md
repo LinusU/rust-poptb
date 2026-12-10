@@ -225,7 +225,9 @@ The slot of an order at `0x9b`, when there is one, goes before the queue.
 
 The people a player has picked have bit `0x80` set in the byte at `0x7a`.
 When the player's order packet is acted on (`0x444f60`), before any thing
-takes its turn, each of them that is not in state 25 or 29 forgets what
+takes its turn, each of them is given the order, and each that is not
+in state 25 or 29 (who goes on fighting with it, its orders as given:
+blue's preacher 1748 in a melee in `atlantis-rise`, turn 125) forgets what
 it knew of going round things and is put in its default state, 10, there
 and then, with 0 for the state it came from. So the speed for the walk is
 drawn at that moment, from the seed the turn begins with. They are told
