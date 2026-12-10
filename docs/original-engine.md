@@ -9226,9 +9226,8 @@ over the 400 turns.
 ## Loading a level
 
 Checked by `pop-oracle check` on every level that starts. Of those 38
-levels, 35 come out of our loader with the original's things in the
-original's places and with its seed; level 10 differs by its sunken
-island:
+levels, all come out of our loader with the original's things in the
+original's places and with its seed:
 
 * People, scenery, creatures, triggers and discoveries start exactly where
   the level file puts them, with the file's type, model and owner. The
@@ -9236,8 +9235,19 @@ island:
 * Buildings are moved on load, as described below.
 * A discovery (`General` model 2) whose third extra byte is 1 gets a
   mark (`General` model 10) on the same spot, owned by nobody.
-* Level 10's `Effect` 89 ("Atlantis set") sinks its island before turn 0
-  and the 40 things standing on it are gone.
+* Level 10's `Effect` 89 ("Atlantis set") sinks its island before turn
+  0 and the 40 things standing on it are gone. Made, the effect goes
+  into state 74 (its setup, `0x509c10`, goes by model: `0x478c00`); its
+  turn (`0x478c60`) keeps a record of the 25 by 25 cells about its own
+  (`0x96a4bf`: each point's height, up to 254, and up to 50 of the
+  things there, by type, model, place in the square, height and angle
+  over 16), lowers each of those points to 0, removes the things in
+  those cells (but one with bit `0x40000000` of `0x10`), sets the land
+  up anew about it (`0x44ddf0` with 13) and is gone itself. Ours sinks
+  it as the level begins (`pop_sim::atlantis`); what raises it again is
+  not ported. On level 10's first turn the original's player then has
+  no site of its own and its shaman, sent to make one by `0xa5`, has
+  it made at once; ours does not (what sets the flag is not found).
 * A vehicle in the file (a boat on levels 5 and 22) is set up as one
   made is (`0x4631b0`, `0x463ba0`): it goes to the nearest place for it
   (`0x464ae0`, with nobody to take it there), a boat off the middle of
