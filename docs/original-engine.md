@@ -753,9 +753,17 @@ Its turn:
   below it (`0x4ed8a0`, general model 8, showing figure `0x589`), unless
   it has one.
 * Found straight away, as a trigger goes off, `0x7a` is `0x52`, `0x7e`
-  the tribe counted most and `0x7f` 6. Found otherwise, by someone under
-  an order of kind 29 in its cell, looked for every fourth turn, is not
-  ported.
+  the tribe counted most and `0x7f` 6. Found otherwise, while `0x7a` is
+  0 and on every fourth turn (`0x2e & 3`), by the first person in its
+  cell (`0x4faf18`) of a tribe, without flag `0x800` of `0x10`, in state
+  10 or 33 and carrying out an order of kind 29 not cancelled
+  (`0x4f62c0`): `0x7e` is that person's tribe, `0x7a` `0x52` and `0x7f`
+  1 (`0x48a050` called with `0x70` between). Kind 29 (`0x432961`) walks
+  to the discovery at 6 of the order (to the yard of a building on its
+  cell), stops within `0x38` of it (`0x432da0`, `0x4d4ee0`) and is done
+  once the discovery's `0x7a` is set. No level has a discovery that is
+  not found straight away (all 106 have `0x7d` 1, and sleep until their
+  trigger goes off), so this is never reached and is not ported.
 * Once found, `0x7f` counts down; at 0 its glow is gone and, if the
   finder is the player (`0x89c6f0`), the player is told (`0x481550`). For
   a spell that sets up its icon (`0x4841b0`, `0x98c5a8`), which the game
