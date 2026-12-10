@@ -2,12 +2,14 @@
 //! (`HFX20-0`); and plants and wood piles, with sprites of the bank of the
 //! interface and things of the world (`hfx0-0`).
 //!
-//! The original gives each effect an animation of its own; which frames
-//! of the bank each one plays is not yet known, so each kind is drawn
-//! with the run of frames in the bank that looks most like it: flames
-//! for what burns, a burst for what explodes, a cloud for dust and smoke,
-//! and so on. What an effect only does to the land or to people (raising
-//! it, levelling it, a spell's unseen middle) is not drawn.
+//! The original gives most effects an animation of their own, a run of
+//! sprites of `hfx0-0` (see "How a thing looks" in
+//! `docs/original-engine.md`): those seen in the recordings are played
+//! here as it plays them, from when the effect is first seen. The rest
+//! are drawn with the run of frames of `HFX20-0` that looks most like
+//! them: flames for what burns, a burst for what explodes, and so on.
+//! What an effect only does to the land or to people (raising it,
+//! levelling it, a spell's unseen middle) is not drawn.
 
 use bevy::asset::RenderAssetUsages;
 use bevy::image::ImageSampler;
@@ -29,6 +31,12 @@ use crate::sprites::{ATLAS_WIDTH, Cell, Packer, scatter};
 const UNITS_PER_PIXEL: f32 = 7.5;
 /// Frames shown per second.
 const FRAMES_PER_SECOND: f32 = 12.0;
+/// Frames of an effect's own animation shown per second: the original
+/// steps one on each frame it draws, about three a turn of the twelve a
+/// second.
+const OWN_FRAMES_PER_SECOND: f32 = 36.0;
+/// How much of what is behind an effect's own animation it hides.
+const OWN_SEEN: f32 = 0.6;
 
 /// A run of frames of the bank, and how large it is drawn.
 #[derive(Debug, Clone, Copy)]
@@ -41,6 +49,18 @@ struct Look {
     /// Drawn solid and lit, from `hfx0-0`, with a frame chosen per thing
     /// rather than played; else glowing, from `HFX20-0`.
     solid: bool,
+    /// An effect's own animation, from `hfx0-0`, played from when it is
+    /// first seen, and only once if so.
+    own: Option<Plays>,
+}
+
+/// Whether an effect's own animation is played only once (its look's
+/// first sprite between 1099 and 1304, unless the original's table at
+/// `0x4ee5b5` keeps it going), after which it is not drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Plays {
+    Loops,
+    Once,
 }
 
 const fn look(first: usize, count: usize, scale: f32, centred: bool) -> Look {
@@ -50,6 +70,7 @@ const fn look(first: usize, count: usize, scale: f32, centred: bool) -> Look {
         scale,
         centred,
         solid: false,
+        own: None,
     }
 }
 
@@ -60,6 +81,20 @@ const fn solid(first: usize, count: usize) -> Look {
         scale: 1.0,
         centred: false,
         solid: true,
+        own: None,
+    }
+}
+
+/// An effect's own animation: its look's first sprite, and how many
+/// frames its look type has (byte 1 of its row at `0x5a6af8`).
+const fn own(first: usize, count: usize, once: Plays) -> Look {
+    Look {
+        first,
+        count,
+        scale: 1.0,
+        centred: false,
+        solid: false,
+        own: Some(once),
     }
 }
 
@@ -94,10 +129,46 @@ const DISCOVERY_MARK: Look = Look {
 /// How far above the ground a marker is drawn, in cells.
 const MARK_ABOVE: f32 = 2.6;
 
-/// The sprites of `hfx0-0` that are drawn in the world.
+/// The sprites of `hfx0-0` that are drawn in the world as they are.
 fn solid_sprite(index: usize) -> bool {
     matches!(index, 2 | 3 | 23) || (174..176).contains(&index)
 }
+
+/// The sprites of `hfx0-0` of effects' own animations.
+fn own_sprite(index: usize) -> bool {
+    (314..330).contains(&index) || (1099..1401).contains(&index)
+}
+
+/// The own animation of each effect seen in the recordings, by its model:
+/// the look it shows there.
+fn own_look(model: u8) -> Option<Look> {
+    use Plays::{Loops, Once};
+    Some(match model {
+        effect::DEBRIS => own(314, 4, Loops),
+        effect::PUFF => own(322, 4, Loops),
+        effect::GLARE => own(1361, 8, Loops),
+        effect::FLASH => own(1099, 9, Once),
+        effect::BLOOD => own(1108, 12, Once),
+        effect::FUNNEL => own(1136, 16, Loops),
+        effect::GUST => own(1152, 8, Loops),
+        effect::DUST => own(1160, 20, Loops),
+        effect::HALO => own(1240, 8, Once),
+        effect::SPARK => own(1288, 16, Loops),
+        effect::TRAIL => own(1294, 6, Loops),
+        effect::SHIMMER => own(1280, 8, Loops),
+        effect::SPLASH => own(1304, 16, Once),
+        effect::MOTE => own(1210, 14, Loops),
+        effect::SMOKE => own(1385, 16, Loops),
+        effect::MARK => own(1345, 16, Loops),
+        effect::GLOW => own(1369, 16, Loops),
+        _ => return None,
+    })
+}
+
+/// When each effect drawn with its own animation was first seen, in
+/// seconds of the viewer's clock.
+#[derive(Resource, Default)]
+pub struct FirstSeen(std::collections::HashMap<pop_world::ThingId, f32>);
 
 /// Whether triggers and discoveries, unseen in the game, are marked as
 /// an editor would.
@@ -124,6 +195,7 @@ fn look_of(thing: &Thing, markers: bool) -> Option<Look> {
             shot::CINDER => SMALL_FLAME,
             _ => return None,
         },
+        ThingClass::Marker(7, model) if let Some(look) = own_look(model) => look,
         ThingClass::Marker(7, model) => match model {
             effect::BLAZE | effect::KINDLING => FLAMES,
             effect::EMBER | effect::SCORCH | effect::GLOW => SMALL_FLAME,
@@ -218,6 +290,7 @@ impl Sheet {
 pub struct EffectAtlas {
     glowing: Sheet,
     solid: Sheet,
+    own: Sheet,
 }
 
 impl EffectAtlas {
@@ -262,28 +335,79 @@ impl EffectAtlas {
             images,
             materials,
         );
-        Ok(Self { glowing, solid })
+        // Effects' own animations are drawn see-through: how the
+        // original blends them is not looked into.
+        let own = Sheet::build(
+            &world,
+            &palette,
+            own_sprite,
+            StandardMaterial {
+                base_color: Color::srgba(1.0, 1.0, 1.0, OWN_SEEN),
+                alpha_mode: AlphaMode::Blend,
+                unlit: true,
+                double_sided: true,
+                cull_mode: None,
+                ..default()
+            },
+            images,
+            materials,
+        );
+        Ok(Self {
+            glowing,
+            solid,
+            own,
+        })
     }
 }
 
-/// The quads of one sheet: solid or glowing.
+/// Which sheet a batch of quads is of.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Glowing,
+    Solid,
+    Own,
+}
+
+impl Look {
+    fn kind(&self) -> Kind {
+        if self.own.is_some() {
+            Kind::Own
+        } else if self.solid {
+            Kind::Solid
+        } else {
+            Kind::Glowing
+        }
+    }
+}
+
+impl EffectAtlas {
+    fn sheet(&self, kind: Kind) -> &Sheet {
+        match kind {
+            Kind::Glowing => &self.glowing,
+            Kind::Solid => &self.solid,
+            Kind::Own => &self.own,
+        }
+    }
+}
+
+/// The quads of one sheet.
 #[derive(Component)]
 pub struct EffectBatch {
-    solid: bool,
+    kind: Kind,
 }
 
 pub fn spawn_effect_batches(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     atlas: &EffectAtlas,
-) -> [Entity; 2] {
-    [false, true].map(|solid| {
-        let sheet = if solid { &atlas.solid } else { &atlas.glowing };
+) -> [Entity; 3] {
+    [Kind::Glowing, Kind::Solid, Kind::Own].map(|kind| {
+        let sheet = atlas.sheet(kind);
         crate::sprites::spawn_batch(
             commands,
             meshes,
             sheet.material.clone(),
-            EffectBatch { solid },
+            EffectBatch { kind },
         )
     })
 }
@@ -305,6 +429,7 @@ pub fn update_effects(
     atlas: Option<Res<EffectAtlas>>,
     markers: Res<ShowMarkers>,
     time: Res<Time>,
+    mut first_seen: ResMut<FirstSeen>,
     camera: Query<&Transform, With<Camera3d>>,
     batches: Query<(&Mesh3d, &EffectBatch)>,
     mut meshes: ResMut<Assets<Mesh>>,
@@ -314,17 +439,30 @@ pub fn update_effects(
     };
     let mut glowing = Quads::default();
     let mut solid = Quads::default();
+    let mut own = Quads::default();
+    let now = time.elapsed_secs();
+    first_seen
+        .0
+        .retain(|&id, _| world.0.thing(id).is_some_and(|thing| !thing.dormant));
 
     for thing in world.0.things().filter(|thing| !thing.dormant) {
         let Some(look) = look_of(thing, markers.0) else {
             continue;
         };
-        let (sheet, quads) = if look.solid {
-            (&atlas.solid, &mut solid)
-        } else {
-            (&atlas.glowing, &mut glowing)
+        let sheet = atlas.sheet(look.kind());
+        let quads = match look.kind() {
+            Kind::Glowing => &mut glowing,
+            Kind::Solid => &mut solid,
+            Kind::Own => &mut own,
         };
-        let frame = if look.solid {
+        let frame = if let Some(once) = look.own {
+            let since = now - *first_seen.0.entry(thing.id).or_insert(now);
+            let frame = (since * OWN_FRAMES_PER_SECOND) as usize;
+            if once == Plays::Once && frame >= look.count {
+                continue;
+            }
+            frame
+        } else if look.solid {
             (scatter(thing.id.0, 9) * look.count as f32) as usize
         } else {
             (time.elapsed_secs() * FRAMES_PER_SECOND + scatter(thing.id.0, 5) * 64.0) as usize
@@ -382,10 +520,10 @@ pub fn update_effects(
     }
 
     for (handle, batch) in &batches {
-        let quads = std::mem::take(if batch.solid {
-            &mut solid
-        } else {
-            &mut glowing
+        let quads = std::mem::take(match batch.kind {
+            Kind::Glowing => &mut glowing,
+            Kind::Solid => &mut solid,
+            Kind::Own => &mut own,
         });
         if let Some(mut mesh) = meshes.get_mut(&handle.0) {
             mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, quads.positions);
