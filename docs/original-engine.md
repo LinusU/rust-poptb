@@ -942,6 +942,16 @@ a new one (`0x509c10`) puts it on the ground if it was made below it,
 then sets it up by model, usually to a state of its own; the code for
 its turn (`0x50a750`) goes by state. Ported so far:
 
+**Charging spells** (model 92, state `0x4d`). On its first turn it does
+what command `0x76` does for its tribe (`0x41aeb0`) and is gone. Level
+22 has one, linked to a trigger. `spell-refill` makes one by command
+`0x86`.
+
+**The angel from a head** (model 91, state `0x4c`; turn at `0x479890`).
+Not ported. Level 5 links one to a trigger: an Angel of death (type 1,
+model 8, sub-state 10) hatches out of the stone head in its cell, which
+breaks apart in stages.
+
 **Levelling** (model 8, state 7; turn at `0x50c840`). A shaman starts
 one where her tribe's reincarnation site is to stand. A tribe has one at
 a time (bit 0 of the flags at `0x93d` of its record); a second removes
