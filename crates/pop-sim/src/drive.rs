@@ -1245,8 +1245,11 @@ fn set_state(world: &mut World, id: ThingId, state: u8) {
         }
         _ => {}
     }
-    let ground = world.land.height_at(thing.pos);
-    thing.height = thing.height.max(ground);
+    // Standing or going, it is raised to the ground (`0x463750`).
+    if matches!(state, STANDING | GOING) {
+        let ground = world.land.height_at(thing.pos);
+        thing.height = thing.height.max(ground);
+    }
 }
 
 /// Moves a vehicle that stands still towards the middle of a cell it may
