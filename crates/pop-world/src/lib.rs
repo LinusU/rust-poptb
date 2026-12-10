@@ -561,6 +561,7 @@ impl World {
             {
                 thing.angle = angle;
                 thing.look = add_on;
+                thing.height = land.height_at(pos);
             }
         }
         // What a trigger is linked to stays out of the world until the
