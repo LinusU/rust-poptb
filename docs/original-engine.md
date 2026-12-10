@@ -4311,12 +4311,26 @@ it works out, each checked against the original's memory on map 84:
   eight points around it each have some point above the sea among
   themselves and their own eight neighbours. So a hollow inland is never
   at sea level. This is done after the folds, which are not worked out
-  again for it; but as a level begins the cells are folded again on the
-  points lifted (its loader sets the whole map up a second time,
-  `0x484cc0`): read from the original's memory on levels 11, 13, 24 and
-  80, where a lifted point turns a cell's fold. The things the level
-  begins with stand at the heights of those folds, but for a wild man on
-  level 24 (cell 112, 112), at the height of the fold before.
+  again for it.
+* **The whole map as a level is loaded.** The loader queues every cell
+  (`0x484cc0`): 129 rows of 129 from cell 64, 64, a row at a time, so the
+  first row and column come round again. The queue is set up in batches
+  of `0x400` cells, a cell queued twice in one batch only once, and
+  `0x44ddf0` goes over the whole map a second time when it is given it.
+  A batch folds its cells and judges their kinds before it lifts any of
+  its points, and a point's lift looks at the kinds of the four cells it
+  is a corner of, of which some may not be set up yet: those are of kind
+  0, which is land. So a cell may keep the fold it had before a point of
+  it was lifted, and a point may be lifted on a cell's kind from the
+  pass before. Worked through like that, the heights come out as the
+  original's on levels 11, 13 and 24, where lifting each point by its
+  neighbours alone leaves ten points of level 11 and one of level 24 at
+  0. The things the level begins with are placed on that land, folds and
+  all: level 24's wild man at cell 112, 112 stands by the fold the cell
+  had before its corner was lifted, while those on levels 11 and 13 and
+  a tree on level 80, on cells whose folds a lift turns too, have their
+  new folds by then. After that every cell is folded as its corners
+  stand, as the original's memory has them when the level begins.
 * **The shore.** Call a point "near land" if it or any of the eight around
   it is above the sea. A cell with all four corners near land is land, one
   with none is sea. Any other is shore, and only part of it can be stood
