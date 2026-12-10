@@ -10,6 +10,7 @@
 
 use pop_world::{PersonKind, Thing, ThingId, World, WorldPos};
 
+use crate::fights::walk;
 use crate::people::go_to;
 
 /// How near the shaman one following her is content to be, and how far
@@ -21,11 +22,13 @@ const ASTRAY: i32 = 0x1b8;
 /// A turn of following the shaman (`0x43daa0`). Whether it is done: once
 /// she is gone, or in a vehicle.
 ///
-/// Newly at it, it sets off to her, or to the yard of the building she
-/// is in. Then every fourth turn, with her further than [`NEAR`] along
-/// either axis, it sets off anew if where it is going is [`ASTRAY`] or
-/// more from her. (A flag of `0x76`, set while she is far, lets it
-/// not stop to talk: not ported.)
+/// Newly at it, and then every fourth turn, it stops walking in a group
+/// and looks to where she is, or to the yard of the building she is in.
+/// Newly at it, it draws a speed and sets off there. Later, with her
+/// further than [`NEAR`] along either axis, it may walk in a group again,
+/// sets off anew if where it is going is [`ASTRAY`] or more from her,
+/// and draws a speed if it stands. (The original also sets and clears
+/// flag `0x2000000` of `0x0c` here: not kept.)
 pub(crate) fn keep_up(world: &mut World, thing: &mut Thing, shaman: ThingId) -> bool {
     let Some(her) = world.things.get(shaman) else {
         return true;
@@ -42,21 +45,31 @@ pub(crate) fn keep_up(world: &mut World, thing: &mut Thing, shaman: ThingId) -> 
     {
         to = yard;
     }
-    let Some(person) = thing.person else {
+    let age = thing.age;
+    let Some(person) = thing.person.as_mut() else {
         return true;
     };
-    if person.stage == 0 {
-        if let Some(person) = thing.person.as_mut() {
-            person.stage = 1;
-        }
+    let newly = person.stage == 0;
+    if !newly && age & 3 != 0 {
+        return false;
+    }
+    person.stage = 1;
+    person.groups = false;
+    if newly {
+        walk(world, thing);
         go_to(world, thing, to);
         return false;
     }
-    if thing.age & 3 != 0 || within(to, thing.pos, NEAR) {
+    if within(to, thing.pos, NEAR) {
         return false;
     }
-    if !within(person.goal, to, ASTRAY - 1) {
+    let goal = person.goal;
+    person.groups = true;
+    if !within(goal, to, ASTRAY - 1) {
         go_to(world, thing, to);
+    }
+    if thing.motion.is_some_and(|motion| motion.speed == 0) {
+        walk(world, thing);
     }
     false
 }
