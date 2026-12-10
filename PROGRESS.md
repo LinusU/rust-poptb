@@ -767,7 +767,18 @@ Each step is checked against the oracle.
    player is beaten the level begins again (`poptb/src/levels.rs`; the
    original's own end screen is not drawn). A beaten tribe's buildings
    fall, damaged more every turn until they are gone (`beaten-hut`).
-   Not yet: games of several human players.
+   Games of several human players (`poptb/src/net.rs`): one copy hosts
+   (`--host PORT --players N`) and the others join (`--join HOST:PORT`);
+   the host gives each its tribe and the level, and passes on each
+   player's orders (the original's packets) and where it looks. Every
+   turn waits for all the players' orders, given three turns ahead, so
+   every copy plays the same game: on map 84, a blue and a red player
+   giving `fight-prison`'s orders had the same seed and things at every
+   hundredth turn. The tribes they play are played as the first is
+   (`pop_sim::players`). Not yet: going on when a player leaves, saving
+   such a game, and moving on to the next level; whether the original's
+   own games of several players do anything else differently is not
+   looked into.
 
 ### The front end
 
