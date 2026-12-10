@@ -2,7 +2,7 @@
 
 Orders for `pop-oracle record --commands`, one packet per line; the packet
 types are described in `docs/original-engine.md`. All but `vault-pray`
-(map 4, `--level 4`), `script-level-1`, `l1-intruder` and `l1-round-hut` (`--level 1`)
+(map 4, `--level 4`), `script-level-1`, `l1-intruder`, `l1-round-hut` and `l1-queued-enter` (`--level 1`)
 and `l3-convert` and `l3-preachers` (`--level 3`) are for map 84,
 a small multiplayer map whose script does nothing but clear its
 variables, where blue's six braves have the slots 1775 to 1780 and its
@@ -21,6 +21,7 @@ cargo run -p pop-oracle -- record --level 84 --turns 420 \
 | `walk-far.jsonl` | 600 | One brave is sent to the far side of the map. The short way is over the map's edge and is sea, so the search for a route fails that way before it finds the long one. |
 | `walk-nowhere.jsonl` | 400 | One brave is sent to a cell of open sea five cells from him. No way is found, and on turn 72 he stops trying (state 33, from his default state 10), looking for a way again now and then. `turns` and `play` match on every turn. |
 | `walk-nowhere.jsonl`, long | 1500 | The same run on (`--turns 1500 --out target/oracle/walk-nowhere-long.jsonl`): he goes hungry, losing life from turn 488, and dies on turn 616. `turns` and `play` match on every turn. |
+| `l1-queued-enter.jsonl` | 500 | On level 1, as `l1-round-hut`, and two turns after the walk going into blue's hut 626 is added to the brave's queue (packet `0x58`). He takes it up on turn 127 and is inside on turn 165. `turns` and `play` match on every turn. |
 | `l1-round-hut.jsonl` | 400 | On level 1, a brave is sent from beside blue's braves to the far side of blue's small hut at the map's edge, which the level comes with. His way goes round the hut's cells, and he is there on turn 160. `turns` and `play` match on every turn. |
 | `out-of-hut.jsonl` | 800 | As `build-hut.jsonl`, then on turn 710 a brave inside the finished hut is picked and sent nine cells off. He comes out on turn 713 and walks there, his way looked for from the hut. `turns` and `play` match on every turn. |
 | `level-tree.jsonl` | 200 | A tree made (debug packet `0x86`) on turn 5 a cell from where the shaman's opening levelling runs; the levelling sets it alight with a kindling at the cell's corner on turn 17. `turns` and `play` match on every turn. |
