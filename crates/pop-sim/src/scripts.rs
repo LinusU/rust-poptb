@@ -464,6 +464,16 @@ impl Run<'_> {
             .unwrap_or((NUMBER, 0))
     }
 
+    /// The first trigger of a cell.
+    fn trigger_in(&self, cell: (usize, usize)) -> Option<pop_world::ThingId> {
+        self.world.things.in_cell(cell.0, cell.1).find(|&id| {
+            self.world
+                .things
+                .get(id)
+                .is_some_and(|thing| thing.trigger.is_some())
+        })
+    }
+
     /// Puts a number into the variable an operand names.
     fn store(&mut self, to: u16, number: i32) {
         let (_, which) = self.entry(to);
@@ -1270,6 +1280,31 @@ impl Run<'_> {
                             && task.more[crate::to_war::SHARES + 5] != 0
                     });
                 self.store(to, free as i32);
+            }
+            // Sets off the trigger in a marker's cell (`0x4fbf40`).
+            0x7b => {
+                let marker = self.next_value();
+                self.at += 1;
+                let at = crate::tasks::marker(self.world, marker as i16);
+                let cell = ((at as u8 >> 1) as usize, (at >> 9) as usize);
+                if let Some(trigger) = self
+                    .trigger_in(cell)
+                    .and_then(|id| self.world.things.get_mut(id))
+                    .and_then(|thing| thing.trigger.as_mut())
+                {
+                    trigger.flags |= pop_world::trigger::SET_OFF;
+                }
+            }
+            // Takes away the trigger on a cell, given in half cells
+            // (`0x4f2160`).
+            0x8f => {
+                let x = self.next_value();
+                let z = self.next_value();
+                self.at += 1;
+                let cell = ((x as u8 >> 1) as usize, (z as u8 >> 1) as usize);
+                if let Some(id) = self.trigger_in(cell) {
+                    self.world.things.remove(id);
+                }
             }
             _ => {
                 // Not ported: its operands are passed over.
