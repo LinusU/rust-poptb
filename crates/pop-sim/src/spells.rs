@@ -633,6 +633,42 @@ fn come_down(world: &mut World, cast: &Cast, tribe: Tribe, spell: u8) {
     }
 }
 
+/// A spell made at once, without the shaman (packet `0x84`, `0x441fdd`):
+/// with the tribe's wait to cast (`0xc5e`) over, and for a human
+/// player's tribe a charge of it, its effects are made where it is cast
+/// at, on the ground (`0x4c2100`), the one made where it is cast from on
+/// the middle of the two-cell square `from`; and a charge is taken, if
+/// there is one (`0x4c2b60`; not one of those given it). (The notice to
+/// the other players, `0x4c3230`, is not ported.)
+pub fn cast_at_once(world: &mut World, tribe: Tribe, spell: u8, from: (u8, u8), to: WorldPos) {
+    let Some(rules) = world.rules.spells.get(spell as usize) else {
+        return;
+    };
+    let effects = rules.effects;
+    let state = &world.tribes[tribe.index()];
+    let charges = state.charges[spell as usize] & 0xf;
+    if state.cast_wait != 0 || (state.player == 2 && charges == 0) {
+        return;
+    }
+    let middle = |cell: u8| (u16::from(cell & 0xfe) + 1) << 8;
+    let from = WorldPos::new(middle(from.0), middle(from.1));
+    let from = (from, world.land.height_at(from));
+    let to = (to, world.land.height_at(to));
+    for model in effects {
+        let (at, aim) = match model {
+            0 => continue,
+            MADE_AT_CASTER => (from, to),
+            AIMED_BACK => (to, from),
+            _ => (to, to),
+        };
+        effects::spell_effect(world, model, tribe, at.0, at.1, aim);
+    }
+    if charges != 0 {
+        let byte = &mut world.tribes[tribe.index()].charges[spell as usize];
+        *byte = *byte & 0xf0 | (charges - 1);
+    }
+}
+
 /// A spell's turn (`0x4c1940`, `0x4c1d10`). A spell that follows what it
 /// is cast at goes where that is.
 pub fn update(world: &mut World, id: ThingId) {

@@ -137,6 +137,8 @@ pub mod packet {
     pub const UNLOAD: u8 = 0x60;
     /// The first inside a building comes out (`0x43f1a6`).
     pub const LET_OUT: u8 = 0x2b;
+    /// A spell's effects made at once, without the shaman (`0x441fdd`).
+    pub const CAST_AT_ONCE: u8 = 0x84;
     /// The sender's swamp by a place dries up (`0x4415cf`).
     pub const DRAIN: u8 = 0x78;
     /// The picked are stored as a group (`0x43f525`).
@@ -318,6 +320,14 @@ pub enum Command {
         vehicle: ThingId,
         all: bool,
     },
+    /// Makes a spell's effects at once, without the shaman
+    /// (`0x441fdd`): at `to`, and from the two-cell square `from`.
+    CastAtOnce {
+        tribe: Tribe,
+        spell: u8,
+        from: (u8, u8),
+        to: WorldPos,
+    },
     /// Dries up the tribe's swamp within three of a place, given by the
     /// high bytes of its x and z (`0x4415cf`, finding it by `0x49a220`).
     Drain { tribe: Tribe, at: (u8, u8) },
@@ -478,6 +488,12 @@ impl Command {
                 at: WorldPos::new(b as u16, (b >> 16) as u16),
             }),
             packet::FILL_SPELLS => Some(Self::FillSpells { tribe }),
+            packet::CAST_AT_ONCE => Some(Self::CastAtOnce {
+                tribe,
+                spell: (a >> 27) as u8,
+                from: (a as u8, (a >> 8) as u8),
+                to: WorldPos::new(b as u16, (b >> 16) as u16),
+            }),
             packet::DRAIN => Some(Self::Drain {
                 tribe,
                 at: (b as u8, (b >> 8) as u8),
@@ -720,6 +736,17 @@ impl Command {
                 all,
             } => (tribe, packet::UNLOAD, vehicle.0, all as u32),
             Self::LetOut { tribe, building } => (tribe, packet::LET_OUT, building.0, 0),
+            Self::CastAtOnce {
+                tribe,
+                spell,
+                from,
+                to,
+            } => (
+                tribe,
+                packet::CAST_AT_ONCE,
+                u32::from(spell) << 27 | u32::from(from.1) << 8 | u32::from(from.0),
+                u32::from(to.x) | u32::from(to.z) << 16,
+            ),
             Self::Drain { tribe, at } => (tribe, packet::DRAIN, 0, u32::from(at.0) | u32::from(at.1) << 8),
             Self::StoreGroup { tribe, group } => (tribe, packet::STORE_GROUP, group as u32, 0),
             Self::RecallGroup { tribe, group, add } => {
@@ -1289,6 +1316,12 @@ pub fn apply(world: &mut World, command: &Command) {
             alone,
         } => toggle(world, tribe, thing, alone),
         Command::Drain { tribe, at } => swamp::drain(world, tribe, at),
+        Command::CastAtOnce {
+            tribe,
+            spell,
+            from,
+            to,
+        } => spells::cast_at_once(world, tribe, spell, from, to),
         Command::StoreGroup { tribe, group } => store_group(world, tribe, group),
         Command::RecallGroup { tribe, group, add } => recall_group(world, tribe, group, add),
         Command::AllSpells { tribe } => {
