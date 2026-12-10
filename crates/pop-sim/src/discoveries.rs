@@ -46,8 +46,18 @@ pub fn turn(world: &mut World, id: ThingId) {
     if record.glow_left != 0 {
         record.glow_left -= 1;
         if record.glow_left == 0 {
-            // (Its finder, if the player, is told, `0x481550`; see
-            // `reveal`.)
+            // Its finder, if the player, is told (`0x481550`; see
+            // `reveal`), and hears it: a building's two sounds
+            // (`0x4819c0`), anything else's one (`0x4815a0`, and
+            // `0x4841b0` for a spell). (The boxes are not built.)
+            if record.finder as usize == PLAYER.index() {
+                if record.what == discovery::BUILDING {
+                    crate::sounds::everywhere(world, BUILDING_FOUND);
+                    crate::sounds::everywhere(world, BUILDING_FOUND_TOO);
+                } else {
+                    crate::sounds::everywhere(world, FOUND);
+                }
+            }
             if let Some(glow) = record.glow.take() {
                 world.things.remove(glow);
             }
@@ -64,6 +74,14 @@ pub fn turn(world: &mut World, id: ThingId) {
     put(world, id, record);
     remove(world, id);
 }
+
+/// The player, the tribe at this machine.
+const PLAYER: Tribe = Tribe::Blue;
+/// The sounds of the player told of a discovery: a building's two, and
+/// anything else's.
+const BUILDING_FOUND: u16 = 0xcc;
+const BUILDING_FOUND_TOO: u16 = 0xcb;
+const FOUND: u16 = 0x71;
 
 /// A discovery is gone (`0x4ef180`): first the mark that shows where it
 /// waits, the first in the things' order that shows one like it (the
