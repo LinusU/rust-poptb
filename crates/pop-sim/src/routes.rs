@@ -1336,6 +1336,40 @@ pub(crate) fn send(world: &mut World, thing: &mut Thing, to: WorldPos) {
     }
 }
 
+/// Every 16 turns of its age, one still on its way to a place of a route
+/// that goes over the water, or to a vehicle, looks whether there is a
+/// boat for it (`0x4ebab0`): in the first place over the water that it
+/// has yet to leave, or else in the last place of a route to a vehicle.
+/// With none it asks the way again. (So one walking to a balloon, which
+/// the search for a boat never finds, asks every time.)
+fn look_for_boat(world: &World, thing: &mut Thing) {
+    if thing.age & 0xf != 0 {
+        return;
+    }
+    let Some(motion) = thing.motion.as_mut() else {
+        return;
+    };
+    let Some(route) = world.routes.get(motion.route) else {
+        return;
+    };
+    let place = if route.afloat != 0 {
+        (motion.route_at as usize..route.places.len())
+            .find(|&at| route.afloat >> at & 1 != 0)
+            .map(|at| waypoint(route, at))
+    } else if route.to_vehicle {
+        Some(waypoint(route, route.places.len().saturating_sub(1)))
+    } else {
+        None
+    };
+    let Some(place) = place else {
+        return;
+    };
+    let (cx, cz) = place.cell();
+    if boat_to_board(world, thing.tribe, (cx as i32, cz as i32)).is_none() {
+        motion.asks_again = true;
+    }
+}
+
 /// Near enough to the place on its route that it is walking to, a person
 /// goes on to the next, and steers by that then, whatever it steered by
 /// before. After the last comes the place it is going to itself, and the
@@ -1366,6 +1400,7 @@ pub(crate) fn follow(world: &mut World, thing: &mut Thing) {
         let place = waypoint(route, at);
         let (dx, dz) = thing.pos.delta_to(place);
         if dx.abs() > NEAR_BOAT || dz.abs() > NEAR_BOAT {
+            look_for_boat(world, thing);
             return;
         }
         let (cx, cz) = place.cell();
@@ -1390,6 +1425,7 @@ pub(crate) fn follow(world: &mut World, thing: &mut Thing) {
         let place = waypoint(route, at + skip);
         let (dx, dz) = thing.pos.delta_to(place);
         if dx.abs() > NEAR_BOAT || dz.abs() > NEAR_BOAT {
+            look_for_boat(world, thing);
             return;
         }
         let last = at + skip + 1 >= route.places.len();
@@ -1428,6 +1464,7 @@ pub(crate) fn follow(world: &mut World, thing: &mut Thing) {
     let place = waypoint(route, at);
     let (dx, dz) = thing.pos.delta_to(place);
     if dx.abs() > NEAR_ENOUGH || dz.abs() > NEAR_ENOUGH {
+        look_for_boat(world, thing);
         return;
     }
     let Some(motion) = thing.motion.as_mut() else {
