@@ -4720,7 +4720,9 @@ For someone on the ground who is not thrown, held or fallen:
    least 3. The step is that far along the heading, each axis rounded
    down (53 and -54 at 45 degrees), and no more than 192 on an axis.
 5. **Something in the way.** The step is not taken if where it leads is
-   too steep, is not ground (see the shore above), is a building's cell
+   too steep, is not ground by its cell as last set up (`0x44f980`, see
+   the shore above: on sinking land in `atlantis-rise` blue's 1680 walks
+   on over what is sea by now on turn 434), is a building's cell
    that the person may not go into (below),
    or for a wild man is shore that is not shallows. Then, if the person
    was still turning, it stays where it is. Otherwise it tries steps to
