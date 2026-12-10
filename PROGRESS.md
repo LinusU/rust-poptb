@@ -871,7 +871,18 @@ tried on `boat-across`, which the original was never sent; then packet
 under the pointer with Y (action `0x74`: packet `0x2b`,
 `Command::LetOut`, `0x407490` with no one named, tried on
 `fight-trainer`), and those in the player's building or vehicle under
-the pointer picked with I (action `0x76`: packet `0x67`) (`0x25`, `0x24`, `0x26`, in cases `0x77` and `0x7b` of the
+the pointer picked with I (action `0x76`: packet `0x67`), the person
+under the pointer picked or let go with O (action `0x7d`: packet
+`0x2a`, `Command::Toggle`), the picked stored as a group with Ctrl and
+a digit 1 to 5 and a group picked with the digit (actions `0x8a` to
+`0x8e` by `0x47c350`: packets `0x46` and `0x47`, the group bits 1 to 6
+of a person's `0x7a`, mapped), the player's swamp under the pointer
+dried up with G (action `0xb3`: packet `0x78`, the list of swamps at
+`0x890374`; tried on `fight-trainer`), a spell's effects made at once
+without the shaman with Ctrl and a click (action `0xc4`: packet `0x84`,
+`0x4c2100`; tried on `fight-trainer`), and the land under the pointer
+raised or lowered with `]` and `[` (actions `0xc3` and `0xc2`: packet
+`0x85`, effect models 44 and 45 set up at `0x513d20`) (`0x25`, `0x24`, `0x26`, in cases `0x77` and `0x7b` of the
 panel's actions at `0x4aab80`,
 whose jump table is at `0x4ad814` by `0x4ad8dc`) and the answer of the people the player picks (by how
 many spies, preachers, shamans and others are picked, `0x489c40`); the
@@ -879,13 +890,13 @@ calls in parts of the original not yet ported are not heard: most are
 the interface's (its panel buttons and message boxes), some go by
 frames drawn (the angel's wings, mana flying to the panel, a
 decoration's `0xc1`, by a table of animations made at load,
-`0x87cc0c`). Of the panel's actions with a click, not yet given a key:
-`0x7d` (packet `0x2a`, picking one thing, `0x43ef7c`) and `0x8a` to
-`0x8e` (packets `0x78`, `0x49a220` on a cell, clearing `0x6c` of what it
-gives; `0x7c`, `0x40bce0` for the tribe; `0x84`, a spell's effects
-without the shaman; and `0x85`, an effect of model `0x2c`, or `0x2d`
-with `a` 0, made at a cell's corner on the ground, `0x4ed8a0`), none
-yet understood. Left:
+`0x87cc0c`). Of the panel's actions that send a packet, only `0xbf` is not yet given
+a key: packet `0x7c` (`0x40bce0`), which has each of the tribe's
+buildings with people in (`0x40bd20`, a guard tower's first one
+looking out) look round as far as those in it see for an enemy on land
+(not allied, `0x4de7b0`), and finding one sends the tribe's people round
+it, and those in its buildings there, to attack there (order 19 by
+`0x436c20`, `0x438730`, `0x436d00`). Left:
 
 * a building under way is drawn by the faces its stage shows (bits 0
   to 3 of a face's second flags, `pop-render::things`; the player's own
