@@ -182,7 +182,6 @@ fn fall_in(world: &mut World, building: &pop_world::Thing) {
     };
     thing.angle = building.angle;
     thing.height = building.height;
-    thing.look = building.look;
     thing.ruin = Some(Ruin {
         model,
         corner: record.corner,
