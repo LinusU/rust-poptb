@@ -886,15 +886,14 @@ pub(crate) fn building(person: pop_world::Person) -> bool {
 /// another, all of them or those of a kind (`0x435730`, `0x4359b0`), and
 /// lets them go to carry them out (`0x418ce0`, `0x41b180`).
 pub(crate) fn send(world: &mut World, tribe: Tribe, orders: &[Order], only: Option<PersonKind>) {
-    for id in gathered(world, tribe) {
-        let Some(thing) = world.things.get(id) else {
-            continue;
-        };
-        if only.is_some_and(|kind| thing.class != ThingClass::Person(kind)) {
-            continue;
-        }
-        people::send_all(world, id, orders);
-    }
+    let mut sent = gathered(world, tribe);
+    sent.retain(|&id| {
+        world
+            .things
+            .get(id)
+            .is_some_and(|thing| only.is_none_or(|kind| thing.class == ThingClass::Person(kind)))
+    });
+    people::send_each(world, sent, orders);
 }
 
 /// Those of the tribe's people in state 14.

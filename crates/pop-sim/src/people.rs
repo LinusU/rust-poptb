@@ -716,6 +716,32 @@ pub fn queue_order(world: &mut World, id: ThingId, order: Order) {
     world.things.put_back(thing);
 }
 
+/// Sends several the same orders. The original's order is one record that
+/// all of them hold, so a guard post made for one is the others' too.
+pub(crate) fn send_each(world: &mut World, ids: Vec<ThingId>, orders: &[Order]) {
+    let mut orders = orders.to_vec();
+    for id in ids {
+        send_all(world, id, &orders);
+        let Some(person) = world.things.get(id).and_then(|thing| thing.person) else {
+            continue;
+        };
+        for order in &mut orders {
+            if let Order::Guard { cell, post, .. } = order
+                && post.is_none()
+            {
+                *post = person.orders.iter().flatten().find_map(|held| match held {
+                    Order::Guard {
+                        cell: held_cell,
+                        post,
+                        ..
+                    } if held_cell == cell => *post,
+                    _ => None,
+                });
+            }
+        }
+    }
+}
+
 fn order_now(world: &mut World, id: ThingId, orders: &[Order], from_player: bool) {
     // One to go into or build a building to be dismantled is one to
     // dismantle it.
