@@ -9105,7 +9105,15 @@ The vehicle's turn (`0x463780`):
    (below) and to 2 as one gets out (`0x4659d0`).
 5. Every turn (`0x463cb0`) its life counts down, but is the model's
    again while it moves or has someone aboard; at none a boat goes into
-   state 5, sinking (a balloon 6; not ported further). Otherwise, unless
+   state 5, sinking (a balloon 6). Going into it (`0x463370`) the
+   speed is 0, those aboard get out (`0x4659d0`, each given where it
+   lands as its resting place and flag `0x10`), and flag `0x1_0000` is
+   set. In state 5 a vehicle on the water tips 8 more a turn (`0x6c`,
+   while 397 or less) and goes down 8, and is gone at -192
+   (`boat-wrecked`); on land (`0x44f980`) it breaks up into its faces
+   (`0x407860`, turned by its angle), sends out a wave as a fallen
+   building does and is gone. A balloon in state 6 rises `0x50` a turn
+   and at `0x400` breaks up the same way. Otherwise, unless
    flag `0x2_0000`, it gets flag `0x4000` every 64th turn of its own and
    any turn it has flown or been thrown (flags 4 or `0x2000` of `0x0c`).
    With it, one not adrift or beached, with nobody aboard and not by the
@@ -9230,7 +9238,8 @@ down.
 
 ### What is not ported
 
-* Being beached (state 8), sinking and rising (5, 6), going to pieces;
+* Being beached (state 8), rising (6), going to pieces on land, and
+  those aboard getting out as it is wrecked;
   the dust or spray where a thrown vehicle scrapes along the ground.
 * A balloon going anywhere.
 * Waiting for others walking to get in (`0x465c50`).

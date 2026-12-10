@@ -650,8 +650,11 @@ Each step is checked against the oracle.
    sent into a boat (order kind `0x16`, `board-boat`, 500 turns) walk
    to it, get in and are seated as in the original on every turn, and
    told to get out (kind `0x17`, `leave-boat`, 400 turns) they leap out
-   to the land and rest there as in the original. Left of vehicles:
-   being beached, sinking, going to pieces, and balloons.
+   to the land and rest there as in the original. A boat left empty
+   runs its life down and, wrecked, sinks on the water until it is gone
+   (`boat-wrecked`, 5200 turns, all the same). Left of vehicles: being
+   beached, those aboard getting out as it is wrecked, going to pieces
+   on land, and balloons.
 9. The computer players' script interpreter (`cpscr`/`cpatr`). Each
    player's record and script are loaded by the number the header gives
    it, and the script runs every turn (`pop-sim::scripts`): its blocks,
