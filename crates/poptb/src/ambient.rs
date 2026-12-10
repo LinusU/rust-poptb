@@ -9,8 +9,8 @@
 //!
 //! It also keeps sounds going: the land's ambience (`0x489a30`), the
 //! three loudest of five loops by how much of the land near the view is
-//! low, coast, high or sea. (Not ported: `0x54` outside the game, nor
-//! the hum, `0xc3`, while something shielded is drawn, `0x87cb4c`.)
+//! low, coast, high or sea, and a hum (`0xc3`) while something shielded
+//! is drawn (`0x87cb4c`). (Not ported: `0x54` outside the game.)
 
 use std::collections::HashMap;
 
@@ -91,6 +91,9 @@ fn land_loops(style: u8) -> [u16; 5] {
     }
 }
 
+/// The hum of something shielded in view.
+const SHIELDED: u16 = 0xc3;
+
 /// Land above this is high (as `0x467bdc` splits the land drawn).
 const HIGH: u16 = 0x200;
 
@@ -135,12 +138,19 @@ pub(crate) fn keep_going(
     let mut order: Vec<usize> = (0..levels.len()).collect();
     order.sort_by_key(|&i| std::cmp::Reverse(levels[i]));
     let loops = land_loops(world.info.land_style);
-    let wanted: Vec<u16> = order
+    let mut wanted: Vec<u16> = order
         .into_iter()
         .take(HEARD_LOOPS)
         .filter(|&i| levels[i] != 0)
         .map(|i| loops[i])
         .collect();
+    let shielded = world.things().any(|thing| {
+        thing.person.is_some_and(|person| person.shielded != 0)
+            && cells_of(thing.pos).distance(focus.cells) < TREES_WITHIN
+    });
+    if shielded {
+        wanted.push(SHIELDED);
+    }
     going.retain(|sound, entity| {
         let keep = wanted.contains(sound) && playing.contains(*entity);
         if !keep {
