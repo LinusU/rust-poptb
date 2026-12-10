@@ -282,8 +282,9 @@ Each step is checked against the oracle.
    men on levels 11 and 13, a tree on level 80) stand at the very middle
    of a cell, and the original's height there is the one for the cell
    folded the other way: as it places them, those cells are folded
-   otherwise than they end up. Left: keep what the draws
-   decide (life, facing, timers) in the things; on level 10 the player
+   otherwise than they end up. What the draws decide for people (life,
+   facing, timers) is kept in them, and every level's people start out as
+   the original's, all of their record compared. Left: on level 10 the player
    having no site of its own after the first turn; why those three
    cells are folded otherwise as things are placed. (No level of the
    game has stones of a site in its file, so how the original raises
