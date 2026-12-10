@@ -828,7 +828,9 @@ spy's charge, the invisible coming into sight, a discovery given at
 once, a shaman's return, a soul's wood falling, the answers of people told an order), with the mixer's
 rules for sounds that go on, sounds spoken for a tribe and a sound not
 started again within 250 ms. The front end plays those, the click of
-an order given and the answer of the people the player picks (by how
+an order given, a building laid out or refused where it cannot stand
+(`0x25`, `0x24`, in case `0x77` of the panel's actions at `0x4aab80`,
+whose jump table is at `0x4ad814` by `0x4ad8dc`) and the answer of the people the player picks (by how
 many spies, preachers, shamans and others are picked, `0x489c40`); the
 calls in parts of the original not yet ported are not heard. Left:
 
