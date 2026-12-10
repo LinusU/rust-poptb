@@ -1,0 +1,34 @@
+//! The sounds the game plays as things happen (`0x48a050`, 211 calls),
+//! kept on the world for the front end to play. They change nothing of
+//! the game: which of a sound's samples is heard is the front end's to
+//! choose, as the original draws for it from numbers the game does not
+//! keep (`0x89bc72`).
+
+use pop_world::{HEARD_KEPT, Heard, World, WorldPos};
+
+/// Plays a sound at a thing, here where it is: heard by how near it is
+/// to where the player looks.
+pub(crate) fn at(world: &mut World, pos: WorldPos, sound: u16) {
+    with_flags(world, pos, sound, 0);
+}
+
+/// Plays a sound at a thing with flags of the original's, which it
+/// keeps with the sound for the mixer (with bit `0x10` the thing's
+/// `0x33` too): what they do is not followed.
+pub(crate) fn with_flags(world: &mut World, pos: WorldPos, sound: u16, flags: u16) {
+    keep(
+        world,
+        Heard {
+            sound,
+            at: Some(pos),
+            flags,
+        },
+    );
+}
+
+fn keep(world: &mut World, heard: Heard) {
+    if world.heard.len() >= HEARD_KEPT {
+        world.heard.remove(0);
+    }
+    world.heard.push(heard);
+}

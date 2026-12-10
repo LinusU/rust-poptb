@@ -67,6 +67,7 @@ mod siege;
 pub mod site;
 pub mod souls;
 pub mod spells;
+mod sounds;
 mod stuck;
 pub mod swamp;
 pub mod swarm;

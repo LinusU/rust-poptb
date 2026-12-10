@@ -508,8 +508,9 @@ const FIRE_NEAR: i32 = 0x407;
 /// again, a quarter of that in a bloodlust (`0x5aa5b4`). The second shot
 /// is given back.
 ///
-/// (The light and sound of the second, the sound of each, and the wait
-/// in a guard tower, `0x5aa474`, are not ported.)
+/// Each is heard as it is made (sound `0xa1`). (The light and sound of
+/// the second, and the wait in a guard tower, `0x5aa474`, are not
+/// ported.)
 ///
 /// One shooting from a vehicle has it bob ([`crate::drive`]).
 ///
@@ -573,6 +574,7 @@ pub(crate) fn fire(
         });
         let id = thing.id;
         world.things.move_to(id, from);
+        crate::sounds::at(world, from, SHOT_SOUND);
         second = Some(id);
         let mut wait = if crate::fights::in_a_tower(world, shooter) {
             world.rules.fire_rate_tower
@@ -887,6 +889,11 @@ fn noticed(world: &mut World, tribe: Tribe, hit: ThingId, by: WorldPos) {
     }
 }
 
+/// The sounds of a firewarrior's shot as it is made and as it arrives at
+/// a thing.
+const SHOT_SOUND: u16 = 0xa1;
+const ARRIVING_SOUND: u16 = 0xb2;
+
 /// A firewarrior's shot in a bloodlust waits this much less, as a shift
 /// (`0x5aa5b4`).
 const BLOODLUST_FIRE: u8 = 2;
@@ -916,8 +923,10 @@ fn target_place(world: &World, target: ThingId) -> Option<(WorldPos, i16)> {
 /// speed straight at the place, no lower than the ground. Arrived, it is
 /// gone.
 ///
-/// (Those of its tribe it passes near are marked, flag `0x400000` of
-/// `0x10`, which is not ported; nor is the sound as it arrives.)
+/// The second at a thing is heard as it arrives (sound `0xb2`; so is one
+/// marked 2 at `0x7c`, which is not ported). (Those of its tribe it
+/// passes near are marked, flag `0x400000` of `0x10`, which is not
+/// ported.)
 pub(crate) fn fire_turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -974,6 +983,7 @@ pub(crate) fn fire_turn(world: &mut World, id: ThingId) {
             if let Some(thing) = world.things.get_mut(id) {
                 thing.height = to_height.wrapping_add(perch).wrapping_add(FIRE_ABOVE);
             }
+            crate::sounds::at(world, to, ARRIVING_SOUND);
             hit(world, id, tribe, target);
         }
         world.things.remove(id);
