@@ -300,9 +300,71 @@ fn stand(world: &mut World, id: ThingId) {
     face_the_shore(world, id);
 }
 
+/// How many rings about a vehicle it looks for someone walking to get in.
+const COMING_RINGS: usize = 6;
+/// How many more turns a vehicle waits for someone walking to get in.
+const WAIT_FOR_COMING: i16 = 20;
+
+/// Whether someone is walking to get into a vehicle that has a seat left
+/// (`0x465c50`): anyone in the cells within 6 rings of it that are not
+/// sea all over, of the side of the first aboard if anyone is (its tribe,
+/// one allied with it, or of no tribe), walking a route that, for a
+/// balloon, goes to a vehicle, and for a boat is partly over water and
+/// still has the boat's cell to come.
+fn someone_coming(world: &World, id: ThingId) -> bool {
+    let Some(thing) = world.things.get(id) else {
+        return false;
+    };
+    let (ThingClass::Vehicle(kind), Some(record)) = (thing.class, thing.vehicle) else {
+        return false;
+    };
+    if record.got_in as usize >= vehicle::seats(kind) {
+        return false;
+    }
+    // The tribe of the first aboard, if anyone has got in.
+    let side = (record.got_in != 0).then(|| {
+        record.aboard[0]
+            .and_then(|first| world.things.get(first))
+            .and_then(|first| first.tribe)
+    });
+    let (cx, cz) = ((thing.pos.x >> 9) as i32, (thing.pos.z >> 9) as i32);
+    crate::rings::cells_from(0, 0, COMING_RINGS).any(|(dx, dz)| {
+        let (x, z) = ((cx + dx).rem_euclid(128), (cz + dz).rem_euclid(128));
+        !world.land.is_set_up_sea(x, z)
+            && world
+                .things
+                .in_cell(x as usize, z as usize)
+                .filter_map(|other| world.things.get(other))
+                .any(|other| {
+                    let of_side = match (side, other.tribe) {
+                        (Some(Some(first)), Some(other)) => world.allied(first, Some(other)),
+                        _ => true,
+                    };
+                    let Some(motion) = other.motion.filter(|motion| motion.route != 0) else {
+                        return false;
+                    };
+                    let Some(route) = world.routes.get(motion.route) else {
+                        return false;
+                    };
+                    of_side
+                        && if kind == VehicleKind::Balloon {
+                            route.to_vehicle
+                        } else {
+                            route.afloat != 0
+                                && route
+                                    .places
+                                    .iter()
+                                    .skip(motion.route_at as usize)
+                                    .any(|place| place.cell() == (cx, cz))
+                        }
+                })
+    })
+}
+
 /// Once the driver means to go (has a speed and is not fidgeting), and
-/// has had a while to settle in, the vehicle goes too (`0x463e80`).
-/// (Waiting longer for others walking to it, `0x465c50`, is not ported.)
+/// has had a while to settle in, the vehicle goes too (`0x463e80`), but
+/// for waiting 20 turns more while someone is walking to get in
+/// ([`someone_coming`]).
 fn wait_for_driver(world: &mut World, id: ThingId) {
     let going = driver(world, id).is_some_and(|driver| {
         world.things.get(driver).is_some_and(|thing| {
@@ -310,9 +372,18 @@ fn wait_for_driver(world: &mut World, id: ThingId) {
                 && thing.person.is_some_and(|person| person.fidgeting == 0)
         })
     });
+    let coming = going
+        && world
+            .things
+            .get(id)
+            .and_then(|thing| thing.vehicle)
+            .is_some_and(|record| record.until_off == 0)
+        && someone_coming(world, id);
     if going && let Some(record) = record_of(world, id) {
         if record.until_off != 0 {
             record.until_off -= 1;
+        } else if coming {
+            record.until_off = WAIT_FOR_COMING;
         } else {
             // Its going state (`0x5a7943`): a balloon's is 4.
             let balloon = world.things.get(id).map(|thing| thing.class)
