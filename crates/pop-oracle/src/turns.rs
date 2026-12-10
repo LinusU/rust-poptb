@@ -655,7 +655,6 @@ impl Raw<'_> {
                 | effect::DUST
                 | effect::FLASH
                 | effect::GLARE
-                | effect::STREAK
                 | effect::GUST
                 | effect::SHIMMER
                 | effect::SCORCH
@@ -666,6 +665,10 @@ impl Raw<'_> {
                 | effect::BLOOD,
             ) => Some(Effect::Passing {
                 life: self.i16_at(0x6c),
+            }),
+            (7, effect::STREAK) => Some(Effect::Streak {
+                life: self.i16_at(0x6c),
+                reach: [self.i16_at(0x49), self.i16_at(0x4b), self.i16_at(0x4d)],
             }),
             _ => None,
         };

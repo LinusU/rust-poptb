@@ -927,10 +927,16 @@ fn strike(world: &mut World, id: ThingId) {
         );
     }
     points[0] = (at, height);
-    for &(at, height) in &points[..STRIKE_POINTS - 1] {
+    for leg in points.windows(2) {
+        let ((at, height), (next, next_height)) = (leg[0], leg[1]);
+        let (dx, dz) = at.delta_to(next);
+        let reach = [dx as i16, next_height.wrapping_sub(height), dz as i16];
         let (things, land) = (&mut world.things, &world.land);
         if let Some(streak) = make(things, land, effect::STREAK, tribe, at, height) {
-            streak.effect = Some(Effect::Passing { life: STREAK_LIFE });
+            streak.effect = Some(Effect::Streak {
+                life: STREAK_LIFE,
+                reach,
+            });
         }
     }
     if turns >= STRIKE_TURNS {
@@ -1513,6 +1519,16 @@ pub fn update(world: &mut World, id: ThingId) {
                 thing.effect = Some(Effect::Mark {
                     life: if life >= 0 { life - 1 } else { life },
                     shaken: false,
+                });
+            }
+        }
+        Some(Effect::Streak { life, reach }) => {
+            if life <= 1 {
+                world.things.remove(id);
+            } else if let Some(thing) = world.things.get_mut(id) {
+                thing.effect = Some(Effect::Streak {
+                    life: life - 1,
+                    reach,
                 });
             }
         }

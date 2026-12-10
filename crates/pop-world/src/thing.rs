@@ -843,6 +843,10 @@ pub enum Effect {
     /// Something only to be seen, for so many turns: the burst where a
     /// stone comes out of the ground, the dust round its foot.
     Passing { life: i16 },
+    /// A leg of Lightning's bolt (model 42), for so many turns: it is
+    /// drawn as a line from it to as far again as `reach` (`0x49`,
+    /// `0x4b`, `0x4d`; along x, up and along z), the next leg's start.
+    Streak { life: i16, reach: [i16; 3] },
     /// Leaves a whirlwind tears from a tree (model 57, state 44): they go
     /// round in it, are thrown out, and are gone where they come down.
     Leaves {
