@@ -3475,8 +3475,8 @@ flag 2 of `0x14`). `0x08` counts its steps. By stage:
   go; stage 6, then `0x12`, `0x04` 0.
 * 6 (`0x4d14f0`): `0x04` goes up by the tasks in use. Of those held:
   in state 25 or 29 (or flag `0x80000` of `0x0c`), `0x04` is `0x709`;
-  with a marker to cast at (`0x2f` not -1) the shaman casts (not
-  ported); done fighting (`0x4f39f0`), one is let go of the task and
+  with a marker to cast at (`0x2f` not -1), on foot, the shaman
+  casts (below); done fighting (`0x4f39f0`), one is let go of the task and
   its orders, rests where it stands in its default state, and is not
   there yet; nor is one not at ease (flag 8 of its state's row), not
   fighting and not preaching (`0x4df0e0`), nor one moving (`0x5f`).
@@ -3558,8 +3558,37 @@ flag 2 of `0x14`). `0x08` counts its steps. By stage:
   than the cheapest (nothing for one charged), she walks to the corner
   of the middle of the land's cell (`0x43b2a0`) and is let go
   (`0x4f2440`); either way, on to the stage.
-* `0x11` and `0x15`, going after a shaman and casting at a marker,
-  are not ported.
+* Casting on the way (stage 6): every fourth step about the first
+  held the enemy buildings are looked for and move the place, as in
+  stage 10. The shaman takes the first of its spells that is not none,
+  6 or `0x13` and that she may cast again (`0x4f4f60`); with one
+  charged or the mana for it, and on a fourth step, she casts it at the
+  place, or about her own cell if she is fighting, if she reaches, and
+  it is struck off. With all three slots empty she walks to the corner
+  of the middle of the land's cell and is let go.
+* `0x15`: without a shaman, the stage to go on to at once. Each eighth
+  step she may cast, the first byte of its spells, from 2 to `0x11`:
+  without the mana (nor a charge) it is struck off and the next looked
+  at; in reach of the marker `0x2f` she casts it there; out of reach
+  and at ease she gives it up. Either way it is struck off. It is done
+  when the first byte is no such spell, or she gave up: with no spell
+  left but 6 and `0x13`, or the mana less than the cheapest, she walks
+  to the middle as above. `0x2e` `0x20`, and stage `0x16`.
+* Going after a shaman (stage 9, with the thing it was made for a
+  shaman): those held are sent for her (order kind 28), and stage
+  `0x11`. With `0x2d` over 1 they are only made to wait first.
+* `0x11`: while she is there and not aboard a vehicle, each of those
+  held but the attack's own shaman, not following her (kind 4) nor
+  fighting nor in state 23, is told to go for her (kind 28); with her
+  inside a building (`0x800000` of `0x0c`), one not fighting about the
+  cell already (kind 19) is told to. The shaman casts the first of its
+  spells at her (as in stage 6, each eighth step), strikes off one she
+  cannot pay for, and with none left walks to the middle. Once she is
+  gone, or all held are at ease, they walk to the middle, told `0x34`,
+  stage `0x17`. With her aboard a vehicle the attack turns on one of
+  her tribe's buildings by the seed, else one of its people: the thing,
+  `0x22`, `0x23`, `0x10` and `0x1a` are set to it, all held are told to
+  fight about it, and stage `0x10`.
 
 By vehicle (`0x4cceb0`), with the same record and besides: `0x14` the
 count it may take, `0x16` where its vehicles are brought back to,

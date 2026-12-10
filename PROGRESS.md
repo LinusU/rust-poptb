@@ -787,9 +787,10 @@ Each step is checked against the oracle.
    yellow preachers, sent over by boat on turn 4069, go as in the
    original from then on. Its spies go after the enemy's buildings
    (ported, never seen), as its shaman casts at
-   the enemy while the attack is fighting (the same). Not ported: of an
-   attack (`0x14`, `pop-sim::to_war`) going after a shaman, what a spy's
-   disguise does, the other commands that act (messages), and the
+   the enemy while the attack is fighting (the same). An attack (`0x14`,
+   `pop-sim::to_war`) on a shaman goes after her, and its shaman casts at
+   a marker on the way (both ported, never checked). Not ported: what a
+   spy's disguise does, the other commands that act (messages), and the
    rest of the player's turn: a
    task of kind `0x18` made as its people are struck on its land. (`0x4c6680`, an attack on tribe 0's
    shaman, never acts.)
