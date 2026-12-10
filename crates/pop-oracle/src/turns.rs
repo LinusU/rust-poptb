@@ -471,6 +471,16 @@ impl Raw<'_> {
                     held: self.u32_at(0x0c) & 0x4000 != 0,
                 },
             }),
+            (7, effect::HATCHING) => Some(Effect::Hatching {
+                shake: self.i16_at(0x6c),
+                head: self.id_at(0x72),
+                angel: self.id_at(0x74),
+                stages: self.i16_at(0x76),
+                piece: self.i16_at(0x78),
+                stage: self.0[0x2d],
+                entered: self.u32_at(0x0c) & flag::ENTERED != 0,
+                wait: self.i16_at(0x70),
+            }),
             (7, effect::KINDLING) => Some(Effect::Kindling),
             (7, effect::FLATTENING) => Some(Effect::Flattening {
                 begun: self.0[0x2d] != 0,
@@ -1168,6 +1178,7 @@ impl Raw<'_> {
                 }
             }),
             head: (class == ThingClass::Scenery(SceneryKind::StoneHead)).then(|| Head {
+                broken: self.0[0x78],
                 kind: self.0[0x97],
                 next_spot: self.0[0x31],
                 spot_kept: self.0[0x32],

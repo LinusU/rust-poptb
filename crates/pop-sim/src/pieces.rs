@@ -4,6 +4,7 @@
 //! raises debris and either bounces or is gone. Those a whirlwind tears
 //! off go round in it first, and are thrown out of it.
 
+use pop_world::rules::Shards;
 use pop_world::thing::unseen;
 use pop_world::{Land, Pass, Piece, Thing, ThingClass, ThingId, Tribe, World, WorldPos};
 
@@ -76,20 +77,89 @@ pub(crate) fn break_off(world: &mut World, thing: &Thing, breaking: Breaking, ho
         Breaking::From(was) => breaks(flags2, was),
         Breaking::All => progress > 3 || flags2 as u32 & (1 << (progress as u32 & 0x1f)) != 0,
     };
+    let Some(model) = world
+        .shapes
+        .models
+        .game_model(kind.model(index, thing.look))
+        .map(Shards::from)
+    else {
+        return;
+    };
     break_model(
         world,
         thing,
-        kind.model(index, thing.look),
+        &model,
         thing.angle,
         breaks,
         how,
+        false,
     );
 }
 
 /// A wrecked vehicle breaks up into all the faces of its model, turned
 /// as it faces (`0x407860`).
 pub(crate) fn break_up(world: &mut World, thing: &Thing, model: usize, how: How) {
-    break_model(world, thing, model, thing.angle, |_| true, how);
+    let Some(model) = world.shapes.models.game_model(model).map(Shards::from) else {
+        return;
+    };
+    break_model(world, thing, &model, thing.angle, |_| true, how, false);
+}
+
+/// Some faces of a stone head breaking up (`0x407860`): those its
+/// stage shows and the next down does not (from stage 3, all its whole
+/// look alone shows), passing over the first `skip` and breaking at most
+/// `most`, gently, each raising dust where it goes from. How many broke
+/// off.
+pub(crate) fn break_head(world: &mut World, head: ThingId, skip: usize, most: usize) -> usize {
+    let Some(thing) = world.things.get(head).cloned() else {
+        return 0;
+    };
+    let (Some(record), Some(model)) = (thing.head, world.rules.head_model.clone()) else {
+        return 0;
+    };
+    let was = record.broken as i8;
+    let picked: Vec<bool> = model
+        .faces
+        .iter()
+        .map(|&(flags, _)| {
+            let flags = flags as u32;
+            let has = |stage: i8| flags & (1 << (stage as u32 & 0x1f)) != 0;
+            if was < 0 {
+                true
+            } else if was >= 3 {
+                !has(was)
+            } else {
+                has(was + 1) && !has(was)
+            }
+        })
+        .collect();
+    let mut matched = 0;
+    let faces: Vec<usize> = picked
+        .iter()
+        .enumerate()
+        .filter(|&(_, &picked)| picked)
+        .map(|(number, _)| number)
+        .filter(|_| {
+            matched += 1;
+            matched > skip
+        })
+        .take(most)
+        .collect();
+    let mut number = 0;
+    break_model(
+        world,
+        &thing,
+        &model,
+        thing.angle,
+        |_| {
+            let breaks = faces.contains(&number);
+            number += 1;
+            breaks
+        },
+        How::Gently,
+        true,
+    );
+    faces.len()
 }
 
 /// The faces of a model that `breaks` picks by their second flags break
@@ -98,15 +168,13 @@ pub(crate) fn break_up(world: &mut World, thing: &Thing, model: usize, how: How)
 fn break_model(
     world: &mut World,
     thing: &Thing,
-    model: usize,
+    model: &Shards,
     angle: i32,
-    breaks: impl Fn(u8) -> bool,
+    mut breaks: impl FnMut(u8) -> bool,
     how: How,
+    dusty: bool,
 ) {
     let (tribe, pos, height) = (thing.tribe, thing.pos, thing.height);
-    let Some(model) = world.shapes.models.game_model(model) else {
-        return;
-    };
     let scale = model.scale as i32;
     let (sine, cosine) = (
         crate::motion::sine(angle) >> 2,
@@ -142,13 +210,14 @@ fn break_model(
         .collect();
     let mut pieces = Vec::new();
     for (number, face) in model.faces.iter().enumerate() {
-        if !breaks(face.flags2) {
+        let (flags, ref at_corners) = *face;
+        if !breaks(flags) {
             continue;
         }
-        let corners = face.corners.len() as i32;
+        let corners = at_corners.len() as i32;
         let mut middle = [0; 3];
-        for corner in &face.corners {
-            let point = points.get(corner.point as usize).copied().unwrap_or([0; 3]);
+        for &corner in at_corners {
+            let point = points.get(corner).copied().unwrap_or([0; 3]);
             for (sum, along) in middle.iter_mut().zip(point) {
                 *sum += along;
             }
@@ -161,7 +230,13 @@ fn break_model(
         pieces.push((at, height.wrapping_add(y as i16), model.first_face + number));
     }
     for (at, height, face) in pieces {
-        make(world, tribe, at, height, face as u16, how);
+        let made = make(world, tribe, at, height, face as u16, how);
+        if dusty
+            && let Some(piece) = made.and_then(|id| world.things.get(id))
+        {
+            let (at, height) = (piece.pos, piece.height);
+            crate::effects::landing_dust(world, tribe, at, height);
+        }
     }
 }
 
@@ -190,7 +265,7 @@ fn breaks(flags: u8, was: u8) -> bool {
 /// how fast it rises again (64 and up to 31 more), bounces from
 /// [`GENTLE_BOUNCE`] and draws its turning again, smaller. It is then
 /// set off.
-fn make(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16, face: u16, how: How) {
+fn make(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16, face: u16, how: How) -> Option<ThingId> {
     let yaw = (world.random.next() & 0x7ff) as i16;
     let speed = ((world.random.next() & 0xff) + 0x40) as i16;
     let rise = ((world.random.next() & 0x7f) + 0x80) as i16;
@@ -199,7 +274,7 @@ fn make(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16, face
         .things
         .make(ThingClass::Marker(10, unseen::PIECE), tribe, at)
     else {
-        return;
+        return None;
     };
     thing.height = height;
     thing.piece = Some(Piece {
@@ -240,6 +315,7 @@ fn make(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16, face
         }
     }
     turn(world, id);
+    Some(id)
 }
 
 /// The sound of a piece coming down on land.

@@ -136,6 +136,326 @@ pub fn make(world: &mut World, tribe: Tribe, at: WorldPos, height: i16) {
     crate::sounds::at(world, at, CAST_SOUND);
 }
 
+/// What the effect hatching one has it do (`0xa8`): stir, and go.
+pub(crate) const STIRRED: u8 = 4;
+pub(crate) const LET_GO: u8 = 2;
+
+/// Makes an angel to hatch out of a stone head (`0x479890`): at stage
+/// 10, at a height, turned a way.
+pub(crate) fn hatch(
+    world: &mut World,
+    tribe: Tribe,
+    at: WorldPos,
+    height: i16,
+    way: i32,
+) -> Option<ThingId> {
+    let id = crate::people::make(world, PersonKind::AngelOfDeath, tribe, at, 0)?;
+    let thing = world.things.get_mut(id)?;
+    thing.height = height;
+    let motion = thing.motion.as_mut()?;
+    if let Aim::Facing(_) = motion.aim {
+        motion.aim = Aim::Facing(way);
+    }
+    motion.heading = way;
+    thing.angle = if motion.faces_backwards {
+        (way + 0x400) & 0x7ff
+    } else {
+        way
+    };
+    let person = thing.person.as_mut()?;
+    person.stage = 10;
+    person.entered = true;
+    Some(id)
+}
+
+/// The effect hatching an angel has it go on.
+pub(crate) fn stir(world: &mut World, angel: ThingId, activity: u8) {
+    if let Some(wings) = world
+        .things
+        .get_mut(angel)
+        .and_then(|thing| thing.person.as_mut())
+        .and_then(|person| person.wings.as_mut())
+    {
+        wings.step = activity;
+    }
+}
+
+/// What a hatching angel does at stage 11 (`0xa8`): it waits (5), until
+/// stirred (4) it sets itself to climb (3), climbs, and let go (2) it
+/// hovers (1) a while, and goes on to stage 12.
+mod hatching {
+    pub const HOVERS: u8 = 1;
+    pub const LET_GO: u8 = 2;
+    pub const CLIMBS: u8 = 3;
+    pub const STIRRED: u8 = 4;
+    pub const WAITS: u8 = 5;
+}
+
+/// How high it hovers once hatched, how long, and how it climbs.
+const HATCHED_ABOVE: i16 = 600;
+const HATCHED_TURNS: i16 = 0x12;
+const HATCHED_CLIMB: i16 = 4;
+const LEAPS: i16 = 0x40;
+const FIRST_CLIMB: i16 = 0x20;
+
+/// Stage 11 (`0x4db980`, case 10).
+fn hatched(world: &mut World, thing: &mut Thing, figure: ThingId) {
+    let ground = world.land.height_at(thing.pos);
+    let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) else {
+        return;
+    };
+    let Some(wings) = person.wings.as_mut() else {
+        return;
+    };
+    if person.entered {
+        person.entered = false;
+        motion.airborne = false;
+        wings.step = hatching::WAITS;
+        wings.mode = mode::STILL;
+        thing.height = ground + HATCHED_ABOVE;
+        wings.height_to = thing.height;
+        wings.speed_to = 0;
+        if let Some(look) = world
+            .things
+            .get_mut(figure)
+            .and_then(|figure| figure.figure.as_mut())
+        {
+            look.model = FLYING;
+            look.wanted = FLYING;
+        }
+    }
+    match wings.step {
+        hatching::HOVERS => {
+            if person.fresh {
+                person.fresh = false;
+                wings.hover = 0;
+                wings.mode = mode::HOVER;
+                person.countdown = HATCHED_TURNS;
+                wings.climb = HATCHED_CLIMB;
+                wings.above = HATCHED_ABOVE;
+            }
+            person.countdown -= 1;
+            if person.countdown <= 0 {
+                person.stage = 12;
+                person.entered = true;
+            }
+        }
+        hatching::LET_GO => {
+            person.fresh = true;
+            wings.step = hatching::HOVERS;
+        }
+        hatching::CLIMBS => {
+            wings.climb = ((wings.climb as u16 >> 2) as i16).max(HATCHED_CLIMB);
+            thing.height += wings.climb;
+        }
+        hatching::STIRRED => {
+            wings.step = hatching::CLIMBS;
+            thing.height += LEAPS;
+            wings.climb = FIRST_CLIMB;
+        }
+        _ => {}
+    }
+}
+
+/// The angel of this tribe's with a part (`0x7c`), the first there is.
+fn part_of(world: &World, tribe: Option<Tribe>, part: u8) -> Option<ThingId> {
+    world.things.turn_order().into_iter().find(|&id| {
+        world.things.get(id).is_some_and(|other| {
+            other.class == ThingClass::Person(PersonKind::AngelOfDeath)
+                && other.tribe == tribe
+                && other.person.is_some_and(|person| person.until_water == part)
+        })
+    })
+}
+
+/// Another angel out of one (`0x4dd700`): made where it is, as it is
+/// but for its age, with a part of its own, at stage 13, and taking its
+/// first turn at once. The first's figure is then as the new one's.
+fn split(world: &mut World, from: &mut Thing, part: u8) {
+    let Some(tribe) = from.tribe else {
+        return;
+    };
+    let Some(id) = crate::people::make(world, PersonKind::AngelOfDeath, tribe, from.pos, 0) else {
+        return;
+    };
+    let Some(age) = world.things.get(id).map(|thing| thing.age) else {
+        return;
+    };
+    let mut other = Thing {
+        id,
+        age,
+        ..from.clone()
+    };
+    if let Some(person) = other.person.as_mut() {
+        person.stage = 13;
+        person.entered = true;
+        person.work = None;
+        person.until_water = part;
+    }
+    world.things.put_back(other.clone());
+    let gone = turn(world, &mut other);
+    let shown = other.person.and_then(|person| person.work);
+    if !gone {
+        world.things.put_back(other);
+    }
+    let Some(shown) = shown.and_then(|shown| world.things.get(shown).cloned()) else {
+        return;
+    };
+    let Some(figure) = from.person.and_then(|person| person.work) else {
+        return;
+    };
+    if let Some(figure) = world.things.get_mut(figure) {
+        figure.figure = shown.figure;
+        figure.angle = shown.angle;
+        figure.height = shown.height;
+    }
+    world.things.move_to(figure, shown.pos);
+}
+
+/// How long a hatched angel takes over each part of letting the others
+/// out (stage 12), and how far from one it moves another.
+const PAUSE: i16 = 0x10;
+const SPLIT_PAUSE: i16 = 8;
+const APART: i32 = 0x74;
+const FIRST_PAUSE: i16 = 10;
+/// The parts of the angels let out of one: those it lets out, and those
+/// they do.
+const PARTS: std::ops::RangeInclusive<u8> = 2..=5;
+
+/// Stage 12 (`0x4db980`, case 11): the hatched angel, part 1, lets out
+/// two others (parts 2 and 3) and moves them to its sides, and they one
+/// each (4 and 5). It then sends all four their ways (stage 17) and
+/// goes to hunt (stage 4).
+fn let_out(world: &mut World, thing: &mut Thing) {
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    let Some(wings) = person.wings.as_mut() else {
+        return;
+    };
+    if person.entered {
+        person.entered = false;
+        person.until_water = 1;
+        person.fresh = true;
+        person.countdown = FIRST_PAUSE;
+        wings.hover = 0;
+        wings.mode = mode::HOVER;
+        wings.step = 0;
+        wings.climb = HATCHED_CLIMB;
+        wings.above = HATCHED_ABOVE;
+    }
+    let step = wings.step;
+    let fresh = person.fresh;
+    person.fresh = false;
+    if fresh {
+        person.countdown = match step {
+            0 | 3 | 6 => PAUSE,
+            _ => SPLIT_PAUSE,
+        };
+    }
+    // Those let out copy the pause before it is counted down.
+    let left = person.countdown - 1;
+    let tribe = thing.tribe;
+    match step {
+        1 if fresh => {
+            split(world, thing, 2);
+            split(world, thing, 3);
+        }
+        2 | 5 => {
+            let first = if step == 2 { 2 } else { 4 };
+            for (side, part) in [(-0x400, first), (0, first + 1)] {
+                if let Some(id) = part_of(world, tribe, part)
+                    && let Some(other) = world.things.get(id)
+                {
+                    let way = other.angle + side + 0x200;
+                    let at = along(other.pos, way & 0x7ff, APART);
+                    world.things.move_to(id, at);
+                }
+            }
+        }
+        4 if fresh => {
+            for (from, part) in [(2, 4), (3, 5)] {
+                if let Some(id) = part_of(world, tribe, from)
+                    && let Some(mut other) = world.things.get(id).cloned()
+                {
+                    split(world, &mut other, part);
+                    world.things.put_back(other);
+                }
+            }
+        }
+        6 if left == 8 => {
+            for part in PARTS {
+                if let Some(person) = part_of(world, tribe, part)
+                    .and_then(|id| world.things.get_mut(id))
+                    .and_then(|other| other.person.as_mut())
+                {
+                    person.stage = 17;
+                    person.entered = true;
+                }
+            }
+        }
+        _ => {}
+    }
+    if let Some(person) = thing.person.as_mut() {
+        person.countdown = left;
+    }
+    if left > 0 || (step == 6 && left == 8) {
+        return;
+    }
+    let way = thing.angle + 0x200;
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    let Some(wings) = person.wings.as_mut() else {
+        return;
+    };
+    if step == 6 {
+        person.stage = 4;
+        person.entered = true;
+        face(world, thing, way);
+    } else {
+        person.fresh = true;
+        wings.step = match step {
+            0 => 1,
+            1 => 2,
+            2 => 3,
+            3 => 4,
+            4 => 5,
+            _ => 6,
+        };
+    }
+}
+
+/// Stage 17, an angel let out of another (`0x4db980`, case 16): it
+/// waits `0x10` turns for each part it is, and flies off a way drawn, to
+/// hunt (stage 4).
+fn fly_off(world: &mut World, thing: &mut Thing) {
+    let Some(person) = thing.person.as_mut() else {
+        return;
+    };
+    if person.entered {
+        person.entered = false;
+        person.countdown = i16::from(person.until_water) << 4;
+    }
+    person.countdown -= 1;
+    if person.countdown > 0 {
+        return;
+    }
+    person.stage = 4;
+    person.entered = true;
+    let way = (world.random.next() & 0x7ff) as i32;
+    face(world, thing, way);
+}
+
+/// Its route given up, it turns to a way (`0x4ea460`, flags `0x1080`).
+fn face(world: &mut World, thing: &mut Thing, way: i32) {
+    crate::routes::give_up(&mut world.routes, thing);
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.aim = Aim::Facing(way & 0x7ff);
+        motion.re_aim = true;
+    }
+}
+
 /// The sounds of the angel's spell as it is cast, of the beacon it sends
 /// down, of the angel as it is made, and of its bursting at its end.
 const CAST_SOUND: u16 = 0xac;
@@ -336,6 +656,7 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> bool {
     });
     thing.motion = Some(motion);
     let mut attack = Attack::default();
+    let stage = person.stage;
     let flies_on = match person.stage {
         1 => {
             if person.entered {
@@ -364,6 +685,18 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> bool {
             show_itself(world, thing, figure);
             true
         }
+        11 => {
+            hatched(world, thing, figure);
+            true
+        }
+        12 => {
+            let_out(world, thing);
+            true
+        }
+        17 => {
+            fly_off(world, thing);
+            true
+        }
         7 => {
             fade(thing);
             false
@@ -388,6 +721,13 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> bool {
             person.entered = true;
             burst_apart(world, thing.tribe, thing.pos, figure);
         }
+    }
+    if let (Some(person), Some(motion)) = (thing.person, thing.motion.as_mut())
+        && person.until_water == 1
+        && (matches!(stage, 2 | 4 | 5) || (stage == 6 && attack.looks))
+        && motion.route == 0
+    {
+        motion.route = 1;
     }
     fly(world, thing, figure);
     if breathes {
@@ -916,15 +1256,28 @@ const WANDER_BREATH: i16 = 3;
 /// How high above the ground it hovers while it hunts.
 const HUNT_ABOVE: i16 = 600;
 
+/// Whether the angel has a route (`0x63`), which one flying about once
+/// hatched is given as a mark.
+fn marked(thing: &Thing) -> bool {
+    thing.motion.is_some_and(|motion| motion.route != 0)
+}
+
+/// The shaman a marked angel goes for: the second tribe's, or the
+/// first's for an angel of the second.
+fn foe_shaman(world: &World, mine: Tribe) -> Option<ThingId> {
+    let foe = if mine.index() == 1 { 0 } else { 1 };
+    crate::spells::shaman(world, Tribe::ALL[foe])
+}
+
 /// Stage 4, picking whom to hunt (`0x4db980`, case 3): it hovers, and
 /// if another tribe has an angel of death, makes for the nearest such
 /// angel; else for the nearest of the other tribes' people it may see
 /// (the first of equals, each tribe's newest first). It goes to stage 5
 /// to hunt there, or to stage 2 if there is nobody.
 ///
-/// (With a route it would make for another tribe's thing at `0x1c` of
-/// its record: not seen. Nor are the spy's disguise, alliances, and
-/// flag `0x10000` of `0x0c`.)
+/// With its route mark it instead makes for a foe's shaman (see
+/// [`foe_shaman`]). (The spy's disguise, alliances, and flag `0x10000`
+/// of `0x0c` are not ported.)
 fn pick(world: &mut World, thing: &mut Thing) {
     let (Some(mut person), Some(motion)) = (thing.person, thing.motion) else {
         return;
@@ -933,6 +1286,25 @@ fn pick(world: &mut World, thing: &mut Thing) {
         return;
     };
     wings.mode = mode::HOVER;
+    if marked(thing) {
+        match thing
+            .tribe
+            .and_then(|mine| foe_shaman(world, mine))
+            .and_then(|id| world.things.get(id))
+        {
+            Some(shaman) => {
+                person.stage = 5;
+                person.goal = shaman.pos;
+            }
+            None => person.stage = 2,
+        }
+        person.entered = true;
+        thing.person = Some(Person {
+            wings: Some(wings),
+            ..person
+        });
+        return;
+    }
     let mine = thing.tribe;
     let near = |other: &Thing| crate::fights::distance(thing.pos, other.pos);
     let order = world.things.turn_order();
@@ -1223,6 +1595,11 @@ const VICTIMS: usize = 64;
 /// more set on it (`0x51fe40`).
 fn victim(world: &mut World, thing: &Thing) -> Option<ThingId> {
     let mine = thing.tribe?;
+    // A hatched angel flying about (with its route mark) goes for a
+    // shaman wherever she is, and nothing is counted as set on her.
+    if marked(thing) {
+        return foe_shaman(world, mine);
+    }
     let (x, z) = (
         (thing.pos.x >> 8) as u8 & 0xfe,
         (thing.pos.z >> 8) as u8 & 0xfe,
@@ -2199,6 +2576,8 @@ fn model_record(thing: &Thing) -> Option<usize> {
         ThingClass::Building(kind) => kind.model(tribe, thing.look),
         ThingClass::Scenery(kind) => match kind {
             SceneryKind::Tree(species) => 13 + species as usize,
+            // The look of one an angel hatches from does not move.
+            SceneryKind::StoneHead if thing.head.is_some_and(|head| head.kind == 5) => 0x9d,
             SceneryKind::StoneHead => 45,
             SceneryKind::ReincarnationPillar => 30,
             SceneryKind::Decoration(model) => model as usize,

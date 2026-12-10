@@ -490,6 +490,8 @@ pub mod effect {
     pub const GHOST_ARMY: u8 = 12;
     /// Angel of death, making the angel.
     pub const ANGEL: u8 = 19;
+    /// An Angel of death hatching out of the stone head in its cell.
+    pub const HATCHING: u8 = 91;
     /// Charges every spell of its tribe's.
     pub const REFILL: u8 = 92;
     /// Blood at the angel of death's mouth as it throws its victim.
@@ -873,6 +875,21 @@ pub enum Effect {
     },
     /// Something only to be seen, for so many turns: the burst where a
     /// stone comes out of the ground, the dust round its foot.
+    /// An angel hatching out of a stone head (`0x479890`): how far it
+    /// shakes (`0x6c`), the head (`0x72`), the angel (`0x74`), the stages
+    /// left (`0x76`), how many faces of this stage have gone (`0x78`),
+    /// and its stage and whether it has just begun (`0x2d`, flag
+    /// `0x40000000`), with the turns left of it (`0x70`).
+    Hatching {
+        shake: i16,
+        head: Option<ThingId>,
+        angel: Option<ThingId>,
+        stages: i16,
+        piece: i16,
+        stage: u8,
+        entered: bool,
+        wait: i16,
+    },
     Passing { life: i16 },
     /// The spark that shows for a moment at the yard of a hut that makes
     /// a brave, for so many turns: as [`Effect::Passing`], but given a
@@ -1709,6 +1726,9 @@ pub mod discovery {
 /// A stone head (scenery model 9).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Head {
+    /// How much of it is left as an angel hatches out of it (`0x78`):
+    /// the stage its faces break off from, 4 whole.
+    pub broken: u8,
     /// What the trigger in its cell makes of it as the level is loaded
     /// (`0x97`, `0x4fbd20`): 0 with none, 2 if the trigger is linked to a
     /// discovery with 3 at `0x80`, 3 if to one with 1 there, else 4 (1

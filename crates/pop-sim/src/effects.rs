@@ -419,7 +419,7 @@ pub fn spell_effect(
         },
         // Nothing to set up: its turn does what it does (see
         // `update`).
-        effect::REFILL => {
+        effect::REFILL | effect::HATCHING => {
             make(things, land, model, Some(tribe), at, height);
             return;
         }
@@ -1492,6 +1492,10 @@ pub fn update(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
     };
+    if crate::hatch::is(thing.class) {
+        crate::hatch::turn(world, id);
+        return;
+    }
     // Effect 92 charges its tribe's spells on its first turn, and is
     // gone (state `0x4d` of `0x50a750`, to `0x41aeb0`).
     if thing.class == ThingClass::Marker(7, effect::REFILL) {

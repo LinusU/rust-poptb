@@ -59,6 +59,35 @@ pub const ARENA_CELLS: usize = 24;
 /// How many models the game numbers.
 const MODELS: usize = 158;
 
+/// What a model breaks into: its points, scale, and for each face its
+/// second flags and the points at its corners.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Shards {
+    pub scale: u32,
+    pub points: Vec<[i16; 3]>,
+    pub faces: Vec<(u8, Vec<usize>)>,
+    /// Where its faces begin among all the bank's faces.
+    pub first_face: usize,
+}
+
+impl From<&pop_assets::object3d::Model> for Shards {
+    fn from(model: &pop_assets::object3d::Model) -> Self {
+        Shards {
+            scale: model.scale,
+            points: model.points.clone(),
+            faces: model
+                .faces
+                .iter()
+                .map(|face| {
+                    let corners = face.corners.iter().map(|corner| corner.point as usize);
+                    (face.flags2, corners.collect())
+                })
+                .collect(),
+            first_face: model.first_face,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rules {
     /// How fast each kind of person walks over flat ground, in units a
@@ -129,6 +158,9 @@ pub struct Rules {
     /// shows it (game models 70 and 63), scaled by that model's scale
     /// (`0x470780`).
     pub angel_mouths: [[i32; 3]; 2],
+    /// The model of the stone heads angels hatch from (game model
+    /// `0x9d`), from the level's bank, whose faces its pieces are.
+    pub head_model: Option<Shards>,
     /// How high each model reaches, as the game numbers models: the
     /// greatest height of its points (`0x28` of its record). With none
     /// read, nothing stands above the ground.
@@ -347,6 +379,7 @@ impl Default for Rules {
             angel_kills: 40,
             lightning_kills: 16,
             angel_mouths: [[-3, 59, 205], [-3, -36, 200]],
+            head_model: None,
             model_heights: Vec::new(),
             arena_heights: Vec::new(),
             message_texts: Vec::new(),
@@ -433,6 +466,7 @@ impl Rules {
     /// Takes what the game reads from its 3D models (see
     /// [`Rules::angel_mouths`]).
     pub fn take_models(&mut self, bank: &pop_assets::object3d::ModelBank) {
+        self.head_model = bank.game_model(0x9d).map(Shards::from);
         for (mouth, model) in self.angel_mouths.iter_mut().zip([70, 63]) {
             let Some(model) = bank.game_model(model) else {
                 continue;

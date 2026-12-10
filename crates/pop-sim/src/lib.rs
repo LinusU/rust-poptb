@@ -40,6 +40,7 @@ mod follow;
 pub mod fire;
 pub mod followers;
 pub mod ghosts;
+mod hatch;
 pub mod groups;
 pub mod guard;
 pub mod heads;
