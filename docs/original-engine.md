@@ -9516,9 +9516,6 @@ middle of the nearest (`0x466fc0` with `0x4651b0`).
   going to fight (19), fighting (21) and kinds 28 and 29, which are not
   ported.
 * Those aboard shown as they go (`0x4d3ea0`) and bobbing (`0xa0`).
-* A second boat from the same hut, with the first still lying off the
-  shore: the original sends it to the cell beside where ours does, by a
-  search fewer, and why is not found.
 
 ### How this is checked
 
@@ -9526,10 +9523,9 @@ middle of the nearest (`0x466fc0` with `0x4651b0`).
 on turn 1443 with one of the hut's braves at the helm; it sets off on
 turn 1447, gathers way to 110, goes by the two places of its driver's
 route, comes in to land and creeps the last of the way, and from turn
-1491 stands. Every turn of every thing comes out the same in `turns` up
-to turn 1897; on turn 1898 the hut makes a second boat (see above).
-`play` keeps every thing in its place until that boat's driver is off
-the mark, on turn 1904.
+1491 stands. On turn 1898 the hut makes a second boat, with the first
+still lying off the shore. Every turn of every thing comes out the same
+in `turns` and `play`, all 2300.
 
 `scenarios/cast-whirlwind-boat.jsonl` makes a red boat by the shore
 (the debug packet, set up as a hut's but without flag `0x20_0000`) and
