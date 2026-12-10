@@ -696,11 +696,9 @@ fn check_level(
         }
     }
     let seed = session.seed()?;
-    let mut ours = World::from_level(
-        &level,
-        shapes,
-        Rules::from_constants(&Constants::load(game)?),
-    );
+    let mut rules = Rules::from_constants(&Constants::load(game)?);
+    rules.take_executable(&pop_assets::executable::Executable::load(game)?);
+    let mut ours = World::from_level(&level, shapes, rules);
     pop_sim::vehicles::set_up_loaded(&mut ours);
     for thing in ours.things() {
         let ThingClass::Vehicle(_) = thing.class else {
