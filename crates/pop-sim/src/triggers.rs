@@ -467,6 +467,7 @@ fn go_off(world: &mut World, id: ThingId, record: &mut trigger::Trigger) {
         }
     }
     world.things.remove(id);
+    crate::heads::go_with_trigger(world, pos);
 }
 
 /// Another thing of the same type and model in a thing's cell

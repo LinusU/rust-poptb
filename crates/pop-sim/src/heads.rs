@@ -47,6 +47,26 @@ pub fn sinks(world: &mut World, id: ThingId) -> bool {
     true
 }
 
+/// A trigger used up takes the stone heads in its cell with it
+/// (`0x4ef382`, `0x4fbfa0`): each not sinking goes (`0x4a6e20`), the last
+/// of them sinking.
+pub fn go_with_trigger(world: &mut World, at: WorldPos) {
+    let cell = at.cell();
+    loop {
+        let Some(head) = world.things.iter().find_map(|thing| {
+            (thing.class == ThingClass::Scenery(SceneryKind::StoneHead)
+                && thing.pos.cell() == cell
+                && !thing.head.is_some_and(|head| head.sinking))
+            .then_some(thing.id)
+        }) else {
+            return;
+        };
+        if !sinks(world, head) {
+            world.things.remove(head);
+        }
+    }
+}
+
 /// How deep a head of a kind sinks to, or rises from.
 fn deepest(kind: u8) -> i16 {
     match kind {
