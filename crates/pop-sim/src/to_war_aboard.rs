@@ -84,7 +84,7 @@ fn kind_of(model: u8) -> Option<VehicleKind> {
 }
 
 /// How many a vehicle of a model seats (the row at `0x5a7940`).
-fn seats(model: u8) -> i32 {
+pub(crate) fn seats(model: u8) -> i32 {
     kind_of(model).map_or(0, |kind| pop_world::vehicle::seats(kind) as i32)
 }
 
@@ -96,7 +96,7 @@ fn free_seats(task: &pop_world::computer::Task) -> i32 {
 }
 
 /// How many vehicles of a model the tribe has (`0xba5`).
-fn vehicles_of(world: &World, tribe: Tribe, model: u8) -> i32 {
+pub(crate) fn vehicles_of(world: &World, tribe: Tribe, model: u8) -> i32 {
     let Some(kind) = kind_of(model) else {
         return 0;
     };
@@ -109,7 +109,7 @@ fn vehicles_of(world: &World, tribe: Tribe, model: u8) -> i32 {
 
 /// The tribe's vehicles of the task's model, in the order of the list of
 /// things (`0x890324`).
-fn vehicles(world: &World, tribe: Tribe, model: u8) -> Vec<ThingId> {
+pub(crate) fn vehicles(world: &World, tribe: Tribe, model: u8) -> Vec<ThingId> {
     let Some(kind) = kind_of(model) else {
         return Vec::new();
     };
@@ -126,7 +126,7 @@ fn vehicles(world: &World, tribe: Tribe, model: u8) -> Vec<ThingId> {
 }
 
 /// The tribe's vehicles held to the task (`0xa2`, `0x4f24a0`).
-fn held_vehicles(world: &World, tribe: Tribe, index: usize) -> Vec<ThingId> {
+pub(crate) fn held_vehicles(world: &World, tribe: Tribe, index: usize) -> Vec<ThingId> {
     let held = index as u8 + 1;
     world
         .things
@@ -143,7 +143,7 @@ fn held_vehicles(world: &World, tribe: Tribe, index: usize) -> Vec<ThingId> {
 }
 
 /// Holds a vehicle to a task, or lets it go with 0 (`0x4f24c0`).
-fn hold_vehicle(world: &mut World, id: ThingId, task: u8) {
+pub(crate) fn hold_vehicle(world: &mut World, id: ThingId, task: u8) {
     if let Some(record) = world
         .things
         .get_mut(id)
@@ -155,7 +155,7 @@ fn hold_vehicle(world: &mut World, id: ThingId, task: u8) {
 
 /// Holds a person to a task, or lets it go with 0; either way it no
 /// longer stays aboard (`0x4f2440`).
-fn hold(world: &mut World, id: ThingId, task: u8) {
+pub(crate) fn hold(world: &mut World, id: ThingId, task: u8) {
     if let Some(person) = world
         .things
         .get_mut(id)
@@ -167,13 +167,13 @@ fn hold(world: &mut World, id: ThingId, task: u8) {
 }
 
 /// Who drives a vehicle (its first seat, `0x7a`).
-fn driver(world: &World, vehicle: ThingId) -> Option<ThingId> {
+pub(crate) fn driver(world: &World, vehicle: ThingId) -> Option<ThingId> {
     let id = world.things.get(vehicle)?.vehicle?.aboard[0]?;
     world.things.get(id).map(|thing| thing.id)
 }
 
 /// Whether a person is at ease (flag 8 of the state's row).
-fn at_ease(world: &World, id: ThingId) -> bool {
+pub(crate) fn at_ease(world: &World, id: ThingId) -> bool {
     world
         .things
         .get(id)
@@ -182,7 +182,7 @@ fn at_ease(world: &World, id: ThingId) -> bool {
 }
 
 /// Whether one is held to the task (`0x4f2460`).
-fn held_to(world: &World, id: ThingId, index: usize) -> bool {
+pub(crate) fn held_to(world: &World, id: ThingId, index: usize) -> bool {
     world
         .things
         .get(id)
@@ -225,7 +225,7 @@ fn rest_in(at: pop_world::WorldPos) -> pop_world::WorldPos {
 /// Gets one out of a vehicle, the first aboard with none, towards a
 /// place; it is then to rest in that place's cell (or by the yard of a
 /// building there) with a new order waiting. Gives who got out.
-fn get_out(
+pub(crate) fn get_out(
     world: &mut World,
     vehicle: ThingId,
     who: Option<ThingId>,
@@ -308,7 +308,8 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
         }
         stage::LOADING => {
             add_time(world, tribe, index);
-            if !load(world, tribe, index) {
+            let model = task_mut(world, tribe, index).u8_at(aboard::MODEL);
+            if !load(world, tribe, index, model) {
                 task_mut(world, tribe, index).stage = stage::BOARDING;
                 return;
             }
@@ -316,7 +317,8 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
         }
         stage::BOARDING => {
             add_time(world, tribe, index);
-            if wait_for_boarding(world, tribe, index) {
+            let time = task_mut(world, tribe, index).i32_at(field::TIME);
+            if wait_for_boarding(world, tribe, index, time, stage::LOADING) {
                 on_board(world, tribe, index);
             }
         }
@@ -617,9 +619,7 @@ fn picking(world: &mut World, tribe: Tribe, index: usize) {
 /// last over water on its way there (`0x4f3a70`); with no driver, or no
 /// way, it is let go. Once every vehicle held is full, those held in
 /// none are let go, and it is done.
-fn load(world: &mut World, tribe: Tribe, index: usize) -> bool {
-    let task = *task_mut(world, tribe, index);
-    let model = task.u8_at(aboard::MODEL);
+pub(crate) fn load(world: &mut World, tribe: Tribe, index: usize, model: u8) -> bool {
     let held = index as u8 + 1;
     let people = tasks::people_of(world, tribe);
     let mut next = 0;
@@ -719,7 +719,13 @@ fn load(world: &mut World, tribe: Tribe, index: usize) -> bool {
 /// stands in its default state; one not under orders to get in has it
 /// load again. With nobody held left out, or once it has waited past
 /// [`LONG_ENOUGH`], those held in no vehicle are let go and it is done.
-fn wait_for_boarding(world: &mut World, tribe: Tribe, index: usize) -> bool {
+pub(crate) fn wait_for_boarding(
+    world: &mut World,
+    tribe: Tribe,
+    index: usize,
+    time: i32,
+    again: u16,
+) -> bool {
     let people = tasks::people_of(world, tribe);
     let outside = people.iter().copied().find(|&id| {
         held_to(world, id, index)
@@ -734,9 +740,9 @@ fn wait_for_boarding(world: &mut World, tribe: Tribe, index: usize) -> bool {
             hold(world, id, 0);
             crate::to_war::let_go(world, id, None, id, true);
         } else if !boarding(world, id) {
-            task_mut(world, tribe, index).stage = stage::LOADING;
+            task_mut(world, tribe, index).stage = again;
         }
-        if task_mut(world, tribe, index).i32_at(field::TIME) <= LONG_ENOUGH {
+        if time <= LONG_ENOUGH {
             return false;
         }
     }

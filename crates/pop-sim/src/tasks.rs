@@ -283,6 +283,7 @@ pub(crate) fn turn(world: &mut World, tribe: Tribe) {
             crate::to_worship::KIND => crate::to_worship::step(world, tribe, index),
             crate::to_marker::KIND => crate::to_marker::step(world, tribe, index),
             crate::to_escort::KIND => crate::to_escort::step(world, tribe, index),
+            crate::to_patrol::KIND => crate::to_patrol::step(world, tribe, index),
             TO_MARKERS => to_markers_step(world, tribe, index),
             _ => {}
         }

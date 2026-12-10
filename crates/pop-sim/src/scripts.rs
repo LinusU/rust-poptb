@@ -1374,6 +1374,20 @@ impl Run<'_> {
                 self.at += 1;
                 self.tell(message);
             }
+            // Has so many of its firewarriors patrol round four markers
+            // in boats or balloons (`0x4923b0`).
+            0x49 => {
+                let count = self.next_value();
+                let markers = [(); 4].map(|_| self.next_value());
+                let vehicle = self.next();
+                self.at += 1;
+                let model = match vehicle {
+                    0x450 => 1,
+                    0x451 => 3,
+                    _ => markers[0] as u8,
+                };
+                crate::to_patrol::make(self.world, self.tribe, count, markers, model);
+            }
             _ => {
                 // Not ported: its operands are passed over.
                 self.at = first + operands(command);
