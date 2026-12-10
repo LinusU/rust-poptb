@@ -240,7 +240,7 @@ fn setup_level(
         }
         Err(e) => error!("cannot load sprites: {e}"),
     }
-    match effects::EffectAtlas::build(&files.0, &mut images, &mut materials) {
+    match effects::EffectAtlas::build(&files.0, &style, &mut images, &mut materials) {
         Ok(atlas) => {
             for batch in effects::spawn_effect_batches(&mut commands, &mut meshes, &atlas) {
                 commands.entity(batch).insert(LevelScoped);

@@ -15,6 +15,7 @@ use bevy::mesh::Indices;
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use pop_assets::GameDir;
+use pop_assets::land_style::LandStyle;
 use pop_assets::palette::Palette;
 use pop_assets::sprite::SpriteBank;
 use pop_world::thing::{effect, shot};
@@ -285,6 +286,8 @@ pub struct EffectAtlas {
     solid: Sheet,
     own: Sheet,
     faint: Sheet,
+    /// The colour each shade tints a sprite with, from none on.
+    tints: [Color; TINTED_SHADES],
     /// The colour a leg of Lightning's bolt is drawn in.
     streak: Color,
 }
@@ -294,6 +297,7 @@ impl EffectAtlas {
     /// not the level's.
     pub fn build(
         game: &GameDir,
+        style: &LandStyle,
         images: &mut Assets<Image>,
         materials: &mut Assets<StandardMaterial>,
     ) -> pop_assets::Result<Self> {
@@ -343,14 +347,50 @@ impl EffectAtlas {
             images,
             materials,
         );
+        let tints = tints(game, style)?;
         let [r, g, b] = palette.rgb(STREAK_COLOUR);
         Ok(Self {
             solid,
             own,
             faint,
+            tints,
             streak: Color::srgb_u8(r, g, b),
         })
     }
+}
+
+/// How many shades, from none on, tint a sprite within the original's
+/// table: the higher ones it uses (15) read past it.
+const TINTED_SHADES: usize = 14;
+
+/// The colour each shade tints a sprite with, as the original takes it
+/// (`0x516270`): the level's palette's colour for what the style's
+/// table (`al0-X.dat`, loaded at `0x87f000`) gives colour `0x82` in row
+/// `0x2f` and 16 more for each shade.
+fn tints(game: &GameDir, style: &LandStyle) -> pop_assets::Result<[Color; TINTED_SHADES]> {
+    let c = char::from_digit(style.index as u32, 36).unwrap_or('0');
+    let table = game.read(&format!("data/al0-{c}.dat"))?;
+    Ok(std::array::from_fn(|shade| {
+        let at = (0x2f + 16 * shade) * 256 + 0x82;
+        let [r, g, b] = style.palette.rgb(table.get(at).copied().unwrap_or(0x82));
+        Color::srgb_u8(r, g, b)
+    }))
+}
+
+/// The shade an effect is tinted by (byte `0x3c`, from its look type's
+/// row unless its turns set it), as the recordings show it: those not
+/// here (shade 15, or -16 for one drawn see-through) are not tinted.
+fn shade_of(thing: &Thing) -> Option<usize> {
+    let ThingClass::Marker(7, model) = thing.class else {
+        return None;
+    };
+    Some(match model {
+        effect::SPARK | effect::TRAIL | effect::SPLASH | effect::HALO | effect::EMBER => 0,
+        effect::DUST => 4,
+        effect::FUNNEL | effect::GUST => 5,
+        effect::MARK => 7,
+        _ => return None,
+    })
 }
 
 /// The palette's colour a leg of Lightning's bolt is drawn in (`0x2f`,
@@ -493,6 +533,7 @@ struct Quads {
     positions: Vec<[f32; 3]>,
     normals: Vec<[f32; 3]>,
     uvs: Vec<[f32; 2]>,
+    colors: Vec<[f32; 4]>,
     indices: Vec<u32>,
 }
 
@@ -572,6 +613,10 @@ pub fn update_effects(
         } else {
             point + to_camera * 0.2
         };
+        let tint = shade_of(thing)
+            .map_or(Color::WHITE, |shade| atlas.tints[shade])
+            .to_linear()
+            .to_f32_array();
         let base = quads.positions.len() as u32;
         for (x, y, uv) in [
             (left, top, cell.uv_min),
@@ -586,6 +631,7 @@ pub fn update_effects(
             let normal = if look.solid { up } else { to_camera };
             quads.normals.push(normal.to_array());
             quads.uvs.push(uv.to_array());
+            quads.colors.push(tint);
         }
         quads
             .indices
@@ -602,6 +648,7 @@ pub fn update_effects(
             mesh.insert_attribute(Mesh::ATTRIBUTE_POSITION, quads.positions);
             mesh.insert_attribute(Mesh::ATTRIBUTE_NORMAL, quads.normals);
             mesh.insert_attribute(Mesh::ATTRIBUTE_UV_0, quads.uvs);
+            mesh.insert_attribute(Mesh::ATTRIBUTE_COLOR, quads.colors);
             mesh.insert_indices(Indices::U32(quads.indices));
         }
     }
