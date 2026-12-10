@@ -125,12 +125,6 @@ pub enum SceneryKind {
 /// The flags of each model of scenery: the `u32` at the start of its row
 /// of 24 bytes in the original's table at `0x5a79c4`. The rest is taken
 /// to have none.
-const SCENERY_FLAGS: [u32; 26] = [
-    0, 0x20c817f, 0x20c817f, 0x20c817f, 0x20c817f, 0x20c817f, 0x20c817f, 0x4100e1, 0x4100e1,
-    0xb88108, 0x4d4620, 0x1419464, 0x680700, 0x413e00, 0x3a8108, 0x280002, 0x280002, 0x410000,
-    0x280100, 0x280100, 0x48001c, 0x1c0020, 0x200180, 0xc00200, 0x20000c0, 0xc00200,
-];
-
 /// What the flags of a model of scenery say.
 pub mod scenery {
     /// It is a tree or a bush, which wild men go to.
@@ -171,14 +165,6 @@ impl SceneryKind {
             Self::Decoration(_) => 18,
             Self::Other(model) => model,
         }
-    }
-
-    /// The flags of its model; see [`scenery`].
-    pub fn flags(self) -> u32 {
-        SCENERY_FLAGS
-            .get(self.model() as usize)
-            .copied()
-            .unwrap_or(0)
     }
 }
 
@@ -1705,10 +1691,10 @@ impl Thing {
 
     /// Whether a shot or a Blast's wave shakes it: a building, or scenery
     /// with flag `0x4_0000` (a tree, or model 10).
-    pub fn shakes(&self) -> bool {
+    pub fn shakes(&self, rules: &crate::Rules) -> bool {
         match self.class {
             ThingClass::Building(_) => true,
-            ThingClass::Scenery(kind) => kind.flags() & scenery::SHAKES != 0,
+            ThingClass::Scenery(kind) => rules.scenery_flags(kind) & scenery::SHAKES != 0,
             _ => false,
         }
     }

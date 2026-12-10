@@ -197,7 +197,7 @@ fn clear(world: &mut World, itself: ThingId) {
             // but trees, fires and stones. A stone head that is the only
             // one in its cell sinks instead (`0x4a6e20`).
             ThingClass::Scenery(kind) => {
-                let goes = kind.flags() & scenery::GROWS == 0
+                let goes = world.rules.scenery_flags(kind) & scenery::GROWS == 0
                     && !matches!(kind, SceneryKind::Fire | SceneryKind::ReincarnationPillar);
                 if goes {
                     take_out(world, id);
@@ -593,7 +593,7 @@ fn raise(world: &mut World, at: WorldPos, armageddon: &mut Armageddon) -> bool {
                     continue;
                 };
                 if let ThingClass::Scenery(kind) = thing.class
-                    && kind.flags() & scenery::GROWS != 0
+                    && world.rules.scenery_flags(kind) & scenery::GROWS != 0
                 {
                     let tribe = thing.tribe;
                     let (things, land) = (&mut world.things, &world.land);

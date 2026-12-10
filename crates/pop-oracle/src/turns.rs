@@ -1141,16 +1141,9 @@ impl Raw<'_> {
                 begun: self.0[0x2c] == 8 && self.0[0x2d] != 0,
                 glow: self.id_at(0x78),
             }),
-            shaken_from: {
-                let shakes = match class {
-                    ThingClass::Building(_) => true,
-                    ThingClass::Scenery(kind) => {
-                        kind.flags() & pop_world::thing::scenery::SHAKES != 0
-                    }
-                    _ => false,
-                };
-                (shakes && self.0[0x65] != 0).then(|| (self.0[0x61] >> 1, self.0[0x62] >> 1))
-            },
+            // `0x65` and `0x61`, never set at the end of a turn (see
+            // `but_for_show`).
+            shaken_from: None,
             vehicle: matches!(class, ThingClass::Vehicle(_)).then(|| Vehicle {
                 state: self.state(),
                 aboard: std::array::from_fn(|seat| self.id_at(0x7a + 2 * seat)),

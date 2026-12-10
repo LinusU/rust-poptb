@@ -503,7 +503,7 @@ fn unbuildable_in(world: &World, (cx, cz): (i32, i32)) -> bool {
             .any(|id| {
                 world.things.get(id).is_some_and(|thing| {
                     matches!(thing.class, ThingClass::Scenery(kind)
-                        if kind.flags() & scenery::UNBUILDABLE != 0)
+                        if world.rules.scenery_flags(kind) & scenery::UNBUILDABLE != 0)
                 })
             })
 }
@@ -2745,8 +2745,8 @@ const LOOKS_OVER_EVERY: u8 = 8;
 /// How one clearing the ground gets rid of scenery, by the flags of its
 /// model: pulled up, felled, or, for a pile of wood, taken up. `None` if
 /// it is not in the way, or if it is but none of these says how.
-fn in_the_way(kind: SceneryKind) -> Option<u8> {
-    let flags = kind.flags();
+fn in_the_way(rules: &pop_world::Rules, kind: SceneryKind) -> Option<u8> {
+    let flags = rules.scenery_flags(kind);
     if flags & scenery::IN_THE_WAY == 0 {
         None
     } else if flags & scenery::PULLED_UP != 0 {
@@ -2761,8 +2761,8 @@ fn in_the_way(kind: SceneryKind) -> Option<u8> {
 }
 
 /// Whether scenery is in the way of a building.
-fn clearable(kind: SceneryKind) -> bool {
-    kind.flags() & scenery::IN_THE_WAY != 0
+fn clearable(rules: &pop_world::Rules, kind: SceneryKind) -> bool {
+    rules.scenery_flags(kind) & scenery::IN_THE_WAY != 0
 }
 
 /// Clearing the ground (stage 3, `0x495d70`): looking over the cells the
@@ -2814,7 +2814,7 @@ fn clearing(world: &mut World, thing: &mut Thing, site: &Shape) -> Option<u8> {
                 .find_map(|(cx, cz, _)| {
                     world.things.in_cell(cx as usize, cz as usize).find(|&id| {
                         world.things.get(id).is_some_and(|other| {
-                            matches!(other.class, ThingClass::Scenery(kind) if clearable(kind))
+                            matches!(other.class, ThingClass::Scenery(kind) if clearable(&world.rules, kind))
                         })
                     })
                 });
@@ -2864,7 +2864,7 @@ fn clearing(world: &mut World, thing: &mut Thing, site: &Shape) -> Option<u8> {
                 ThingClass::Scenery(kind) => kind,
                 _ => return None,
             };
-            in_the_way(kind)?
+            in_the_way(&world.rules, kind)?
         }
         clear::TAKING => {
             if !close(thing, THERE) {

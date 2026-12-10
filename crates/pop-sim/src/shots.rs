@@ -692,7 +692,7 @@ fn hit(world: &mut World, id: ThingId, tribe: Option<Tribe>, target: ThingId) {
             // A tree is shaken.
             ThingClass::Scenery(_) => {
                 if let Some(thing) = world.things.get_mut(other_id)
-                    && thing.shakes()
+                    && thing.shakes(&world.rules)
                 {
                     thing.shake((cx as i32, cz as i32));
                 }

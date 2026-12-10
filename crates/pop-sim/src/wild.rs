@@ -276,7 +276,7 @@ fn nearest_tree(world: &World, thing: &Thing) -> Option<ThingId> {
         }
         world.things.in_cell(x, z).find(|&id| {
             world.things.get(id).is_some_and(|other| {
-                matches!(other.class, ThingClass::Scenery(kind) if kind.flags() & scenery::TREE_OR_BUSH != 0)
+                matches!(other.class, ThingClass::Scenery(kind) if world.rules.scenery_flags(kind) & scenery::TREE_OR_BUSH != 0)
             })
         })
     })

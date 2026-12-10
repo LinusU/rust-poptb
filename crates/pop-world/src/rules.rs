@@ -21,6 +21,12 @@ const PEOPLE_ROW: u32 = 50;
 const MOVEMENT_AT: u32 = 0x5a7b90;
 const MOVEMENT_ROW: u32 = 26;
 const RUN_AT: u32 = 6;
+/// Where the table of scenery models is, and how long a row; its flags
+/// are the `u32` at 0 of a row.
+const SCENERY_AT: u32 = 0x5a79c4;
+const SCENERY_ROW: u32 = 0x18;
+/// How many scenery models there are, with the 0 that is none.
+pub const SCENERY_MODELS: usize = 26;
 pub const ARENA_CELLS: usize = 24;
 
 /// How many models the game numbers.
@@ -166,6 +172,8 @@ pub struct Rules {
     pub start_mana: i32,
     /// The most mana a computer player's tribe can have (`0x5aa408`).
     pub most_mana: i32,
+    /// The flags of each model of scenery (see [`crate::thing::scenery`]).
+    pub scenery_flags: [u32; SCENERY_MODELS],
     /// The spells, by model (the table at `0x5a80d0`, `0x3e` bytes a
     /// model); model 0 is none.
     pub spells: [Spell; SPELLS],
@@ -313,6 +321,8 @@ impl Default for Rules {
             shaman_dead_gain: 0,
             start_mana: 42000,
             most_mana: 1_000_000,
+            // Read from the executable ([`Rules::take_executable`]).
+            scenery_flags: [0; SCENERY_MODELS],
             // What each spell is and sends is read from the executable
             // ([`Rules::take_executable`]).
             spells: {
@@ -378,19 +388,33 @@ impl Rules {
             .collect();
     }
 
+    /// The flags of a kind of scenery's model.
+    pub fn scenery_flags(&self, kind: crate::SceneryKind) -> u32 {
+        self.scenery_flags
+            .get(kind.model() as usize)
+            .copied()
+            .unwrap_or(0)
+    }
+
     /// How high a model reaches; see [`Rules::model_heights`].
     pub fn model_height(&self, model: usize) -> i16 {
         self.model_heights.get(model).copied().unwrap_or(0)
     }
 
     /// Takes what the game has in its executable and in no file: where
-    /// Armageddon raises its arena to (`0x59da28`), how fast each kind of
-    /// person runs at the least, and of each spell
+    /// Armageddon raises its arena to (`0x59da28`), the flags of each
+    /// model of scenery, how fast each kind of person runs at the least,
+    /// and of each spell
     /// what it is and what it sends (the balance file has its cost, its
     /// charges and its range).
     pub fn take_executable(&mut self, exe: &pop_assets::executable::Executable) {
         if let Some(heights) = exe.u16s::<{ ARENA_CELLS * ARENA_CELLS }>(ARENA_HEIGHTS_AT) {
             self.arena_heights = heights.to_vec();
+        }
+        for (model, flags) in self.scenery_flags.iter_mut().enumerate() {
+            if let Some(bytes) = exe.bytes::<4>(SCENERY_AT + model as u32 * SCENERY_ROW) {
+                *flags = u32::from_le_bytes(bytes);
+            }
         }
         for (kind, run) in self.run.iter_mut().enumerate() {
             let Some([row]) = exe.bytes::<1>(PEOPLE_AT + (kind as u32 + 1) * PEOPLE_ROW + 2) else {

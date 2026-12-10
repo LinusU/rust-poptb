@@ -221,7 +221,7 @@ fn look(world: &mut World, tribe: Tribe, index: usize) -> Look {
                 let thing = world.things.get(id)?;
                 match thing.class {
                     ThingClass::Scenery(kind)
-                        if kind.flags() & scenery::LYING_WOOD != 0
+                        if world.rules.scenery_flags(kind) & scenery::LYING_WOOD != 0
                             && crate::followers::free_to_rest(world, thing.pos) =>
                     {
                         Some((Look::Wood, None))

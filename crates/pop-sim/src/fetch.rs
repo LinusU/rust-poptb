@@ -464,7 +464,7 @@ fn nearest_wood(world: &mut World, thing: &mut Thing, at: WorldPos) -> Option<Th
         world.things.in_cell(x, z).find(|&id| {
             world.things.get(id).is_some_and(|other| match other.class {
                 ThingClass::Scenery(kind) => {
-                    kind.flags() & (scenery::GROWS | scenery::LYING_WOOD) != 0
+                    world.rules.scenery_flags(kind) & (scenery::GROWS | scenery::LYING_WOOD) != 0
                 }
                 _ => false,
             })

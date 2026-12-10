@@ -871,7 +871,7 @@ fn strike(world: &mut World, id: ThingId) {
             .filter(|&there| {
                 world.things.get(there).is_some_and(|there| {
                     matches!(there.class, ThingClass::Scenery(kind)
-                        if kind.flags() & pop_world::thing::scenery::BURNS != 0)
+                        if world.rules.scenery_flags(kind) & pop_world::thing::scenery::BURNS != 0)
                         && !burning(there)
                 })
             })
@@ -1064,7 +1064,7 @@ fn kindle(world: &mut World, id: ThingId) {
         .filter(|&there| {
             world.things.get(there).is_some_and(|there| {
                 matches!(there.class, ThingClass::Scenery(kind)
-                    if kind.flags() & pop_world::thing::scenery::BURNS != 0)
+                    if world.rules.scenery_flags(kind) & pop_world::thing::scenery::BURNS != 0)
             })
         })
         .collect();
@@ -1118,7 +1118,7 @@ fn blast(world: &mut World, id: ThingId) {
                 continue;
             };
             let friendly = tribe.is_none() || other.tribe.is_none() || other.tribe == tribe;
-            if other.shakes() {
+            if other.shakes(&world.rules) {
                 other.shake((cx as i32, cz as i32));
             }
             if let Some(building) = other.building.as_mut()

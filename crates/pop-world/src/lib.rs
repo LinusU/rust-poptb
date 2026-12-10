@@ -335,7 +335,7 @@ impl World {
             .any(|id| {
                 self.things.get(id).is_some_and(|thing| {
                     matches!(thing.class, ThingClass::Scenery(kind)
-                        if kind.flags() & thing::scenery::FILLS != 0)
+                        if self.rules.scenery_flags(kind) & thing::scenery::FILLS != 0)
                         && thing.stone.is_none()
                 })
             })

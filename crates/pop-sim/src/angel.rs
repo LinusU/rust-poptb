@@ -1983,7 +1983,7 @@ fn top(world: &World, at: WorldPos) -> i16 {
             .in_cell(cx, cz)
             .filter_map(|id| world.things.get(id))
             .find(|thing| match thing.class {
-                ThingClass::Scenery(kind) => kind.flags() & scenery::LOW == 0,
+                ThingClass::Scenery(kind) => world.rules.scenery_flags(kind) & scenery::LOW == 0,
                 _ => false,
             }),
     };
