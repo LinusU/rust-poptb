@@ -205,6 +205,7 @@ fn step(world: &mut World, thing: &mut Thing, vault: ThingId) -> bool {
                     if entered(thing) {
                         set_entered(thing, false);
                         set_countdown(thing, OPENING);
+                        heard(world, vault);
                         turn(world, vault, SHUT, OPEN);
                     }
                     if counted_down(thing) {
@@ -268,6 +269,7 @@ fn step(world: &mut World, thing: &mut Thing, vault: ThingId) -> bool {
                 crate::fights::stop(thing);
                 face_front(world, thing, vault);
                 set_countdown(thing, CLOSING);
+                heard(world, vault);
                 turn(world, vault, OPEN, EMPTIED);
                 set(world, vault, |record| record.emptied = Some(SHOWS_EMPTIED));
             }
@@ -297,8 +299,8 @@ fn step(world: &mut World, thing: &mut Thing, vault: ThingId) -> bool {
 /// turns, and then it sinks, 6 a turn, until it is 800 below the sea,
 /// and is gone as a building pulled down is.
 ///
-/// (A sound every 32nd turn as it sinks; and as it begins to, `0x40baf0`
-/// and `0x89ce61`: not ported.)
+/// It is heard sinking every 32nd turn of its own (sound `0x9f`). (As
+/// it begins to, `0x40baf0` and `0x89ce61`: not ported.)
 pub(crate) fn emptied_turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get_mut(id) else {
         return;
@@ -328,11 +330,26 @@ pub(crate) fn emptied_turn(world: &mut World, id: ThingId) {
         }
         return;
     }
+    let (pos, heard) = (thing.pos, thing.age & 0x1f == 0);
     thing.height -= SINKS;
-    if thing.height >= DEEPEST {
+    let deep = thing.height < DEEPEST;
+    if heard {
+        crate::sounds::at(world, pos, MOVING);
+    }
+    if !deep {
         return;
     }
     crate::downfall::remove(world, id);
+}
+
+/// The sound of a vault moving: opening, closing, or sinking.
+const MOVING: u16 = 0x9f;
+
+/// A vault is heard as it opens and as it closes (`0x43c7a0`).
+fn heard(world: &mut World, vault: ThingId) {
+    if let Some(at) = world.things.get(vault).map(|it| it.pos) {
+        crate::sounds::at(world, at, MOVING);
+    }
 }
 
 /// What a vault keeps besides, if it is one.
