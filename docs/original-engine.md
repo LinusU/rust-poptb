@@ -9378,15 +9378,33 @@ original's places and with its seed:
   things there, by type, model, place in the square, height and angle
   over 16), lowers each of those points to 0, removes the things in
   those cells (but one with bit `0x40000000` of `0x10`), sets the land
-  up anew about it (`0x44ddf0` with 13) and is gone itself. Ours sinks
-  it as the level begins (`pop_sim::atlantis`); what raises it again is
-  not ported. On level 10's first turn the original's player then has
-  no site of its own: its script begins with `0xa5`.
-* A vehicle in the file (a boat on levels 5 and 22) is set up as one
-  made is (`0x4631b0`, `0x463ba0`): it goes to the nearest place for it
-  (`0x464ae0`, with nobody to take it there), a boat off the middle of
-  its cell out over the water, on the ground, facing out to sea.
-  (Ours does so as the game begins, `pop_sim::begin`.)
+  up anew about it (`0x44ddf0` with 13) and is gone itself, after the
+  things of the square, which decides the order their slots are freed
+  in. Ours sinks it as the level begins (`pop_sim::atlantis`); what
+  raises it again is not ported. On level 10's first turn the
+  original's player then has no site of its own: its script begins
+  with `0xa5`.
+* A vehicle in the file (a boat on levels 5, 10 and 22) is set up as
+  one made is (`0x4631b0`, `0x463ba0`): it goes to the nearest place
+  for it (`0x464ae0`, with nobody to take it there), a boat off the
+  middle of its cell out over the water, on the ground, facing out to
+  sea, and gets the record a new one has (`0x463370`: a boat in state
+  1, looking round, a balloon in state 2). (Ours does so as the game
+  begins, `pop_sim::begin`.)
+* A channel in the file (an effect of model 83; level 10 has one)
+  digs as one a boat hut makes does, reaching nowhere yet.
+* A hut in the file is finished as the level loads, while its tribe's
+  count of people (`0x91d`) is still cleared: its time to the first
+  brave is that of a tribe of nobody, less the head start.
+* Each tribe below the header's number of players is in play (`0xc20`
+  set by the tribe reset, `0x42b660`). The loader counts the things of
+  the file by owner (owners below that number; an effect of model
+  `0x51` and a general thing of model 6 count as the first tribe's),
+  and after the Atlantis sets have sunk gives each tribe with none
+  `0x949` = `0x61`: it is out from the start (levels 2, 3, 4, 6, 7, 9,
+  10, 11, 13 and 15 have such tribes). Its start mana is given but
+  never shared, and the check for the beaten (every 16th turn) passes
+  it by.
 
 ### The seed
 
