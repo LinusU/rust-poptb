@@ -3609,12 +3609,22 @@ counted and dealt with as the rest (state 30 counts as at ease).
 For the first of the rest, every fourth step, the place may move as in
 10. Each other is counted, and by kind:
 
-* preacher (not ported): sent on (flag `0x40` of `0x10`), at ease and
-  not preaching, it preaches at a place `0x4f5770` finds about the
-  place (`0x43b790`), as it does when first sent; preaching, every 64
-  turns (its number and the step count) at the first enemy person or
-  building; under an order of kind `0x13` not kept (`0x14` bit 2), at
-  the first enemy person.
+* preacher: sent on (flag `0x40` of `0x10`), at ease and not
+  preaching, it has `0x14` bit 2 cleared and preaches at a place
+  `0x4f5770` finds about the place (`0x43b790`: an order of kind `0x11`
+  for the middle of its cell, the old ones let go, as `0x43b540` does
+  for kind `0x13`), as it does when first sent, when it is sent on.
+  Then, preaching with nobody listening, every 64 turns (its number and
+  the step count), at the first enemy person or else building; not
+  preaching, under an order of kind `0x13` and without `0x14` bit 2
+  (set as the attack sends it after a listener), at the first enemy
+  person. `0x4f5770` takes the half cell asked, or else the first of 24
+  about it (`0x49c890`), whose cell may be rested in (`0x518200`) with
+  no preacher of the tribe preaching in it (`0x4f5680`), and that is
+  not among the ten places noted in this pass (a place already noted
+  is passed over; a new one is noted while there is room). On level
+  14 yellow's three preachers sent over by boat on turn 4069 go so as
+  in the original.
 * spy: with attribute `0x1b`, every `4 × 0x1b` steps, not fighting, it
   disguises itself as the tribe attacked (`0x1e`) if it is not so
   already. Sent on: at ease, it goes after the first enemy building not
