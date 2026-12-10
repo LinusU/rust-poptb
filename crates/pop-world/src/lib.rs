@@ -667,17 +667,19 @@ impl World {
                 tribes[tribe.index()].site = thing.pos;
                 tribes[tribe.index()].site_height = thing.height;
             }
+            // Where she goes is the middle of her cell.
+            let middle = WorldPos::new(thing.pos.x & 0xfe00 | 0x100, thing.pos.z & 0xfe00 | 0x100);
             if let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) {
                 person.came_from = person.state;
-                person.give(Order::MakeSite(thing.pos));
+                person.give(Order::MakeSite(middle));
                 person.idle = 0;
                 person.until_group = 8;
                 // Shown walking (group 1 of `0x5a6d50`), the step fresh.
                 person.anim = SHAMAN_WALKING;
                 person.fresh = true;
                 motion.speed = speed;
-                motion.aim = Aim::Point(thing.pos);
-                motion.waypoint = thing.pos;
+                motion.aim = Aim::Point(middle);
+                motion.waypoint = middle;
                 motion.slows_to_stop = true;
                 motion.finds_way = true;
             }
