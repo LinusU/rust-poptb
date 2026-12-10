@@ -42,8 +42,8 @@ const LEVELLED_BEFORE: i16 = 5;
 /// A person's soul rises where it fell: a wild man's, or that of one who
 /// drowned (`0x4eeff0`), there and then; one of a tribe's people who fell
 /// on land first falls, lies there and fades. It has taken its first
-/// turn by the end of the turn it rose in. (What one carried is left
-/// where its soul rises, as piles of wood; not ported.)
+/// turn by the end of the turn it rose in. What one carried falls from
+/// it as it rises ([`drop_wood`]).
 pub fn rise(world: &mut World, person: &Thing) {
     let ThingClass::Person(kind) = person.class else {
         return;
@@ -65,6 +65,7 @@ pub fn rise(world: &mut World, person: &Thing) {
         begun: true,
         countdown: 0,
         of: kind,
+        wood: person.person.map_or(0, |person| person.wood as u8),
     });
     let id = soul.id;
     turn(world, id);
@@ -82,6 +83,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     let was = soul.stage;
     let pos = thing.pos;
     let mut levels = false;
+    let mut drops = 0;
     match soul.stage {
         stage::FALLING | stage::LYING | stage::FADING => {
             if soul.stage == stage::LYING {
@@ -108,6 +110,10 @@ pub fn turn(world: &mut World, id: ThingId) {
                 soul.countdown = RISING_FOR;
             }
             thing.height += RISE;
+            // Well clear of the ground, what it carried falls.
+            if soul.wood != 0 && world.land.height_at(pos) + DROPS_ABOVE <= thing.height {
+                drops = std::mem::take(&mut soul.wood);
+            }
             soul.countdown -= 1;
             if soul.countdown <= 0 {
                 soul.stage = stage::WAITING;
@@ -133,7 +139,10 @@ pub fn turn(world: &mut World, id: ThingId) {
     }
     let done = was == stage::DONE;
     thing.soul = Some(soul);
-    let tribe = thing.tribe;
+    let (tribe, height) = (thing.tribe, thing.height);
+    if drops != 0 {
+        drop_wood(world, pos, height, drops);
+    }
     if levels && let Some(tribe) = tribe {
         level_for(world, tribe);
     }
@@ -152,6 +161,29 @@ pub fn turn(world: &mut World, id: ThingId) {
         world.things.remove(id);
     } else {
         world.things.remove(id);
+    }
+}
+
+/// How far above the ground a rising soul lets fall the wood it carried.
+const DROPS_ABOVE: i16 = 0x200;
+
+/// The wood a soul carried falls as piles of a log each, every one
+/// placed as a pile is but at the soul's height, shaken so that it comes
+/// down, and heard (`0x5029d0`).
+fn drop_wood(world: &mut World, at: WorldPos, height: i16, wood: u8) {
+    let mut wood = wood as i32;
+    while wood > 0 {
+        let Some(pile) = crate::wood::pile(world, at) else {
+            break;
+        };
+        wood -= 100;
+        if let Some(pile) = world.things.get_mut(pile) {
+            pile.height = height;
+            if let Some(timber) = pile.timber.as_mut() {
+                timber.shaken = true;
+            }
+        }
+        crate::sounds::at(world, at, crate::wood::LAID_DOWN);
     }
 }
 

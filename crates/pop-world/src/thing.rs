@@ -1194,6 +1194,9 @@ pub struct Soul {
     pub countdown: i16,
     /// The kind of person it was (`0x74`).
     pub of: PersonKind,
+    /// The wood the person carried, kept as a byte (`0x77`, from the
+    /// low byte of the person's `0x78`), left as piles as it rises.
+    pub wood: u8,
 }
 
 /// How many can walk in one group.

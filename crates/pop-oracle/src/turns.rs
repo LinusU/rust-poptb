@@ -983,6 +983,7 @@ impl Raw<'_> {
                 Some(ThingClass::Person(kind)) => kind,
                 _ => pop_world::PersonKind::Wild,
             },
+            wood: self.0[0x77],
         });
         let wants = (class == ThingClass::Marker(10, unseen::WOOD_WANTED)).then(|| {
             let mut wanted = WoodWanted {

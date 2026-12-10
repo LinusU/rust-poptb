@@ -1209,7 +1209,7 @@ const PILE_SPIN: i32 = 0x93;
 const PILE_SETTLES: i16 = 0x50;
 
 /// The sound of a log of wood laid down.
-const LAID_DOWN: u16 = 0xb;
+pub(crate) const LAID_DOWN: u16 = 0xb;
 
 /// How many turns a pile of wood lies before it rots away.
 const ROTS_AFTER: i32 = 0x2a30;
