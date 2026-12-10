@@ -5984,7 +5984,10 @@ kind `0x11` is; as it begins (`0x432df0`, case 10 of the table at
 the tribe's record counts it (`0x89dae3` 1, `0x89dadf` up by one; not
 ported). Beginning it, he stays in the tower (`0x43d510`: the table at
 `0x43d668` keeps one in for kinds 8 into that building, `0x1f`, and
-for a firewarrior in a tower 21 and `0x1c`). On level 5 red's preacher
+for a firewarrior in a tower 21, and `0x1c` if the thing is near enough
+to shoot at: `0x520170`, its reach watching idle, by its height, made
+odd, squared, against how far apart their half cells are, squared). On
+level 5 red's preacher
 sent into its tower on turn 190 so preaches from its top.
 
 On even turns while kneeling or preaching the enemies about him are
