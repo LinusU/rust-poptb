@@ -259,6 +259,14 @@ pub fn update(world: &mut World, id: ThingId) {
                 return;
             }
         },
+        Some(wild::WON_OVER) if kind == PersonKind::Wild => {
+            if let Some(tribe) = crate::convert::won_over(&mut thing) {
+                world.things.put_back(thing);
+                crate::convert::convert(world, id, tribe);
+                return;
+            }
+            None
+        }
         _ if kind == PersonKind::Wild => wild::turn(world, &mut thing),
         _ => followers::turn(world, &mut thing),
     };

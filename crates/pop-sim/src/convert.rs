@@ -258,3 +258,29 @@ pub fn halo_turn(world: &mut World, id: ThingId) {
         thing.height = ground;
     }
 }
+
+/// A turn of a wild man being won over (state 32, `0x4d9420`; nothing in
+/// the original puts him in it): every fourth turn he counts down and
+/// turns `0xaa` one way or the other by whether the count is odd, and at
+/// 0 he is to be converted to the tribe winning him (`0x85`) as the
+/// spell converts one, heard as the brave is made (sound 5). (The original also
+/// has the brave take after whoever won him, `0x89`, with `0x43b180`: not
+/// followed.)
+pub(crate) fn won_over(thing: &mut pop_world::Thing) -> Option<Tribe> {
+    if thing.age & 3 != 0 {
+        return None;
+    }
+    let person = thing.person.as_mut()?;
+    person.countdown -= 1;
+    let turn: i32 = if person.countdown & 1 == 0 {
+        -0xaa
+    } else {
+        0xaa
+    };
+    thing.angle = (thing.angle + turn) & 0x7ff;
+    if person.countdown <= 0 {
+        person.won_by
+    } else {
+        None
+    }
+}

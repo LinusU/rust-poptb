@@ -385,3 +385,7 @@ fn to_water(world: &mut World, thing: &mut Thing) -> Option<State> {
 fn apart(a: u16, b: u16) -> i32 {
     (a as i16 as i32 - b as i16 as i32).abs()
 }
+
+/// A wild man being won over (state 32, `0x4d9420`): nothing in the
+/// original puts him there.
+pub(crate) const WON_OVER: State = State(32);
