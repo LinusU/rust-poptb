@@ -462,9 +462,15 @@ nothing) nor one with bit 2 of its flags. Mode 1: unless the thing
 shows its first turn's look (`+0x18` against `0x897981`) with bit 2 of
 `0x16`, the frame goes up by byte 3 (4 for every effect's type); past
 four times the count it comes round, and an index from 1099 to 1304 is
-then set to 1616 unless the table at `0x4ee5b5` keeps it going (1120,
-1136, 1152, 1160, 1210, 1214, 1280, 1288 and 1294 go on; 1099, 1108,
-1240 and 1304 end). Mode 2 counts the frame down from byte 3 and then
+then set to 1616 unless the table at `0x4eea00` (by the index less
+1099, cases at `0x4ee9e0`) keeps it going (1120, 1136, 1152, 1160,
+1210, 1214, 1224, 1248, 1280, 1288 and 1294 go on; 1099, 1108, 1180,
+1194, 1240, 1264 and 1304 end). The effects' set-up (`0x509c10`, by
+model at `0x50a59c`) gives each its look: a scorch type 39 at 1180, a
+blaze type 40 at 1194, an ember type 44 at 1224, torn leaves type 38
+at 1584; a volcano's cinder type 29 at 1120 and bomb at 1248
+(`0x4bc500`). A swarm keeps the hidden look every effect starts with
+(`0x50bcd0`). Mode 2 counts the frame down from byte 3 and then
 steps `0x39` round a person's sequence (`0x59df44`); mode 3 takes the
 index from a table at `0x5aa118` by `0x3b`; mode 4 is a building's.
 The sprite drawn is the index plus the frame over four, of `hfx0-0`.
