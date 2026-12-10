@@ -5,7 +5,7 @@
 //! `docs/original-engine.md`.
 
 use pop_world::computer::{BEGIN, END, END_OF_SCRIPT, MarkerEntry, SpellEntry, flags};
-use pop_world::{BuildingKind, Order, ThingClass, Tribe, World, WorldPos};
+use pop_world::{Show, BuildingKind, Order, ThingClass, Tribe, World, WorldPos};
 
 use crate::census;
 
@@ -481,6 +481,10 @@ impl Run<'_> {
         if let Some(&text) = text {
             self.world.told.push(text);
         }
+    }
+
+    fn show(&mut self, show: Show) {
+        self.world.shows.push((self.world.tick, show));
     }
 
     /// Puts a number into the variable an operand names.
@@ -1390,6 +1394,80 @@ impl Run<'_> {
                     _ => markers[0] as u8,
                 };
                 crate::to_patrol::make(self.world, self.tribe, count, markers, model);
+            }
+            // The player's camera put at a place (`0x4901e0`): a half
+            // cell and the way to face.
+            0x53 => {
+                let x = self.next_value() as u8;
+                let z = self.next_value() as u8;
+                let angle = self.next_value();
+                self.at += 1;
+                self.show(Show::Look { x, z, angle });
+            }
+            // The player held off, or let go.
+            0x54 | 0x55 => {
+                self.at += 1;
+                self.show(Show::Held(command == 0x54));
+            }
+            // A flight of the camera: begun, set off, stopped, whether
+            // it may be skipped, and its moves, turns, zooms and end
+            // (`0x448ec0` on).
+            0xb1..=0xb3 => {
+                self.at += 1;
+                self.show(match command {
+                    0xb1 => Show::New,
+                    0xb2 => Show::Start,
+                    _ => Show::Stop,
+                });
+            }
+            0xb4 => {
+                let on = self.next();
+                self.at += 1;
+                match on {
+                    ON => self.show(Show::Skippable(true)),
+                    OFF => self.show(Show::Skippable(false)),
+                    _ => {}
+                }
+            }
+            0xb5 => {
+                let x = self.next_value() as u8;
+                let z = self.next_value() as u8;
+                let from = self.next_value() as u16;
+                let over = self.next_value() as u16;
+                self.at += 1;
+                self.show(Show::Move { x, z, from, over });
+            }
+            0xb6 | 0xb7 => {
+                let value = self.next_value();
+                let from = self.next_value() as u16;
+                let over = self.next_value() as u16;
+                self.at += 1;
+                self.show(if command == 0xb6 {
+                    Show::Turn {
+                        angle: value,
+                        from,
+                        over,
+                    }
+                } else {
+                    Show::Zoom {
+                        percent: value as i8,
+                        from,
+                        over,
+                    }
+                });
+            }
+            0xba => {
+                let x = self.next_value() as u8;
+                let z = self.next_value() as u8;
+                let angle = self.next_value();
+                let percent = self.next_value() as i8;
+                self.at += 1;
+                self.show(Show::End {
+                    x,
+                    z,
+                    angle,
+                    percent,
+                });
             }
             _ => {
                 // Not ported: its operands are passed over.

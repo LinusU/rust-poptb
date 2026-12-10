@@ -4,6 +4,7 @@ mod ambient;
 mod camera;
 mod cli;
 mod game;
+mod flyby;
 mod hud;
 mod laying;
 mod levels;
@@ -181,6 +182,11 @@ fn main() {
     .insert_resource(camera::OrbitCamera::from_args(&args))
     .add_systems(Update, (switch_level, levels::move_on));
 
+    // A level's script flies the camera about, but not one the command
+    // line has placed or is clicking about with.
+    if args.focus.is_none() && args.clicks.is_empty() {
+        app.add_plugins(flyby::FlybyPlugin);
+    }
     if let Some(net) = net {
         app.insert_resource(net);
     }

@@ -49,7 +49,12 @@ impl Plugin for CameraPlugin {
         app.add_systems(Startup, spawn_camera)
             .add_systems(
                 Update,
-                (apply_initial_focus, control_camera, place_camera).chain(),
+                (
+                    apply_initial_focus,
+                    control_camera.run_if(crate::flyby::free),
+                    place_camera,
+                )
+                    .chain(),
             )
             .add_systems(
                 Update,

@@ -90,7 +90,8 @@ impl Plugin for OrdersPlugin {
                     call_to_arms,
                     picked_page,
                 )
-                    .run_if(resource_exists::<RenderLand>),
+                    .run_if(resource_exists::<RenderLand>)
+                    .run_if(crate::flyby::free),
             );
     }
 }

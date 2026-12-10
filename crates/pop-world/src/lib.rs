@@ -325,6 +325,38 @@ impl Watch {
     }
 }
 
+/// What a level's script does with the player's camera and controls. A
+/// place is a half cell, an angle of 2048 to the turn, and times are in
+/// tenths of a second.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Show {
+    /// The camera is put at a place, facing a way (`0x53`).
+    Look { x: u8, z: u8, angle: i32 },
+    /// The player is held off, or let go (`0x54`, `0x55`).
+    Held(bool),
+    /// A flight of the camera is begun to be put together (`0xb1`).
+    New,
+    /// It sets off (`0xb2`).
+    Start,
+    /// It stops (`0xb3`).
+    Stop,
+    /// Whether the player may go straight to its end (`0xb4`).
+    Skippable(bool),
+    /// It goes to a place (`0xb5`).
+    Move { x: u8, z: u8, from: u16, over: u16 },
+    /// It turns to face a way (`0xb6`).
+    Turn { angle: i32, from: u16, over: u16 },
+    /// It zooms, to so many hundredths either way (`0xb7`).
+    Zoom { percent: i8, from: u16, over: u16 },
+    /// Where it is to end (`0xba`).
+    End {
+        x: u8,
+        z: u8,
+        angle: i32,
+        percent: i8,
+    },
+}
+
 /// The whole mutable state of a game in progress.
 #[derive(Debug, Clone)]
 pub struct World {
@@ -364,6 +396,9 @@ pub struct World {
     /// What the player is told (`0x499d90`), by the number of its text in
     /// the language file, the latest last, for the front end to take.
     pub told: Vec<u16>,
+    /// What a script does with the player's camera, each with the turn
+    /// it was said on, for the front end to take.
+    pub shows: Vec<(u64, Show)>,
     /// The player has been told the charge rate of the spells is too low
     /// (bit `0x800000` of `0x89b739`): it is told so once a game.
     pub advised: bool,
@@ -1054,6 +1089,7 @@ impl World {
             sound_seeds: Vec::new(),
             heard: Vec::new(),
             told: Vec::new(),
+            shows: Vec::new(),
             advised: false,
             watch: Watch::default(),
             walked_at: [None; 4],
