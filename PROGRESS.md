@@ -805,8 +805,8 @@ Each step is checked against the oracle.
    `pop-sim::to_war`) on a shaman goes after her, and its shaman casts at
    a marker on the way (both ported, never checked). A spy in disguise is
    passed over by those it looks like (`spy-disguise`; J disguises the
-   picked spies). Its messages are shown, one after another, at the top of the
-   screen (`0x92` to `0x95`, `poptb/src/told.rs`). Not ported, of what
+   picked spies). Its messages are shown (`0x92`
+   to `0x95`, `poptb/src/told.rs`). Not ported, of what
    the campaign's scripts do, is what `0x98` does to a message and the
    boxes of help during a fly-by (`0xb9`). Messages are marks at the
    foot of the right side that open and shut by a click, open of
