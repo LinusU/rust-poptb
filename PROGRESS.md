@@ -869,8 +869,9 @@ calls in parts of the original not yet ported are not heard. Left:
    `--markers`). Plants and wood piles are drawn with the sprite of
    `hfx0-0` their look names (see "How a thing looks" in
    `docs/original-engine.md`). Fires and working animations are drawn.
-5. Sounds (`Sound/`): played by what is seen to happen (see "The front
-   end"), by the original's own sound numbers.
+5. Sounds (`Sound/`): played where the simulation keeps them, as the
+   original plays them (see "The front end"), by the original's own
+   sound numbers.
 6. Grass close up: a finer ring of tufts within 5 cells of where the
    camera looks fills it out (`pop-render/src/grass.rs`).
 7. Done: trees and buildings shaken by a shot or a Blast's wave are
