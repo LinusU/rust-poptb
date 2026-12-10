@@ -417,7 +417,13 @@ banks 0, 1 and 7 do not have (so on a level of those nothing of its
 own look is drawn). The thing drawer for type 2 is `0x4708d0` (by the
 table at `0x74a348`, set at `0x46e04f`). Many effects carry index 0
 and type 0 (bursts, impacts, Lightning, a blaze, the ghost army and
-others), so what shows them is not their look. What an effect's look holds advances as it plays: in the
+others), so what shows them is not their look: their look's flags are
+`0x8116`, and the drawer (`0x46ec80`, through each cell's things) leaves
+out a thing with bit `0x10` of them. In the recordings models 1, 5,
+8, 9, 17, 19, 20, 22, 23, 24, 26, 28, 30, 34, 40, 69, 72, 73, 77, 78,
+81, 83, 90 and 92 are always so: what is seen of them is what they
+make. A streak (42, type 35) goes to a drawer of its own (`0x46fc30`,
+by kind 18 of its type's row). What an effect's look holds advances as it plays: in the
 recordings model 10 runs from `1120` to `1127` and model 41 from `1136`
 to `1151`. Each effect model has its own (dust 1160 with type 37, a
 building's smoke 1329 and 1385 with type 40, a glow 1369, a funnel
