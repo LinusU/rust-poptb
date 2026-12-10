@@ -95,6 +95,10 @@ impl Frame {
 pub struct Animations {
     /// Frames of each `VSTART` entry.
     pub sequences: Vec<Vec<Frame>>,
+    /// Every frame of `VFRA`, by its number.
+    frames: Vec<Frame>,
+    /// The frame after each.
+    next: Vec<usize>,
 }
 
 impl Animations {
@@ -134,32 +138,49 @@ impl Animations {
             out
         };
 
-        let sequences = vstart
+        let mut frames = Vec::with_capacity(frame_count);
+        let mut next = Vec::with_capacity(frame_count);
+        for index in 0..frame_count {
+            let mut r = Reader::at(vfra, index * 8);
+            let element = r.u16() as usize;
+            let width = r.u8();
+            let height = r.u8();
+            r.skip(2);
+            next.push(r.u16() as usize);
+            frames.push(Frame {
+                width,
+                height,
+                elements: elements_of(element),
+            });
+        }
+        let mut animations = Self {
+            sequences: Vec::new(),
+            frames,
+            next,
+        };
+        animations.sequences = vstart
             .chunks_exact(4)
             .map(|entry| {
                 let first = u16::from_le_bytes([entry[0], entry[1]]) as usize;
-                let mut frames = Vec::new();
-                let mut index = first;
-                while index != 0 && index < frame_count && frames.len() < 256 {
-                    let mut r = Reader::at(vfra, index * 8);
-                    let element = r.u16() as usize;
-                    let width = r.u8();
-                    let height = r.u8();
-                    r.skip(2);
-                    let next = r.u16() as usize;
-                    frames.push(Frame {
-                        width,
-                        height,
-                        elements: elements_of(element),
-                    });
-                    index = next;
-                    if index == first {
-                        break;
-                    }
-                }
-                frames
+                animations.ring(first).into_iter().cloned().collect()
             })
             .collect();
-        Self { sequences }
+        animations
+    }
+
+    /// The frames of `VFRA` from one on, each pointing at the next, until
+    /// they come round to it again (at most 256). What the original draws
+    /// for an effect is such a ring, from the frame its look names.
+    pub fn ring(&self, first: usize) -> Vec<&Frame> {
+        let mut frames = Vec::new();
+        let mut index = first;
+        while index != 0 && index < self.frames.len() && frames.len() < 256 {
+            frames.push(&self.frames[index]);
+            index = self.next[index];
+            if index == first {
+                break;
+            }
+        }
+        frames
     }
 }
