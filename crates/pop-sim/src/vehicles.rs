@@ -507,9 +507,14 @@ fn out_to_sea(land: &pop_world::Land, at: WorldPos, far: i32) -> WorldPos {
     crate::angel::along(at, way, far)
 }
 
+/// How far above the ground a balloon waits: entering its first state
+/// (2, `0x463370`) puts it there (the `i16` at `0x5a7947` of its row).
+const BALLOON_WAITS: i16 = 200;
+
 /// The vehicles a level puts down are set up as one made is
 /// (`0x4631b0`, from the loader): each goes to the nearest place for it
-/// ([`place_for`]), on the ground there, facing out over the water.
+/// ([`place_for`]), on the ground there (a balloon [`BALLOON_WAITS`]
+/// above it), facing out over the water.
 pub fn set_up_loaded(world: &mut World) {
     let loaded: Vec<(ThingId, VehicleKind, WorldPos)> = world
         .things
@@ -525,7 +530,10 @@ pub fn set_up_loaded(world: &mut World) {
         let ground = world.land.height_at(at);
         let angle = shore_way(world_shore(&world.land, at), 0);
         if let Some(thing) = world.things.get_mut(id) {
-            thing.height = ground;
+            thing.height = match kind {
+                VehicleKind::Balloon => ground + BALLOON_WAITS,
+                VehicleKind::Boat => ground,
+            };
             thing.angle = angle;
         }
     }
