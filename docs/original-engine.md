@@ -287,6 +287,7 @@ which people may be given each and what its parameters mean. Seen so far:
 | 16 (`0x10`) | Spies only (`0x20` the mask): disguise itself (`0x4de760`) as the tribe at byte 6 of the order, at once; done, it rests where it stands. See "A spy's disguise" |
 | 18 (`0x12`) | Shaman only: make the tribe's reincarnation site at a position. Each shaman starts a level with one, for where she stands; see "The reincarnation site" |
 | 25 (`0x19`) | Patrol: walk to a position, as kind 3 does, watching as a guard does (the byte before its row 1); there (case `0x16` of `0x432590`) the first thing of type 10, model 16, in the cell has its `0x70` cleared (none such is ported), and it rests as after a walk. Flag `0x8000` (bit `0x80` at 7 of its row): done, it is not let go, and the person goes on to the next order of the same kind in its queue (below) |
+| 30 (`0x1e`) | Follow the shaman (the thing at 6); see "The order to follow the shaman" |
 | 28 (`0x1c`) | Go for a thing (at 6): a person, the melee it is in, or a building (flags `0x4d00112`); see "The order to go for a thing" |
 | 31 (`0x1f`) | A preacher's in a guard tower: preach from it; see "The order to preach" |
 
@@ -3424,6 +3425,29 @@ And of those that do more:
     none free, the flag is given up (`0x4f6440`), those still waiting
     are let go (`0x418ce0`), stage 6.
   * 6: the task ends (`0x4f6840`, `0x462770`).
+* `0x4a` (`0x4e68e0`): a count. Unless a task of kind `0x1c` is in
+  use, and with a free task and a shaman, one is put to use, made with
+  the count, with the tribe's attributes `0x0b`, `0x0c`, `0x0d`,
+  `0x10` and `0x11` at `0x48` on. Its steps (`0x4d04c0`), by stage:
+  * 0: the shares: each attribute times the count, over 100, for the
+    braves, warriors, preachers, spies and firewarriors. With the count
+    no more than those following already (`0x4f3350`: in state 10 or
+    33, their order of kind 30), stage 6; else they come off the count,
+    and off the shares of braves, spies, firewarriors, preachers and
+    warriors in turn; stage 2.
+  * 2: with the flag to gather with, stage 3.
+  * 3: one kind a step, braves, warriors, firewarriors, preachers and
+    spies, those with none wanted passed over: the nearest to the
+    middle of the land are picked (`0x4f8490`) and go into state 14.
+    After the last, any still wanted of any kind. None gathered, stage
+    6; else 4.
+  * 4: stage 5 (`0x4f5d10`).
+  * 5: with a shaman, those gathered are told to follow her (kind 30),
+    the flag given up and they let go; stage 6.
+  * 6: the task ends.
+* `0x4b` (`0x4f3280`): no operands. Each of the tribe's people
+  following the shaman, as counted above, is sent to walk to the
+  middle of the tribe's land (`0x4f6020`) instead (`0x43b2a0`).
 
 The rest give the player tasks, set its people to things, send
 messages and the like, and are not ported: their operands are passed
@@ -6007,6 +6031,16 @@ Newly at it, it walks (`0x4d4f40`) with 1 at `0x89` (and clears flag
   either axis, on that first turn or every sixteenth it is sent to it
   (`0x4e9d80`); nearer, it heads straight for it (`0x4e9dd0`). The same
   half cell, on that first turn or every eighth it is sent to it.
+
+**The order to follow the shaman** (kind 30, `0x43daa0`; flags
+`0x400032`). As it begins (`0x432df0`) she is kept at `0x72` and the
+tribe counts one more following her. With her gone, or in a vehicle
+(`0x9f`), it is done. Newly at it, it walks (`0x4d4f40`) its route to
+her (`0x4e9d80`), or to the yard of the building she is in. Then every
+fourth turn, with her more than `0x337` from it along either axis, bit
+8 of its `0x76` is set, it is sent to her anew if where it is going is
+`0x1b8` or more from her along either, and walks again if it had
+stopped. (The bit lets it not look for company, `0x5018c0`.)
 
 **The order to go for a thing** (kind 28, packet `0x57` with the
 thing's slot in the high half of the first argument). As it begins

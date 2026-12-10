@@ -787,7 +787,9 @@ Each step is checked against the oracle.
    it thinks and grows no more and all its people go for the player's
    shaman (unchecked). Its script sends all its
    people to a marker (`0x3a`, task `0x19`, `pop-sim::to_marker`,
-   unchecked). A raid on an enemy's building by one of its spies
+   unchecked). It gives its shaman bodyguards, who follow her (order
+   kind 30), and calls them home (`0x4a`, `0x4b`, task `0x1c`,
+   `pop-sim::to_escort`, unchecked). A raid on an enemy's building by one of its spies
    (kind `0xd`, `pop-sim::to_raid`) is ported, unchecked as no level
    switches it on, though the sabotage it sends the spy to is checked.
    An attack's preachers preach at places about where it is going and,
