@@ -139,13 +139,14 @@ pub fn stride(land: &Land, from: WorldPos, speed: i32, heading: i32) -> (i32, i3
     )
 }
 
-/// Whether a person cannot step to a place: it is too steep there, or sea,
-/// or shore that the wild keep off.
+/// Whether a person cannot step to a place: it is too steep there, or sea
+/// by its cell as last set up (`0x44f980`), or shore that the wild keep
+/// off.
 pub fn in_the_way(kind: PersonKind, land: &Land, at: WorldPos, pass: Pass) -> bool {
     let (cx, cz) = ((at.x >> 9) as i32, (at.z >> 9) as i32);
     let shy_of_shore =
         kind == PersonKind::Wild && land.is_shore(cx, cz) && !land.is_shallows(cx, cz);
-    shy_of_shore || land.is_too_steep(at, pass) || !land.is_ground(at)
+    shy_of_shore || land.is_too_steep(at, pass) || !land.is_set_up_ground(at)
 }
 
 /// The way out of a building for one who is among its cells and may not
