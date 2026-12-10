@@ -9797,10 +9797,49 @@ original's places and with its seed:
   those cells (but one with bit `0x40000000` of `0x10`), sets the land
   up anew about it (`0x44ddf0` with 13) and is gone itself, after the
   things of the square, which decides the order their slots are freed
-  in. Ours sinks it as the level begins (`pop_sim::atlantis`); what
-  raises it again is not ported. On level 10's first turn the
+  in. Ours sinks it as the level begins (`pop_sim::atlantis`). Raising
+  it again is below. On level 10's first turn the
   original's player then has no site of its own: its script begins
   with `0xa5`.
+* Level 10's `Effect` 90 ("Atlantis rise", set up at `0x478c30` into
+  state 75, which does nothing) is linked to the trigger under the
+  stone head on the islet at cell (18, 29), and so put away. Copied out,
+  it is on the list of things that take a turn after the others
+  (`0x890360`, made as a turn ends: so the turn after), and there
+  (`0x478ee0`) brings the sunken island up about its own cell, by its
+  stage (`0x2d`):
+  * 0: heard (`0xaf`, flag 2); the tribe it works for (`0x72`) is its
+    own, 0 for none; `0x6c` 0; `0x1c`, how far down it is, -1100; the
+    points next to a point of the record that have none, but on the
+    square's edge, are marked its shore (`0xff`); then stage 1.
+  * 1: the buildings and the scenery of the record are made again. A
+    building (`0x4ed8a0` with a record, `0x403610`) faces its angle over
+    512, goes into state 6, sets its cells and ground at once, and may
+    get an add-on (state 10); it has its shape again (`0x498140`), short
+    of the wood at `0x1c` of its row (`0x4ba2c0`). Scenery (but the
+    models with `0x400000` of their flags) is nobody's, in the middle of
+    its cell, in state 13. Each rides on the effect (`0xa4`, `0x95`),
+    with how high it stood at `0x1c` (an add-on, how high its cell was);
+    then stage 3.
+  * 3: `0x1c` goes up 4, until 0 (stage 4).
+  * 4: what rides on it is let go (`0x4f1590`: a building to state 1,
+    scenery to its row's state); the rest of the record is made, of its
+    tribe (a wild man of nobody's), at the corner of its cell, with
+    `0x26` its angle over 512; stage 5.
+  * 5: it is gone.
+
+  In stages 0, 1 and 3 each point of the record is set to its height
+  (0 for the shore) plus `0x1c`, no lower than 0, the land about it
+  queued to be set up when it changes (not in stage 0); the first point
+  above the sea is heard (`0xb0`, once, `0x70`). The things in the square
+  but those with `0x40000000` of `0x10`: scenery not riding goes; in
+  stage 0 shapes go too and buildings go into state 3 (ours: not
+  ported). Stages 0 and 5 queue the land about it to be set up. Its
+  turns count up at `0x6c`, and the screen shakes by them (`0x89ce82`,
+  not ported). What rides takes its turn as it does (a building after
+  the opening of its turn, `0x403280`): it stands at `0x1c` plus the
+  effect's, a turn behind, and goes if the effect has (`0x4f1530`).
+  Ours: `pop_sim::atlantis`, `atlantis-rise` in the scenarios.
 * A vehicle in the file (a boat on levels 5, 10 and 22) is set up as
   one made is (`0x4631b0`, `0x463ba0`): it goes to the nearest place
   for it (`0x464ae0`, with nobody to take it there), a boat off the
