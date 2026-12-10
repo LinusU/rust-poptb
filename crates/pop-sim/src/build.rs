@@ -3095,12 +3095,14 @@ const SEND_RINGS: usize = 16;
 
 /// Whether one of a tribe's people standing on the ground is to be sent
 /// off it: anyone not under orders, a preacher under orders who stands
-/// still, and one guarding or patrolling (`0x4df1c0`).
+/// still, and one guarding or patrolling (`0x4df1c0`), but none its
+/// player has picked.
 fn in_the_way_of(thing: &Thing, tribe: Option<Tribe>) -> bool {
     let ThingClass::Person(kind) = thing.class else {
         return false;
     };
     thing.tribe == tribe
+        && !thing.selected
         && thing.person.is_some_and(|person| {
             person.state != State::UNDER_ORDERS
                 || (kind == PersonKind::Preacher && thing.motion.is_some_and(|m| m.speed == 0))
