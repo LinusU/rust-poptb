@@ -158,9 +158,9 @@ pub(crate) fn begin(world: &mut World, thing: &mut Thing) {
 /// * **3**, listening: every sixteenth turn a draw, even, has it cheer.
 /// * **4**, cheering, as long as that is shown (6 frames; a
 ///   firewarrior's twice as long, by the row of `0x5a6af9`), then it is
-///   held at the last frame (stage 5) for as long as it listens. (One
-///   carrying wood puts it down there as piles, `0x4ed8a0` with type 5
-///   and model 11: not ported.)
+///   held at the last frame (stage 5) for as long as it listens. One
+///   carrying wood puts it down there then, as piles
+///   ([`crate::wood::lay_down`]).
 pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> Listened {
     let ThingClass::Person(kind) = thing.class else {
         return Listened::On;
@@ -263,6 +263,7 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> Listened {
             }
         }
         stage::CHEERING => {
+            let mut cheered = false;
             if let Some(person) = thing.person.as_mut() {
                 person.settling = person.settling.wrapping_sub(1);
                 if person.settling as i8 <= 0 {
@@ -270,7 +271,12 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> Listened {
                     person.anim = CHEERING;
                     person.frame = CHEERING_FRAMES - 1;
                     person.frame_held = true;
+                    cheered = true;
                 }
+            }
+            // Done cheering, it puts down the wood it carries.
+            if cheered {
+                crate::wood::lay_down(world, thing);
             }
         }
         _ => {}
