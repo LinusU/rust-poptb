@@ -36,7 +36,7 @@ too). A while after a level is won the next opens; a while after
 the blue tribe is beaten the level begins again. Click one of the blue tribe's
 people to pick it (shift-click to pick more), or drag a box round them,
 click the ground to send
-them there, right-click to let them go. B, or a button in the panel at
+them there (shift-click to send them on there after), right-click to let them go. B, or a button in the panel at
 the top left, picks a building to lay out (B again for the next), T turns it, Escape puts it away; a click
 where it shows green lays it out for the people picked to build. A
 click on the map in the corner looks there. A click on a spell in the

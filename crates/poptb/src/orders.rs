@@ -212,9 +212,18 @@ pub(crate) fn point_and_click(
         && let Ok(ray) = camera.viewport_to_world(camera_transform, pointer)
         && let Some(cells) = ground_under(ray, &focus, &land)
     {
-        orders.0.push(Command::Walk {
-            tribe: PLAYER,
-            to: world_pos(cells),
+        // With shift held the walk is added to what they were told
+        // before, as the original's packet `0x58` does.
+        let to = world_pos(cells);
+        orders.0.push(if add {
+            Command::QueueWalk {
+                tribe: PLAYER,
+                to,
+                place: 1,
+                keep_picked: true,
+            }
+        } else {
+            Command::Walk { tribe: PLAYER, to }
         });
     }
 }
