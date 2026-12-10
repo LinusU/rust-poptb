@@ -159,9 +159,13 @@ Decisions:
   the reference build's is not read. Read from it so far: the spells'
   table (but for what the balance file sets), the flags of scenery, how
   fast people run at the least, how much life they get back, and what
-  of the people table the balance file does not set. Not yet: the
-  default numbers the balance file always replaces, and the smaller
-  tables kept as constants in `pop-sim`.
+  of the people table the balance file does not set, and every number
+  the balance file may name and does not (from the game's table of
+  names at `0x5aa5f0`: each name's size and where its number is built
+  in, `Constants::fill_in`; about a hundred, such as the burn spell's
+  cost and `MANA_BUSY_BRAVES`, which no rule read yet had relied on, so
+  every recording plays as before). The smaller tables kept as constants
+  in `pop-sim` are small observed numbers the project keeps.
 
 Tools on this machine: `llvm-objdump` (Homebrew LLVM) disassembles the
 executable. Kuna (`~/.local/bin/kuna`, from github.com/Noelo-Lab/kuna)
