@@ -820,9 +820,10 @@ building catching fire, as loud as it is near where the camera looks
 (`poptb/src/sounds.rs`); where in the simulation the original plays
 each of its 211 calls is not ported. Left:
 
-* a shape (a building laid out and not yet begun) is only outlined on
-  its cells in its tribe's colour, and a building under way is drawn
-  only squashed to how far it has come; the effects seen in the
+* a building under way is drawn only squashed to how far it has come
+  (the player's own shapes laid out and the building being placed are
+  marked on the land with the original's tiles, `pop-render::plans`;
+  the yard's marker is not turned with the view); the effects seen in the
   recordings play their own animation, the run of `hfx0-0` sprites
   their look names, stepped about three a turn as the original steps
   it on each frame it draws, those that play once then gone
