@@ -63,8 +63,7 @@ pub(crate) enum Breaking {
 
 /// The faces of a building that break off, each made where the middle
 /// of its corners is, round the building as it stands, scaled by its
-/// model, and set off at once. (A building turned from angle 0 turns
-/// its model's points first: not ported.) A corner over a cell whose
+/// model and turned by its angle, and set off at once. A corner over a cell whose
 /// ground has moved under the building is raised or lowered with the
 /// ground there. Each is sent off as `how` says.
 pub(crate) fn break_off(world: &mut World, thing: &Thing, breaking: Breaking, how: How) {
@@ -77,7 +76,14 @@ pub(crate) fn break_off(world: &mut World, thing: &Thing, breaking: Breaking, ho
         Breaking::From(was) => breaks(flags2, was),
         Breaking::All => progress > 3 || flags2 as u32 & (1 << (progress as u32 & 0x1f)) != 0,
     };
-    break_model(world, thing, kind.model(index, thing.look), 0, breaks, how);
+    break_model(
+        world,
+        thing,
+        kind.model(index, thing.look),
+        thing.angle,
+        breaks,
+        how,
+    );
 }
 
 /// A wrecked vehicle breaks up into all the faces of its model, turned
