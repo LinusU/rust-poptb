@@ -205,6 +205,9 @@ fn level_for(world: &mut World, tribe: Tribe) {
     }
 }
 
+/// The sound of a shaman coming back, for her own player.
+const SHAMAN_BACK: u16 = 0x6b;
+
 /// A shaman comes back at her tribe's site (`0x4da0f0`), facing north,
 /// with a burst, and her soul goes, she her tribe's shaman again: unless
 /// her tribe has a shaman, when it waits on.
@@ -218,6 +221,8 @@ fn come_back(world: &mut World, id: ThingId, tribe: Tribe) {
         return;
     };
     world.tribes[tribe.index()].shaman = Some(shaman);
+    // Her own player hears her come back (`0x502e4c`).
+    crate::sounds::to_its_player_everywhere(world, tribe, SHAMAN_BACK);
     effects::burst(world, Some(tribe), site, height);
     world.things.remove(id);
 }
