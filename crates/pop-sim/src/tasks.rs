@@ -108,6 +108,36 @@ pub(crate) fn to_markers(world: &mut World, tribe: Tribe, entries: [i32; 4], hol
     task.set_i32(field::TARGET, -1);
 }
 
+/// Makes a task that sends people to guard between two markers, or about
+/// one, as the script's commands `0x37` and `0x38` give them (`0x4e6470`),
+/// if there is room for one. (With ghosts, `0x32` 1, it takes anyone: not
+/// ported, and no level asks for it.)
+pub(crate) fn guard_markers(
+    world: &mut World,
+    tribe: Tribe,
+    markers: [i32; 2],
+    people: [i32; 4],
+) {
+    let computer = &mut world.tribes[tribe.index()].computer;
+    let Some(index) = computer.tasks.iter().position(|task| !task.in_use()) else {
+        return;
+    };
+    let task = &mut computer.tasks[index];
+    begin(task, TO_MARKERS, [0; 3], stage::BEGIN);
+    for entry in 0..4 {
+        task.set_i16(field::FIRST + 2 * entry, -1);
+        task.set_i16(field::SECOND + 2 * entry, -1);
+    }
+    task.set_i16(field::FIRST, markers[0] as i16);
+    task.set_i16(field::SECOND, markers[1] as i16);
+    for (kind, count) in people.into_iter().enumerate() {
+        set_wanted(task, kind, 0, count.clamp(0, 100) as u8);
+    }
+    task.set_u8(field::ENTRY, 0);
+    task.set_u8(field::HOLD, 0);
+    task.set_i32(field::TARGET, -1);
+}
+
 /// Makes a task send firewarriors to a half cell (at the end of
 /// `0x4615f0`): as many as asked, as for the first marker, but to the
 /// half cell instead.

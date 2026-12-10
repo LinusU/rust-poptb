@@ -1054,6 +1054,25 @@ impl Run<'_> {
                     Err(_) => {}
                 }
             }
+            // Guard about a marker, or between two (`0x4929c0`).
+            0x37 | 0x38 => {
+                let first = self.next_value();
+                let second = if command == 0x38 {
+                    self.next_value()
+                } else {
+                    -1
+                };
+                let people = [
+                    self.next_value(),
+                    self.next_value(),
+                    self.next_value(),
+                    self.next_value(),
+                ];
+                // With ghosts or not.
+                self.next();
+                self.at += 1;
+                crate::tasks::guard_markers(self.world, self.tribe, [first, second], people);
+            }
             // An attack (`0x48fc50`): a task of kind `0x14`, made with
             // the tribe, how many, what (a marker, a kind of building or
             // a person) and which, spells, whether by vehicle, and
@@ -1241,7 +1260,7 @@ fn operands(command: u16) -> usize {
     match command {
         0x1f => 13,
         0x38 | 0x3f => 7,
-        0x49 | 0x4e | 0x50 => 6,
+        0x37 | 0x49 | 0x4e | 0x50 => 6,
         0x5e | 0xb9 => 5,
         0x28 | 0x40 | 0x41 | 0x4f | 0x8a | 0x95 | 0xb5 | 0xba => 4,
         0x0a | 0x24 | 0x30 | 0x31 | 0x45 | 0x46 | 0x53 | 0x67 | 0xa2 | 0xab | 0xb6 | 0xb7
