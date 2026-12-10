@@ -47,6 +47,10 @@ const SCENERY_ROW: u32 = 0x18;
 /// row the wood a building brought up again is short of.
 const BUILDINGS_AT: u32 = 0x5a7228;
 const BUILDING_ROW: u32 = 0x4c;
+/// Where in a building's row its help's texts are, and how many models of
+/// building there are.
+const HELP_AT: u32 = 4;
+const BUILDING_MODELS: usize = 20;
 const RAISED_SHORT_AT: u32 = 0x1c;
 /// How many scenery models there are, with the 0 that is none.
 pub const SCENERY_MODELS: usize = 26;
@@ -136,6 +140,9 @@ pub struct Rules {
     /// The number in the language file of the text of each message a
     /// level's script may show (`0x5ae310`).
     pub message_texts: Vec<u16>,
+    /// The number in the language file of the help about each model of
+    /// building: the player's own, and another's (`0x5a722c`).
+    pub building_help: Vec<[u16; 2]>,
     /// How many turns Land bridge lasts (`0x5aa5a8`), and the most it
     /// moves a grid point's height from where it is towards the height
     /// it raises it to (`0x5aa518`).
@@ -343,6 +350,7 @@ impl Default for Rules {
             model_heights: Vec::new(),
             arena_heights: Vec::new(),
             message_texts: Vec::new(),
+            building_help: Vec::new(),
             bridge_turns: 64,
             spy_disguise_delay: 63,
             bridge_most_change: 256,
@@ -482,6 +490,9 @@ impl Rules {
         if let Some(heights) = exe.u16s::<{ ARENA_CELLS * ARENA_CELLS }>(ARENA_HEIGHTS_AT) {
             self.arena_heights = heights.to_vec();
         }
+        self.building_help = (0..BUILDING_MODELS as u32)
+            .map_while(|model| exe.u16s::<2>(BUILDINGS_AT + model * BUILDING_ROW + HELP_AT))
+            .collect();
         if let Some(texts) = exe.u16s::<MESSAGE_TEXTS>(MESSAGE_TEXTS_AT) {
             self.message_texts = texts.to_vec();
         }

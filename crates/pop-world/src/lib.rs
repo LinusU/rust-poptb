@@ -359,6 +359,15 @@ pub enum Show {
     Turn { angle: i32, from: u16, over: u16 },
     /// It zooms, to so many hundredths either way (`0xb7`).
     Zoom { percent: i8, from: u16, over: u16 },
+    /// A box of help about the stone head or the building at a place
+    /// (`0xb9`).
+    Help {
+        x: u8,
+        z: u8,
+        head: bool,
+        from: u16,
+        over: u16,
+    },
     /// Where it is to end (`0xba`).
     End {
         x: u8,

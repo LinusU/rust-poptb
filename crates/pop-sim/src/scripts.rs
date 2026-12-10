@@ -1475,6 +1475,22 @@ impl Run<'_> {
                     }
                 });
             }
+            0xb9 => {
+                let x = self.next_value() as u8;
+                let z = self.next_value() as u8;
+                // 0 asks about a head, 1 about a building (`0x4908e0`).
+                let head = self.next_value() == 0;
+                let from = self.next_value() as u16;
+                let over = self.next_value() as u16;
+                self.at += 1;
+                self.show(Show::Help {
+                    x,
+                    z,
+                    head,
+                    from,
+                    over,
+                });
+            }
             0xba => {
                 let x = self.next_value() as u8;
                 let z = self.next_value() as u8;

@@ -8,13 +8,16 @@
 //! The original eases each in and out by its own rule, scales the times by
 //! the rate it draws at and blends two views of its own to zoom: here
 //! they are eased smoothly and a zoom moves the camera out or in, a
-//! positive one taken to be out. Its boxes of help during a flight are
-//! not shown.
+//! positive one taken to be out. A box of help during a flight (`0xb9`)
+//! has the original's text about the head or the building there, shown
+//! across the foot of the screen; the original's box is not copied.
 
 use bevy::prelude::*;
-use pop_render::{GameWorld, ViewFocus};
-use pop_world::Show;
+use bevy::text::FontSize;
+use pop_assets::Texts;
 use pop_render::globe::WORLD_CELLS;
+use pop_render::{GameFiles, GameWorld, ViewFocus};
+use pop_world::{Show, ThingClass, Tribe, World, WorldPos};
 
 use crate::camera::OrbitCamera;
 
@@ -28,7 +31,9 @@ pub struct FlybyPlugin;
 
 impl Plugin for FlybyPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Flight>().add_systems(Update, fly);
+        app.init_resource::<Flight>()
+            .add_systems(Startup, spawn_help)
+            .add_systems(Update, (fly, show_help).chain());
     }
 }
 
@@ -41,6 +46,7 @@ pub struct Flight {
     skippable: bool,
     clock: f32,
     legs: Vec<Leg>,
+    helps: Vec<Help>,
     end: Option<(Vec2, f32, i8)>,
     /// The player's own distance, which zooms are taken from.
     distance: f32,
@@ -59,6 +65,22 @@ impl Flight {
 pub fn free(flight: Option<Res<Flight>>) -> bool {
     flight.is_none_or(|flight| !flight.busy())
 }
+
+/// A box of help, about what is at a half cell, from a time on for a
+/// time.
+struct Help {
+    x: u8,
+    z: u8,
+    head: bool,
+    from: f32,
+    over: f32,
+}
+
+#[derive(Resource)]
+struct HelpTexts(Texts);
+
+#[derive(Component)]
+struct HelpBox;
 
 #[derive(Clone, Copy)]
 enum To {
@@ -145,6 +167,7 @@ fn fly(
             }
             Show::New => {
                 flight.legs.clear();
+                flight.helps.clear();
                 flight.end = None;
                 flight.skippable = false;
             }
@@ -160,6 +183,19 @@ fn fly(
                 from,
                 over,
             } => flight.legs.push(leg(from, over, To::Distance(percent))),
+            Show::Help {
+                x,
+                z,
+                head,
+                from,
+                over,
+            } => flight.helps.push(Help {
+                x,
+                z,
+                head,
+                from: from as f32 / 10.0,
+                over: over as f32 / 10.0,
+            }),
             Show::End {
                 x,
                 z,
@@ -208,7 +244,107 @@ fn fly(
         }
         leg.done = part >= 1.0;
     }
-    if flight.legs.iter().all(|leg| leg.done) {
+    let helped = flight
+        .helps
+        .iter()
+        .all(|help| clock >= help.from + help.over);
+    if helped && flight.legs.iter().all(|leg| leg.done) {
         flight.flying = false;
+    }
+}
+
+fn spawn_help(mut commands: Commands, files: Res<GameFiles>) {
+    let texts = Texts::load(&files.0).unwrap_or_else(|e| {
+        eprintln!("Could not read the game's texts: {e}");
+        Texts::default()
+    });
+    commands.insert_resource(HelpTexts(texts));
+    commands.spawn((
+        HelpBox,
+        Text::new(""),
+        TextFont {
+            font_size: FontSize::Px(18.0),
+            ..default()
+        },
+        TextColor(Color::WHITE),
+        TextLayout::justify(Justify::Center),
+        Node {
+            position_type: PositionType::Absolute,
+            bottom: Val::Px(70.0),
+            left: Val::Percent(25.0),
+            width: Val::Percent(50.0),
+            padding: UiRect::all(Val::Px(10.0)),
+            ..default()
+        },
+        BackgroundColor(Color::srgba(0.0, 0.0, 0.0, 0.7)),
+        Visibility::Hidden,
+    ));
+}
+
+/// The number of the text about the head or the building at a half cell.
+fn about(world: &World, help: &Help) -> Option<u16> {
+    let (cx, cz) = (help.x >> 1, help.z >> 1);
+    if help.head {
+        // What the trigger under it is of says which (`0x4f0f90`).
+        let kind = world
+            .things
+            .in_cell(cx as usize, cz as usize)
+            .find_map(|id| world.things.get(id)?.trigger)
+            .map(|trigger| trigger.kind);
+        return Some(match kind? {
+            3 => 0x379,
+            5 => 899,
+            _ => 0x378,
+        });
+    }
+    let at = WorldPos::new((cx as u16) << 9 | 0x100, (cz as u16) << 9 | 0x100);
+    // The nearest building about there.
+    let (model, owner) = world
+        .things
+        .iter()
+        .filter_map(|thing| match thing.class {
+            ThingClass::Building(kind) => {
+                let far = |a: u16, b: u16| (a.wrapping_sub(b) as i16 as i32).abs();
+                let off = far(thing.pos.x, at.x).max(far(thing.pos.z, at.z));
+                (off <= 3 * 512).then_some((off, kind, thing.tribe))
+            }
+            _ => None,
+        })
+        .min_by_key(|&(off, ..)| off)
+        .map(|(_, kind, tribe)| (kind.number(), tribe))?;
+    let texts = world.rules.building_help.get(model as usize)?;
+    let theirs = owner != Some(Tribe::Blue) && texts[1] != 0;
+    Some(texts[theirs as usize]).filter(|&text| text != 0)
+}
+
+fn show_help(
+    flight: Res<Flight>,
+    world: Res<GameWorld>,
+    texts: Res<HelpTexts>,
+    mut boxes: Query<(&mut Text, &mut Visibility), With<HelpBox>>,
+) {
+    let Ok((mut text, mut visibility)) = boxes.single_mut() else {
+        return;
+    };
+    let said = flight
+        .flying
+        .then(|| {
+            flight.helps.iter().find(|help| {
+                flight.clock >= help.from && flight.clock < help.from + help.over
+            })
+        })
+        .flatten()
+        .and_then(|help| about(&world.0, help))
+        .and_then(|number| texts.0.get(number));
+    match said {
+        Some(said) => {
+            if text.0 != said {
+                text.0 = said.to_string();
+            }
+            visibility.set_if_neq(Visibility::Visible);
+        }
+        None => {
+            visibility.set_if_neq(Visibility::Hidden);
+        }
     }
 }
