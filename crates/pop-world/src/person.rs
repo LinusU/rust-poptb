@@ -764,6 +764,7 @@ impl Order {
                 | Self::LayWood(_)
                 | Self::Worship(_)
                 | Self::Follow(_)
+                | Self::AttackThing(_)
         )
     }
 }
