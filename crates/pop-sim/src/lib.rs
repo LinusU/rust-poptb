@@ -121,6 +121,10 @@ pub mod packet {
     /// one all the same).
     pub const QUEUE_FIRST: u8 = 0x58;
     pub const QUEUE_LAST: u8 = 0x5e;
+    /// The same eight, `0x37` to `0x3e`, leaving those picked picked
+    /// whatever the flag in the packet says.
+    pub const KEEP_FIRST: u8 = 0x37;
+    pub const KEEP_LAST: u8 = 0x3e;
     pub const SELECT: u8 = 0x7b;
     /// A cheat the original still handles: charges every spell full.
     pub const FILL_SPELLS: u8 = 0x76;
@@ -317,6 +321,11 @@ impl Command {
                     ((b >> 8 & 0xff) << 8 | 0x80) as u16,
                 ),
             }),
+            // Read as the packet `0x20` on with the flag to keep those
+            // picked set, which is all it does differently.
+            packet::KEEP_FIRST..=packet::KEEP_LAST => {
+                Self::from_packet(tribe, kind + 0x20, a, b | 0x20000)
+            }
             packet::QUEUE_FIRST..=packet::QUEUE_LAST => {
                 let command = Self::from_packet(tribe, packet::ORDER, a, b)?;
                 command.order()?;
