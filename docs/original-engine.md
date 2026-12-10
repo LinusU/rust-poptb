@@ -4901,7 +4901,9 @@ into them (see "One step"), a search from inside one starts
 at its door, and nothing is searched between two cells of the same
 building. (In `pop-sim` the cells of the buildings a level comes with
 stop it too, marked as they set their ground before the first turn:
-`l1-round-hut` walks round one.) Boats, and with them everything about water in a route. The
+`l1-round-hut` walks round one. A search from inside one is ported as
+from its yard, and `out-of-hut` sends a brave out of a hut the same as
+the original.) Boats, and with them everything about water in a route. The
 check every sixteenth turn
 that a route is still good (`0x4ebab0`), which only ever fails for
 routes over water.

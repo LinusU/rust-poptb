@@ -326,7 +326,7 @@ Each step is checked against the oracle.
    * what is known of each tribe's record (`TribeState`).
 
    Left of finding the way (see "What is not ported" under "Routes" in
-   `docs/original-engine.md`): a search from inside a building; those on foot looking for a boat to
+   `docs/original-engine.md`): those on foot looking for a boat to
    take over the water (a vehicle's way may go over onto the land and
    back, but nobody gets in or out on the way); the portal that can be
    walked through. Where the original wipes a stretch of its gentle
@@ -336,7 +336,8 @@ Each step is checked against the oracle.
 
    The cells of the buildings a level comes with stop the search as a
    building begun in the game does (`l1-round-hut`, 400 turns, all the
-   same). One for whom no way is found stops trying (state 33, `pop-sim::stuck`),
+   same), and one sent out of a building looks for its way from it
+   (`out-of-hut`, 800 turns, all the same). One for whom no way is found stops trying (state 33, `pop-sim::stuck`),
    looks again now and then, and starves (`walk-nowhere`, 1500 turns:
    `turns` and `play` match on every turn).
 
