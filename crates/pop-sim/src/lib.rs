@@ -137,6 +137,8 @@ pub mod packet {
     pub const UNLOAD: u8 = 0x60;
     /// The first inside a building comes out (`0x43f1a6`).
     pub const LET_OUT: u8 = 0x2b;
+    /// The sender's swamp by a place dries up (`0x4415cf`).
+    pub const DRAIN: u8 = 0x78;
     /// The picked are stored as a group (`0x43f525`).
     pub const STORE_GROUP: u8 = 0x46;
     /// A group is picked (`0x43f572`).
@@ -316,6 +318,9 @@ pub enum Command {
         vehicle: ThingId,
         all: bool,
     },
+    /// Dries up the tribe's swamp within three of a place, given by the
+    /// high bytes of its x and z (`0x4415cf`, finding it by `0x49a220`).
+    Drain { tribe: Tribe, at: (u8, u8) },
     /// Stores the tribe's picked people as a group (`0x43f525`), and takes
     /// the rest out of it.
     StoreGroup { tribe: Tribe, group: u8 },
@@ -473,6 +478,10 @@ impl Command {
                 at: WorldPos::new(b as u16, (b >> 16) as u16),
             }),
             packet::FILL_SPELLS => Some(Self::FillSpells { tribe }),
+            packet::DRAIN => Some(Self::Drain {
+                tribe,
+                at: (b as u8, (b >> 8) as u8),
+            }),
             packet::STORE_GROUP => Some(Self::StoreGroup {
                 tribe,
                 group: a as u8,
@@ -711,6 +720,7 @@ impl Command {
                 all,
             } => (tribe, packet::UNLOAD, vehicle.0, all as u32),
             Self::LetOut { tribe, building } => (tribe, packet::LET_OUT, building.0, 0),
+            Self::Drain { tribe, at } => (tribe, packet::DRAIN, 0, u32::from(at.0) | u32::from(at.1) << 8),
             Self::StoreGroup { tribe, group } => (tribe, packet::STORE_GROUP, group as u32, 0),
             Self::RecallGroup { tribe, group, add } => {
                 (tribe, packet::RECALL_GROUP, group as u32, add as u32)
@@ -1278,6 +1288,7 @@ pub fn apply(world: &mut World, command: &Command) {
             thing,
             alone,
         } => toggle(world, tribe, thing, alone),
+        Command::Drain { tribe, at } => swamp::drain(world, tribe, at),
         Command::StoreGroup { tribe, group } => store_group(world, tribe, group),
         Command::RecallGroup { tribe, group, add } => recall_group(world, tribe, group, add),
         Command::AllSpells { tribe } => {

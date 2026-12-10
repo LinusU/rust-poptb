@@ -51,6 +51,27 @@ pub fn make(world: &mut World, tribe: Tribe, at: WorldPos, height: i16) {
     }
 }
 
+/// Dries up the tribe's swamp within three of a place, by the high bytes
+/// of x and z, the world wrapping round (`0x49a220` over the list of
+/// swamps at `0x890374`; packet `0x78`): its turns are set to none, so
+/// it goes on its next turn. (The original takes the one made last; here
+/// the first found.)
+pub fn drain(world: &mut World, tribe: Tribe, at: (u8, u8)) {
+    let near = |a: u8, b: u8| {
+        let apart = a.abs_diff(b);
+        apart.min(0u8.wrapping_sub(apart)) <= 3
+    };
+    let found = world.things.iter_mut().find(|thing| {
+        thing.tribe == Some(tribe)
+            && matches!(thing.effect, Some(Effect::Swamp { .. }))
+            && near((thing.pos.x >> 8) as u8, at.0)
+            && near((thing.pos.z >> 8) as u8, at.1)
+    });
+    if let Some(Effect::Swamp { turns, .. }) = found.and_then(|thing| thing.effect.as_mut()) {
+        *turns = 0;
+    }
+}
+
 /// The sound of a swamp.
 const SWAMP_SOUND: u16 = 0xaa;
 
