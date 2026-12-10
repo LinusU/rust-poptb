@@ -85,7 +85,7 @@ impl Plugin for SoundsPlugin {
             .init_resource::<Library>()
             .init_resource::<Interface>()
             .add_systems(Startup, load_library)
-            .add_systems(Update, play_what_happens);
+            .add_systems(Update, (crate::ambient::play, play_what_happens).chain());
     }
 }
 

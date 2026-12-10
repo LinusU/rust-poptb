@@ -1,5 +1,6 @@
 //! Populous: The Beginning map viewer.
 
+mod ambient;
 mod camera;
 mod cli;
 mod game;
