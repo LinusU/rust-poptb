@@ -14,6 +14,7 @@ mod panel;
 mod saves;
 mod sounds;
 mod spells;
+mod told;
 
 use std::path::PathBuf;
 
@@ -153,6 +154,7 @@ fn main() {
     .add_plugins(panel::PanelPlugin)
     .add_plugins(saves::SavesPlugin)
     .add_plugins(spells::SpellsPlugin)
+    .add_plugins(told::ToldPlugin)
     .insert_resource(hud::HudVisible(args.screenshot.is_none()))
     .insert_resource(pop_render::effects::ShowMarkers(args.markers))
     .insert_resource(GameFiles(game))
