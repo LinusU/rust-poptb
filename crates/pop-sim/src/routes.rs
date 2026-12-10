@@ -1189,12 +1189,19 @@ pub(crate) fn send(world: &mut World, thing: &mut Thing, to: WorldPos) {
         .filter(|&built| !pass.lets_in(built));
     let barred = yard_of(barred);
     let vehicle = vehicle_at(world, thing);
+    // One aboard a balloon (flag `0x200_0000` of `0x10`, set as it gets
+    // in) finds no way: it goes straight there (`0x4e9e80`).
+    let ballooning = thing
+        .person
+        .and_then(|person| person.vehicle)
+        .and_then(|vehicle| world.things.get(vehicle))
+        .is_some_and(|vehicle| vehicle.class == ThingClass::Vehicle(VehicleKind::Balloon));
     let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) else {
         return;
     };
     person.goal = to;
     motion.no_way = false;
-    if motion.finds_way && !within && !routes_off {
+    if motion.finds_way && !within && !routes_off && !ballooning {
         let goal = barred.unwrap_or(to);
         let (from, moved) = match vehicle {
             Some(at) => (at, barred),
