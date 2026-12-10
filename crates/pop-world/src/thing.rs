@@ -546,6 +546,9 @@ pub struct Drift {
 /// What an effect is in the middle of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Effect {
+    /// What an unseen glimmer (type 10, model 16) counts: the turns it
+    /// has stood (`0x70`).
+    Glimmering { turns: i16 },
     /// Brings the land round it to its own height, reaching further out
     /// every turn, with a ring of sparks circling it. A shaman starts one
     /// where her tribe's reincarnation site is to stand.
@@ -1110,6 +1113,9 @@ pub mod unseen {
     pub const PIECE: u8 = 7;
     /// A building brought down by the sea, sinking as it topples.
     pub const RUIN: u8 = 19;
+    /// Something that sparkles and is heard where it stands; nothing in
+    /// the original makes one.
+    pub const GLIMMER: u8 = 16;
 }
 
 /// Where a tribe's people guard (type 10, model 10, state 10): the middle

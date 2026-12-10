@@ -33,6 +33,7 @@ pub mod downfall;
 pub mod drive;
 pub mod effects;
 pub mod fetch;
+pub mod glimmer;
 pub mod fights;
 mod follow;
 pub mod fire;
@@ -1005,6 +1006,7 @@ pub(crate) fn update(world: &mut World, id: ThingId) {
         ThingClass::Marker(10, unseen::SOUL) => souls::turn(world, id),
         ThingClass::Marker(10, unseen::PIECE) => pieces::turn(world, id),
         ThingClass::Marker(10, unseen::RUIN) => downfall::ruin_turn(world, id),
+        ThingClass::Marker(10, unseen::GLIMMER) => glimmer::turn(world, id),
         ThingClass::Marker(10, unseen::WOOD_WANTED) => fetch::marker_turn(world, id),
         ThingClass::Vehicle(_) => drive::turn(world, id),
         ThingClass::Marker(6, 6) => triggers::turn(world, id),
