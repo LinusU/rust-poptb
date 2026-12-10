@@ -7907,6 +7907,9 @@ to walk to the shape's yard (kind 3, `0x4b9fc0`; to a building's,
 `0x4044b0`) is put in the first free place of its queue from where it
 is (`0x436be0`, `0x436d00`), and the order is done; in level 3 two
 braves of the computer's sent to a full shape at turn 2778 do so.
+Where a building stands on a cell it would rest in, here or at stage 1,
+it rests by that building's yard instead (`0x4044b0`): on level 21 a
+site's yard falls on a hut's cells, and its builders rest by the hut.
 
 **1, going there.** Set up: it will rest, when the order is done, in the
 cell of the place 512 units from the yard, on along the way the shape
