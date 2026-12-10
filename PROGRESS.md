@@ -941,7 +941,7 @@ the code makes are 1, 7, 8, 9, `0xa`, `0xc`, `0x12` and `0x13`, and no
 level's things are internal. The rest are the menus' widgets (`0x44bf50`: `0x60`,
 `0x73`, `0x6a`), the multiplayer and options screens (`0x45ea00`,
 `0x47b1d0`), and the boxes the interface opens. Every panel action that
-sends a packet now has a key. Left:
+sends a packet now has a key. What was left of the drawing is done:
 
 * a building under way is drawn by the faces its stage shows (bits 0
   to 3 of a face's second flags, `pop-render::things`; the player's own
