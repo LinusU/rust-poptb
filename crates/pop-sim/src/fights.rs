@@ -126,15 +126,16 @@ fn may_watch(thing: &Thing) -> bool {
     let Some(person) = thing.person else {
         return false;
     };
-    // One invisible does not, unless it was told to (an order of kind
-    // `0x1c`, not ported).
-    if !watches_in(person.state) || person.invisible != 0 {
-        return false;
-    }
     let order = matches!(person.state.0, 10 | 33)
         .then(|| person.order())
         .flatten()
         .filter(|_| !person.order_cancelled());
+    // One invisible does not, unless it was told to go for a thing (an
+    // order of kind `0x1c`).
+    let told = matches!(order, Some(Order::AttackThing(_)));
+    if !watches_in(person.state) || person.invisible != 0 && !told {
+        return false;
+    }
     // Nor does one being trained (bit 4 of `0x76`).
     if person.in_training {
         return false;
