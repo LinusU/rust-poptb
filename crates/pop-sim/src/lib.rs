@@ -878,6 +878,7 @@ fn followers(world: &mut World, tribe: Tribe) -> impl Iterator<Item = &mut pop_w
 /// doing (`0x444f60`); a shaman's order only the shaman.
 fn tell(world: &mut World, tribe: Tribe, order: Order) {
     let told = told(world, tribe, order);
+    answer(world, &told);
     // First each has the order it had taken away, which takes it
     // out of the group it walked in.
     for &id in &told {
@@ -889,6 +890,50 @@ fn tell(world: &mut World, tribe: Tribe, order: Order) {
         people::give_order(world, id, order);
     }
 }
+
+/// Those told an order answer (`0x436330`, as `0x435cb0` gives it):
+/// at the first of them, any braves, warriors or firewarriors as one, the
+/// spies and the preachers each by how many (one, two, three or more);
+/// and the shaman, where she is.
+fn answer(world: &mut World, told: &[ThingId]) {
+    let Some(first) = told.first().and_then(|&id| world.things.get(id)) else {
+        return;
+    };
+    let (at, tribe) = (first.pos, first.tribe);
+    let mut by_kind = [0usize; 8];
+    for thing in told.iter().filter_map(|&id| world.things.get(id)) {
+        if let ThingClass::Person(kind) = thing.class {
+            by_kind[kind as usize] += 1;
+        }
+    }
+    let count = |kind: PersonKind| by_kind[kind as usize];
+    let by_count = |count: usize, voices: [u16; 4]| (count > 0).then(|| voices[count.min(4) - 1]);
+    if count(PersonKind::Shaman) > 0
+        && let Some(shaman) = tribe
+            .and_then(|tribe| world.tribes[tribe.index()].shaman)
+            .and_then(|id| world.things.get(id))
+    {
+        let pos = shaman.pos;
+        sounds::at(world, pos, SHAMAN_ANSWERS);
+    }
+    let fighters =
+        count(PersonKind::Brave) + count(PersonKind::Warrior) + count(PersonKind::Firewarrior);
+    let voices = [
+        (fighters > 0).then_some(OTHERS_ANSWER),
+        by_count(count(PersonKind::Spy), SPIES_ANSWER),
+        by_count(count(PersonKind::Preacher), PREACHERS_ANSWER),
+    ];
+    for voice in voices.into_iter().flatten() {
+        sounds::at(world, at, voice);
+    }
+}
+
+/// The voices of people told an order: the shaman's, the others', and
+/// one, two, three and more spies' and preachers'.
+const SHAMAN_ANSWERS: u16 = 0x19;
+const OTHERS_ANSWER: u16 = 0x37;
+const SPIES_ANSWER: [u16; 4] = [0x3b, 0x3c, 0x3d, 0x3e];
+const PREACHERS_ANSWER: [u16; 4] = [0x3f, 0x40, 0x41, 0x42];
 
 /// Who of a tribe is told an order: those picked who take it, one after
 /// another, the oldest first.
@@ -948,9 +993,11 @@ pub fn apply(world: &mut World, command: &Command) {
             let Some((tribe, order, keep_picked)) = command.order() else {
                 return;
             };
-            for id in told(world, tribe, order) {
+            let told = told(world, tribe, order);
+            for &id in &told {
                 people::queue_order(world, id, order);
             }
+            answer(world, &told);
             if !keep_picked {
                 followers(world, tribe).for_each(|follower| follower.selected = false);
             }
