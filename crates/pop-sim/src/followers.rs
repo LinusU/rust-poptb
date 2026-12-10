@@ -469,6 +469,19 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 | Order::Board(shape, _)
                 | Order::Worship(shape)
                 | Order::Pray(shape) => thing.person.as_mut()?.target = Some(shape),
+                // Sent to go for a thing, it is to rest in the middle of
+                // the thing's cell, or of the yard of a building there,
+                // as the order begins (case 8 of `0x432df0`). (A spy gone
+                // after is found out, `0x4de7f0`: not ported.)
+                Order::AttackThing(target) => {
+                    let at = world.things.get(target).map_or(thing.pos, |at| at.pos);
+                    let rest = cell_middle(huts::rest_at(world, at));
+                    let person = thing.person.as_mut()?;
+                    person.target = Some(target);
+                    person.rest = rest;
+                    person.spot_slot = 0;
+                    person.spot_sharers = 0;
+                }
                 // Told to preach from a building, he is put at its front
                 // there and then, as high as he was, and is counted
                 // among those who follow the shaman, as the order to
@@ -789,6 +802,10 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
             let done = fights::order_turn(world, thing, order);
             let at = WorldPos::new((x as u16) << 8, (z as u16) << 8);
             (done.then(|| huts::rest_at(world, at)), done)
+        }
+        Order::AttackThing(_) => {
+            let done = fights::order_turn(world, thing, order);
+            (done.then(|| huts::rest_after(world, thing)), done)
         }
     };
     // One whose order was cancelled does not look for company first.

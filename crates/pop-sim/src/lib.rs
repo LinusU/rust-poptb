@@ -160,6 +160,9 @@ pub mod packet {
     /// The kind of order to go and fight about a cell, given as for a
     /// walk; the reach is 0.
     pub const ATTACK: u32 = 19;
+    /// The kind of order to go for a thing, whose slot is in the high
+    /// half of the packet's first argument.
+    pub const ATTACK_THING: u32 = 28;
 }
 
 /// An order from a player, applied at the start of a tick.
@@ -226,6 +229,13 @@ pub enum Command {
     Attack {
         tribe: Tribe,
         cell: (u8, u8),
+        keep_picked: bool,
+    },
+    /// Sends the picked to go for a thing: a person or a building
+    /// (kind 28); picked after as with [`Command::Enter`].
+    AttackThing {
+        tribe: Tribe,
+        target: ThingId,
         keep_picked: bool,
     },
     /// Sends the picked shaman to pray at a vault of knowledge; picked
@@ -370,6 +380,11 @@ impl Command {
                 cell: (b as u8, (b >> 8) as u8),
                 keep_picked: b & 0x20000 != 0,
             }),
+            packet::ORDER if a & 0xffff == packet::ATTACK_THING => Some(Self::AttackThing {
+                tribe,
+                target: ThingId(a >> 16),
+                keep_picked: b & 0x20000 != 0,
+            }),
             packet::ORDER if a & 0xffff == packet::PRAY => Some(Self::Pray {
                 tribe,
                 vault: ThingId(a >> 16),
@@ -439,6 +454,11 @@ impl Command {
                 cell,
                 keep_picked,
             } => (tribe, Order::Attack { cell, reach: (0, 0) }, keep_picked),
+            Self::AttackThing {
+                tribe,
+                target,
+                keep_picked,
+            } => (tribe, Order::AttackThing(target), keep_picked),
             Self::Pray {
                 tribe,
                 vault,
@@ -520,6 +540,16 @@ impl Command {
                 packet::ORDER,
                 packet::ATTACK,
                 cell.0 as u32 | (cell.1 as u32) << 8 | keep(keep_picked),
+            ),
+            Self::AttackThing {
+                tribe,
+                target,
+                keep_picked,
+            } => (
+                tribe,
+                packet::ORDER,
+                target.0 << 16 | packet::ATTACK_THING,
+                keep(keep_picked),
             ),
             Self::Worship {
                 tribe,
@@ -898,6 +928,7 @@ pub fn apply(world: &mut World, command: &Command) {
         | Command::GetOut { .. }
         | Command::Worship { .. }
         | Command::Attack { .. }
+        | Command::AttackThing { .. }
         | Command::Pray { .. }
         | Command::Sabotage { .. } => {
             let Some((tribe, order, keep_picked)) = command.order() else {

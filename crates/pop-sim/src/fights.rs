@@ -1051,7 +1051,173 @@ fn in_area(world: &World, thing: &Thing, kind: PersonKind, cell: (u8, u8), reach
     } else {
         reach as i32 + 1
     };
-    within(thing.pos, middle(cell), (reach + 1) * 0x200 + 0x38)
+    within(
+        thing.pos,
+        area_middle(thing, middle(cell)),
+        (reach + 1) * 0x200 + 0x38,
+    )
+}
+
+/// Where one under an order to fight judges whether it is there from:
+/// where it is going, if it made for a building's yard, else the place.
+fn area_middle(thing: &Thing, place: WorldPos) -> WorldPos {
+    match thing.person {
+        Some(person) if person.to_yard => person.goal,
+        _ => place,
+    }
+}
+
+/// The stage before going for anything, under an order to go for a
+/// thing (kind 28, `0x51a2a0`). Newly at it, it makes for the thing, or
+/// for the yard of a building it stands among (`0x51c110`). Then on that
+/// turn and every fourth it keeps after it ([`chase`]); it is done once
+/// the thing is gone. Near it, it goes for it ([`choose_thing`]). What it
+/// returns, if it is to end its turn there: whether it is done.
+fn begin_after(
+    world: &mut World,
+    thing: &mut Thing,
+    kind: PersonKind,
+    target: ThingId,
+    gives_up_order: bool,
+) -> Option<bool> {
+    let entered = thing.person?.entered;
+    if entered {
+        thing.motion.as_mut()?.entering = Entering::No;
+        let person = thing.person.as_mut()?;
+        person.shooting = false;
+        person.entered = false;
+        let (to, yard) = match world.things.get(target) {
+            Some(at) => {
+                let (cx, cz) = at.pos.cell();
+                match world
+                    .land
+                    .built(cx as i32, cz as i32)
+                    .and_then(|built| crate::build::building_yard(world, built.building))
+                {
+                    Some(yard) => (yard, true),
+                    None => (at.pos, false),
+                }
+            }
+            None => (thing.pos, false),
+        };
+        thing.person.as_mut()?.to_yard = yard;
+        go_to(world, thing, to);
+        if !near_thing(world, thing, kind, target) {
+            walk(world, thing);
+        }
+    }
+    thing.motion.as_mut()?.finds_way = true;
+    thing.person.as_mut()?.groups = true;
+    if entered || thing.age & 3 == 0 {
+        if !chase(world, thing, target) {
+            return Some(true);
+        }
+        if near_thing(world, thing, kind, target) {
+            match choose_thing(world, kind, target) {
+                Some(chosen) => {
+                    if go_for(world, thing, chosen) {
+                        let person = thing.person.as_mut()?;
+                        person.stage = order_stage::BEGIN;
+                        person.entered = true;
+                        return Some(gives_up_order);
+                    }
+                }
+                None => return Some(true),
+            }
+        }
+    }
+    (thing.person?.stage == order_stage::BEGIN).then_some(false)
+}
+
+/// How far from a thing gone after one keeps to its route there.
+const CHASE_NEAR: i32 = 0x438;
+
+/// Keeps after a thing (`0x51bf10`). Whether it is still there to go
+/// after: not once it is gone or has no life left, nor, the way to it not
+/// found, once it is in a vehicle. Every fourth turn: where it stands
+/// among a building's cells it makes for the yard, if not already making
+/// for that cell; else, far from it, it is sent to it anew if where it
+/// is going is far from it too, and near it, it heads straight for it.
+/// (The way to it not found and it in the air or off the land, the
+/// original goes on otherwise, at stage `0xc`: not ported.)
+fn chase(world: &mut World, thing: &mut Thing, target: ThingId) -> bool {
+    let Some(at) = world.things.get(target).cloned() else {
+        return false;
+    };
+    if at.person.is_some_and(|person| person.life <= 0) {
+        return false;
+    }
+    if thing.age & 3 == 0 {
+        let (cx, cz) = at.pos.cell();
+        let yard = world
+            .land
+            .built(cx as i32, cz as i32)
+            .map(|built| crate::build::building_yard(world, built.building));
+        let goal = thing.person.map_or(thing.pos, |person| person.goal);
+        match yard {
+            Some(yard) => {
+                if let Some(yard) = yard
+                    && ((goal.x ^ yard.x) & 0xfe00 != 0 || (goal.z ^ yard.z) & 0xfe00 != 0)
+                {
+                    go_to(world, thing, yard);
+                }
+            }
+            None => {
+                let (dx, dz) = apart(at.pos, thing.pos);
+                if dx >= CHASE_NEAR || dz >= CHASE_NEAR {
+                    let (gx, gz) = apart(goal, at.pos);
+                    if gx >= CHASE_NEAR || gz >= CHASE_NEAR {
+                        go_to(world, thing, at.pos);
+                    }
+                } else {
+                    go_straight(world, thing, at.pos);
+                }
+            }
+        }
+    }
+    if thing.motion.is_some_and(|motion| motion.no_way)
+        && at.person.is_some_and(|person| person.vehicle.is_some())
+    {
+        routes::give_up(&mut world.routes, thing);
+        if let Some(motion) = thing.motion.as_mut() {
+            motion.no_way = false;
+        }
+        return false;
+    }
+    true
+}
+
+/// Whether one going after a thing is near enough it to go for it
+/// (`0x438af0`): within its reach of the thing, or of where it is going
+/// if it made for a building's yard, and a cell more.
+fn near_thing(world: &World, thing: &Thing, kind: PersonKind, target: ThingId) -> bool {
+    let place = world.things.get(target).map_or(thing.pos, |at| at.pos);
+    let reach = self::reach(thing, kind, world);
+    within(
+        thing.pos,
+        area_middle(thing, place),
+        (reach + 1) * 0x200 + 0x38,
+    )
+}
+
+/// What one going after a thing goes for (`0x51c3c0` for kind 28): a
+/// building itself; a person, or the melee it is in. A preacher goes
+/// for none but preachers.
+fn choose_thing(world: &World, kind: PersonKind, target: ThingId) -> Option<Chosen> {
+    let at = world.things.get(target)?;
+    match at.class {
+        ThingClass::Building(_) => Some(Chosen::Building(target)),
+        ThingClass::Person(their) => {
+            if kind == PersonKind::Preacher && their != PersonKind::Preacher {
+                return None;
+            }
+            match at.person?.fight.filter(|&fight| is_fight(world, fight)) {
+                Some(fight) => Some(Chosen::Melee(fight)),
+                None => Some(Chosen::Person(target)),
+            }
+        }
+        _ => None,
+    }
 }
 
 /// How a person is shown as it goes into a state (`0x4d3ea0`): in a
@@ -1208,7 +1374,12 @@ pub(crate) fn face_now(thing: &mut Thing, angle: i32) {
 /// itself, and it does not now and then look in its own cell for one to
 /// go for instead.
 pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> bool {
+    let after = match order {
+        Order::AttackThing(target) => Some(target),
+        _ => None,
+    };
     let (cell, reach, buildings, building, guarding) = match order {
+        Order::AttackThing(_) => ((0, 0), 0, false, false, true),
         Order::Fight {
             cell,
             reach,
@@ -1227,6 +1398,16 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
     let ThingClass::Person(kind) = thing.class else {
         return true;
     };
+    if let Some(target) = after
+        && thing
+            .person
+            .is_some_and(|person| person.stage == order_stage::BEGIN)
+    {
+        let gives_up_order = kind == PersonKind::Firewarrior;
+        if let Some(done) = begin_after(world, thing, kind, target, gives_up_order) {
+            return done;
+        }
+    }
     let Some(person) = thing.person else {
         return true;
     };
@@ -1242,7 +1423,7 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
         motion.entering = Entering::No;
         thing.person.as_mut().unwrap().shooting = false;
     }
-    if person.stage == order_stage::BEGIN {
+    if person.stage == order_stage::BEGIN && after.is_none() {
         let mut look = thing.age & 3 == 0;
         if person.entered {
             look = true;
@@ -1252,7 +1433,8 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
             // it draws its speed otherwise, `0x89d178`: not ported.)
             let stays = kind == PersonKind::Firewarrior && matches!(order, Order::Fight { .. });
             if !stays {
-                let to = make_for(world, thing, cell, reaches);
+                let (to, yard) = make_for(world, thing, cell, reaches);
+                thing.person.as_mut().unwrap().to_yard = yard;
                 go_to(world, thing, to);
                 if !in_area(world, thing, kind, cell, reach) {
                     walk(world, thing);
@@ -1481,14 +1663,14 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
 /// nearest cell about it where it may (rings 0 to 16, mode 2 of
 /// `0x49a2f0`). Where buildings stand on every cell about it, as far as
 /// the order reaches either way, the yard of the building on the first
-/// of them, at the least x and z. (The original then also sets flag `0x80000` of `0x10`, meaning
-/// unknown; not ported.)
+/// of them, at the least x and z; then it judges whether it is there by
+/// where it is going (flag `0x80000` of `0x10`). Whether that is so.
 fn make_for(
     world: &World,
     thing: &Thing,
     (x, z): (u8, u8),
     (reach_x, reach_z): (u8, u8),
-) -> WorldPos {
+) -> (WorldPos, bool) {
     let (cx, cz) = ((x >> 1) as i32, (z >> 1) as i32);
     let (first_x, first_z) = (
         (x.wrapping_sub(reach_x) >> 1) as i32,
@@ -1503,19 +1685,20 @@ fn make_for(
             .taken_by(first_x, first_z)
             .and_then(|building| crate::build::building_yard(world, building))
         {
-            return yard;
+            return (yard, true);
         }
-        return middle((x, z));
+        return (middle((x, z)), true);
     }
     if !shut(world, thing, cx, cz) {
-        return middle((x, z));
+        return (middle((x, z)), false);
     }
-    crate::rings::cells_from(0, 0, 16)
+    let to = crate::rings::cells_from(0, 0, 16)
         .map(|(dx, dz)| ((cx + dx).rem_euclid(128), (cz + dz).rem_euclid(128)))
         .find(|&(cx, cz)| !shut(world, thing, cx, cz))
         .map_or(middle((x, z)), |(cx, cz)| {
             middle(((cx * 2) as u8, (cz * 2) as u8))
-        })
+        });
+    (to, false)
 }
 
 /// How steep a cell may be, from its lowest corner to its highest, for

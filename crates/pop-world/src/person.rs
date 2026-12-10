@@ -210,6 +210,10 @@ pub struct Person {
     pub hypnotised_from: Option<crate::Tribe>,
     /// What it is told to do is something to walk in a group for.
     pub groups: bool,
+    /// Under an order to fight it made for the yard of a building, and
+    /// judges whether it is there by where it is going (flag `0x80000`
+    /// of `0x10`, `0x51c110`).
+    pub to_yard: bool,
     /// It walks in a group.
     pub in_group: bool,
     /// It is being trained, inside a trainer of its tribe that trains
@@ -639,6 +643,11 @@ pub enum Order {
     /// without looking about itself, and it does not look in its own
     /// cell for one now and then.
     Attack { cell: (u8, u8), reach: (u8, u8) },
+    /// Go for a thing (kind 28): a person, or the melee it is in, or a
+    /// building. It is carried out as an order to go and fight about a
+    /// cell is, but after the thing, wherever it goes; it is done once
+    /// the thing is gone.
+    AttackThing(ThingId),
     /// A preacher's: preach at a place (kind 17), drawing enemies about
     /// him to listen. He is given it as he comes to rest, and keeps at
     /// it until given another.
@@ -663,7 +672,8 @@ impl Order {
             | Self::Enter(thing)
             | Self::Board(thing, _)
             | Self::Worship(thing)
-            | Self::Pray(thing) => Some(thing),
+            | Self::Pray(thing)
+            | Self::AttackThing(thing) => Some(thing),
             Self::Walk(_)
             | Self::Patrol(_)
             | Self::GetOut(_)
@@ -697,6 +707,7 @@ impl Order {
             | Self::Fetch(..)
             | Self::LayWood(_)
             | Self::Attack { .. }
+            | Self::AttackThing(_)
             | Self::Sabotage(_) => 2,
             Self::MakeSite(_)
             | Self::Fight { .. }
@@ -722,6 +733,7 @@ impl Order {
                 | Self::LayWood(_)
                 | Self::Guard { .. }
                 | Self::Attack { .. }
+                | Self::AttackThing(_)
                 | Self::Fight { .. }
                 | Self::Board(..)
                 | Self::Patrol(_)

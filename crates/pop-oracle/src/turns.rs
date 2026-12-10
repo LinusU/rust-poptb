@@ -157,6 +157,7 @@ impl Raw<'_> {
                     cell: (record[6], record[7]),
                     reach: (record[8], record[9]),
                 }),
+                28 => Some(Order::AttackThing(thing)),
                 7 => Some(Order::Fetch(
                     place,
                     Some(ThingId(u16::from_le_bytes([record[4], record[5]]) as u32))
@@ -188,7 +189,12 @@ impl Raw<'_> {
         // bit as it was.
         if matches!(
             person.order(),
-            Some(Order::Fight { .. } | Order::Attack { .. } | Order::Guard { .. })
+            Some(
+                Order::Fight { .. }
+                    | Order::Attack { .. }
+                    | Order::AttackThing(_)
+                    | Order::Guard { .. }
+            )
         ) {
             person.anew = false;
         }
@@ -353,6 +359,7 @@ impl Raw<'_> {
                 .then(|| Tribe::from_owner(self.0[0xad] as i8))
                 .flatten(),
             groups: self.0[0x76] & 8 != 0,
+            to_yard: self.u32_at(0x10) & 0x8_0000 != 0,
             in_group: self.0[0x76] & 0x20 != 0,
             in_training: self.0[0x76] & 4 != 0,
             shooting: self.0[0x77] & 2 != 0,
@@ -1778,7 +1785,12 @@ fn but_for_peace(mut thing: Thing) -> Thing {
             person.state == State::UNDER_ORDERS && person.order().as_ref().is_some_and(order)
         };
         let fighting = matches!(person.state, State::MELEE | State::FIGHTING)
-            || under(|order| matches!(order, Order::Fight { .. } | Order::Attack { .. }));
+            || under(|order| {
+                matches!(
+                    order,
+                    Order::Fight { .. } | Order::Attack { .. } | Order::AttackThing(_)
+                )
+            });
         let praying = under(|order| matches!(order, Order::Worship(_)))
             && matches!(person.stage, 2 | 3)
             && !person.entered;
