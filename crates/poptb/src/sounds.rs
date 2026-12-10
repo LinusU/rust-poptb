@@ -6,12 +6,13 @@
 //! order), how many to choose among (byte 5) and how loud (byte 10, of
 //! 127); the row is read from the game's executable as it loads. (With
 //! an option, `0x895db6`, and byte 11 set, the `u16` at 2 and byte 6 are
-//! taken instead: not followed.) Where the original plays them from deep
-//! inside the simulation is not ported, so the front end plays the
-//! original's number for what it sees happen: a spell's effect or a shot
-//! as it appears, a brave starting to chop a tree or to work on a
-//! building, a building catching fire. Each is as loud as it is near where
-//! the camera looks, and not heard far off.
+//! taken instead: not followed.) The simulation keeps the sounds it plays
+//! where the original does (`World::heard`), which are played as they
+//! come; where it does not yet, the front end plays the original's number
+//! for what it sees happen: a spell's effect or a shot as it appears, a
+//! brave starting to chop a tree or to work on a building, a building
+//! catching fire. Each is as loud as it is near where the camera looks,
+//! and not heard far off.
 
 use std::collections::{HashMap, HashSet};
 use std::num::NonZero;
@@ -21,7 +22,7 @@ use bevy::prelude::*;
 use pop_assets::sound::SoundBank;
 use pop_render::{GameFiles, GameWorld, ViewFocus};
 use pop_world::thing::{effect, shot};
-use pop_world::{Order, State, Thing, ThingClass, ThingId, World};
+use pop_world::{Order, State, Thing, ThingClass, ThingId, World, WorldPos};
 
 /// How far off, in cells, a sound is still heard.
 const HEARD_WITHIN: f32 = 24.0;
@@ -191,11 +192,14 @@ struct Seen {
 
 fn play_what_happens(
     mut commands: Commands,
-    world: Res<GameWorld>,
+    mut world: ResMut<GameWorld>,
     focus: Res<ViewFocus>,
     library: Res<Library>,
     mut seen: Local<Seen>,
 ) {
+    // Taken without marking the world changed, which would have the
+    // panels filled anew every frame.
+    let played = std::mem::take(&mut world.bypass_change_detection().0.heard);
     let world = &world.0;
     // Everything of a level is new as it opens: none of it is heard.
     let quiet = seen.level != Some(world.info.number);
@@ -203,18 +207,23 @@ fn play_what_happens(
     let mut things = HashSet::new();
     let mut working = HashSet::new();
     let mut burning = HashSet::new();
-    let mut heard: Vec<(u16, &Thing)> = Vec::new();
+    let mut heard: Vec<(u16, Option<WorldPos>, u32)> = played
+        .iter()
+        .enumerate()
+        .map(|(i, played)| (played.sound, played.at, world.tick as u32 ^ i as u32))
+        .collect();
+    let guessed = |sound: u16, thing: &Thing| (sound, Some(thing.pos), thing.id.0);
     for thing in world.things().filter(|thing| !thing.dormant) {
         things.insert(thing.id);
         if !seen.things.contains(&thing.id)
             && let Some(sound) = on_appearing(thing)
         {
-            heard.push((sound, thing));
+            heard.push(guessed(sound, thing));
         }
         if let Some(sound) = at_work(world, thing) {
             working.insert(thing.id);
             if !seen.working.contains(&thing.id) {
-                heard.push((sound, thing));
+                heard.push(guessed(sound, thing));
             }
         }
         if thing
@@ -223,7 +232,7 @@ fn play_what_happens(
         {
             burning.insert(thing.id);
             if !seen.burning.contains(&thing.id) {
-                heard.push((BURNING, thing));
+                heard.push(guessed(BURNING, thing));
             }
         }
     }
@@ -236,12 +245,12 @@ fn play_what_happens(
     if quiet {
         return;
     }
-    for (sound, thing) in heard {
-        let loudness = 1.0 - distance(focus.cells, thing) / HEARD_WITHIN;
+    for (sound, at, seed) in heard {
+        let loudness = at.map_or(1.0, |at| 1.0 - distance(focus.cells, at) / HEARD_WITHIN);
         if loudness <= 0.0 {
             continue;
         }
-        let choice = thing.id.0.wrapping_mul(0x9E37_79B1) >> 16;
+        let choice = seed.wrapping_mul(0x9E37_79B1) >> 16;
         if let Some((sample, volume)) = library.pick(sound, choice) {
             commands.spawn((
                 AudioPlayer(sample),
@@ -253,8 +262,8 @@ fn play_what_happens(
 
 /// Cells from where the camera looks to a thing, the short way round the
 /// world each way.
-fn distance(cells: Vec2, thing: &Thing) -> f32 {
-    let at = pop_render::globe::cells_of(thing.pos);
+fn distance(cells: Vec2, pos: WorldPos) -> f32 {
+    let at = pop_render::globe::cells_of(pos);
     let apart = |a: f32, b: f32| {
         let d = (a - b).rem_euclid(128.0);
         d.min(128.0 - d)

@@ -50,6 +50,19 @@ pub const WORLD_UNITS: u32 = 65536;
 /// A full turn in the game's angle units.
 pub const FULL_TURN: i32 = 2048;
 
+/// How many sounds played the world keeps for the front end to take.
+pub const HEARD_KEPT: usize = 256;
+
+/// A sound the game plays (`0x48a050`): its own number for it (its row
+/// at `0x5acf60`), where it is heard from (nowhere: as loud everywhere)
+/// and the flags it is played with.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Heard {
+    pub sound: u16,
+    pub at: Option<WorldPos>,
+    pub flags: u16,
+}
+
 /// A position on the torus, in world units. Arithmetic wraps for free.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct WorldPos {
@@ -282,6 +295,9 @@ pub struct World {
     /// on from the last draw.
     pub sound: Random,
     pub sound_seeds: Vec<(ThingId, u32)>,
+    /// The sounds the game has played (`0x48a050`), the latest last, for
+    /// the front end to take; only the last [`HEARD_KEPT`] are kept.
+    pub heard: Vec<Heard>,
     /// How many wild men there were at the last count, and when the level
     /// began (`0x89bc76`, `0x96aa7e`).
     pub wild_men: i32,
@@ -950,6 +966,7 @@ impl World {
             random,
             sound: Random::new(0),
             sound_seeds: Vec::new(),
+            heard: Vec::new(),
             wild_men: wild_men_at_start,
             wild_men_at_start,
             last_wild_man: None,
