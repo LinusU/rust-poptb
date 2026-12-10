@@ -93,8 +93,11 @@ fn apart(a: (u8, u8), b: (u8, u8)) -> i32 {
 }
 
 /// A turn of an earthquake (`0x50d9a0`). Its turns left go down; at 0 it
-/// is removed. Every 32nd turn it shakes the buildings within eight
-/// cells. With 60 turns left it splits the land.
+/// is removed. It rumbles (sound `0xad`, while it is not sounding; the
+/// player's view shakes, by a draw from the sounds' numbers, which is not
+/// ported). Every 32nd turn it shakes the buildings within eight cells.
+/// With 60 turns left it splits the land, heard as it does (sound
+/// `0x15`).
 pub fn turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get_mut(id) else {
         return;
@@ -109,15 +112,21 @@ pub fn turn(world: &mut World, id: ThingId) {
     }
     thing.effect = Some(Effect::Quake { turns, way });
     let (at, tribe) = (half_cells(thing.pos), thing.tribe);
+    let heard = thing.clone();
+    crate::sounds::going_on(world, &heard, RUMBLING, 2);
     if turns & SHAKES_EVERY == 0 {
         shake_buildings(world, at, tribe);
     }
     if turns == SPLITS_AT {
+        crate::sounds::at(world, heard.pos, SPLITTING);
         split(world, at, way, tribe);
     }
 }
 
-/// The sound of a vent.
+/// The sounds of an earthquake rumbling and splitting the land, and of a
+/// vent.
+const RUMBLING: u16 = 0xad;
+const SPLITTING: u16 = 0x15;
 const VENTING: u16 = 0xb5;
 /// A vent's sound goes quiet with this many turns of cooling left.
 const QUIET_AT: i16 = 8;
