@@ -26,16 +26,18 @@ pub struct LayingPlugin;
 
 impl Plugin for LayingPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<Laying>().add_systems(
-            Update,
-            (
-                pick,
-                draw_shapes,
-                lay_out.after(point_and_click).after(draw_shapes),
-            )
-                .before(pop_render::plans::update_plans)
-                .run_if(resource_exists::<RenderLand>),
-        );
+        app.init_resource::<Laying>()
+            .init_resource::<crate::sounds::Interface>()
+            .add_systems(
+                Update,
+                (
+                    pick,
+                    draw_shapes,
+                    lay_out.after(point_and_click).after(draw_shapes),
+                )
+                    .before(pop_render::plans::update_plans)
+                    .run_if(resource_exists::<RenderLand>),
+            );
     }
 }
 
@@ -93,6 +95,7 @@ fn lay_out(
     mut laying: ResMut<Laying>,
     mut orders: ResMut<Orders>,
     mut plans: ResMut<Plans>,
+    mut interface: ResMut<crate::sounds::Interface>,
 ) {
     let Some((kind, facing)) = laying.0 else {
         return;
@@ -121,16 +124,28 @@ fn lay_out(
     if let Some(yard) = yard {
         plans.0.push((yard, Mark::Yard(facing)));
     }
-    if buttons.just_pressed(MouseButton::Left) && fits {
-        orders.0.push(Command::Build {
-            tribe: player(),
-            kind,
-            facing,
-            at,
-        });
-        laying.0 = None;
+    if !buttons.just_pressed(MouseButton::Left) {
+        return;
     }
+    // Laid out, or not, it is heard everywhere alike (`0x4acbad`: `0x25`
+    // as it is laid out, `0x24` with the message that it cannot be).
+    if !fits {
+        interface.0.push((CANNOT_BUILD, None));
+        return;
+    }
+    interface.0.push((LAID_OUT, None));
+    orders.0.push(Command::Build {
+        tribe: player(),
+        kind,
+        facing,
+        at,
+    });
+    laying.0 = None;
 }
+
+/// The sounds of a building laid out, and of one that cannot be there.
+const LAID_OUT: u16 = 0x25;
+const CANNOT_BUILD: u16 = 0x24;
 
 /// A tribe's colour, for marks on the land.
 pub(crate) fn colour_of(tribe: Option<Tribe>) -> Color {
