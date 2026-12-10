@@ -135,7 +135,6 @@ fn on_appearing(thing: &Thing) -> Option<u16> {
             effect::INVISIBILITY => 49,
             effect::CONVERT => 5,
             effect::BRIDGE => 41,
-            effect::FLATTENING => 171,
             effect::SHIELD => 195,
             effect::GHOST_ARMY => 168,
             effect::SPLASH => 44,

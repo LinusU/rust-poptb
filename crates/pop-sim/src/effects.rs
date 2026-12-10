@@ -420,14 +420,18 @@ pub fn spell_effect(
         thing.height = land.height_at(at) + BOLT_ABOVE;
     }
     thing.effect = Some(effect);
-    // Blast's wave is heard as it is set up (`0x50b630`).
-    if model == effect::BLAST {
-        crate::sounds::at(world, at, BLAST_SOUND);
+    // Blast's wave (`0x50b630`) and Flatten (`0x5126a0`) are heard as
+    // they are set up.
+    match model {
+        effect::BLAST => crate::sounds::at(world, at, BLAST_SOUND),
+        effect::FLATTENING => crate::sounds::at(world, at, FLATTENING_SOUND),
+        _ => {}
     }
 }
 
-/// The sound of Blast's wave as it is set up.
+/// The sounds of Blast's wave and of Flatten as each is set up.
 const BLAST_SOUND: u16 = 0xa1;
+const FLATTENING_SOUND: u16 = 0xae;
 
 /// How many turns Flatten works for, how far out it reaches on its
 /// first, what its reach grows by over them all, and how far round the
