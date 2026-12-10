@@ -35,6 +35,9 @@ const AHEAD: u64 = 3;
 /// One player's word for a turn: its orders, and where it looks.
 #[derive(Clone, Debug)]
 struct Word {
+    /// Which game of the level it is for: one more each time the level
+    /// begins again.
+    round: u32,
     turn: u64,
     tribe: usize,
     orders: Vec<(u8, u32, u32)>,
@@ -44,6 +47,7 @@ struct Word {
 impl Word {
     fn to_line(&self) -> String {
         let mut line = serde_json::json!({
+            "round": self.round,
             "turn": self.turn,
             "tribe": self.tribe,
             "orders": self.orders.iter().map(|&(kind, a, b)| [kind as u64, a as u64, b as u64]).collect::<Vec<_>>(),
@@ -74,6 +78,7 @@ impl Word {
             })
         });
         Some(Self {
+            round: value["round"].as_u64().unwrap_or(0) as u32,
             turn: value["turn"].as_u64()?,
             tribe: value["tribe"].as_u64()? as usize,
             orders,
@@ -111,8 +116,12 @@ pub struct Net {
     peers: Vec<(Option<usize>, Mutex<TcpStream>)>,
     host: bool,
     inbox: Mutex<Receiver<Heard>>,
-    /// Each turn's words so far, by tribe.
-    words: BTreeMap<u64, Vec<Option<Word>>>,
+    /// Each turn's words so far, by round and turn, then by tribe.
+    words: BTreeMap<(u32, u64), Vec<Option<Word>>>,
+    /// The game of the level being played.
+    round: u32,
+    /// The turn the game was over on, if it is.
+    over: Option<u64>,
     /// The last turn each tribe gave its word for.
     last: Vec<u64>,
     /// For each player that left, the last turn it gave its word for.
@@ -198,15 +207,23 @@ impl Net {
             host,
             inbox: Mutex::new(inbox),
             words: BTreeMap::new(),
+            round: 0,
+            over: None,
             last: vec![0; players],
             gone: vec![None; players],
             next: 0,
         };
-        // Nobody gives orders for the first turns: they are played
-        // while the first words are on their way.
+        net.begin();
+        net
+    }
+
+    /// Nobody gives orders for the first turns of a game: they are played
+    /// while the first words are on their way.
+    fn begin(&mut self) {
         for turn in 0..AHEAD {
-            for tribe in 0..players {
-                net.keep(Word {
+            for tribe in 0..self.players {
+                self.keep(Word {
+                    round: self.round,
                     turn,
                     tribe,
                     orders: Vec::new(),
@@ -214,8 +231,26 @@ impl Net {
                 });
             }
         }
-        net.next = AHEAD;
-        net
+        self.next = AHEAD;
+        self.over = None;
+    }
+
+    /// The level begins again, as the next round. Words for the rest of
+    /// the last are let go; those who left stay gone.
+    pub fn begin_again(&mut self) {
+        self.round += 1;
+        let round = self.round;
+        self.words.retain(|&(at, _), _| at >= round);
+        self.last = vec![0; self.players];
+        for gone in self.gone.iter_mut().flatten() {
+            *gone = AHEAD - 1;
+        }
+        self.begin();
+    }
+
+    /// The turn the game was over on, kept the first time it is seen.
+    pub fn over_on(&mut self, turn: u64) -> u64 {
+        *self.over.get_or_insert(turn)
     }
 
     /// How many play.
@@ -234,10 +269,12 @@ impl Net {
         }
         let words = self
             .words
-            .entry(word.turn)
+            .entry((word.round, word.turn))
             .or_insert_with(|| vec![None; self.players]);
         let tribe = word.tribe;
-        self.last[tribe] = self.last[tribe].max(word.turn);
+        if word.round == self.round {
+            self.last[tribe] = self.last[tribe].max(word.turn);
+        }
         words[tribe] = Some(word);
     }
 
@@ -280,6 +317,7 @@ impl Net {
             })
             .collect();
         let word = Word {
+            round: self.round,
             turn: self.next,
             tribe: me,
             orders,
@@ -326,13 +364,13 @@ impl Net {
     /// and where each looks, once all have given their word for it.
     pub fn take(&mut self, turn: u64) -> Option<(Vec<Command>, Vec<(Tribe, View)>)> {
         let gone = |tribe: usize| self.gone[tribe].is_some_and(|after| turn > after);
-        let words = self.words.get(&turn);
+        let words = self.words.get(&(self.round, turn));
         let waiting = (0..self.players)
             .any(|tribe| !gone(tribe) && words.is_none_or(|words| words[tribe].is_none()));
         if waiting {
             return None;
         }
-        let words = self.words.remove(&turn).unwrap_or_default();
+        let words = self.words.remove(&(self.round, turn)).unwrap_or_default();
         let mut commands = Vec::new();
         let mut views = Vec::new();
         for word in words.into_iter().flatten() {

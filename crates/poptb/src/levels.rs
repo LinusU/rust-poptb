@@ -45,7 +45,7 @@ pub struct LevelList {
 /// How long the end of a level is shown before the game moves on, in
 /// turns. The original shows its own screen then; this is the front
 /// end's choice.
-const ENDING_TURNS: u64 = 10 * pop_sim::TICKS_PER_SECOND as u64;
+pub const ENDING_TURNS: u64 = 10 * pop_sim::TICKS_PER_SECOND as u64;
 
 /// How a level has ended, if it has.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -80,7 +80,8 @@ pub fn move_on(
     mut ended_at: Local<Option<u64>>,
     net: Option<Res<crate::net::Net>>,
 ) {
-    // A game of several players ends with its level.
+    // A game of several players begins again with every player
+    // (`game::run_turn`).
     if net.is_some() {
         return;
     }

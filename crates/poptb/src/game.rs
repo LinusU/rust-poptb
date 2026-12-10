@@ -226,11 +226,13 @@ fn look(
 
 fn run_turn(
     mut world: ResMut<GameWorld>,
-    script: Res<Script>,
+    mut script: ResMut<Script>,
     looking: Res<Looking>,
     mut orders: ResMut<Orders>,
     mut played: ResMut<Played>,
     net: Option<ResMut<crate::net::Net>>,
+    opener: Res<crate::levels::Opener>,
+    list: Res<crate::levels::LevelList>,
 ) {
     if let Some(mut net) = net {
         // The player's own orders from `--commands` are given for their
@@ -250,6 +252,27 @@ fn run_turn(
             looking.0,
             &mut played.0,
         );
+        // A while after the game is over the level begins again, on the
+        // same turn for every player.
+        if world.0.won {
+            let over = net.over_on(world.0.tick);
+            if world.0.tick >= over + crate::levels::ENDING_TURNS {
+                match opener.open(list.current) {
+                    Ok(mut opened) => {
+                        info!("the game is over: level {} begins again", list.current);
+                        net.begin_again();
+                        crate::net::set_up(&mut opened, &net);
+                        world.0 = opened;
+                        played.0.clear();
+                        orders.0.clear();
+                        // The orders of `--commands` were for the level
+                        // as it began.
+                        *script = Script::default();
+                    }
+                    Err(e) => error!("cannot load {e}"),
+                }
+            }
+        }
         return;
     }
     // The orders go as the original's packets would carry them, so that
