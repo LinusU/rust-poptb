@@ -384,8 +384,9 @@ fn face(world: &mut World, thing: &mut Thing, angle: i32) {
 }
 
 /// Makes a spell where a shaman casts it (`0x4ed8a0` with type 11, set up
-/// by `0x4c14c0` and `0x4c1b80`). She casts it: she stops and turns to
-/// it. It waits a while before it sends its shot.
+/// by `0x4c14c0` and `0x4c1b80`). She casts it: she speaks its name (the
+/// sound `0x74` on from the spell's model), stops and turns to it. It
+/// waits a while before it sends its shot.
 fn make(
     world: &mut World,
     me: &mut Thing,
@@ -435,6 +436,7 @@ fn make(
     if let Some(casts) = world.tribes[tribe.index()].casts.get_mut(spell as usize) {
         *casts = casts.wrapping_add(1);
     }
+    crate::sounds::voice(world, me.pos, tribe, SPOKEN + spell as u16);
     people::enter(world, me, State::CASTING);
     let (dx, dz) = me.pos.delta_to(at);
     let angle = bearing(dx, dz) & 0x7ff;
@@ -451,6 +453,9 @@ fn make(
     }
     Some(id)
 }
+
+/// The sound of the first spell's name spoken; the others' follow it.
+const SPOKEN: u16 = 0x74;
 
 /// How far a shield sends a shot off.
 const SENT_BACK: i32 = 0x1000;

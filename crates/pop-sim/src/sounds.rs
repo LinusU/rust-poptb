@@ -4,7 +4,7 @@
 //! choose, as the original draws for it from numbers the game does not
 //! keep (`0x89bc72`).
 
-use pop_world::{HEARD_KEPT, Heard, Thing, World, WorldPos};
+use pop_world::{HEARD_KEPT, Heard, Thing, Tribe, World, WorldPos};
 
 /// Plays a sound at a thing, here where it is: heard by how near it is
 /// to where the player looks.
@@ -25,6 +25,7 @@ pub(crate) fn with_flags(world: &mut World, pos: WorldPos, sound: u16, flags: u1
             thing: None,
             unless_sounding: false,
             stops: false,
+            voice: None,
         },
     );
 }
@@ -41,6 +42,7 @@ pub(crate) fn going_on(world: &mut World, thing: &Thing, sound: u16, flags: u16)
             thing: Some(thing.id),
             unless_sounding: true,
             stops: false,
+            voice: None,
         },
     );
 }
@@ -56,6 +58,7 @@ pub(crate) fn stop(world: &mut World, thing: &Thing, sound: u16) {
             thing: Some(thing.id),
             unless_sounding: false,
             stops: true,
+            voice: None,
         },
     );
 }
@@ -64,6 +67,23 @@ pub(crate) fn stop(world: &mut World, thing: &Thing, sound: u16) {
 /// flags have the sound go with the chopping.
 pub(crate) const CHOPPING: u16 = 1;
 pub(crate) const CHOPPING_FLAGS: u16 = 0x10;
+
+/// Speaks for a tribe at a thing, here where it is: the sound is the
+/// one for the player's own tribe (see [`Heard::voice`]).
+pub(crate) fn voice(world: &mut World, pos: WorldPos, tribe: Tribe, sound: u16) {
+    keep(
+        world,
+        Heard {
+            sound,
+            at: Some(pos),
+            flags: 0,
+            thing: None,
+            unless_sounding: false,
+            stops: false,
+            voice: Some(tribe),
+        },
+    );
+}
 
 fn keep(world: &mut World, heard: Heard) {
     if world.heard.len() >= HEARD_KEPT {

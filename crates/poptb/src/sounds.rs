@@ -212,7 +212,12 @@ fn play_what_happens(
         .enumerate()
         .map(|(i, played)| {
             (
-                played.sound,
+                match played.voice {
+                    Some(tribe) if tribe != crate::orders::player() => {
+                        played.sound + pop_world::VOICED_FOR_OTHERS
+                    }
+                    _ => played.sound,
+                },
                 played.at,
                 world.tick as u32 ^ i as u32,
                 played.thing.map(|thing| (thing, played.unless_sounding)),

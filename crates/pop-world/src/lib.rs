@@ -69,7 +69,15 @@ pub struct Heard {
     pub thing: Option<ThingId>,
     pub unless_sounding: bool,
     pub stops: bool,
+    /// Spoken for a tribe: a sound of the original's for the player's
+    /// own tribe, the one [`VOICED_FOR_OTHERS`] on for another's
+    /// (`0x89c6f0`, the tribe the player plays).
+    pub voice: Option<Tribe>,
 }
+
+/// How much further on a sound spoken for another tribe than the
+/// player's is.
+pub const VOICED_FOR_OTHERS: u16 = 0x16;
 
 /// A position on the torus, in world units. Arithmetic wraps for free.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
