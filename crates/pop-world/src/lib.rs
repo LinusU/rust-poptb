@@ -315,6 +315,9 @@ pub const DISCOVERY_MARKER: u8 = 10;
 /// How far above the ground a discovery hangs.
 const DISCOVERY_HEIGHT: i16 = 800;
 
+/// How far above the ground a level's bolt of Lightning is.
+const BOLT_ABOVE: i16 = 0x400;
+
 /// The seed the original starts every level from.
 const LEVEL_SEED: u32 = 0x09d7_8afe;
 
@@ -470,6 +473,11 @@ impl World {
             };
             thing.angle = read.angle;
             thing.height = land.height_at(at);
+            // A bolt of Lightning is set up `0x400` above the ground
+            // (`0x511ef0`).
+            if (raw.kind, raw.model) == (ThingKind::Effect, thing::effect::BOLT) {
+                thing.height += BOLT_ABOVE;
+            }
             if (raw.kind, raw.model) == (ThingKind::General, DISCOVERY) {
                 thing.height += in_vault.map_or(DISCOVERY_HEIGHT, |(_, above)| above);
                 thing.discovery = Some(Discovery {
