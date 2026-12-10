@@ -270,7 +270,12 @@ impl Raw<'_> {
             stage: self.0[0x2d],
             entered: has(flag::ENTERED),
             countdown: self.i16_at(0x70),
-            target: self.id_at(0x72),
+            // Held in a prison, it keeps the prison's cell there.
+            target: if self.state() == 42 {
+                None
+            } else {
+                self.id_at(0x72)
+            },
             work: self.id_at(0x89),
             goal: WorldPos::new(self.u16_at(0x4f), self.u16_at(0x51)),
             orders: [None; pop_world::person::ORDERS],
