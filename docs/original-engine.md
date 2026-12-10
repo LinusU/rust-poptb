@@ -5451,7 +5451,9 @@ for a kind with bit 2 of its row at `0x5a7090`, let go of its orders
 one fewer of its kind; dying of bit 8 of `0x11` it leaves a light; it
 leaves the line of a building it was coming to (`0x85`, `0x409bb0`); an
 angel's figure goes with it, and a shaman is forgotten by her tribe
-(`0x89da65`). Ported: the route and the orders.
+(`0x89da65`). Ported: the route, the orders and the count, which a hut
+making braves sees at once (blue's 601 in `atlantis-rise`, turn 383, as
+a drowned brave goes).
 
 ### Wild men
 
