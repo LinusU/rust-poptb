@@ -153,6 +153,11 @@ pub fn place_things(
         if view.floats {
             height = height.max(0.0);
         }
+        // A vehicle is drawn as high as it is: a balloon in the air, a
+        // boat bobbing.
+        if matches!(thing.class, ThingClass::Vehicle(_)) {
+            height = height.max(thing.height as f32 / HEIGHT_UNITS_PER_CELL);
+        }
         // A standing stone rising out of the ground, or sinking back, is
         // as far below it as the simulation has it.
         if thing.stone.is_some() {
