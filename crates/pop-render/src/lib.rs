@@ -99,6 +99,7 @@ impl Plugin for PopRenderPlugin {
                 grass::update_grass_params,
                 things::sync_things,
                 things::place_things,
+                things::shake_things,
                 sprites::update_sprites,
                 effects::update_effects,
             )

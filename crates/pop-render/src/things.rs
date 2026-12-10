@@ -13,7 +13,7 @@ use pop_assets::palette::Palette;
 use pop_world::{FULL_TURN, SceneryKind, Thing, ThingClass, ThingId, VehicleKind};
 
 use crate::GameWorld;
-use crate::globe::{HEIGHT_UNITS_PER_CELL, ViewFocus, cells_of};
+use crate::globe::{HEIGHT_UNITS_PER_CELL, ViewFocus, cells_of, wrap_delta};
 use crate::land_field::RenderLand;
 use crate::models::model_mesh;
 
@@ -56,6 +56,9 @@ pub struct ThingModels {
     meshes: HashMap<usize, Option<Handle<Mesh>>>,
     /// The view of each thing drawn, and the model it shows.
     views: HashMap<ThingId, (Entity, usize)>,
+    /// Each thing drawn shaken: how often it has been drawn so since it was
+    /// shaken, and the mesh it is drawn with this frame.
+    shaking: HashMap<ThingId, (u8, Option<Handle<Mesh>>)>,
 }
 
 impl ThingModels {
@@ -66,6 +69,7 @@ impl ThingModels {
             material,
             meshes: HashMap::new(),
             views: HashMap::new(),
+            shaking: HashMap::new(),
         }
     }
 }
@@ -160,5 +164,112 @@ pub fn place_things(
             _ => 1.0,
         };
         transform.scale = Vec3::new(1.0, stood, 1.0);
+    }
+}
+
+/// How far, in 256ths of a cell, a point of a shaken thing is pushed for
+/// each 256th of a cell it stands above the thing's foot, in 256ths; it
+/// is pushed for no more than a cell's height.
+const SHAKE_PUSH: i32 = 20;
+/// How far from the middle of the cell that shook it a point is pushed
+/// less, squared, in 256ths of a cell: at this far, not at all.
+const SHAKE_REACH: i32 = 0x10_0000;
+
+/// Draws a tree or building a shot or a Blast's wave shook (`0x4762b0`):
+/// each point above its foot pushed away from the middle of the cell that
+/// shook it, the higher (up to a cell's height) the further, the nearer
+/// that middle the further; half as far the first time it is drawn so, a
+/// quarter the second and an eighth the third; the fourth time the mark
+/// is gone and it is drawn as it stands. It goes by the frames drawn, as
+/// the original's does.
+pub fn shake_things(
+    mut world: ResMut<GameWorld>,
+    models: Option<ResMut<ThingModels>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut views: Query<(&ThingView, &mut Mesh3d)>,
+) {
+    let Some(mut models) = models else {
+        return;
+    };
+    let models = &mut *models;
+    let mut done = Vec::new();
+    for (view, mut shown) in &mut views {
+        let Some(thing) = world.0.thing(view.id) else {
+            continue;
+        };
+        let Some(&(_, index)) = models.views.get(&view.id) else {
+            continue;
+        };
+        let Some(Some(plain)) = models.meshes.get(&index).cloned() else {
+            continue;
+        };
+        let Some((cx, cz)) = thing.shaken_from else {
+            if let Some((_, Some(mesh))) = models.shaking.remove(&view.id) {
+                meshes.remove(&mesh);
+                shown.0 = plain;
+            }
+            continue;
+        };
+        let (drawn, mesh) = models.shaking.entry(view.id).or_insert((1, None));
+        let shift = *drawn;
+        *drawn += 1;
+        if let Some(old) = mesh.take() {
+            meshes.remove(&old);
+        }
+        if *drawn >= 5 {
+            models.shaking.remove(&view.id);
+            done.push(view.id);
+            shown.0 = plain;
+            continue;
+        }
+        let Some(positions) = meshes
+            .get(&plain)
+            .and_then(|mesh| mesh.attribute(Mesh::ATTRIBUTE_POSITION))
+            .and_then(|positions| positions.as_float3())
+            .map(<[[f32; 3]]>::to_vec)
+        else {
+            continue;
+        };
+        let middle = Vec2::new(cx as f32 + 0.5, cz as f32 + 0.5);
+        let at = wrap_delta(cells_of(thing.pos) - middle);
+        let turn = Quat::from_rotation_y(-(thing.angle as f32) / FULL_TURN as f32 * TAU);
+        let stood = match thing.building {
+            Some(building) if building.under_way => (building.progress.min(3) as f32 + 1.0) / 5.0,
+            _ => 1.0,
+        };
+        let shaken: Vec<[f32; 3]> = positions
+            .into_iter()
+            .map(|point| {
+                let placed = turn * (Vec3::from(point) * Vec3::new(1.0, stood, 1.0));
+                let up = ((placed.y * HEIGHT_UNITS_PER_CELL) as i32).min(0x100);
+                if up < 1 {
+                    return point;
+                }
+                let across = (at + Vec2::new(placed.x, placed.z)) * HEIGHT_UNITS_PER_CELL;
+                let (dx, dz) = (across.x as i32, across.y as i32);
+                let near = SHAKE_REACH - (dx * dx + dz * dz).min(SHAKE_REACH);
+                let push = ((up * SHAKE_PUSH >> 8) as i64 * near as i64 >> 20) as i32 >> shift;
+                if push < 1 {
+                    return point;
+                }
+                let away = Vec2::new(dx as f32, dz as f32).normalize_or_zero()
+                    * (push as f32 / HEIGHT_UNITS_PER_CELL);
+                let moved = turn.inverse() * Vec3::new(away.x, 0.0, away.y);
+                (Vec3::from(point) + moved).to_array()
+            })
+            .collect();
+        let Some(mut copy) = meshes.get(&plain).cloned() else {
+            continue;
+        };
+        copy.insert_attribute(Mesh::ATTRIBUTE_POSITION, shaken);
+        let copy = meshes.add(copy);
+        shown.0 = copy.clone();
+        *mesh = Some(copy);
+    }
+    // The drawing clears the mark, so another shot can shake it again.
+    for id in done {
+        if let Some(thing) = world.bypass_change_detection().0.things.get_mut(id) {
+            thing.shaken_from = None;
+        }
     }
 }
