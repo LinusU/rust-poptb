@@ -9110,9 +9110,14 @@ The vehicle's turn (`0x463780`):
    lands as its resting place and flag `0x10`), and flag `0x1_0000` is
    set. In state 5 a vehicle on the water tips 8 more a turn (`0x6c`,
    while 397 or less) and goes down 8, and is gone at -192
-   (`boat-wrecked`); on land (`0x44f980`) it breaks up into its faces
-   (`0x407860`, turned by its angle), sends out a wave as a fallen
-   building does and is gone. A balloon in state 6 rises `0x50` a turn
+   (`boat-wrecked`); on land (`0x44f980`) it breaks up into all its
+   faces (`0x407860`, gently with flag `0x40_0000`, which a vehicle
+   wrecked beached has), sends out a wave as a fallen building does
+   and is gone (`boat-beached`). The model's points are turned first
+   when the thing's angle is not 0 (`0x47fab0` about the upright by
+   minus the angle): x' = (c·x + s·z) >> 14, z' = (c·z − s·x) >> 14,
+   with s and c the sine and cosine of the angle itself (tables at
+   `0x5ddde8` and `0x5de5e8`) over 4. A balloon in state 6 rises `0x50` a turn
    and at `0x400` breaks up the same way. Otherwise, unless
    flag `0x2_0000`, it gets flag `0x4000` every 64th turn of its own and
    any turn it has flown or been thrown (flags 4 or `0x2000` of `0x0c`).
@@ -9120,7 +9125,18 @@ The vehicle's turn (`0x463780`):
    shore (`0x465650`: a cell part land, going slower than its top speed)
    goes into state 7. A boat on land all over goes into state 8, looked
    at every 16th turn and any turn it has flown or been thrown (state 8
-   is not ported further).
+   is ported: `boat-beached`). Going into state 8 (`0x464710`) the
+   speed is 0, those aboard get out, flag `0x1_0000` is set, its life
+   is drawn anew from the game's seed, `0xa0` and up to 127 more, and
+   with no lean (`0x6e`) another draw gives it 1 or -1 (even), kept to
+   `0x7ff`. In state 8 (`0x4648a0`), jolted it is kept on the ground;
+   on a cell of land all over (flag 1 of its kind's row at `0x5aa328`)
+   a lean below `0x200` grows by 8 and one above `0x600` shrinks by 8,
+   else it goes back into its own state (`0x5a7942`). Its life then
+   runs down as any vehicle's, and wrecked it breaks up on land. In
+   states 1 and 2 a jolt (flag 4 of `0x0c`, which every vehicle gets
+   as the ground moves about it) sets flag `0x8000`, so it takes its
+   step and rides on the ground as it moves.
 6. Flags 4 and `0x2000` of `0x0c` are cleared.
 
 Going into state 1 (`0x463370`) the speed and `0x9f` go to 0, flags 1
@@ -9238,8 +9254,8 @@ down.
 
 ### What is not ported
 
-* Being beached (state 8), rising (6), going to pieces on land, and
-  those aboard getting out as it is wrecked;
+* A balloon rising to pieces (6), and those aboard getting out as a
+  vehicle is wrecked or beached;
   the dust or spray where a thrown vehicle scrapes along the ground.
 * A balloon going anywhere.
 * Waiting for others walking to get in (`0x465c50`).
