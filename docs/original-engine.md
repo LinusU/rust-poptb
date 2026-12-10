@@ -8360,6 +8360,13 @@ calls braves in (see above), then grows (`0x4050c0`), then makes braves
 (`0x404c80`), then, every 32nd turn of its age, sees to its smoke
 (`0x40c4e0`, see "Smoke").
 
+A hut the level comes with is finished while the level loads, when the
+tribe's counts by kind hold only its people that the level's file lists
+before the hut. On level 21 the second tribe's warriors, preachers,
+spies and firewarriors, 43 of them, come before its huts, which start by
+the time for so many; on a level listing its huts first, they start by
+the time for nobody.
+
 * Growing: every 16th turn of its age `0xa0` goes up by 8 for each one
   inside, and at 2400 (`0x36` of its row) the hut grows; see "A hut
   growing".
