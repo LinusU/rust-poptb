@@ -341,7 +341,11 @@ Each step is checked against the oracle.
    looks again now and then, and starves (`walk-nowhere`, 1500 turns:
    `turns` and `play` match on every turn).
 
-   Left besides: the queue of eight orders (a person keeps one); being
+   A player's walk can be added to the picked people's queues (packets
+   `0x58` to `0x5e`, `walk-queued`, 500 turns, all the same).
+
+   Left besides: adding orders other than walks to the queue, and the
+   packets `0x37` to `0x3e` that keep those picked; being
    thrown; an idle follower finding work (only its giving up
    is ported); reading the lengths of the fidgets from the animation
    file (`Rules::fidget` has them as the original counts them for the
