@@ -842,8 +842,10 @@ when it plays them, are not ported. Left:
    more by a volcano or a crack, as the original's glowing `cliff0` rows
    go by steepness over four) chars the terrain and glows through
    crawling cracks as it cools (`pop-render/src/terrain.rs`).
-4. Remaining things: creatures. Triggers and discoveries, unseen in
-   the game, are marked with the editor's flag and "i" (F3, or
+4. Things: no creature is drawn, as none comes up: no level holds one,
+   and no call of the original's maker of things (`0x4ed8a0`) asks for
+   one outright (the few whose type is worked out are not looked into).
+   Triggers and discoveries, unseen in the game, are marked with the editor's flag and "i" (F3, or
    `--markers`). Plants and wood piles are drawn with the sprite of
    `hfx0-0` their look names (see "How a thing looks" in
    `docs/original-engine.md`). Fires and working animations are drawn.
