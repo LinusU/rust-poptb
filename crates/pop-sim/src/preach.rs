@@ -319,10 +319,12 @@ pub(crate) fn preach(world: &mut World, thing: &mut Thing, at: WorldPos, here: b
             person.preach.heard = count > 0;
         }
         if count > 0 {
-            // One heard is seen, if he was not (`0x4da170`; the sound is
-            // not ported).
-            if let Some(person) = thing.person.as_mut() {
-                person.invisible = 0;
+            // One heard is seen, if he was not, and is heard as he comes
+            // into sight (`0x4da170`).
+            if let Some(person) = thing.person.as_mut()
+                && std::mem::take(&mut person.invisible) != 0
+            {
+                crate::sounds::at(world, thing.pos, crate::charms::SEEN_AGAIN);
             }
             if thing.person.is_some_and(|person| person.preach.few) {
                 face(world, thing, towards);
