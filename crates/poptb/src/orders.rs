@@ -79,7 +79,7 @@ impl Plugin for OrdersPlugin {
             .add_systems(Startup, spawn_box)
             .add_systems(
                 Update,
-                (point_and_click, mark_selected, draw_box, let_out)
+                (point_and_click, mark_selected, draw_box, let_out, groups)
                     .run_if(resource_exists::<RenderLand>),
             );
     }
@@ -339,6 +339,41 @@ fn let_out(
             pick: true,
         });
     }
+    giving.interface.0.push((crate::sounds::ORDERED, None));
+}
+
+/// Ctrl and a digit 1 to 5 stores the picked as that group (packet
+/// `0x46`); the digit alone picks the group, shift adding it to those
+/// picked (packet `0x47`, as the panel's actions `0x8a` to `0x8e` queue
+/// by `0x47c350`).
+fn groups(keys: Res<ButtonInput<KeyCode>>, mut giving: Giving) {
+    const DIGITS: [KeyCode; 5] = [
+        KeyCode::Digit1,
+        KeyCode::Digit2,
+        KeyCode::Digit3,
+        KeyCode::Digit4,
+        KeyCode::Digit5,
+    ];
+    let Some(group) = DIGITS.iter().position(|key| keys.just_pressed(*key)) else {
+        return;
+    };
+    let group = group as u8 + 1;
+    let held = |a, b| keys.pressed(a) || keys.pressed(b);
+    giving
+        .orders
+        .0
+        .push(if held(KeyCode::ControlLeft, KeyCode::ControlRight) {
+            Command::StoreGroup {
+                tribe: player(),
+                group,
+            }
+        } else {
+            Command::RecallGroup {
+                tribe: player(),
+                group,
+                add: held(KeyCode::ShiftLeft, KeyCode::ShiftRight),
+            }
+        });
     giving.interface.0.push((crate::sounds::ORDERED, None));
 }
 
