@@ -6101,6 +6101,13 @@ alone (the row's mask is `0x10`). Its stage is `0x2d`, the person's age
 * 5 (for kind `0x20`): where he stands may be preached at, stage 2,
   else 1.
 
+Under an order of kind `0x20` (`0xa7`), kneeling or preaching, on the
+even turns he looks for listeners, he is done once nobody listens and
+`0x70` is `0x21` or more, and lets the listeners go: so one told to
+preach where he stands goes on to his queue's order when those he
+preached to are gone (level 14's yellow preachers, and blue's in
+`atlantis-rise`, on turn 71).
+
 For one done going into a building (flag 2 of `0x10`), a place in the
 building's cells is one he may stand in (`0x5178d0`, `0x517f10`) when
 that building is the one at his `0x89` and is not under way.
