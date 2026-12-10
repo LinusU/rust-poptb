@@ -731,6 +731,7 @@ is found. Its record:
 
 | Offset | Size | What |
 | --- | --- | --- |
+| `0x70` | 4 | How much mana, for a discovery of mana |
 | `0x74` | 1 | Which spell or building |
 | `0x78` | 2 | Its glow (general model 8) |
 | `0x7a` | 2 | Turns until it is given |
@@ -740,8 +741,8 @@ is found. Its record:
 | `0x7f` | 1 | Turns its glow has left |
 | `0x80` | 1 | How it is given: 3 one more use once |
 
-The level's extra bytes give `0x7c` (0), `0x74` (1), `0x80` (2) and `0x7d`
-(3).
+The level's extra bytes give `0x7c` (0), `0x74` (1), `0x80` (2), `0x7d`
+(3) and `0x70` (the dword at 4).
 
 Its turn:
 
@@ -769,7 +770,12 @@ Its turn:
   A building (`0x408e30`) is the finder's to build: its bit in `0x04`
   of the tribe's `0x38` bytes at `0x96070a` (see "Mana"); with 3 at
   `0x80`, to build once (`0x408e90` with 1: `0x0c`). Mana (`0x41a500`)
-  is not ported. Gone, it takes its mark with it as above.
+  is owed to the finder, `0x70` of it, with no wait (`0x4fb0e6` clears
+  `0xa05` of the tribe), so it comes in from the next turn. Nine
+  discoveries of mana are placed (levels 22, 23, 83, 100, 110 and 134),
+  all behind triggers over water from where the player starts; the
+  amount matches the original as loaded, but the gift has not been seen
+  in a recording. Gone, it takes its mark with it as above.
 
 A level shows where a discovery waits with a mark: general model 10 in
 state 8 (`0x4fc570`), its glow at `0x78`. On its first turn (`0x2d` still
