@@ -400,24 +400,25 @@ from its model's row of 24 bytes at `0x5a79a8`: the look type is the
 `u16` at 8 and the index the `u16` at `0x12`. Trees (models 1 to 6) are
 type 2 with object models 13 to 18; the stone head 45 and the pillar 30
 are too. Plants (models 7 and 8, indices 2 and 3) and wood piles (model
-11, index 23) are type 0, drawn by the sprite drawer; their indices do
-not name sequences of the animation file (`VSTART`, whose 792 are all
-people), so where their sprites are is not known yet. Nor are they
-among the frames of `VFRA` that no sequence of `VSTART` reaches (189
-rings, all of people too); the effects' sequences (such as `0x442`) and
-a discovery's glow (`0x589`) lie past the 792 as well. Nor are they
-frames of `VFRA` (3961 of them): rings from those numbers are mostly of
-people (sprite 22 of `HSPR0-0` is a body), and `HFX20-0` has only 256
-sprites. What an effect's look holds advances as it plays: in the
+11, index 23) are type 0, drawn by the sprite drawer. It (`0x46f080`)
+puts the thing on the frame's list of what to draw (`0x75d50c`, by
+depth) as an entry of kind 1; the list is drawn by `0x4673b0`, whose
+case for kind 1 (`0x46895e`) takes the look's index (plus `0x37` over
+four, if byte 1 of the look type's row is more than 1) as a sprite of
+the table at `0x59df14`: 8 bytes each, width and height the `u16`s at
+4 and 6. That table is loaded from `data/hfx0-0.dat` (the loader's
+table of files at `0x1a2b30` in the file names it), so a plant is
+sprite 2 (a tuft) or 3 (a bush) of `hfx0-0`, and a wood pile sprite 23
+(a stack of logs). What an effect's look holds advances as it plays: in the
 recordings model 10 runs from `1120` to `1127` and model 41 from `1136`
 to `1151`. Each effect model has its own (dust 1160 with type 37, a
 building's smoke 1329 and 1385 with type 40, a glow 1369, a funnel
 1136 with type 34, debris and puffs 314 and 322 with type 1); byte 1
 of a look type's row may be how many frames it has (20 for type 37, 4
 for type 29), and byte 8 is 1 for most of the effects' types. `hfx0-0.dat`,
-a bank of 1615 sprites mostly of the interface, holds a plant's sprites
-too: seven of a taller one (537 to 543) and five of a smaller (544 to
-548); how its indices 2 and 3 lead there is not known. With bit `0x20`
+a bank of 1615 sprites mostly of the interface, holds other plants'
+sprites too: seven of a taller one (537 to 543) and five of a smaller
+(544 to 548), whose use is not known. With bit `0x20`
 of the byte at `0x5a79c5` + 24 × model, the index is chosen among four
 by the thing's cell.
 
