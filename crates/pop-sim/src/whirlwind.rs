@@ -90,8 +90,17 @@ pub(crate) fn make(world: &mut World, tribe: Tribe, at: WorldPos, height: i16, f
     }
 }
 
-/// A whirlwind's turn (`0x50f490`). It goes on its way, its funnel
-/// swaying above it, and leaves a gust at the foot of the funnel. Going
+/// The sounds of a whirlwind; of a person it catches up, and of the
+/// player's shaman and another's; and of the leaves it tears from a
+/// tree.
+const WHIRLING: u16 = 0xa3;
+const CAUGHT: u16 = 0xd2;
+const SHAMAN_CAUGHT: (u16, u16) = (0x1a, 0x89);
+const TORN_LEAVES: u16 = 0xd4;
+
+/// A whirlwind's turn (`0x50f490`). It is heard (sound `0xa3`, while it
+/// is not sounding) as long as it goes on its way, its funnel swaying
+/// above it, and leaves a gust at the foot of the funnel. Going
 /// about, it catches up the people in the cell under the foot of its
 /// funnel; dying down, it loses the top piece of its funnel each turn. Now and then it turns: while it keeps near where it was made,
 /// back towards there, give or take a little under a tenth of a turn;
@@ -120,7 +129,9 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
         homing -= 1;
     }
     if turns != 0 || !dying {
-        let at = queue::moved(thing.pos, heading, SPEED);
+        let heard = thing.clone();
+        crate::sounds::going_on(world, &heard, WHIRLING, 0x40);
+        let at = queue::moved(heard.pos, heading, SPEED);
         let height = world.land.height_at(at);
         if let Some(thing) = world.things.get_mut(id) {
             thing.pos = at;
@@ -208,7 +219,8 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
 
 /// Catches up the people in the cell under the foot of a whirlwind's
 /// funnel, whatever their tribe, but for the angel of death, the
-/// shielded and those caught up already; tears at the buildings there
+/// shielded and those caught up already, each heard as it is (a shaman
+/// speaks); tears at the buildings there
 /// (see [`build::torn`]); and sends out a wave, as Lightning's, from
 /// each vehicle there. (What it does to a swarm is not ported.)
 fn catch(world: &mut World, id: ThingId, at: WorldPos) {
@@ -262,6 +274,12 @@ fn catch(world: &mut World, id: ThingId, at: WorldPos) {
             continue;
         }
         people::enter(world, &mut thing, State::WHIRLED);
+        match (kind, thing.tribe) {
+            (PersonKind::Shaman, Some(tribe)) => {
+                crate::sounds::voice(world, thing.pos, tribe, SHAMAN_CAUGHT);
+            }
+            _ => crate::sounds::at(world, thing.pos, CAUGHT),
+        }
         if let Some(person) = thing.person.as_mut() {
             person.work = Some(id);
         }
@@ -271,7 +289,7 @@ fn catch(world: &mut World, id: ThingId, at: WorldPos) {
 
 /// A whirlwind tears at a tree in its way, at a draw from the game's
 /// seed of one in two: with a log of wood or more left, leaves come off
-/// it, caught up in the whirlwind, and it loses a log.
+/// it, heard as they do, caught up in the whirlwind, and it loses a log.
 fn tear_at(world: &mut World, tree: &Thing, whirlwind: ThingId) {
     if world.random.next() & 7 > 3 {
         return;
@@ -292,6 +310,8 @@ fn tear_at(world: &mut World, tree: &Thing, whirlwind: ThingId) {
             velocity: [0; 3],
             thrown: false,
         });
+        let at = leaves.pos;
+        crate::sounds::at(world, at, TORN_LEAVES);
     }
     wood::change(world, tree.id, -wood::A_LOG);
 }
