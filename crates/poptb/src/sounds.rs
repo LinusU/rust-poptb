@@ -1,11 +1,17 @@
 //! Sounds, from the game's bank of samples (`Sound/soundd2.sdt`).
 //!
-//! The original plays a sound by a number of its own from deep inside the
-//! simulation; which sample each number stands for is not known yet. So
-//! the front end plays the samples by name for what it sees happen: a
-//! spell's effect or a shot as it appears, a brave starting to chop a
-//! tree or to work on a building, a building catching fire. Each is as
-//! loud as it is near where the camera looks, and not heard far off.
+//! The original plays a sound by a number of its own (`0x48a050`, with a
+//! thing to hear it at): a row of 12 bytes at `0x5acf60` for each gives
+//! the first of its samples (`u16` at 0, counting from 1 in the bank's
+//! order), how many to choose among (byte 5) and how loud (byte 10, of
+//! 127); the row is read from the game's executable as it loads. (With
+//! an option, `0x895db6`, and byte 11 set, the `u16` at 2 and byte 6 are
+//! taken instead: not followed.) Where the original plays them from deep
+//! inside the simulation is not ported, so the front end plays the
+//! original's number for what it sees happen: a spell's effect or a shot
+//! as it appears, a brave starting to chop a tree or to work on a
+//! building, a building catching fire. Each is as loud as it is near where
+//! the camera looks, and not heard far off.
 
 use std::collections::{HashMap, HashSet};
 use std::num::NonZero;
@@ -39,15 +45,28 @@ impl Decodable for Pcm {
     }
 }
 
-/// The samples, by their names in lower case.
+/// Where the original's rows for its sounds are, and how many are read.
+const SOUND_ROWS: u32 = 0x5acf60;
+const SOUNDS: u16 = 0x100;
+
+/// The samples, in the bank's order, and the original's row for each of
+/// its sounds.
 #[derive(Resource, Default)]
-struct Library(HashMap<String, Handle<Pcm>>);
+struct Library {
+    samples: Vec<Handle<Pcm>>,
+    sounds: HashMap<u16, [u8; 12]>,
+}
 
 impl Library {
-    /// One of the samples named, chosen by a number.
-    fn pick(&self, names: &[&str], choice: u32) -> Option<Handle<Pcm>> {
-        let found: Vec<_> = names.iter().filter_map(|name| self.0.get(*name)).collect();
-        (!found.is_empty()).then(|| found[choice as usize % found.len()].clone())
+    /// One of a sound's samples, chosen by a number, and how loud it is.
+    fn pick(&self, sound: u16, choice: u32) -> Option<(Handle<Pcm>, f32)> {
+        let row = self.sounds.get(&sound)?;
+        let first = u16::from_le_bytes([row[0], row[1]]) as usize;
+        let count = (row[5] as usize).max(1);
+        let sample = self
+            .samples
+            .get((first + choice as usize % count).checked_sub(1)?)?;
+        Some((sample.clone(), row[10] as f32 / 127.0))
     }
 }
 
@@ -74,6 +93,16 @@ fn load_library(
             return;
         }
     };
+    match pop_assets::executable::Executable::load(&files.0) {
+        Ok(exe) => {
+            for sound in 0..SOUNDS {
+                if let Some(row) = exe.bytes::<12>(SOUND_ROWS + 12 * sound as u32) {
+                    library.sounds.insert(sound, row);
+                }
+            }
+        }
+        Err(e) => warn!("no sounds: cannot read the game's executable: {e}"),
+    }
     for sound in bank.sounds {
         let samples = sound
             .samples
@@ -85,49 +114,45 @@ fn load_library(
             rate: sound.rate,
             samples,
         });
-        library.0.insert(sound.name.to_lowercase(), handle);
+        library.samples.push(handle);
     }
 }
 
-/// The samples for a thing as it appears.
-fn on_appearing(thing: &Thing) -> &'static [&'static str] {
-    match thing.class {
-        ThingClass::Marker(8, shot::BLAST) => &["blast", "blast2", "blast3", "blast4", "blast5"],
-        ThingClass::Marker(8, shot::CINDER | shot::BOMB) => &[
-            "volbrst1", "volbrst2", "volbrst3", "volbrst4", "volbrst5", "volbrst6",
-        ],
+/// The original's sound for a thing as it appears.
+fn on_appearing(thing: &Thing) -> Option<u16> {
+    Some(match thing.class {
+        ThingClass::Marker(8, shot::BLAST) => 161,
+        ThingClass::Marker(8, shot::CINDER | shot::BOMB) => 188,
         ThingClass::Marker(7, model) => match model {
-            effect::BURST | effect::FLASH => &["blastexp", "blastexp2", "blastexp3", "blastexp4"],
-            effect::IMPACT => &["fireexp"],
-            effect::STRIKE => &["lghtng", "lghtng2"],
-            effect::WHIRLWIND => &["wind_01", "wind_02", "wind_03", "wind_04"],
-            effect::SWARM => &["swarm_01", "swarm_02", "swarm_03", "swarm_04"],
-            effect::FIRESTORM => &["skyfire"],
-            effect::QUAKE => &["quake"],
-            effect::VOLCANO => &["volstart"],
-            effect::EROSION => &["erode"],
-            effect::SWAMP => &[
-                "swamp01", "swamp02", "swamp03", "swamp04", "swamp05", "swamp06",
-            ],
-            effect::INVISIBILITY => &["invis"],
-            effect::HYPNOTISE => &["hypno"],
-            effect::CONVERT => &["convert"],
-            effect::BRIDGE => &["l_bridge"],
-            effect::FLATTENING => &["landb2"],
-            effect::SHIELD => &["shield"],
-            effect::ANGEL => &["angelfall"],
-            effect::GHOST_ARMY => &["ghost"],
-            effect::SPLASH => &["w_wtr01", "w_wtr02", "w_wtr03"],
-            _ => &[],
+            effect::BURST | effect::FLASH => 178,
+            effect::IMPACT => 182,
+            effect::STRIKE => 162,
+            effect::WHIRLWIND => 163,
+            effect::SWARM => 164,
+            effect::FIRESTORM => 179,
+            effect::QUAKE => 21,
+            effect::VOLCANO => 173,
+            effect::EROSION => 169,
+            effect::SWAMP => 170,
+            effect::INVISIBILITY => 49,
+            effect::HYPNOTISE => 42,
+            effect::CONVERT => 5,
+            effect::BRIDGE => 41,
+            effect::FLATTENING => 171,
+            effect::SHIELD => 195,
+            effect::ANGEL => 172,
+            effect::GHOST_ARMY => 168,
+            effect::SPLASH => 44,
+            _ => return None,
         },
-        _ => &[],
-    }
+        _ => return None,
+    })
 }
 
 /// What a brave under an order to build sets about, by the stage and
 /// activity of the order: cutting a tree, or working on a building under
 /// way (see `pop_render::sprites`).
-fn at_work(world: &World, thing: &Thing) -> Option<&'static [&'static str]> {
+fn at_work(world: &World, thing: &Thing) -> Option<u16> {
     let person = thing.person.as_ref()?;
     let Some(Order::Build(shape)) = person.order() else {
         return None;
@@ -136,7 +161,7 @@ fn at_work(world: &World, thing: &Thing) -> Option<&'static [&'static str]> {
         return None;
     }
     match (person.stage, person.activity) {
-        (7, 4) if person.wood == 0 => Some(&["chop1", "chop2", "chop3", "chop4", "chop5"]),
+        (7, 4) if person.wood == 0 => Some(CHOPPING),
         (2, 4)
             if world
                 .things
@@ -144,11 +169,16 @@ fn at_work(world: &World, thing: &Thing) -> Option<&'static [&'static str]> {
                 .and_then(|shape| shape.shape.as_ref())
                 .is_some_and(|shape| shape.building.is_some()) =>
         {
-            Some(&["build1", "build2", "build3", "build4", "build5"])
+            Some(BUILDING)
         }
         _ => None,
     }
 }
+
+/// The original's sounds of chopping, building and a building burning.
+const CHOPPING: u16 = 1;
+const BUILDING: u16 = 20;
+const BURNING: u16 = 83;
 
 /// What was seen last frame, to tell what is new.
 #[derive(Default)]
@@ -173,16 +203,18 @@ fn play_what_happens(
     let mut things = HashSet::new();
     let mut working = HashSet::new();
     let mut burning = HashSet::new();
-    let mut heard: Vec<(&[&str], &Thing)> = Vec::new();
+    let mut heard: Vec<(u16, &Thing)> = Vec::new();
     for thing in world.things().filter(|thing| !thing.dormant) {
         things.insert(thing.id);
-        if !seen.things.contains(&thing.id) {
-            heard.push((on_appearing(thing), thing));
+        if !seen.things.contains(&thing.id)
+            && let Some(sound) = on_appearing(thing)
+        {
+            heard.push((sound, thing));
         }
-        if let Some(names) = at_work(world, thing) {
+        if let Some(sound) = at_work(world, thing) {
             working.insert(thing.id);
             if !seen.working.contains(&thing.id) {
-                heard.push((names, thing));
+                heard.push((sound, thing));
             }
         }
         if thing
@@ -191,10 +223,7 @@ fn play_what_happens(
         {
             burning.insert(thing.id);
             if !seen.burning.contains(&thing.id) {
-                heard.push((
-                    &["bldg_fire01", "bldg_fire02", "bldg_fire03", "bldg_fire04"],
-                    thing,
-                ));
+                heard.push((BURNING, thing));
             }
         }
     }
@@ -207,19 +236,16 @@ fn play_what_happens(
     if quiet {
         return;
     }
-    for (names, thing) in heard {
-        if names.is_empty() {
-            continue;
-        }
+    for (sound, thing) in heard {
         let loudness = 1.0 - distance(focus.cells, thing) / HEARD_WITHIN;
         if loudness <= 0.0 {
             continue;
         }
         let choice = thing.id.0.wrapping_mul(0x9E37_79B1) >> 16;
-        if let Some(sample) = library.pick(names, choice) {
+        if let Some((sample, volume)) = library.pick(sound, choice) {
             commands.spawn((
                 AudioPlayer(sample),
-                PlaybackSettings::DESPAWN.with_volume(Volume::Linear(loudness)),
+                PlaybackSettings::DESPAWN.with_volume(Volume::Linear(loudness * volume)),
             ));
         }
     }
