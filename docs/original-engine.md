@@ -9259,11 +9259,34 @@ coming in to land, out from the shore there), unless something is in
 its way; its height is the ground's only while it is not thrown up or
 down.
 
+**Balloons** (models 3 and 4: flag 1 at `0x5a794d`, ported for the
+states below in `balloon-drift`). Set up, one goes into its own state
+(`0x5a7942`), 2, which sets its speed to 0 and its height to the
+ground's and 200 (`0x5a7947`; flag `0x4000` is not set as for state 1,
+so it looks round first when its age comes to `0x40`). Every turn after
+the life countdown (`0x463cb0`), unless wrecked or beached (flag
+`0x1_0000`), it hovers: with `p` its age (`0x2e`) & 15, folded at 8
+(16 − p), its height and that of those aboard goes up by p / 2, down
+with bit `0x10` of the age. Where a boat steps (`0x4e7fb0`, flag
+`0x8000`) a balloon steps up or down instead (`0x4e8f00`): towards the
+height it keeps over where it is (`0x466cf0`: the ground's and 200, or
+560, `0x5a7945`, over a cell with flags `0x202`, a tree or a building
+standing), or with a speed, the most of three steps of twice its speed
+ahead along its heading; at most 22 up or 16 down a turn (`0x5a7b9a`,
+`0x5a7ba2` of its row `0x30`, 13). Held back, it gets flag `0x8000`
+again; there, it loses flag 4. Drifting (state 7, `0x464480`) it picks
+its place with `0x4651b0` rather than `0x464ae0`: none if its own cell
+fits, else the middle of the first cell of rings 0 to 16 with no flag
+`0x200`, 4 or 2, no other vehicle and, with nobody aboard, some land
+(flags `0x3d` of its kind's row). It is kept from a cell only by
+another balloon in it (`0x517e50`), and drifted there it goes back into
+state 2.
+
 ### What is not ported
 
 * A balloon rising to pieces (6);
   the dust or spray where a thrown vehicle scrapes along the ground.
-* A balloon going anywhere.
+* A balloon going under a driver (states 3 and 4).
 * Waiting for others walking to get in (`0x465c50`).
 * Those aboard shown as they go (`0x4d3ea0`) and bobbing (`0xa0`).
 * A second boat from the same hut, with the first still lying off the
