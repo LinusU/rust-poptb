@@ -1405,7 +1405,13 @@ pub(crate) fn follow(world: &mut World, thing: &mut Thing) {
             return;
         }
         if !last {
+            // Its place on its route as it is now: getting in behind the
+            // driver may have given it the driver's.
             motion.route_at += 1 + skip as u8;
+            let next = world
+                .routes
+                .get(motion.route)
+                .map_or(next, |route| waypoint(route, motion.route_at as usize));
             motion.waypoint = next;
             motion.aim = Aim::Point(next);
             motion.re_aim = true;
