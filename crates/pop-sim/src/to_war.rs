@@ -1374,10 +1374,12 @@ pub(crate) fn fighting(world: &mut World, tribe: Tribe, index: usize, aboard: bo
 ///   with no spell to cast she is sent home and let go (her spells are
 ///   not ported);
 /// * spy: every fourth of attribute `0x1b` steps, not fighting, it puts
-///   on the disguise of the tribe attacked again if it has another; once
-///   sent on, at ease with no enemy building about it is sent home and
-///   let go. (Sent at a building, order kind 15, `0x43b8e0`, is not
-///   ported.)
+///   on the disguise of the tribe attacked again if it has another. The
+///   first time it is sent on, to sabotage the building attacked
+///   (`0x43b8e0`), or failing that, if at ease, the first enemy building
+///   about; once sent on, at ease, to the first enemy building about,
+///   and with none it is sent home and let go. Burning buildings are
+///   passed over.
 ///
 /// * preacher: the first time, he is sent on and told to preach at a
 ///   place about the half cell attacked ([`place_to_preach`],
@@ -1408,6 +1410,15 @@ fn keep_at(
     let front_of = |world: &World, id: ThingId| {
         crate::build::building_front_and_yard(world, id).map(|(front, _)| half_cell(front))
     };
+    // A building a spy may go after: one not burning.
+    let sound = |world: &World, id: ThingId| {
+        world
+            .things
+            .get(id)
+            .and_then(|thing| thing.building.as_ref())
+            .is_some_and(|building| building.burning.is_none())
+    };
+    let attacked_thing = ThingId(task.made_with[0]);
     for id in held(world, tribe, index) {
         let Some(thing) = world.things.get(id) else {
             continue;
@@ -1485,12 +1496,27 @@ fn keep_at(
                     people::disguise(world, &mut thing, target);
                     world.things.put_back(thing);
                 }
-                if person.sent_on {
+                let first_sound = buildings
+                    .iter()
+                    .copied()
+                    .find(|&building| sound(world, building));
+                let attacked = world
+                    .things
+                    .get(attacked_thing)
+                    .and_then(|thing| thing.building.as_ref().map(|it| it.burning.is_none()));
+                let after = if person.sent_on {
                     if at_ease && buildings.is_empty() {
                         home(world, tribe, id);
                     }
+                    first_sound.filter(|_| at_ease)
+                } else if let Some(sound) = attacked {
+                    if sound { Some(attacked_thing) } else { first_sound }
                 } else {
-                    sent_on(world, id, true);
+                    first_sound.filter(|_| at_ease)
+                };
+                sent_on(world, id, true);
+                if let Some(to) = after.and_then(|building| front_of(world, building)) {
+                    huts::tell(world, id, Order::Sabotage(crate::tasks::place(to & 0xfefe)));
                 }
             }
             PersonKind::Shaman => {
