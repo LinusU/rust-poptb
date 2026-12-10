@@ -914,14 +914,17 @@ the nearer half of the view and those of them at sea, the trees drawn,
 and the shielded things drawn: the sea's and the trees' sounds are
 played (`poptb/src/ambient.rs`, the land near the view's middle and the
 trees within its reach standing for what is drawn); the shield's hum
-and `0x54` are not, nor the land's ambience (`0x489a30`, with bit
+(`0xc3`, kept going while a shielded person is within the view's reach)
+and the land's ambience are kept going too, and `0x54` is not. The
+ambience (`0x489a30`, with bit
 `0x4000000` of `0x895da8` set): five loops, `0x1d`, `0x1e`, `0x1f`,
 `0x21` and `0x20` (`0xd5` in land style 16; `199` to `202` and `0x21`
 in style 30), their loudness from the counts (256 times the count at
 `0x74a2f4`, the land drawn near at sea and the count at `0x87cb48`, each
 over the land drawn near), the three loudest started with flag 5 when
-not already going (`0x5acf69`). The port's sounds have no loops the
-interface keeps going, and `0x74a2f4` and `0x87cb48` are not yet known.
+not already going (`0x5acf69`); `0x74a2f4` and `0x87cb48` are the land
+drawn near not at sea, low (to `0x200`) and high. Here the points near
+the view's middle stand for those drawn.
 Of the calls left, those in the game's own turns: a wild
 man won over (state 32, `0x4d9420`, sound 5 as the brave is made; the
 state is not ported) and internal model 16 in state 15 (`0x502eb0`,
