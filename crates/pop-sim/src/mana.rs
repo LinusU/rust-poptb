@@ -327,9 +327,6 @@ fn share_among_spells(state: &mut TribeState, spells: &[Spell; SPELLS]) {
     state.mana_in = 0;
 }
 
-/// Every spell a tribe has is charged full at once, as the original's
-/// cheat does (`0x41aeb0`): the mana each was storing is gone, and so the
-/// tribe's mana is none. A computer player's tribe has the most mana
 /// Gives a tribe a charge more of a spell, up to the most it holds
 /// (`0x4c2cd0`).
 pub(crate) fn one_charge(world: &mut World, tribe: Tribe, spell: usize) {
@@ -343,6 +340,9 @@ pub(crate) fn one_charge(world: &mut World, tribe: Tribe, spell: usize) {
     }
 }
 
+/// Every spell a tribe has is charged full at once, as the original's
+/// cheat does (`0x41aeb0`): the mana each was storing is gone, and so the
+/// tribe's mana is none. A computer player's tribe has the most mana
 /// there can be instead.
 pub fn fill(world: &mut World, tribe: Tribe) {
     let spells = &world.rules.spells;
