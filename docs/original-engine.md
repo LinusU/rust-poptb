@@ -3394,6 +3394,10 @@ And of those that do more:
 * `0x6b` (`0x4f2840`): a variable. Into it goes 1 if the tribe has a
   shaman, held to no task (`0xaf` 0), and no attack (a task of kind
   `0x14`) counts her among those it takes (its `0x4d`), else 0.
+* `0x7b` (`0x4fbf40`): a marker. The first trigger in its cell is set
+  off (bit 2 of its `0x6d`).
+* `0x8f` (`0x4f2160`): a half cell (x, z). The first trigger on it is
+  deleted (`0x4ef180`).
 
 The rest give the player tasks, set its people to things, send
 messages and the like, and are not ported: their operands are passed
