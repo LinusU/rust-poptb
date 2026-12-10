@@ -814,10 +814,14 @@ when it plays them, are not ported. Left:
 
 * a shape (a building laid out and not yet begun) is only outlined on
   its cells in its tribe's colour, and a building under way is drawn
-  only squashed to how far it has come; effects, shots, fires and
-  burning buildings are drawn with the effects bank's sprites
-  (`pop-render::effects`), but each kind with the run of frames that
-  looks most like it, not yet the original's own animation for it;
+  only squashed to how far it has come; the effects seen in the
+  recordings play their own animation, the run of `hfx0-0` sprites
+  their look names, stepped about three a turn as the original steps
+  it on each frame it draws, those that play once then gone
+  (`pop-render::effects`); they are drawn see-through, as the
+  original's blending is not looked into, and only by their model, not
+  their state. Other effects, shots, fires and burning buildings are
+  drawn with the run of frames of `HFX20-0` that looks most like them;
 * followers carry wood in their arms, swing at a tree or a building
   under way, crouch to dig, kneel to a head or at a vault, fight hand
   to hand, listen to a preacher, celebrate and struggle in an angel's
