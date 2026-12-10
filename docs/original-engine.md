@@ -3643,11 +3643,13 @@ For the first of the rest, every fourth step, the place may move as in
 * spy: with attribute `0x1b`, every `4 × 0x1b` steps, not fighting, it
   disguises itself as the tribe attacked (`0x1e`) if it is not so
   already. Sent on: at ease, it goes after the first enemy building not
-  at state 4 (`0x43b8e0`, order kind `0xf`), or with none walks home
-  and is let go of the task. Not yet: at the thing attacked if a
-  building not at state 4, else the first such enemy building, and
-  sent on; else, at ease, at the first such enemy building; it is sent
-  on regardless. (Going after a building is not ported.)
+  burning (state 4) (`0x43b8e0`: its orders replaced by one of kind
+  `0xf` for the building's front, `0x404420`), or with none about walks
+  home and is let go of the task. Not yet: if the thing attacked
+  (`0x32`) is a building, at it, or with it burning at the first enemy
+  building not burning; else, at ease, at the first such enemy
+  building. It is sent on regardless. (No recording shows it: ported
+  from the disassembly.)
 * firewarrior: at ease, it fights about the cell (`0x43b540`) of the
   first enemy preacher, else person, else the front of the first
   building.

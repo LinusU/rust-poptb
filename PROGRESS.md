@@ -784,9 +784,9 @@ Each step is checked against the oracle.
    An attack's preachers preach at places about where it is going and,
    every 64 turns, by the first enemy (`pop-sim::to_war`): level 14's
    yellow preachers, sent over by boat on turn 4069, go as in the
-   original from then on. Not ported: of an
-   attack (`0x14`, `pop-sim::to_war`) its spells, its
-   spies going after buildings, what a spy's
+   original from then on. Its spies go after the enemy's buildings
+   (ported, never seen). Not ported: of an
+   attack (`0x14`, `pop-sim::to_war`) its spells, what a spy's
    disguise does, the other commands that act (messages), and the
    rest of the player's turn: a
    task of kind `0x18` made as its people are struck on its land; a
