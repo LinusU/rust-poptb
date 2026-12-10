@@ -1,8 +1,11 @@
 //! What the game tells the player (`0x499d90`), as the advisor saying the
 //! spells charge too slowly: its text, from the language file, is shown
-//! across the top of the screen for a while, and the original's pop-up
+//! across the top of the screen for a while, one after another, and the
+//! original's pop-up
 //! sound (`0xe3`, `0x430bd0`) is heard. (The original shows it in a box
 //! of its own interface, which is not built.)
+
+use std::collections::VecDeque;
 
 use bevy::prelude::*;
 use bevy::text::FontSize;
@@ -12,8 +15,12 @@ use pop_render::{GameFiles, GameWorld};
 /// The sound of something told popping up.
 const POPS_UP: u16 = 0xe3;
 
-/// How long, in seconds, what was told stays on the screen.
-const SHOWN_FOR: f32 = 12.0;
+/// How long, in seconds, what was told stays on the screen at least, and
+/// how fast it is taken to be read.
+const SHOWN_FOR: f32 = 8.0;
+const CHARACTERS_A_SECOND: f32 = 15.0;
+/// How many may wait to be shown.
+const MOST_WAITING: usize = 4;
 
 pub struct ToldPlugin;
 
@@ -31,6 +38,8 @@ struct GameTexts(Texts);
 #[derive(Component)]
 struct Told {
     left: f32,
+    /// What is still to be shown, the earliest first.
+    waiting: VecDeque<u16>,
 }
 
 fn spawn_told(mut commands: Commands, files: Res<GameFiles>) {
@@ -40,7 +49,10 @@ fn spawn_told(mut commands: Commands, files: Res<GameFiles>) {
     });
     commands.insert_resource(GameTexts(texts));
     commands.spawn((
-        Told { left: 0.0 },
+        Told {
+            left: 0.0,
+            waiting: VecDeque::new(),
+        },
         Text::new(""),
         TextFont {
             font_size: FontSize::Px(18.0),
@@ -73,18 +85,31 @@ fn show_told(
     let Ok((mut told, mut text, mut visibility)) = told.single_mut() else {
         return;
     };
-    if let Some(texts) = texts
-        && let Some(said) = said.iter().rev().find_map(|&number| texts.0.get(number))
-    {
-        text.0 = said.to_string();
-        told.left = SHOWN_FOR;
-        *visibility = Visibility::Visible;
-        interface.0.push((POPS_UP, None));
+    told.waiting.extend(said);
+    // A game loaded or run ahead says much at once: only the latest of
+    // it is still worth showing.
+    while told.waiting.len() > MOST_WAITING {
+        told.waiting.pop_front();
     }
     if told.left > 0.0 {
         told.left -= time.delta_secs();
-        if told.left <= 0.0 {
-            *visibility = Visibility::Hidden;
+        if told.left > 0.0 {
+            return;
         }
+        *visibility = Visibility::Hidden;
+    }
+    let Some(texts) = texts else {
+        return;
+    };
+    while let Some(number) = told.waiting.pop_front() {
+        let Some(said) = texts.0.get(number) else {
+            continue;
+        };
+        text.0 = said.to_string();
+        // Long enough to be read.
+        told.left = (said.len() as f32 / CHARACTERS_A_SECOND).max(SHOWN_FOR);
+        *visibility = Visibility::Visible;
+        interface.0.push((POPS_UP, None));
+        break;
     }
 }

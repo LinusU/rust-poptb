@@ -10,6 +10,10 @@ use crate::{BuildingKind, PersonKind, Random, SceneryKind, ThingClass, Timber};
 /// Where Armageddon's arena heights are in the executable, and the side
 /// of the square of cells they are for.
 const ARENA_HEIGHTS_AT: u32 = 0x59da28;
+/// Where the numbers of the texts of the scripts' messages are, and how
+/// many are read: more than any script names.
+const MESSAGE_TEXTS_AT: u32 = 0x5ae310;
+const MESSAGE_TEXTS: usize = 256;
 /// Where the table of spell models is, and how long a row of it.
 const SPELLS_AT: u32 = 0x5a80d0;
 const SPELL_ROW: u32 = 0x3e;
@@ -129,6 +133,9 @@ pub struct Rules {
     /// executable (see [`Rules::take_executable`]): 24 by 24 cells, from
     /// the highest z and x down. With none read, it raises nothing.
     pub arena_heights: Vec<u16>,
+    /// The number in the language file of the text of each message a
+    /// level's script may show (`0x5ae310`).
+    pub message_texts: Vec<u16>,
     /// How many turns Land bridge lasts (`0x5aa5a8`), and the most it
     /// moves a grid point's height from where it is towards the height
     /// it raises it to (`0x5aa518`).
@@ -335,6 +342,7 @@ impl Default for Rules {
             angel_mouths: [[-3, 59, 205], [-3, -36, 200]],
             model_heights: Vec::new(),
             arena_heights: Vec::new(),
+            message_texts: Vec::new(),
             bridge_turns: 64,
             spy_disguise_delay: 63,
             bridge_most_change: 256,
@@ -473,6 +481,9 @@ impl Rules {
         }
         if let Some(heights) = exe.u16s::<{ ARENA_CELLS * ARENA_CELLS }>(ARENA_HEIGHTS_AT) {
             self.arena_heights = heights.to_vec();
+        }
+        if let Some(texts) = exe.u16s::<MESSAGE_TEXTS>(MESSAGE_TEXTS_AT) {
+            self.message_texts = texts.to_vec();
         }
         for (model, flags) in self.scenery_flags.iter_mut().enumerate() {
             if let Some(bytes) = exe.bytes::<4>(SCENERY_AT + model as u32 * SCENERY_ROW) {

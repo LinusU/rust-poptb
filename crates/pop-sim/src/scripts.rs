@@ -475,6 +475,14 @@ impl Run<'_> {
         })
     }
 
+    /// Has the player told a message of the scripts'.
+    fn tell(&mut self, message: i32) {
+        let text = self.world.rules.message_texts.get(message as usize);
+        if let Some(&text) = text {
+            self.world.told.push(text);
+        }
+    }
+
     /// Puts a number into the variable an operand names.
     fn store(&mut self, to: u16, number: i32) {
         let (_, which) = self.entry(to);
@@ -1350,6 +1358,21 @@ impl Run<'_> {
                 self.at += 1;
                 let off = building_off(self.world, of, model, (x as u8, z as u8), reach);
                 self.store(to, off);
+            }
+            // Shows the player a message, by its number (`0x48ea80`,
+            // `0x48eae0`).
+            0x92..=0x94 => {
+                let message = self.next_value();
+                self.at += 1;
+                self.tell(message);
+            }
+            // The same about a place (`0x491040`): the message, a half
+            // cell and the way to face there.
+            0x95 => {
+                let message = self.next_value();
+                let (_x, _z, _angle) = (self.next_value(), self.next_value(), self.next_value());
+                self.at += 1;
+                self.tell(message);
             }
             _ => {
                 // Not ported: its operands are passed over.
