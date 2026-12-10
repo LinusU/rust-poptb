@@ -3011,10 +3011,41 @@ And of those that do more:
   about its land on its first turn. (Things of other types use `0x7f`
   for other ends; creatures, `0x446b60`, `0x447580`, read the same
   bit.)
-* `0xa5` takes no values and does for the player's tribe (tribe 0)
-  what `0x88` off does for the script's own: bit `0x10000` of its flags
-  is set and the cells about its site are made nobody's. Level 15's
+* `0xa5` takes no values and sends the player's shaman (tribe 0) to
+  her site as the loader does (`0x419880`). If she stands on a
+  prison's cell she is held there instead, unless she is past saving
+  (bit `0x10` of `0x0e`, as one held already is), and either way her
+  tribe gets bit `0x10000` of its flags and the cells about its site
+  are made nobody's, as `0x88` off does for the script's own. (Not on
+  a prison, she is sent to make her site anew: not ported.) Level 15's
   script does so on the first turn, its shaman being held in a prison.
+
+  Held (state 42, `0x4e2770`), she is past saving and no longer
+  picked, works at the building of her cell (`0x89`) and may go about
+  its cells (bit 4 of `0x10`); the prison takes her in (`0x407150`) but
+  she is not held still, nor taken off her cell's list, and `0x72`
+  keeps the prison's cell. Her turn (`0x4e2870`) goes by stage:
+  * 0, newly begun: speed 0, shown standing, a countdown of 16 to 47
+    drawn; at its end, 1.
+  * 1, newly begun: she sets off at a drawn speed (`0x4d6660`) a
+    quarter as fast, shown walking, with a countdown of 64 to 191
+    drawn, to a place 200 (`0x5a77f0`) from the middle of the prison's
+    cell the way of an angle drawn (`0x4e6a70`, gone to straight,
+    `0x4e9dd0`). Within 12 of it on both axes (`0x432da0`), on to the
+    place as far the other side of the middle. At the countdown's end,
+    2.
+  * 2: as 0, then 3.
+  * 3, newly begun: she sets off as fast and five eighths again, to a
+    place 360 (`0x5a77ee`) from the middle, one of the four ways
+    drawn. Within 12 of it on both axes, her route is given up, she
+    faces away from the middle, stands with speed 0 and goes to 0.
+  * Bit 2 of the prison's `0x9c` would take her from stage 0 or 1
+    to 3 and from 3 back to 2, standing at the edge; nothing sets it.
+  * With the prison gone, stage 4 walks her to the middle of the
+    `0x72` cell and stage 5 lets her go after 32 turns; not ported.
+
+  On level 15, given the original's state, all 300 turns of hers that
+  were recorded go as ours.
 * `0x6e` (`0x4919e0`): a tribe (as for `0x57`) and a value. The value
   is added to the mana the tribe has come by this turn (`0x955`,
   `0x41a4f0`), to be shared out with the rest. Level 5's red is given
@@ -9240,8 +9271,13 @@ otherwise swap speeds). This is `0x419880`, for the tribe's shaman
 (`0x89d`): one inside a prison (model 19, `0x40a3f0`) is given no
 order but goes into state 42, her state before kept at `0x7d`, and her
 tribe gets bit `0x10000` of its flags at `0x93d` (`0x44ff80` follows).
-Level 15's shaman starts so, inside prison 586 with a target; not
-ported (ours does not put her inside).
+Level 15's shaman, standing on a prison's cell, is given the order all
+the same (her speed is drawn), but asking the way to a place the prison
+has taken turns her aside: at turn 0 her goal is two cells north, off
+the prison, she has no way and steers by a facing, and she is held.
+Ours gives her the order as to a free cell, so she has none of that and
+takes no step on turn 0, and holds her as the script's `0xa5` runs on
+the first turn (see there).
 
 `World::from_level` makes the same draws, and `pop-oracle check` compares
 the seed it ends with to the original's at turn 0: the same on all 38
