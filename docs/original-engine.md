@@ -4739,7 +4739,7 @@ building already (flag `0x20000000` at `0x0c`), in which case it may:
 | 1 | the building its shape has begun (`0x92` of the shape it works on, `0x89`) while that is being built, or any building of its tribe that is finished; with no shape, any building being built |
 | 2 | the building it works at, once that is finished |
 | 4 | the building it works at |
-| `0x10000` | the building in whose cell the thing at `0x72` stands (not ported) |
+| `0x10000` | the building in whose cell the thing at `0x72` stands: set, the low three cleared, as one going for an enemy sets out (`0x439850`); so blue's warriors in `atlantis-rise` go onto the cell of green's tower where its warrior stands (`Entering::Target`) |
 
 A building is *being built* while it is in state 1. Every change of a
 person's state clears the flags (`0x4d2740`), and of the order to
