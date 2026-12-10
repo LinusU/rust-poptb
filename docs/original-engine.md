@@ -6043,9 +6043,25 @@ computer player's attack) sets the tribe and `SPY_DISGUISE_DELAY`
 (`0x5aa594`, 63 built in) turns, held to 0 to 63; every turn of the
 spy's (`0x4d32b0`) takes one off while any are left. Until they are
 gone it looks like one of its own (`0x4de7b0`), and after like one of
-the tribe; `0x4de7f0`, which ten places call, puts it back to its own
-tribe. What it looking like another tribe does, and those ten places,
-are not ported.
+the tribe; `0x4de7f0` puts it back to its own tribe.
+
+One who looks like a tribe's own is passed over by that tribe: in the
+watches for enemies of its people, towers and buildings (`0x51c4c0`,
+`0x51ce50`, `0x51ee10`, `0x51f030`, `0x51f470`, `0x408ed0`, `0x40bd20`),
+which also pass over any a disguised spy of their own looks like; by a
+preacher drawing listeners (`0x43abf0`); by a computer player's shaman,
+looking for enemies and counting crowds (`0x4d0860`, `0x4f45c0`,
+`0x4f4680`); and in the search for enemies about a place (`0x4f5950`).
+A computer player watching its land (`0x4f8e10`) that comes on one
+passing for its own finds it out by chance (attribute `0x28` in 100),
+or always once its `0x87` is over attribute `0x18`: it and the others
+passing in the cells about are unmasked (`0x4f35b0`).
+
+It is unmasked (`0x4de7f0`) as it begins a fight or joins a melee
+(`0x518480`, `0x5184e0`), beats at a building or a prison (`0x51a2a0`),
+is stung by a swarm (`0x510120`), is gone after by an order of kind 28
+(`0x432df0`), by packet `0x4e` (not ported), and sabotaging (below).
+`scenarios/spy-disguise.jsonl` matches on every turn.
 
 ### The order to sabotage
 

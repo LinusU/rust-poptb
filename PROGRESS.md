@@ -789,8 +789,9 @@ Each step is checked against the oracle.
    (ported, never seen), as its shaman casts at
    the enemy while the attack is fighting (the same). An attack (`0x14`,
    `pop-sim::to_war`) on a shaman goes after her, and its shaman casts at
-   a marker on the way (both ported, never checked). Not ported: what a
-   spy's disguise does and the other commands that act (messages).
+   a marker on the way (both ported, never checked). A spy in disguise is
+   passed over by those it looks like (`spy-disguise`; J disguises the
+   picked spies). Not ported: the other commands that act (messages).
    Guarding between markers (commands `0x37`, `0x38`), which levels 13,
    21 and 38 use (ported, never checked), makes a task of kind `0x18`, and so do its people hit
    on its land (`pop-sim::attacked`). (`0x4c6680`, an attack on tribe 0's
