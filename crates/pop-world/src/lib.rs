@@ -505,6 +505,12 @@ impl World {
                     which: raw.extra[1] as u32,
                     how: raw.extra[2],
                     at_once: raw.extra[3] != 0,
+                    mana: u32::from_le_bytes([
+                        raw.extra[4],
+                        raw.extra[5],
+                        raw.extra[6],
+                        raw.extra[7],
+                    ]),
                     ..Discovery::default()
                 });
             }

@@ -323,7 +323,7 @@ pub fn shaman_died(world: &mut World, tribe: Tribe, killer: Option<Tribe>) {
 
 /// A tribe is owed mana (`0x41a500`): it starts to come in after a wait.
 /// (A shorter one, 50, with bit 8 of `0x89c661`, not seen.)
-fn owe(state: &mut TribeState, mana: i32) {
+pub(crate) fn owe(state: &mut TribeState, mana: i32) {
     state.mana_owed += mana;
     state.owed_wait = OWED_WAIT;
 }

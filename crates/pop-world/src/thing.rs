@@ -1617,6 +1617,8 @@ pub struct Discovery {
     pub which: u32,
     /// How it is given (`0x80`): 3 for a spell is a charge to use once.
     pub how: u8,
+    /// How much mana, for a discovery of mana (`0x70`).
+    pub mana: u32,
     /// Given straight to the tribe that sets its trigger off (`0x7d`).
     pub at_once: bool,
     /// It has been set up (stage 1 of state 4).

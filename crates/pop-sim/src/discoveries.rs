@@ -175,8 +175,15 @@ fn make_glow(world: &mut World, at: WorldPos) -> Option<ThingId> {
 
 /// Gives a discovery to a tribe: a building it may build, or for how 3
 /// build once (`0x408e30`, `0x408e90`); a spell (`0x4c2c40`, `0x4c2cd0`,
-/// `0x4c2aa0`).
+/// `0x4c2aa0`); mana, owed to it (`0x41a500`) and coming in from the next
+/// turn on, with no wait (`0x4fb0e6`).
 fn give(world: &mut World, tribe: Tribe, record: &pop_world::Discovery) {
+    if record.what == discovery::MANA {
+        let state = &mut world.tribes[tribe.index()];
+        crate::mana::owe(state, record.mana as i32);
+        state.owed_wait = 0;
+        return;
+    }
     if record.what == discovery::BUILDING {
         let state = &mut world.tribes[tribe.index()];
         let bit = 1 << (record.which & 0x1f);

@@ -1134,6 +1134,7 @@ impl Raw<'_> {
                 what: self.0[0x7c],
                 which: self.u32_at(0x74),
                 how: self.0[0x80],
+                mana: self.u32_at(0x70),
                 at_once: self.0[0x7d] != 0,
                 begun: self.0[0x2c] == 4 && self.0[0x2d] != 0,
                 until_given: self.i16_at(0x7a),
