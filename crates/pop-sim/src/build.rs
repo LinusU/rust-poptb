@@ -475,6 +475,60 @@ pub fn may_stand(
         })
 }
 
+/// What laying out a building on a cell would show (`0x4b9190` as it
+/// marks the cells for the one being placed): each cell it would cover
+/// and whether that cell may be covered (else flag `0x100`), and the
+/// cell of its footprint holding its yard (flag `0x800`).
+pub fn preview(
+    world: &World,
+    tribe: Tribe,
+    kind: BuildingKind,
+    facing: u8,
+    at: (u8, u8),
+) -> (Vec<((i32, i32), bool)>, Option<(i32, i32)>) {
+    let Some(print) = world
+        .shapes
+        .models
+        .game_model(kind.model(0, 0))
+        .and_then(|model| {
+            world
+                .shapes
+                .footprints
+                .get(model.footprints[facing as usize & 3] as usize)
+        })
+    else {
+        return (Vec::new(), None);
+    };
+    let origin = (
+        at.0.wrapping_sub(print.origin.0),
+        at.1.wrapping_sub(print.origin.1),
+    );
+    let computer = world.tribes[tribe.index()].player == COMPUTER;
+    // The yard's cell of the footprint, as the original takes it: its
+    // place times 32, in cells.
+    let yard = (
+        (print.yard.0 as i8 as i32) << 5 >> 8,
+        (print.yard.1 as i8 as i32) << 5 >> 8,
+    );
+    let mut cells = Vec::new();
+    let mut yard_cell = None;
+    for row in 0..print.depth {
+        for column in 0..print.width {
+            let says = print.cells[row as usize * print.width as usize + column as usize];
+            let x = (origin.0.wrapping_add(2 * column) >> 1) as i32;
+            let z = (origin.1.wrapping_add(2 * row) >> 1) as i32;
+            if (column as i32, row as i32) == yard {
+                yard_cell = Some((x, z));
+            }
+            if says & cell::COVERED != 0 {
+                let fits = cell_fit(world, tribe, kind, (x, z), says & !7, computer);
+                cells.push(((x, z), fits));
+            }
+        }
+    }
+    (cells, yard_cell)
+}
+
 /// Whether something stands in a cell that nothing is built over
 /// (`0x44fa50`): scenery whose model says so, if the cell is filled by
 /// scenery.
