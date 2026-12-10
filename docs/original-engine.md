@@ -8376,7 +8376,8 @@ the time for nobody.
   made at the hut's front, facing as the hut faces. The oldest wild man
   is made to die then (state 3, through `0x4ed640` and `0x4d2740`, the
   way any state is entered, which draws a speed), unless he is in state
-  32. A spark (model 60, state 47, `0x6c` = 16) is made at the yard. The
+  32, the level spared him (bit 2 of `0x7f`), or he is past saving (bit
+  `0x10` of `0x0e`), as when another hut had him die already. A spark (model 60, state 47, `0x6c` = 16) is made at the yard. The
   brave rests (`0x68`) in the middle of the cell where it would rest
   from the point `0x200` beyond the yard, at the hut's angle plus
   `0x200`.
