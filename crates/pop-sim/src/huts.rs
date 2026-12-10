@@ -209,8 +209,9 @@ fn fall(world: &mut World, id: ThingId) {
 /// the faces that stage no longer shows break off, gently. The shape
 /// then sends nobody for wood for a while, the damage it bore is taken
 /// off, and with no wood left the building and its shape are gone.
-/// (The shape is also marked as burned by the tribe that damaged the
-/// building, `0xa0`, and a sound is played: neither is ported.)
+/// Still at stage 1 or more, it is heard losing it (sound `0x34`). (The
+/// shape is also marked as burned by the tribe that damaged the
+/// building, `0xa0`: not ported.)
 fn wear(world: &mut World, id: ThingId, kind: BuildingKind, age: u8) {
     let Some(record) = world
         .things
@@ -285,11 +286,22 @@ fn wear(world: &mut World, id: ThingId, kind: BuildingKind, age: u8) {
     {
         record.damage = record.damage.wrapping_sub(bears);
     }
+    let stage = world
+        .things
+        .get(id)
+        .and_then(|thing| thing.building)
+        .map_or(0, |record| record.progress);
     if site.wood <= 0 {
         build::take_away(world, shape, &site);
         downfall::remove(world, id);
     }
+    if stage >= 1 {
+        crate::sounds::at(world, before.pos, LOSES_WOOD);
+    }
 }
+
+/// The sound of a building worn down losing wood.
+const LOSES_WOOD: u16 = 0x34;
 
 /// As a building loses a log, the first of each computer player's people
 /// held by a task who was wrecking it gives that task one (`0x4092a0`,
