@@ -342,7 +342,8 @@ pub fn draw_a_look(world: &mut World, shaman: &Thing) {
 }
 
 /// Cancels every order about a thing that is gone (`0x436db0`), early in
-/// each turn: building a shape, say, that has been given up.
+/// each turn: building a shape, say, that has been given up; and an
+/// order to worship a stone head that sinks (in state 12).
 pub fn cancel_orders(world: &mut World) {
     let gone: Vec<(ThingId, ThingId)> = world
         .things
@@ -355,8 +356,13 @@ pub fn cancel_orders(world: &mut World) {
                 .flatten()
                 .map(move |order| (id, order))
         })
-        .filter_map(|(id, order)| Some((id, order.about()?)))
-        .filter(|&(_, about)| world.things.get(about).is_none())
+        .filter_map(|(id, order)| Some((id, (order, order.about()?))))
+        .filter(|&(_, (order, about))| {
+            world.things.get(about).is_none_or(|thing| {
+                matches!(order, Order::Worship(_)) && thing.head.is_some_and(|head| head.sinking)
+            })
+        })
+        .map(|(id, (_, about))| (id, about))
         .collect();
     for (id, about) in gone {
         if let Some(person) = world
