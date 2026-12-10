@@ -1279,6 +1279,26 @@ it was cast at at `0x57`; its count (`0x6c`) starts at 0 and goes up by
 
 All of this comes out the same in `cast-landbridge`.
 
+**The view shaken.** An earthquake, a volcano, the arena of Armageddon
+and the island of Atlantis coming up shake the player's view: each turn
+they raise `0x89ce82` to their own amount, if that is more, and set
+flag `0x40` of `0x89c665`. An earthquake's is the sine (`0x5ddde8`) of
+its turns left `t`, or 120 less them past 60, times 512 over 120, by
+256 (`0x50da36`); a volcano's the same with 160 and 80, by 128
+(`0x50e0ff`); the arena's `0x10` while it rises (`0x477d50`); the
+rise's by its turns `t` (`0x6c`, after counting it): `t × 32 / 0x22`
+below `0x23`, `0x20` to `0xce`, then `(0x113 − t) × 32 / 0x45`. Each
+frame (`0x47f6d0`) the jolt of the frame before is taken off the view
+and the flag moves to `0x20`; `0x47f510` then draws, by the generator
+`x × 0x24a1 + 0x24df` turned right 13 seeded by `0x89d178`, a jolt of
+up to the amount along x and z (half of it either way, `0x89ce83`,
+`0x89ce84`) and, if the amount is 16 or more, a turn of up to a
+sixteenth of it (`0x89ce85`, half of that either way), puts it on the
+player's view (`0x1c`, `0x1e` and `0x2a` of its record) and clears
+the amount. Ours: `World::shake`, 0 at the start of each turn, and
+`poptb/src/camera.rs`, which jolts the camera so on each frame drawn,
+seeded by the frame.
+
 **Earthquake** (model 26, state 15; set up at `0x50d910`, turn at
 `0x50d9a0`) is made where the spell comes down, with 120 turns
 (`0x6c`), its half cell rounded down to a grid point (`0x72`) and a draw
@@ -9854,8 +9874,8 @@ original's places and with its seed:
   but those with `0x40000000` of `0x10`: scenery not riding goes; in
   stage 0 shapes go too and buildings go into state 3 (ours: not
   ported). Stages 0 and 5 queue the land about it to be set up. Its
-  turns count up at `0x6c`, and the screen shakes by them (`0x89ce82`,
-  not ported). What rides takes its turn as it does (a building after
+  turns count up at `0x6c`, and the view shakes by them (see "The view
+  shaken"). What rides takes its turn as it does (a building after
   the opening of its turn, `0x403280`): it stands at `0x1c` plus the
   effect's, a turn behind, and goes if the effect has (`0x4f1530`).
   Ours: `pop_sim::atlantis`, `atlantis-rise` in the scenarios.
