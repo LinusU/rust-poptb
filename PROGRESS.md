@@ -816,11 +816,16 @@ panel below the map lists the spells the tribe has with their charges;
 a click on one with a charge and then on the land has the shaman cast
 it there (`poptb/src/spells.rs`). Sounds are played by the original's
 own numbers for them (its samples and loudness read from the original's
-row for each) for what is seen to happen: a spell's effect or a shot as
-it appears, a brave starting to chop or to work on a building, a
-building catching fire, as loud as it is near where the camera looks
-(`poptb/src/sounds.rs`); where in the simulation the original plays
-each of its 211 calls is not ported. Left:
+row for each), as loud as they are near where the camera looks
+(`poptb/src/sounds.rs`). The simulation keeps those it plays where the
+original does (`pop-sim::sounds`, about 45 of the original's 211
+calls: shots, chopping, burning, most spells, people thrown, drowning,
+burning, stung, converted, praying and preaching, wood laid down), with
+the mixer's rules for sounds that go on, sounds spoken for a tribe and
+a sound not started again within 250 ms; for the rest the front end
+plays a number for what it sees appear (Lightning, impacts, a
+firestorm, Invisibility, a land bridge, a shield, the ghost army,
+splashes, a brave working on a building). Left:
 
 * a building under way is drawn only squashed to how far it has come
   (the player's own shapes laid out and the building being placed are
