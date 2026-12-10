@@ -163,14 +163,21 @@ pub(crate) fn pick_any(
         .collect()
 }
 
+/// The sound of an invisible person coming into sight.
+pub(crate) const SEEN_AGAIN: u16 = 0x35;
+
 /// The end of a person's turn: every eighth turn of its own, an
 /// invisible, shielded or bloodlusting one has an eighth less to stay so
-/// (`0x4d3ba4`, `0x4d3c74`, `0x4d3c95`).
-pub(crate) fn fade(thing: &mut Thing) {
-    let age = thing.age;
+/// (`0x4d3ba4`, `0x4d3c74`, `0x4d3c95`). One no longer invisible is
+/// heard coming into sight (sound `0x35`).
+pub(crate) fn fade(world: &mut World, thing: &mut Thing) {
+    let (age, pos) = (thing.age, thing.pos);
     if let Some(person) = thing.person.as_mut()
         && age & 7 == 0
     {
+        if person.invisible == 1 {
+            crate::sounds::at(world, pos, SEEN_AGAIN);
+        }
         person.invisible = person.invisible.saturating_sub(1);
         person.shielded = person.shielded.saturating_sub(1);
         person.bloodlust = person.bloodlust.saturating_sub(1);

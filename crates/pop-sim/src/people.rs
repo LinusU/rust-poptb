@@ -279,7 +279,7 @@ pub fn update(world: &mut World, id: ThingId) {
         world.things.remove(id);
         return;
     }
-    crate::charms::fade(&mut thing);
+    crate::charms::fade(world, &mut thing);
     if let Some(motion) = thing.motion.as_mut() {
         motion.shaken = false;
         motion.thrown = false;
