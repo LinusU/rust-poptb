@@ -4,6 +4,7 @@
 //! script's table. See "The computer players' scripts" in
 //! `docs/original-engine.md`.
 
+use pop_world::Told;
 use pop_world::computer::{BEGIN, END, END_OF_SCRIPT, MarkerEntry, SpellEntry, flags};
 use pop_world::{Show, BuildingKind, Order, ThingClass, Tribe, World, WorldPos};
 
@@ -479,7 +480,11 @@ impl Run<'_> {
     fn tell(&mut self, message: i32) {
         let text = self.world.rules.message_texts.get(message as usize);
         if let Some(&text) = text {
-            self.world.told.push(text);
+            self.world.told.push(Told {
+                text,
+                lasts: 0,
+                opens: false,
+            });
         }
     }
 
@@ -1372,6 +1377,20 @@ impl Run<'_> {
                 let message = self.next_value();
                 self.at += 1;
                 self.tell(message);
+            }
+            // Gives the last message so many turns (`0x430f30`).
+            0x97 => {
+                let turns = self.next_value();
+                self.at += 1;
+                if let Some(told) = self.world.told.last_mut() {
+                    told.lasts = turns.clamp(0, u16::MAX as i32) as u16;
+                }
+            }
+            // Has the last message open of itself (`0x48ecd0`).
+            0x9f => {
+                if let Some(told) = self.world.told.last_mut() {
+                    told.opens = true;
+                }
             }
             // The same about a place (`0x491040`): the message, a half
             // cell and the way to face there.

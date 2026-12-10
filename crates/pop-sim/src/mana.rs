@@ -3,6 +3,7 @@
 //! towards its next charge. See "Mana" under "Tribes" in
 //! `docs/original-engine.md`.
 
+use pop_world::Told;
 use pop_world::rules::SPELLS;
 use pop_world::rules::Spell;
 use pop_world::{PersonKind, Rules, ThingClass, Tribe, TribeState, World};
@@ -185,7 +186,11 @@ fn tell_charge_rate(world: &mut World) {
         return;
     }
     world.advised = true;
-    world.told.push(CHARGE_RATE_TOO_LOW);
+    world.told.push(Told {
+        text: CHARGE_RATE_TOO_LOW,
+        lasts: 0,
+        opens: true,
+    });
 }
 
 /// Shares out the mana a tribe has come by (`0x41a590`): first what it is

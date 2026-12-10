@@ -325,6 +325,17 @@ impl Watch {
     }
 }
 
+/// Something told to the player.
+#[derive(Debug, Clone, Copy)]
+pub struct Told {
+    /// Its text, by number in the language file.
+    pub text: u16,
+    /// The turns it stays, 0 until the player is done with it.
+    pub lasts: u16,
+    /// It opens of itself.
+    pub opens: bool,
+}
+
 /// What a level's script does with the player's camera and controls. A
 /// place is a half cell, an angle of 2048 to the turn, and times are in
 /// tenths of a second.
@@ -395,7 +406,7 @@ pub struct World {
     pub heard: Vec<Heard>,
     /// What the player is told (`0x499d90`), by the number of its text in
     /// the language file, the latest last, for the front end to take.
-    pub told: Vec<u16>,
+    pub told: Vec<Told>,
     /// What a script does with the player's camera, each with the turn
     /// it was said on, for the front end to take.
     pub shows: Vec<(u64, Show)>,
