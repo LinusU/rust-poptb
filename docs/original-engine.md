@@ -426,7 +426,19 @@ make. A streak (42, type 35), a leg of Lightning's bolt, goes to a
 drawer of its own (`0x46fc30`, by kind 18 of its type's row): it puts
 on the frame's list (`0x75d50c`, by depth) an entry of kind `0x13`, a
 line from where the leg is to that plus its `0x49`, `0x4b` and `0x4d`
-(along x, up, along z), the next leg's start, in colour `0x2f`. What an effect's look holds advances as it plays: in the
+(along x, up, along z), the next leg's start, in colour `0x2f`.
+
+How a sprite is blended: the list's kind 1 (`0x46895e`) takes the
+thing's shade (byte `0x3c`). From -15 to 15 it picks a colour table
+(`0x87f000` plus `0x1000` a step, built as the game runs), whose
+colour for `0x2f82` tints the sprite (`0x516270`, record `0x12` of the
+Direct3D sprites, `0x4f95a0`). Out of that range (-16), a look with
+bit `0x4000` of its flags (from byte 10 of its type's row, 64 for type
+1) is drawn see-through, record `0x51` at alpha `0x5d570c`, 85 of 255
+unless a screen fade sets it (`0x4fdbc0`); any other is drawn solid
+(record `0x11`). In the recordings only debris and puffs (models 3 and
+4, look type 1) are see-through; every other effect seen has a shade
+in range. What an effect's look holds advances as it plays: in the
 recordings model 10 runs from `1120` to `1127` and model 41 from `1136`
 to `1151`. Each effect model has its own (dust 1160 with type 37, a
 building's smoke 1329 and 1385 with type 40, a glow 1369, a funnel
