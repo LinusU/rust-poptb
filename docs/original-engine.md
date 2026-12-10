@@ -4340,8 +4340,10 @@ Flag `0x80000` is worked out from the things in a cell (`0x44fad0`): it
 is set if one of them is scenery whose model has `0x100000` among its
 flags (the `u32` at the start of its 24 bytes in the table at
 `0x5a79c4`). Those are the stone head and the portal, though a portal
-whose byte at `0x88` is 1 does not count; what that byte says is not
-known. Scenery with model flag `0x80000`, trees among it, sets cell
+whose byte at `0x88` is 1 does not count. Nothing sets that byte on a
+portal: the only writes to `0x88` of a thing are Armageddon's to its
+own record (`0x4772e0`, `0x477d70`), and no level of the 2112 shipped
+has a portal, so every portal stops walkers. Scenery with model flag `0x80000`, trees among it, sets cell
 flag 2 the same way.
 
 **A stretch of the gentle map is wiped.** Starting a level, `0x48c620`

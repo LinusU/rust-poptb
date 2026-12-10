@@ -330,8 +330,9 @@ Each step is checked against the oracle.
    off its way walks past it (`boat-passed`, 900 turns), all as the
    original. Left of finding the way (see "What is not ported" under
    "Routes" in `docs/original-engine.md`): looking first for a way to
-   a vehicle near by, which no recording has shown; the portal that can be
-   walked through. Where the original wipes a stretch of its gentle
+   a vehicle near by, which no recording has shown. (The portal that
+   can be walked through is never made: nothing sets its byte `0x88`.)
+   Where the original wipes a stretch of its gentle
    map by mistake we do the same, but when that stretch heals is a
    guess. New scenarios are needed for each: walking into water, round a
    level's buildings, to somewhere there is no way to.
