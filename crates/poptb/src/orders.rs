@@ -11,7 +11,7 @@ use pop_render::globe::cells_of;
 use pop_render::land_field::RenderLand;
 use pop_render::{GameWorld, ViewFocus};
 use pop_sim::Command;
-use pop_world::{CELL_UNITS, Thing, ThingClass, Tribe, WORLD_UNITS, WorldPos};
+use pop_world::{CELL_UNITS, PersonKind, Thing, ThingClass, Tribe, WORLD_UNITS, WorldPos};
 
 use crate::game::Orders;
 use crate::laying::Laying;
@@ -178,6 +178,7 @@ pub(crate) fn point_and_click(
     {
         let (low, high) = (from.min(to), from.max(to));
         let mut first = true;
+        let mut picked = Vec::new();
         for thing in world.0.things().filter(|thing| is_follower(thing)) {
             let cells = cells_of(thing.pos);
             let (foot, _) = focus.place(cells, land.height_at(cells).max(0.0));
@@ -191,8 +192,10 @@ pub(crate) fn point_and_click(
                     add: add || !first,
                 });
                 first = false;
+                picked.push(thing);
             }
         }
+        answer(&world.0, &picked, add, &mut giving.interface);
         return;
     }
     let Some((_, pointer)) = released else {
@@ -224,6 +227,9 @@ pub(crate) fn point_and_click(
             thing,
             add,
         });
+        if let Some(thing) = world.0.things().find(|it| it.id == thing) {
+            answer(&world.0, &[thing], add, &mut giving.interface);
+        }
     } else if world
         .0
         .things()
@@ -253,6 +259,53 @@ pub(crate) fn point_and_click(
         giving.interface.0.push((crate::sounds::ORDERED, None));
     }
 }
+
+/// The people just picked answer, heard where the last of them stands
+/// (`0x489c40`, called as people are picked, `0x43e8e0` and
+/// `0x4449d0`): of all those picked then, the spies, the preachers, the
+/// shaman and the rest each answer as one, two, three or more (the
+/// original counts those of its list at `0x881` with bit `0x80` of
+/// `0x7a`).
+fn answer(
+    world: &pop_world::World,
+    just: &[&Thing],
+    add: bool,
+    sounds: &mut crate::sounds::Interface,
+) {
+    let Some(last) = just.last() else {
+        return;
+    };
+    let before = world
+        .things()
+        .filter(|thing| add && thing.selected && is_follower(thing))
+        .filter(|thing| !just.iter().any(|it| it.id == thing.id));
+    let (mut spies, mut preachers, mut shamans, mut rest) = (0, 0, 0, 0);
+    for thing in before.chain(just.iter().copied()) {
+        match thing.class {
+            ThingClass::Person(PersonKind::Spy) => spies += 1,
+            ThingClass::Person(PersonKind::Preacher) => preachers += 1,
+            ThingClass::Person(PersonKind::Shaman) => shamans += 1,
+            _ => rest += 1,
+        }
+    }
+    let by_count = |count: usize, voices: [u16; 4]| (count > 0).then(|| voices[count.min(4) - 1]);
+    let voices = [
+        by_count(spies, SPIES_ANSWER),
+        by_count(preachers, PREACHERS_ANSWER),
+        (shamans > 0).then_some(SHAMAN_ANSWERS),
+        by_count(rest, OTHERS_ANSWER),
+    ];
+    for voice in voices.into_iter().flatten() {
+        sounds.0.push((voice, Some(last.pos)));
+    }
+}
+
+/// The voices of one, two, three and more spies picked, of preachers
+/// and of the others, and the shaman's.
+const SPIES_ANSWER: [u16; 4] = [0x56, 0x46, 0x47, 0x48];
+const PREACHERS_ANSWER: [u16; 4] = [0x57, 0x49, 0x4a, 0x4b];
+const OTHERS_ANSWER: [u16; 4] = [0x58, 0x43, 0x44, 0x45];
+const SHAMAN_ANSWERS: u16 = 0x18;
 
 /// Rings the feet of the people who are picked.
 fn mark_selected(
