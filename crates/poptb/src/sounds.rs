@@ -129,7 +129,6 @@ fn on_appearing(thing: &Thing) -> Option<u16> {
             effect::IMPACT => 182,
             effect::STRIKE => 162,
             effect::WHIRLWIND => 163,
-            effect::SWARM => 164,
             effect::FIRESTORM => 179,
             effect::QUAKE => 21,
             effect::VOLCANO => 173,

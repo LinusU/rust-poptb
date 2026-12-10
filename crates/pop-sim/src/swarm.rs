@@ -118,7 +118,11 @@ fn make_insects(world: &mut World, id: ThingId) -> Option<ThingId> {
     first
 }
 
-/// A swarm's turn (`0x510120`). On its first it makes its insects. Going
+/// The sound of a swarm.
+const SWARM_SOUND: u16 = 0xa4;
+
+/// A swarm's turn (`0x510120`). It is heard (sound `0xa4`, while it is
+/// not sounding). On its first it makes its insects. Going
 /// about, gone too far from where it was made it turns back that way,
 /// give or take a little; else now and then it turns any way; and every
 /// 64th turn it looks for a building of another tribe round where it was
@@ -151,6 +155,8 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
         return;
     };
     let (at, tribe) = (thing.pos, thing.tribe);
+    let heard = thing.clone();
+    crate::sounds::going_on(world, &heard, SWARM_SOUND, 0x40);
     match stage {
         0 => {
             insects = make_insects(world, id);
