@@ -316,6 +316,12 @@ pub struct World {
     /// The sounds the game has played (`0x48a050`), the latest last, for
     /// the front end to take; only the last [`HEARD_KEPT`] are kept.
     pub heard: Vec<Heard>,
+    /// What the player is told (`0x499d90`), by the number of its text in
+    /// the language file, the latest last, for the front end to take.
+    pub told: Vec<u16>,
+    /// The player has been told the charge rate of the spells is too low
+    /// (bit `0x800000` of `0x89b739`): it is told so once a game.
+    pub advised: bool,
     /// The turn each tribe's player last told its people to walk, for the
     /// voice that says one of them found no way (`0x89bc22`, kept by the
     /// original for its own player alone, as the click is made).
@@ -992,6 +998,8 @@ impl World {
             sound: Random::new(0),
             sound_seeds: Vec::new(),
             heard: Vec::new(),
+            told: Vec::new(),
+            advised: false,
             walked_at: [None; 4],
             stones_risen: 0,
             wild_men: wild_men_at_start,

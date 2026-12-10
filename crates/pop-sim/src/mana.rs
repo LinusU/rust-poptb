@@ -48,7 +48,10 @@ pub fn end_turn(world: &mut World) {
             take_owed(&mut world.tribes[tribe.index()], tribe == Tribe::Blue);
             if world.tribes[tribe.index()].mana_in != 0 {
                 let trainers = crate::train::share_mana(world, tribe);
-                advise(&mut world.tribes[tribe.index()], &world.rules, trainers);
+                let advised = advise(&mut world.tribes[tribe.index()], &world.rules, trainers);
+                if advised && tribe == Tribe::Blue {
+                    tell_charge_rate(world);
+                }
             }
             let rules = &world.rules;
             share(&mut world.tribes[tribe.index()], rules);
@@ -129,10 +132,11 @@ const TURNS_A_SECOND: i32 = 12;
 /// (`0x41a590`, with `0x41ad70`): of its spells charging and not full,
 /// the dearest; its cost times how many there are, over the turns it
 /// takes to charge (its seconds at [`TURNS_A_SECOND`], in the turns the
-/// people take to bring mana), and what the trainers have shared.
-fn advise(state: &mut TribeState, rules: &Rules, trainers: i32) {
+/// people take to bring mana), and what the trainers have shared. Gives
+/// whether it reckoned.
+fn advise(state: &mut TribeState, rules: &Rules, trainers: i32) -> bool {
     if state.player == COMPUTER {
-        return;
+        return false;
     }
     let spells = &rules.spells;
     let charging = (1..SPELLS).filter(|&model| {
@@ -151,7 +155,7 @@ fn advise(state: &mut TribeState, rules: &Rules, trainers: i32) {
         }
     }
     if count == 0 || dearest == 0 || spells[dearest].charging_time == 0 {
-        return;
+        return false;
     }
     let turns = TURNS_A_SECOND * spells[dearest].charging_time as i32 / EVERY as i32;
     state.advice = if turns != 0 {
@@ -159,6 +163,29 @@ fn advise(state: &mut TribeState, rules: &Rules, trainers: i32) {
     } else {
         0
     };
+    true
+}
+
+/// The text that tells the player the charge rate of its spells is too
+/// low, and to stop some charging.
+pub const CHARGE_RATE_TOO_LOW: u16 = 0x25d;
+
+/// From when, in turns, the advisor speaks up (`0x5a0`).
+const ADVISED_FROM: u64 = 0x5a0;
+
+/// The player's people bring no more than 38 256ths of what the advisor
+/// reckons the spells charging want, from two minutes into the game: the
+/// player is told so, once (`0x41a8a0`).
+fn tell_charge_rate(world: &mut World) {
+    let state = &world.tribes[Tribe::Blue.index()];
+    if world.advised
+        || world.tick + 1 < ADVISED_FROM
+        || state.mana_brought > state.advice * 0x26 / 0x100
+    {
+        return;
+    }
+    world.advised = true;
+    world.told.push(CHARGE_RATE_TOO_LOW);
 }
 
 /// Shares out the mana a tribe has come by (`0x41a590`): first what it is
