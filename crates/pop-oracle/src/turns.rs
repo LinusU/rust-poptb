@@ -374,6 +374,7 @@ impl Raw<'_> {
             inside: self.0[0xe] & 0x80 != 0,
             busy: (self.u16_at(0x76) >> 12) as u8 & 7,
             kept: self.u32_at(0x14) & 1 != 0,
+            sent_to_listener: self.u32_at(0x14) & 2 != 0,
             watch_now: self.u32_at(0x14) & 0x800 != 0,
             turned_on: self.u32_at(0x14) & 0x1_0000 != 0,
             // Not kept by the original, which has instead the kind of
