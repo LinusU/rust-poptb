@@ -192,6 +192,8 @@ fn play_what_happens(
     focus: Res<ViewFocus>,
     library: Res<Library>,
     mut seen: Local<Seen>,
+    mut started: Local<HashMap<u16, f64>>,
+    time: Res<Time>,
 ) {
     // Taken without marking the world changed, which would have the
     // panels filled anew every frame.
@@ -230,11 +232,21 @@ fn play_what_happens(
     if quiet {
         return;
     }
+    let now = time.elapsed_secs_f64();
     for (sound, at, seed) in heard {
         let loudness = at.map_or(1.0, |at| 1.0 - distance(focus.cells, at) / HEARD_WITHIN);
         if loudness <= 0.0 {
             continue;
         }
+        // The same sound does not start again within a quarter of a
+        // second of the last time it did (`0x48abb0`).
+        if started
+            .get(&sound)
+            .is_some_and(|&last| now - last < AGAIN_AFTER)
+        {
+            continue;
+        }
+        started.insert(sound, now);
         let choice = seed.wrapping_mul(0x9E37_79B1) >> 16;
         if let Some((sample, volume)) = library.pick(sound, choice) {
             commands.spawn((
@@ -244,6 +256,9 @@ fn play_what_happens(
         }
     }
 }
+
+/// How long, in seconds, before a sound may start again.
+const AGAIN_AFTER: f64 = 0.25;
 
 /// Cells from where the camera looks to a thing, the short way round the
 /// world each way.
