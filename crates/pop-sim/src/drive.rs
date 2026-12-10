@@ -243,7 +243,7 @@ fn break_up(world: &mut World, thing: &Thing) {
         crate::pieces::How::Flung
     };
     crate::pieces::break_up(world, thing, model, how);
-    crate::effects::wave(world, thing.tribe, thing.pos, false);
+    crate::effects::wave(world, thing.tribe, thing.pos, false, false);
     let sound = match kind {
         pop_world::VehicleKind::Boat => BOAT_BREAKS,
         pop_world::VehicleKind::Balloon => BALLOON_BREAKS,

@@ -642,6 +642,7 @@ impl Raw<'_> {
                 rings: self.i16_at(0x70),
                 begun: self.0[0x7c] != 0,
                 knocks: self.0[0x7a] & 1 != 0,
+                kindles: self.0[0x7d] != 0,
             }),
             (7, effect::LEAVES) => Some(Effect::Leaves {
                 whirled_by: self.id_at(0x72),

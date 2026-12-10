@@ -410,6 +410,7 @@ pub fn spell_effect(
             rings: BLAST_RINGS,
             begun: false,
             knocks: false,
+            kindles: true,
         },
         _ => return,
     };
@@ -901,7 +902,7 @@ fn strike(world: &mut World, id: ThingId) {
         for there in burns {
             crate::fire::set_alight(world, there);
         }
-        wave(world, tribe, aim, false);
+        wave(world, tribe, aim, false, true);
     }
 
     let ground = world.land.height_at(at) as i32;
@@ -947,7 +948,13 @@ fn strike(world: &mut World, id: ThingId) {
 /// Sends out a wave as a Blast's from a place on the ground (model 1),
 /// as Lightning and Firestorm do where they come down; Firestorm's
 /// `knocks` people off their feet.
-pub(crate) fn wave(world: &mut World, tribe: Option<Tribe>, at: WorldPos, knocks: bool) {
+pub(crate) fn wave(
+    world: &mut World,
+    tribe: Option<Tribe>,
+    at: WorldPos,
+    knocks: bool,
+    kindles: bool,
+) {
     let (things, land) = (&mut world.things, &world.land);
     if let Some(wave) = make(things, land, effect::LIGHTNING_WAVE, tribe, at, 0) {
         wave.height = land.height_at(at);
@@ -956,6 +963,7 @@ pub(crate) fn wave(world: &mut World, tribe: Option<Tribe>, at: WorldPos, knocks
             rings: BLAST_RINGS,
             begun: false,
             knocks,
+            kindles,
         });
     }
 }
@@ -1045,7 +1053,7 @@ pub fn impact(
     } else {
         crate::fire::start(world, at, FIREBALL_FIRE, false, false, false);
     }
-    wave(world, tribe, at, true);
+    wave(world, tribe, at, true, true);
     if let Some(building) = world.land.taken_by(cx as i32, cz as i32)
         && world
             .things
@@ -1120,6 +1128,7 @@ fn blast(world: &mut World, id: ThingId) {
         turns,
         rings,
         knocks,
+        kindles,
         begun,
     }) = thing.effect
     else {
@@ -1270,7 +1279,8 @@ fn blast(world: &mut World, id: ThingId) {
                 fights::pose(&mut other);
                 if !friendly {
                     // One right at it is set burning a while.
-                    if here
+                    if kindles
+                        && here
                         && other.tribe.is_some()
                         && let Some(person) = other.person.as_mut()
                     {
@@ -1309,6 +1319,7 @@ fn blast(world: &mut World, id: ThingId) {
             rings: (rings + BLAST_WIDENING).min(MOST_BLAST_RINGS),
             begun: true,
             knocks,
+            kindles,
         });
     }
 }

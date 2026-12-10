@@ -864,6 +864,10 @@ pub enum Effect {
         /// It knocks the people it throws off their feet (bit 1 of
         /// `0x7a`).
         knocks: bool,
+        /// It sets an enemy right under it burning (`0x7d`), as a
+        /// Blast's, Lightning's, a Firestorm's fireball's and a
+        /// volcano's shot's do.
+        kindles: bool,
     },
     /// Something only to be seen, for so many turns: the burst where a
     /// stone comes out of the ground, the dust round its foot.

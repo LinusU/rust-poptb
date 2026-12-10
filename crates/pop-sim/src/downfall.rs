@@ -92,7 +92,7 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
     match why {
         Some(OFF_ITS_GROUND) => {
             pieces::break_off(world, &thing, pieces::Breaking::All, pieces::How::Flung);
-            effects::wave(world, thing.tribe, thing.pos, false);
+            effects::wave(world, thing.tribe, thing.pos, false, false);
         }
         Some(UNDER_WATER) => fall_in(world, &thing),
         _ => {}

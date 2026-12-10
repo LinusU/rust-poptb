@@ -245,7 +245,7 @@ fn catch(world: &mut World, id: ThingId, at: WorldPos) {
                 continue;
             }
             ThingClass::Vehicle(_) => {
-                crate::effects::wave(world, tribe, thing.pos, false);
+                crate::effects::wave(world, tribe, thing.pos, false, false);
                 continue;
             }
             ThingClass::Scenery(SceneryKind::WoodPile) => {

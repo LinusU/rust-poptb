@@ -393,7 +393,7 @@ pub fn lob_turn(world: &mut World, id: ThingId) {
         } else {
             passing(world, effect::EMBER, blue, (at, height), EMBER_FOR, false);
         }
-        wave(world, tribe, at, false);
+        wave(world, tribe, at, false, true);
         let (lies, life) = if cinders {
             (effect::SCORCH, SCORCH_FOR)
         } else {
