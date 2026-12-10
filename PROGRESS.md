@@ -898,7 +898,14 @@ calls in parts of the original not yet ported are not heard: most are
 the interface's (its panel buttons and message boxes), some go by
 frames drawn (the angel's wings, mana flying to the panel, a
 decoration's `0xc1`, by a table of animations made at load,
-`0x87cc0c`). Every panel action that sends a packet now has a key. Left:
+`0x87cc0c`). Of the calls left, those in the game's own turns: a wild
+man won over (state 32, `0x4d9420`, sound 5 as the brave is made; the
+state is not ported) and internal model 16 in state 15 (`0x502eb0`,
+`0xc0` going on, sparkles, gone after 3000 turns or off land; what makes
+it is not found). The rest are the menus' widgets (`0x44bf50`: `0x60`,
+`0x73`, `0x6a`), the multiplayer and options screens (`0x45ea00`,
+`0x47b1d0`), and the boxes the interface opens. Every panel action that
+sends a packet now has a key. Left:
 
 * a building under way is drawn by the faces its stage shows (bits 0
   to 3 of a face's second flags, `pop-render::things`; the player's own
