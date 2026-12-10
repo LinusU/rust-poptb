@@ -483,6 +483,11 @@ fn sting_inside(world: &mut World, building: ThingId, tribe: Option<Tribe>) {
             continue;
         };
         crate::huts::leave(world, &mut thing, building);
+        // It comes out with no new order to see to (flag `0x10` of
+        // `0x0c`, which coming out sets): it runs about stung.
+        if let Some(person) = thing.person.as_mut() {
+            person.new_order = false;
+        }
         if thing
             .person
             .is_some_and(|person| !people::past_saving(person.state))
