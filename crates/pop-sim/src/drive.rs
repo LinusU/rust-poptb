@@ -1023,14 +1023,14 @@ fn landing_place(world: &World, id: ThingId, at: WorldPos) -> Option<WorldPos> {
 /// to pieces once it has none left, being beached, and being left
 /// empty, are not ported.)
 fn look_round(world: &mut World, id: ThingId, moved: bool) {
-    let life = world.rules.vehicle_life[VehicleKind::Boat as usize];
     let Some(thing) = world.things.get_mut(id) else {
         return;
     };
-    let (age, pos) = (thing.age, thing.pos);
-    let ThingClass::Vehicle(thing_kind) = thing.class else {
+    let ThingClass::Vehicle(kind) = thing.class else {
         return;
     };
+    let life = world.rules.vehicle_life[kind as usize];
+    let (age, pos) = (thing.age, thing.pos);
     let Some(record) = thing.vehicle.as_mut() else {
         return;
     };
@@ -1072,7 +1072,7 @@ fn look_round(world: &mut World, id: ThingId, moved: bool) {
         .map_or(state, |record| record.state);
     let (cx, cz) = pos.cell();
     if (stirred || age & 0xf == 0)
-        && thing_kind == VehicleKind::Boat
+        && kind == VehicleKind::Boat
         && state != BEACHED
         && world.land.is_all_land(cx as i32, cz as i32)
     {
