@@ -393,6 +393,31 @@ fn no_way(world: &mut World, thing: &mut Thing) -> Option<State> {
     Some(crate::stuck::STUCK)
 }
 
+/// Where one stopped short of carrying out its order, cancelled or with
+/// no way there, is to rest (`0x432590`), by the order's kind: for those
+/// flagged `0x100` (a builder, or one sent to worship, to pray, to go for
+/// a thing or to get out) where it was to rest anyway; for those flagged
+/// `0x20` at the order's place (`0x4389c0`), or by the yard of a
+/// building that stands there (`0x432520`); for the rest where it
+/// stands, or by the building it stands in.
+fn rest_when_stopped(world: &World, thing: &Thing, order: Order) -> Option<WorldPos> {
+    let half = |(x, z): (u8, u8)| WorldPos::new(u16::from(x) << 8, u16::from(z) << 8);
+    let place = match order {
+        Order::Build(_)
+        | Order::Worship(_)
+        | Order::Pray(_)
+        | Order::AttackThing(_)
+        | Order::GetOut(_) => return None,
+        Order::Walk(to) | Order::Patrol(to) | Order::LayWood(to) | Order::MakeSite(to) => to,
+        Order::Fight { cell, .. } | Order::Attack { cell, .. } | Order::Guard { cell, .. } => {
+            half(cell)
+        }
+        Order::Find(discovery) => world.things.get(discovery).map_or(thing.pos, |at| at.pos),
+        _ => return Some(huts::rest_after(world, thing)),
+    };
+    Some(huts::rest_at(world, place))
+}
+
 /// What going into a state sets up, for the states of followers.
 pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {
@@ -706,8 +731,7 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
     // cancelled, but keeps the order, and with its route given up looks
     // for a way now and then (state 33, `0x4d9580`), unless past saving.
     if !cancelled && thing.motion?.no_way {
-        let rest = (!matches!(order, Order::Build(_))).then(|| huts::rest_after(world, thing));
-        if let Some(rest) = rest {
+        if let Some(rest) = rest_when_stopped(world, thing, order) {
             let person = thing.person.as_mut()?;
             person.rest = cell_middle(rest);
             person.spot_slot = 0;
@@ -720,11 +744,8 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         return Some(crate::stuck::STUCK);
     }
     let (place, done) = match order {
-        // A cancelled one is done with. A builder rests where it was to
-        // anyway (flag `0x100` of the kind); one sent into a building
-        // rests where it stands, or by the building it stands in.
-        Order::Build(_) if cancelled => (None, true),
-        _ if cancelled => (Some(huts::rest_after(world, thing)), true),
+        // A cancelled one is done with.
+        _ if cancelled => (rest_when_stopped(world, thing, order), true),
         // Whether it is there yet is only looked at every fourth turn.
         // Done, it rests where it was sent, or by the yard of a building
         // that stands there (flag `0x20` of the kind, `0x432520`).
