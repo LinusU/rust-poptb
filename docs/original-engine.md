@@ -411,7 +411,13 @@ the table at `0x59df14`: 8 bytes each, width and height the `u16`s at
 4 and 6. That table is loaded from `data/hfx0-0.dat` (the loader's
 table of files at `0x1a2b30` in the file names it), so a plant is
 sprite 2 (a tuft) or 3 (a bush) of `hfx0-0`, and a wood pile sprite 23
-(a stack of logs). What an effect's look holds advances as it plays: in the
+(a stack of logs). A fire (model 10) is of type 2 with index 5: an
+object model, of 20 textured quads 160 across in banks 2 to 6, which
+banks 0, 1 and 7 do not have (so on a level of those nothing of its
+own look is drawn). The thing drawer for type 2 is `0x4708d0` (by the
+table at `0x74a348`, set at `0x46e04f`). Many effects carry index 0
+and type 0 (bursts, impacts, Lightning, a blaze, the ghost army and
+others), so what shows them is not their look. What an effect's look holds advances as it plays: in the
 recordings model 10 runs from `1120` to `1127` and model 41 from `1136`
 to `1151`. Each effect model has its own (dust 1160 with type 37, a
 building's smoke 1329 and 1385 with type 40, a glow 1369, a funnel
