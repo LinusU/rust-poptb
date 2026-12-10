@@ -2,6 +2,7 @@
 //! sinks into the ground and is gone (state 12). See "A stone head" under
 //! "Things" in `docs/original-engine.md`.
 
+use pop_world::thing::Head;
 use pop_world::trigger::{self, TO_DISCOVERY_1};
 use pop_world::{Aim, PersonKind, SceneryKind, Thing, ThingClass, ThingId, World, WorldPos};
 
@@ -46,11 +47,51 @@ pub fn sinks(world: &mut World, id: ThingId) -> bool {
     true
 }
 
-/// A turn of a sinking head (`0x4a8950`). On the first it sets out: one
-/// of kind 5 waits 128 turns first. Then it goes down 3 a turn, kept that
-/// far below the ground under it, until it is as deep as its kind goes
-/// (700 for kind 1, 600 for 2, else 550), and it is gone (`0x4a6e20`),
-/// leaving its cell free to walk through.
+/// How deep a head of a kind sinks to, or rises from.
+fn deepest(kind: u8) -> i16 {
+    match kind {
+        1 => DEEPEST[0],
+        2 => DEEPEST[1],
+        _ => DEEPEST[2],
+    }
+}
+
+/// A head sets out sinking or rising (`0x4a8860`): one of kind 5 waits
+/// 128 turns first; rising, it begins as deep as it goes.
+fn set_out(head: &mut Head) {
+    head.begun = true;
+    head.wait = if head.kind == 5 { WAITS } else { 0 };
+    (head.by, head.sunk) = if head.rising {
+        (-SINKS, deepest(head.kind))
+    } else {
+        (SINKS, 0)
+    };
+}
+
+/// A stone head copied out by a trigger once the game is under way rises
+/// out of the ground (state 11, `0x4a5ef0`), and takes its first turn of
+/// that at once.
+pub fn rise(world: &mut World, id: ThingId) {
+    let Some(head) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.head.as_mut())
+        .filter(|head| !head.sinking)
+    else {
+        return;
+    };
+    head.rising = true;
+    head.begun = false;
+    sink_turn(world, id);
+}
+
+/// A turn of a sinking head, or of one rising out of the ground
+/// (`0x4a8950`). On the first it sets out: one of kind 5 waits 128 turns
+/// first. Sinking, it goes down 3 a turn, kept that far below the ground
+/// under it, until it is as deep as its kind goes (700 for kind 1, 600
+/// for 2, else 550), and it is gone (`0x4a6e20`), leaving its cell free to
+/// walk through. Rising, it begins that deep and comes up 3 a turn, until
+/// it stands on the ground (state 10).
 ///
 /// Every 32nd turn of its own it is heard (sound `0x9f`, as a vault
 /// moving). (It then also shakes the buildings about it, `0x4a9030`: not
@@ -64,7 +105,7 @@ pub fn sink_turn(world: &mut World, id: ThingId) {
     };
     // Standing, the places about it are tried from the first again once
     // nobody has come for 16 turns.
-    if !head.sinking {
+    if !head.sinking && !head.rising {
         if head.spot_kept != 0 {
             head.spot_kept -= 1;
             if head.spot_kept == 0 {
@@ -74,11 +115,10 @@ pub fn sink_turn(world: &mut World, id: ThingId) {
         thing.head = Some(head);
         return;
     }
+    let deepest = deepest(head.kind);
     if !head.begun {
-        head.begun = true;
-        head.wait = if head.kind == 5 { WAITS } else { 0 };
-        head.by = SINKS;
-        head.sunk = 0;
+        set_out(&mut head);
+        thing.height = world.land.height_at(thing.pos) + head.sunk;
     }
     if head.wait != 0 {
         head.wait -= 1;
@@ -94,13 +134,14 @@ pub fn sink_turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get_mut(id) else {
         return;
     };
-    let deepest = match head.kind {
-        1 => DEEPEST[0],
-        2 => DEEPEST[1],
-        _ => DEEPEST[2],
-    };
     let at = thing.pos;
-    if head.sunk <= deepest {
+    if head.rising && head.sunk >= 0 {
+        head.sunk = 0;
+        head.rising = false;
+        head.begun = false;
+        head.by = 0;
+        thing.head = Some(head);
+    } else if head.sinking && head.sunk <= deepest {
         world.things.remove(id);
         let (cx, cz) = at.cell();
         world.land.set_blocked(cx as i32, cz as i32, false);

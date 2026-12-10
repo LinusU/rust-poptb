@@ -1151,18 +1151,19 @@ impl Raw<'_> {
                 next_spot: self.0[0x31],
                 spot_kept: self.0[0x32],
                 sinking: self.0[0x2c] == 12,
-                begun: self.0[0x2c] == 12 && self.0[0x2d] != 0,
-                wait: if self.0[0x2c] == 12 {
+                rising: self.0[0x2c] == 11,
+                begun: matches!(self.0[0x2c], 11 | 12) && self.0[0x2d] != 0,
+                wait: if matches!(self.0[0x2c], 11 | 12) {
                     self.i16_at(0x7c)
                 } else {
                     0
                 },
-                by: if self.0[0x2c] == 12 {
+                by: if matches!(self.0[0x2c], 11 | 12) {
                     self.i16_at(0x86)
                 } else {
                     0
                 },
-                sunk: if self.0[0x2c] == 12 {
+                sunk: if matches!(self.0[0x2c], 11 | 12) {
                     self.i16_at(0x93)
                 } else {
                     0

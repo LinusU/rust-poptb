@@ -1711,10 +1711,11 @@ pub struct Head {
     /// try from the first again (`0x32`).
     pub next_spot: u8,
     pub spot_kept: u8,
-    /// It is sinking (state 12), has begun to (stage 1), waits so many
-    /// turns first (`0x7c`), then goes down so much a turn (`0x86`), and
-    /// is so far down (`0x93`).
+    /// It is sinking (state 12) or rising out of the ground (state 11),
+    /// has begun to (stage 1), waits so many turns first (`0x7c`), then
+    /// goes so much a turn (`0x86`), and is so far down (`0x93`).
     pub sinking: bool,
+    pub rising: bool,
     pub begun: bool,
     pub wait: i16,
     pub by: i16,

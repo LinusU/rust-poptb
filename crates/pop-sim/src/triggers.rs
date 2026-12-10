@@ -409,6 +409,11 @@ fn go_off(world: &mut World, id: ThingId, record: &mut trigger::Trigger) {
             ..template
         };
         crate::update(world, new);
+        // A stone head copied out once the game is under way rises out of
+        // the ground (state 11, `0x4a5ef0`).
+        if world.tick + 1 > 2 {
+            crate::heads::rise(world, new);
+        }
         // A discovery is found there and then by the tribe that set the
         // trigger off, if it is to be.
         if let Some(found) = world
