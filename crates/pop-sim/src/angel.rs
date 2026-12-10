@@ -273,8 +273,9 @@ pub(crate) fn shot_by(world: &World, thing: &mut Thing, by: ThingId) {
 /// * Struck, it leaves its stage for stage 16; thrown, for stage 2.
 /// * Its stage does what it does (stages 1, 2, 4, 5 and 9 are ported).
 /// * With turns left and fewer than `AOD_KILL_COUNT` killed, and not
-///   spent, it flies; otherwise it goes to stage 7, or 8 when spent (not
-///   ported further).
+///   spent, it flies on; otherwise, once it looks to it, it goes to
+///   stage 7, or when spent bursts apart (see [`burst_apart`]) and goes
+///   to stage 8.
 /// * It flies (see [`fly`]), and breathes fire while it has breath left
 ///   (see [`breathe`]).
 pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> bool {
@@ -385,6 +386,7 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> bool {
         } else if wings.spent {
             person.stage = 8;
             person.entered = true;
+            burst_apart(world, thing.tribe, thing.pos, figure);
         }
     }
     fly(world, thing, figure);
@@ -393,6 +395,23 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> bool {
     }
     hold_in_mouth(world, thing, figure, &attack);
     false
+}
+
+/// A spent angel's figure breaks into the faces of its model
+/// (`0x407860`, all of them), and a wave goes out from where the angel
+/// is.
+fn burst_apart(world: &mut World, tribe: Option<Tribe>, at: WorldPos, figure: ThingId) {
+    if let Some(shown) = world.things.get(figure).cloned()
+        && let Some(look) = shown.figure
+    {
+        crate::pieces::break_up(
+            world,
+            &shown,
+            look.model as usize,
+            crate::pieces::How::Flung,
+        );
+    }
+    crate::effects::wave(world, tribe, at, false, false);
 }
 
 /// The sounds of the angel breathing fire, and of it bursting forth as
@@ -1342,6 +1361,10 @@ const SWOOP_CLIMB: i16 = 0x400;
 const SWOOP_SPEED_TO: i16 = 0xa0;
 const SWOOP_HARD_SPEED_TO: i16 = 200;
 const SWOOP_TAKES: i32 = 0x1f7;
+/// How near it comes to another angel for the two to clash.
+const SWOOP_CLASHES: i32 = 0x137;
+/// How hard those clashing are thrown, along the way the other faces.
+const CLASH: i32 = 800;
 /// Pulling up: for how many turns, how fast it climbs and how much
 /// higher it makes for, how far ahead it looks for room, and how far it
 /// turns aside for more.
@@ -1397,7 +1420,11 @@ const BLOOD_LIFE: i16 = 12;
 /// that, or wanders (stage 2) without one. It looks to how long it has
 /// left as it closes in and as it loses a victim.
 ///
-/// Not ported: attacking another angel, and people in vehicles.
+/// On another angel of death it swoops at 200 without scattering anyone,
+/// and within `0x137` of it the two [`clash`]; it then pulls up with
+/// nothing carried.
+///
+/// Not ported: people in vehicles.
 fn attack_on(world: &mut World, thing: &mut Thing) -> Attack {
     let mut attack = Attack::default();
     let target = thing.person.and_then(|person| person.target);
@@ -1409,8 +1436,6 @@ fn attack_on(world: &mut World, thing: &mut Thing) -> Attack {
             let built = world.land.built(cx as i32, cz as i32);
             if them.person.is_some_and(|person| person.inside) && built.is_none() {
                 true
-            } else if matches!(them.class, ThingClass::Person(PersonKind::AngelOfDeath)) {
-                false
             } else {
                 strike(world, thing, id, &them, &mut attack)
             }
@@ -1431,8 +1456,7 @@ fn attack_on(world: &mut World, thing: &mut Thing) -> Attack {
     attack
 }
 
-/// The steps of the attack on a victim that is not an angel. Whether it
-/// loses the victim.
+/// The steps of the attack on a victim. Whether it loses it.
 fn strike(
     world: &mut World,
     thing: &mut Thing,
@@ -1452,6 +1476,7 @@ fn strike(
         person.entered = false;
     }
     let mut lost = false;
+    let angel = matches!(them.class, ThingClass::Person(PersonKind::AngelOfDeath));
     match wings.step {
         strike::CLOSE => {
             attack.looks = true;
@@ -1494,7 +1519,7 @@ fn strike(
                         })
                     });
                 let still = built.is_some() && them.motion.is_some_and(|motion| motion.speed == 0);
-                wings.speed_to = if in_tower || still {
+                wings.speed_to = if angel || in_tower || still {
                     SWOOP_HARD_SPEED_TO
                 } else {
                     SWOOP_SPEED_TO
@@ -1504,7 +1529,9 @@ fn strike(
             if person.countdown != 0 {
                 person.countdown -= 1;
                 if person.countdown == 0 {
-                    scatter(world, thing, them);
+                    if !angel {
+                        scatter(world, thing, them);
+                    }
                     wings.mode = mode::SWOOP;
                 }
             }
@@ -1519,10 +1546,16 @@ fn strike(
             motion.waypoint = them.pos;
             motion.aim = Aim::Point(them.pos);
             motion.re_aim = true;
-            let near = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs() <= SWOOP_TAKES;
+            let reach = if angel { SWOOP_CLASHES } else { SWOOP_TAKES };
+            let near = |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs() <= reach;
             if near(them.pos.x, thing.pos.x) && near(them.pos.z, thing.pos.z) {
                 motion.speed = (motion.speed as i16).wrapping_shl(1) as i32;
-                take(world, thing.id, id);
+                if angel {
+                    attack.looks = true;
+                    clash(world, thing, (&mut person, &mut motion, &mut wings), id);
+                } else {
+                    take(world, thing.id, id);
+                }
                 wings.step = strike::PULL_UP;
                 person.fresh = true;
             }
@@ -1566,6 +1599,7 @@ fn strike(
             person.countdown -= 1;
             person.until_tree = 0;
             match person.countdown {
+                _ if angel => {}
                 THROWS_AT => {
                     if let Some(theirs) = world
                         .things
@@ -1604,6 +1638,61 @@ fn strike(
     });
     thing.motion = Some(motion);
     lost
+}
+
+/// Two angels of death meet (`0x4e0830`). Each takes from the other as
+/// much life as it has itself, a half as the level says from one in a
+/// bloodlust: the one with less is spent, both with as much. The other
+/// angel is thrown, flung `800` the way this one faces and `0x8a` up, and
+/// with as much life this one too, the way the other faces. Each thrown
+/// counts for the one that threw it as one it killed.
+fn clash(
+    world: &mut World,
+    thing: &Thing,
+    (person, motion, wings): (&mut Person, &mut Motion, &mut Wings),
+    id: ThingId,
+) {
+    let halvings = world.rules.bloodlust_health;
+    let Some(them) = world.things.get_mut(id) else {
+        return;
+    };
+    let (their_tribe, their_angle) = (them.tribe, them.angle);
+    let (Some(theirs), Some(their_motion)) = (them.person.as_mut(), them.motion.as_mut()) else {
+        return;
+    };
+    let Some(mut their_wings) = theirs.wings else {
+        return;
+    };
+    let (mine, other) = (person.life, theirs.life);
+    let dealt = |life: i16, to_bloodlust: u8| {
+        if to_bloodlust != 0 {
+            life >> halvings
+        } else {
+            life
+        }
+    };
+    let both = thing.tribe.is_some() && their_tribe.is_some();
+    person.life = person.life.wrapping_sub(dealt(other, person.bloodlust));
+    theirs.life = theirs.life.wrapping_sub(dealt(mine, theirs.bloodlust));
+    if mine != other && both {
+        person.killer = their_tribe;
+        theirs.killer = thing.tribe;
+    }
+    wings.spent |= mine <= other;
+    their_wings.spent |= other <= mine;
+    let throw = |motion: &mut Motion, angle: i32| {
+        motion.thrown = true;
+        motion.lost_footing = true;
+        fling(motion, CLASH, angle);
+        motion.velocity[1] = THROW_UP;
+    };
+    if mine == other {
+        throw(motion, their_angle);
+        their_wings.kills = their_wings.kills.wrapping_add(1);
+    }
+    throw(their_motion, thing.angle);
+    wings.kills = wings.kills.wrapping_add(1);
+    theirs.wings = Some(their_wings);
 }
 
 /// Gives up the route the angel flies (`0x4ea460`), and with it how it
@@ -1659,8 +1748,15 @@ const CLOSE_NEAR: i32 = 0x70;
 const CLOSE_SPEED_TO: i16 = 0x3c;
 const CLOSE_MOVING_SPEED_TO: i16 = 0x6e;
 const CLOSE_TURNS_BY: i16 = 0x70;
+/// At another angel: how long it waits, how far off it keeps, how near
+/// the place it makes for it is ready, and how fast the other must go
+/// for it to make for it the faster.
+const CLOSE_ANGEL_TURNS: i16 = 0x80;
+const CLOSE_ANGEL_FAR: i32 = 0xc00;
+const CLOSE_ANGEL_NEAR: i32 = 0x437;
+const CLOSE_ANGEL_FAST: i32 = 0x20;
 
-/// Closes in on a victim that is not an angel (`0x4dada0`). Fresh, it
+/// Closes in on a victim (`0x4dada0`). Fresh, it
 /// holds the way it faces (mode 0), climbs at `0xc`, and is to wait `0x20`
 /// turns; a draw (`& 1`) says which way round it goes. It makes for
 /// `0x10` above the victim's head, and `0x30c` more (`0x249` where a
@@ -1674,18 +1770,36 @@ const CLOSE_TURNS_BY: i16 = 0x70;
 /// falls to a quarter. It heads for the victim and turns to face it by
 /// `0x70`. Ready, it is within, with the line clear, high enough, and
 /// done waiting.
+///
+/// At another angel it waits `0x80` turns and goes round the other way
+/// from it, without a draw. It makes for the other's height and keeps
+/// `0xc00` off. High enough, and with the other on its feet, it goes for
+/// the place that far from the other, `0x38` round from the side it is
+/// on (one way if its way round is 0, else the other), at `0x3c` (`0x6e`
+/// at one going `0x20` or faster); within `0x437` of there it breathes
+/// fire for 3 turns on a draw (`& 0xf` being 1).
 fn close_in(
     world: &mut World,
     (pos, height, angle): (WorldPos, i16, &mut i32),
     (person, motion, wings): (&mut Person, &mut Motion, &mut Wings),
     them: &Thing,
 ) -> bool {
+    let angel = matches!(them.class, ThingClass::Person(PersonKind::AngelOfDeath));
     if person.fresh {
         wings.mode = mode::ON;
         person.fresh = false;
         wings.climb = CLOSE_CLIMB;
-        person.countdown = CLOSE_TURNS;
-        wings.count = (world.random.next() & 1) as i8;
+        let theirs = them.person.and_then(|them| them.wings);
+        match theirs.filter(|_| angel) {
+            Some(theirs) => {
+                person.countdown = CLOSE_ANGEL_TURNS;
+                wings.count = theirs.count.wrapping_sub(1);
+            }
+            None => {
+                person.countdown = CLOSE_TURNS;
+                wings.count = (world.random.next() & 1) as i8;
+            }
+        }
     }
     let (cx, cz) = them.pos.cell();
     let tower = world.land.built(cx as i32, cz as i32).is_some_and(|built| {
@@ -1697,19 +1811,55 @@ fn close_in(
         })
     });
     let their_perch = them.person.map_or(0, |person| person.perch);
-    wings.height_to = their_perch
-        .wrapping_add(them.height)
-        .wrapping_add(CLOSE_ABOVE)
-        .wrapping_add(if tower {
-            CLOSE_TOWER_HIGHER
+    let (height_to, far) = if angel {
+        (them.height, CLOSE_ANGEL_FAR)
+    } else {
+        let above = their_perch
+            .wrapping_add(them.height)
+            .wrapping_add(CLOSE_ABOVE);
+        if tower {
+            (above.wrapping_add(CLOSE_TOWER_HIGHER), CLOSE_TOWER_FAR)
         } else {
-            CLOSE_HIGHER
-        });
-    let far = if tower { CLOSE_TOWER_FAR } else { CLOSE_FAR };
+            (above.wrapping_add(CLOSE_HIGHER), CLOSE_FAR)
+        }
+    };
+    wings.height_to = height_to;
     let high = height as i32 >= wings.height_to as i32 - 0x10;
     let low = person.countdown != 0 || !high || (height as i32) < wings.height_to as i32 - 0x20;
     let (dx, dz) = pos.delta_to(them.pos);
     let toward = bearing(dx, dz) & 0x7ff;
+    if angel && high {
+        let mut ready = false;
+        if let Some(motion_theirs) = them.motion.filter(|motion| !motion.lost_footing) {
+            wings.speed_to = if motion_theirs.speed >= CLOSE_ANGEL_FAST {
+                CLOSE_MOVING_SPEED_TO
+            } else {
+                CLOSE_SPEED_TO
+            };
+            let (from_x, from_z) = them.pos.delta_to(pos);
+            let aside = if wings.count == 0 {
+                -CLOSE_ROUND
+            } else {
+                CLOSE_ROUND
+            };
+            let to = along(them.pos, (bearing(from_x, from_z) + aside) & 0x7ff, far);
+            head_to(world, person, motion, wings, to);
+            let near =
+                |a: u16, b: u16| (a as i16 as i32 - b as i16 as i32).abs() <= CLOSE_ANGEL_NEAR;
+            if near(to.x, pos.x) && near(to.z, pos.z) {
+                ready = true;
+                if world.random.next() & 0xf == 1 {
+                    wings.breath = WANDER_BREATH;
+                }
+            }
+        }
+        motion.heading = toward;
+        *angle = ease(*angle, toward, CLOSE_TURNS_BY);
+        if person.countdown != 0 {
+            person.countdown -= 1;
+        }
+        return ready && person.countdown == 0;
+    }
     let mut clear = false;
     let round = if low {
         true
