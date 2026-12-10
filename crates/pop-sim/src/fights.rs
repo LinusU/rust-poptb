@@ -2090,7 +2090,9 @@ fn approach(world: &mut World, thing: &mut Thing, near: i32) -> Approach {
         .map(|target| target.pos);
     if thing.person.is_some_and(|person| person.fresh) {
         thing.person.as_mut().unwrap().fresh = false;
-        thing.motion.as_mut().unwrap().entering = Entering::No;
+        // It may go onto the cells of the building where what it goes
+        // for stands.
+        thing.motion.as_mut().unwrap().entering = Entering::Target;
         walk(world, thing);
         if let Some(to) = target {
             go_to(world, thing, to);

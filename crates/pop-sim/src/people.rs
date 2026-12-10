@@ -1007,6 +1007,15 @@ pub(crate) fn pass(world: &World, thing: &Thing) -> Pass {
         work_building: work
             .and_then(|work| world.things.get(work))
             .and_then(|work| work.shape?.building),
+        target_building: thing
+            .person
+            .and_then(|person| person.target)
+            .and_then(|target| world.things.get(target))
+            .and_then(|target| {
+                let (cx, cz) = target.pos.cell();
+                world.land.built(cx as i32, cz as i32)
+            })
+            .map(|built| built.building),
         among: false,
     }
 }

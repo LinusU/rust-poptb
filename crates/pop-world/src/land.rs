@@ -154,6 +154,9 @@ pub enum Entering {
     Finished,
     /// The building that it works at (bit 4).
     Its,
+    /// The building on whose cells what it goes for stands (bit
+    /// `0x10000`, as one going for an enemy sets out, `0x439850`).
+    Target,
 }
 
 /// What decides whether a walker may step into a building's cells.
@@ -166,6 +169,8 @@ pub struct Pass {
     pub work: Option<ThingId>,
     /// The building that the shape it works on has begun, if any.
     pub work_building: Option<ThingId>,
+    /// The building on whose cells what it goes for (`0x72`) stands.
+    pub target_building: Option<ThingId>,
     /// It is getting out from among a building's cells, and no building
     /// stops it.
     pub among: bool,
@@ -178,6 +183,7 @@ impl Pass {
         tribe: None,
         work: None,
         work_building: None,
+        target_building: None,
         among: false,
     };
 
@@ -199,6 +205,7 @@ impl Pass {
             Entering::Building => built.tribe == self.tribe,
             Entering::Finished => !built.under_way && self.work == Some(built.building),
             Entering::Its => self.work == Some(built.building),
+            Entering::Target => self.target_building == Some(built.building),
         }
     }
 }
