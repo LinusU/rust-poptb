@@ -9177,7 +9177,14 @@ it is empty) another, a route of its own (`0x63`) other than the
 driver's and going within `0x1b7` of where the driver goes on both
 axes, gives up its route and takes up the driver's (`0x4ea460`,
 `0x4ea3b0`, which counts a walker on it even when that is 0, no route)
-as far along as the driver is (`0x67`).
+as far along as the driver is (`0x67`). One who gets in on the way along its
+route (`0x4eadc0`) then goes on by its route as it is after getting
+in, so one that has taken up the driver's steers for the place after
+the driver's, and is put back in step with the driver as the driver
+goes on: each time the driver's place on its route steps on, everyone
+aboard on the same route is given the driver's place (`0x67`) and
+waypoint (`0x53`, `0x57`), with flag `0x1000` of `0x0c` set and `0x80`
+cleared.
 
 While its `0x7e` is not 0 one getting in is not put in its seat but
 brought towards it (`0x465ea0`), and the vehicle gets flag 2: it goes
