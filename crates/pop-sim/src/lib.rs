@@ -182,6 +182,9 @@ pub mod packet {
     /// The kind of order for a shaman to pray at a vault of knowledge,
     /// whose slot is in the high half of the packet's first argument.
     pub const PRAY: u32 = 33;
+    /// The kind of order for a spy to disguise itself, as the tribe in
+    /// the high half of the packet's first argument.
+    pub const DISGUISE: u32 = 16;
     /// The kind of order for a spy to sabotage a building, whose slot is
     /// in the high half of the packet's first argument (the order goes by
     /// the cell, given as for a walk).
@@ -282,6 +285,13 @@ pub enum Command {
     Pray {
         tribe: Tribe,
         vault: ThingId,
+        keep_picked: bool,
+    },
+    /// Has the picked spies disguise themselves as one of a tribe, where
+    /// they stand; picked after as with [`Command::Enter`].
+    Disguise {
+        tribe: Tribe,
+        looks: Tribe,
         keep_picked: bool,
     },
     /// Sends the picked spies to sabotage the building that has taken
@@ -500,6 +510,11 @@ impl Command {
             }),
             // The place is given as for a walk (flag 1 of the kind,
             // `0x435780`).
+            packet::ORDER if a & 0xffff == packet::DISGUISE => Some(Self::Disguise {
+                tribe,
+                looks: *Tribe::ALL.get((a >> 16) as usize)?,
+                keep_picked: b & 0x20000 != 0,
+            }),
             packet::ORDER if a & 0xffff == packet::SABOTAGE => Some(Self::Sabotage {
                 tribe,
                 building: ThingId(a >> 16),
@@ -632,6 +647,11 @@ impl Command {
                 keep_picked,
                 ..
             } => (tribe, Order::Sabotage(at), keep_picked),
+            Self::Disguise {
+                tribe,
+                looks,
+                keep_picked,
+            } => (tribe, Order::Disguise(looks.index() as u8), keep_picked),
             _ => return None,
         })
     }
@@ -741,6 +761,16 @@ impl Command {
                 tribe,
                 packet::ORDER,
                 vault.0 << 16 | packet::PRAY,
+                keep(keep_picked),
+            ),
+            Self::Disguise {
+                tribe,
+                looks,
+                keep_picked,
+            } => (
+                tribe,
+                packet::ORDER,
+                (looks.index() as u32) << 16 | packet::DISGUISE,
                 keep(keep_picked),
             ),
             Self::Sabotage {
@@ -1345,7 +1375,8 @@ pub fn apply(world: &mut World, command: &Command) {
         | Command::AttackThing { .. }
         | Command::Follow { .. }
         | Command::Pray { .. }
-        | Command::Sabotage { .. } => {
+        | Command::Sabotage { .. }
+        | Command::Disguise { .. } => {
             let Some((tribe, order, keep_picked)) = command.order() else {
                 return;
             };

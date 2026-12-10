@@ -397,6 +397,40 @@ pub(crate) fn disguise(world: &World, thing: &mut Thing, tribe: u8) {
     }
 }
 
+/// Whether a spy looks like one of a tribe's (`0x4de7b0`): with its
+/// disguise on, of the tribe it wears; still putting it on, of its own.
+/// Nobody else looks like anyone.
+pub(crate) fn looks_like(thing: &Thing, tribe: Tribe) -> bool {
+    if thing.class != ThingClass::Person(PersonKind::Spy) {
+        return false;
+    }
+    thing.person.is_some_and(|person| {
+        if person.disguise & DISGUISE_DELAY != 0 {
+            thing.tribe == Some(tribe)
+        } else {
+            (person.disguise >> 6) as usize == tribe.index()
+        }
+    })
+}
+
+/// Whether a spy's disguise keeps one from taking another for an enemy:
+/// the other looks like one of its own, or it looks like one of the
+/// other's.
+pub(crate) fn passes(one: &Thing, other: &Thing) -> bool {
+    one.tribe.is_some_and(|tribe| looks_like(other, tribe))
+        || other.tribe.is_some_and(|tribe| looks_like(one, tribe))
+}
+
+/// A spy loses its disguise (`0x4de7f0`): it is its own tribe's again,
+/// with nothing to wait for.
+pub(crate) fn unmask(thing: &mut Thing) {
+    if thing.class == ThingClass::Person(PersonKind::Spy)
+        && let (Some(tribe), Some(person)) = (thing.tribe, thing.person.as_mut())
+    {
+        person.disguise = (tribe.index() as u8) << 6;
+    }
+}
+
 /// How fast one off its feet comes down hard enough to be hurt, and by
 /// how much.
 const HARD_LANDING: i32 = 200;

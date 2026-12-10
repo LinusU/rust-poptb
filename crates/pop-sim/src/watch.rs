@@ -7,7 +7,7 @@
 //! task to go about with preachers or with warriors.
 
 use pop_world::computer::{Computer, Task, flags};
-use pop_world::{Thing, Tribe, World};
+use pop_world::{Thing, ThingId, Tribe, World};
 
 use crate::{ideas, tasks};
 
@@ -43,6 +43,11 @@ mod field {
 const SEND_AFTER: u8 = 8;
 const PREACHERS_ABOUT: u8 = 0xb;
 const WARRIORS_ABOUT: u8 = 0xf;
+/// The chance in a hundred that a spy passing for one of its own is
+/// found out as it is seen on the land, and the turns at ease past which
+/// it always is.
+const FINDS_SPIES: usize = 0x28;
+const PATIENCE: usize = 0x18;
 
 /// The attributes that say whether it is to be on guard with an enemy
 /// found, and whether it is to send people about without one.
@@ -90,20 +95,34 @@ fn look(world: &mut World, tribe: Tribe, index: usize) -> Look {
             continue;
         }
         let them = Tribe::ALL[other as usize];
-        let things: Vec<&Thing> = if pass == 1 {
+        let things: Vec<ThingId> = if pass == 1 {
             ideas::buildings_of(world, them)
         } else {
             ideas::people_of(world, them)
-        };
+        }
+        .iter()
+        .map(|thing| thing.id)
+        .collect();
         let mut found = None;
-        for thing in things {
+        for id in things {
+            let Some(thing) = world.things.get(id) else {
+                continue;
+            };
             let (cx, cz) = thing.pos.cell();
             if world.land.builders(cx as i32, cz as i32) & (1 << tribe.index()) == 0 {
                 continue;
             }
             // A spy of theirs in the player's own colours is instead
-            // unmasked, by chance, with those about it (`0x4de7b0`,
-            // `0x4f35b0`): spies' disguises are not ported.
+            // unmasked, by chance, with those about it.
+            if crate::people::looks_like(thing, tribe) {
+                let idle = thing.person.map_or(0, |person| person.idle);
+                let draw = world.random.next() % 100;
+                let attributes = &world.tribes[tribe.index()].computer.attributes;
+                if draw < attributes[FINDS_SPIES] as u32 || (attributes[PATIENCE] as u16) < idle {
+                    unmask_about(world, tribe, cx, cz);
+                }
+                continue;
+            }
             if !already_sent(&world.tribes[tribe.index()].computer, half_cell(thing)) {
                 found = Some((thing.id, half_cell(thing)));
                 break;
@@ -244,4 +263,24 @@ pub(crate) fn place_about(world: &mut World, tribe: Tribe, span: i32) -> Option<
             && world.land.builders(cx, cz) & 1 << tribe.index() != 0)
             .then_some((z as u16) << 8 | x as u16)
     })
+}
+
+/// Those in the cell and the eight round it who pass for the tribe's own
+/// and are not invisible are found out (`0x4f35b0` with 1).
+fn unmask_about(world: &mut World, tribe: Tribe, cx: usize, cz: usize) {
+    for (dx, dz) in (-1..=1).flat_map(|dz| (-1..=1).map(move |dx| (dx, dz))) {
+        let x = (cx as i32 + dx).rem_euclid(128) as usize;
+        let z = (cz as i32 + dz).rem_euclid(128) as usize;
+        let there: Vec<ThingId> = world.things.in_cell(x, z).collect();
+        for id in there {
+            let found = world.things.get(id).is_some_and(|thing| {
+                !world.allied(tribe, thing.tribe)
+                    && thing.person.is_some_and(|person| person.invisible == 0)
+                    && crate::people::looks_like(thing, tribe)
+            });
+            if found && let Some(thing) = world.things.get_mut(id) {
+                crate::people::unmask(thing);
+            }
+        }
+    }
 }

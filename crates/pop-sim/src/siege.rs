@@ -338,6 +338,8 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> Siege {
             if !thing.person.unwrap().ghost {
                 beat(world, building.id, thing);
             }
+            // A spy beating at a building shows what it is.
+            crate::people::unmask(thing);
             let person = thing.person.as_mut().unwrap();
             person.countdown -= 1;
             if person.countdown <= 0 {
@@ -368,9 +370,8 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> Siege {
             if !thing.person.unwrap().ghost {
                 beat(world, building.id, thing);
             }
-            if thing.class == ThingClass::Person(PersonKind::Spy) {
-                crate::sabotage::own_looks(thing);
-            }
+            // A spy beating at a prison shows what it is.
+            crate::people::unmask(thing);
         }
         _ => {}
     }

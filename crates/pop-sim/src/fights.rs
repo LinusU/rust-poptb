@@ -542,7 +542,9 @@ fn search(
                     .in_cell(cx as usize, cz as usize)
                     .filter_map(|id| world.things.get(id))
                     .filter(|other| !other.person.is_some_and(|their| their.vehicle.is_some()))
-                    .any(|other| is_enemy(world, kind, tribe, other));
+                    .any(|other| {
+                        is_enemy(world, kind, tribe, other) && !crate::people::passes(thing, other)
+                    });
                 if enemy {
                     return Some(Seen::Person);
                 }
@@ -605,8 +607,12 @@ pub(crate) fn is_enemy(world: &World, kind: PersonKind, tribe: Tribe, other: &Th
     if person.inside || !seen_in(person.state) || person.life < 1 || person.invisible != 0 {
         return false;
     }
-    // Wild men are nobody's enemies, nor are allies (`0x9608b6`).
-    if other.tribe.is_none() || world.allied(tribe, other.tribe) {
+    // Wild men are nobody's enemies, nor are allies (`0x9608b6`), nor a
+    // spy in the tribe's own colours.
+    if other.tribe.is_none()
+        || world.allied(tribe, other.tribe)
+        || crate::people::looks_like(other, tribe)
+    {
         return false;
     }
     let armageddon = world.armageddon.is_some();
@@ -2209,7 +2215,10 @@ fn choose(
                 let airborne = other.motion.is_some_and(|motion| motion.airborne)
                     || other.person.is_some_and(|person| person.vehicle.is_some());
                 if other.melee.is_some()
-                    || (is_enemy(world, kind, tribe, other) && !in_melee && !airborne)
+                    || (is_enemy(world, kind, tribe, other)
+                        && !crate::people::passes(thing, other)
+                        && !in_melee
+                        && !airborne)
                 {
                     found.push((id, distance(thing.pos, other.pos)));
                     if found.len() >= 64 {
@@ -2655,6 +2664,7 @@ pub(crate) fn begin(world: &World, thing: &mut Thing) {
         person.stage = 0;
         person.entered = true;
     }
+    crate::people::unmask(thing);
 }
 
 /// What a person in a fight does in its own turn (`0x518560`): while the

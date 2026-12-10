@@ -494,6 +494,7 @@ fn sting_inside(world: &mut World, building: ThingId, tribe: Option<Tribe>) {
         {
             people::enter(world, &mut thing, State::STUNG);
         }
+        people::unmask(&mut thing);
         melee::hurt(
             &world.rules,
             &mut thing,
@@ -702,6 +703,7 @@ fn sting(world: &mut World, at: WorldPos, tribe: Option<Tribe>) {
                 continue;
             }
             people::enter(world, &mut thing, State::STUNG);
+            people::unmask(&mut thing);
             melee::hurt(
                 &world.rules,
                 &mut thing,

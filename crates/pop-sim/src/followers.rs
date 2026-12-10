@@ -505,8 +505,8 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 | Order::Follow(shape) => thing.person.as_mut()?.target = Some(shape),
                 // Sent to go for a thing, it is to rest in the middle of
                 // the thing's cell, or of the yard of a building there,
-                // as the order begins (case 8 of `0x432df0`). (A spy gone
-                // after is found out, `0x4de7f0`: not ported.)
+                // as the order begins (case 8 of `0x432df0`). A spy gone
+                // after is found out.
                 // Sent to find a discovery, it walks to it, to the yard
                 // of a building on its cell (`0x432961`).
                 Order::Find(discovery) => {
@@ -516,6 +516,9 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 Order::AttackThing(target) => {
                     let at = world.things.get(target).map_or(thing.pos, |at| at.pos);
                     let rest = cell_middle(huts::rest_at(world, at));
+                    if let Some(them) = world.things.get_mut(target) {
+                        crate::people::unmask(them);
+                    }
                     let person = thing.person.as_mut()?;
                     person.target = Some(target);
                     person.rest = rest;

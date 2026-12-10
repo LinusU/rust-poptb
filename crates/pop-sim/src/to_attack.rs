@@ -409,8 +409,8 @@ fn half_cell(pos: pop_world::WorldPos) -> u16 {
 
 /// Up to [`LOOKS_FOR`] enemy buildings and people about a half cell: in
 /// its cell, and then in the square rings about it, until it has as
-/// many of both (`0x4f5950`). (Spies in the player's colours count; a
-/// spy's disguise is not ported.)
+/// many of both (`0x4f5950`). A spy in the tribe's own colours is passed
+/// over.
 pub(crate) fn enemies_about(world: &World, tribe: Tribe, at: u16) -> (Vec<ThingId>, Vec<ThingId>) {
     let (mut buildings, mut people) = (Vec::new(), Vec::new());
     let look = |cell: u16, buildings: &mut Vec<ThingId>, people: &mut Vec<ThingId>| {
@@ -427,6 +427,7 @@ pub(crate) fn enemies_about(world: &World, tribe: Tribe, at: u16) -> (Vec<ThingI
                     if matches!(kind, PersonKind::Wild | PersonKind::AngelOfDeath)
                         || person.state == State(23)
                         || person.invisible != 0
+                        || crate::people::looks_like(thing, tribe)
                         || !other_tribe(world, tribe, thing)
                     {
                         continue;

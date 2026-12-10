@@ -120,6 +120,7 @@ pub(crate) fn foes_in(world: &World, tribe: Tribe, cx: i32, cz: i32) -> i32 {
         .things
         .in_cell(cx as u8 as usize, cz as u8 as usize)
         .filter_map(|id| world.things.get(id))
+        .filter(|thing| !crate::people::looks_like(thing, tribe))
         .filter_map(|thing| match (thing.class, thing.tribe, thing.person) {
             (ThingClass::Person(kind), Some(theirs), Some(person)) => {
                 let foe = !matches!(kind, PersonKind::Wild | PersonKind::AngelOfDeath)
@@ -431,6 +432,7 @@ fn work_out_reach(world: &mut World, tribe: Tribe, shaman: ThingId) {
 fn sought(world: &World, tribe: Tribe, thing: &Thing) -> bool {
     matches!(thing.class, ThingClass::Person(kind) if kind != PersonKind::Wild)
         && !world.allied(tribe, thing.tribe)
+        && !crate::people::looks_like(thing, tribe)
         && thing.person.is_some_and(|person| person.invisible == 0)
 }
 

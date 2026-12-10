@@ -98,7 +98,7 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing, at: WorldPos) -> bool {
                 to_stage(thing, stage::SETTING);
             }
             if seen(world, thing) {
-                own_looks(thing);
+                crate::people::unmask(thing);
             }
             false
         }
@@ -116,7 +116,7 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing, at: WorldPos) -> bool {
                 to_stage(thing, stage::BACKING);
             }
             if seen(world, thing) {
-                own_looks(thing);
+                crate::people::unmask(thing);
             }
             false
         }
@@ -170,7 +170,7 @@ fn found_out(world: &mut World, thing: &mut Thing, building: ThingId) {
             world.tribes[tribe.index()].computer.attributes[FINDS_SPIES]
         });
     if draw % 100 < chance as u32 {
-        own_looks(thing);
+        crate::people::unmask(thing);
     }
 }
 
@@ -219,14 +219,6 @@ fn seen(world: &World, thing: &Thing) -> bool {
         }
     }
     false
-}
-
-/// It looks like one of its own tribe again (`0x4de7f0`).
-pub(crate) fn own_looks(thing: &mut Thing) {
-    let own = thing.tribe.map_or(0, Tribe::index) as u8;
-    if let Some(person) = thing.person.as_mut() {
-        person.disguise = own << 6;
-    }
 }
 
 /// The way from it to the building's front.
