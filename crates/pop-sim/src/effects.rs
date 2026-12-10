@@ -1745,21 +1745,8 @@ fn level(world: &mut World, id: ThingId) {
         if world.land.dig(x, z, height, LEVELLING_STEP).0 {
             shake(world, x, z);
         }
-        // Trees, plants and wood in the cell keep the levelling going
-        // until they are gone. (The original also sets them alight; not
-        // in the simulation yet.)
         let (x, z) = (x.rem_euclid(128) as usize, z.rem_euclid(128) as usize);
-        if hurts || converts {
-            people_in_cell(world, tribe, x, z, hurts, converts);
-        }
-        scenery |= world
-            .things
-            .in_cell(x, z)
-            .filter_map(|there| world.things.get(there))
-            .any(|there| match there.class {
-                ThingClass::Scenery(kind) => in_the_way_of_levelling(kind),
-                _ => false,
-            });
+        scenery |= in_cell_levelled(world, tribe, x, z, hurts, converts);
     }
 
     if turns < WIDENING_TURNS {
@@ -1834,19 +1821,43 @@ fn level(world: &mut World, id: ThingId) {
 /// preachers, spies and firewarriors not already stung, unless past
 /// saving, and they lose half the life their kind is made with (a
 /// shield keeps it off).
-fn people_in_cell(
+///
+/// Trees, plants and wood in the cell keep the levelling going until they
+/// are gone, and what of them burns and is not burning yet is set
+/// alight, by a kindling of the levelling's tribe at the cell's corner.
+/// Whether any scenery kept it going.
+fn in_cell_levelled(
     world: &mut World,
     tribe: Option<Tribe>,
     x: usize,
     z: usize,
     hurts: bool,
     converts: bool,
-) {
+) -> bool {
+    let mut scenery = false;
+    let corner = WorldPos::new(
+        (x as u32 * CELL_UNITS) as u16,
+        (z as u32 * CELL_UNITS) as u16,
+    );
     let there: Vec<ThingId> = world.things.in_cell(x, z).collect();
     for other in there {
         let Some(mut thing) = world.things.get(other).cloned() else {
             continue;
         };
+        if let ThingClass::Scenery(kind) = thing.class {
+            if in_the_way_of_levelling(kind) {
+                scenery = true;
+                if world.rules.scenery_flags(kind) & pop_world::thing::scenery::BURNS != 0
+                    && !burning(&thing)
+                {
+                    kindling(world, tribe, corner, 0);
+                }
+            }
+            continue;
+        }
+        if !hurts && !converts {
+            continue;
+        }
         let (ThingClass::Person(kind), Some(person)) = (thing.class, thing.person) else {
             continue;
         };
@@ -1883,6 +1894,7 @@ fn people_in_cell(
         melee::hurt(&world.rules, &mut thing, tribe, by_how_much, true);
         world.things.put_back(thing);
     }
+    scenery
 }
 
 /// Leaves the trail of a spark where it is, on the ground (model 61, set
