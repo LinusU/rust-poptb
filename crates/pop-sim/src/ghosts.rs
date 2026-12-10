@@ -175,7 +175,7 @@ fn lay_one(world: &mut World, tribe: Tribe, at: WorldPos) {
 
 /// How far apart two half cells are, squared, in half cells the short
 /// way round (`0x450590`).
-fn apart_squared(a: (u8, u8), b: (u8, u8)) -> i32 {
+pub(crate) fn apart_squared(a: (u8, u8), b: (u8, u8)) -> i32 {
     let short = |a: u8, b: u8| {
         let way = (b as i32 - a as i32).abs();
         if way >= 0x81 { 0x100 - way } else { way }

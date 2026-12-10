@@ -1296,8 +1296,9 @@ pub(crate) fn rest_at(world: &World, at: WorldPos) -> WorldPos {
 
 /// One inside a building that begins an order comes out of it, unless
 /// the order is to go into that building, or to preach from it
-/// (`0x43d510`). (Kinds 21 and 28, a firewarrior's in a guard tower,
-/// are not ported.)
+/// (`0x43d510`); or it is a firewarrior in a guard tower told to fight
+/// (kind 21), or to go for a thing it may shoot at from there (kind 28,
+/// `0x520170`).
 pub(crate) fn leave_for_order(world: &mut World, thing: &mut Thing) {
     let Some(person) = thing.person else {
         return;
@@ -1317,9 +1318,22 @@ pub(crate) fn leave_for_order(world: &mut World, thing: &mut Thing) {
     let Some(building) = building else {
         return;
     };
-    if matches!(person.order(), Some(Order::PreachFrom(_)))
-        || person.order() == Some(Order::Enter(building))
-    {
+    let in_tower = thing.class == ThingClass::Person(PersonKind::Firewarrior)
+        && crate::fights::in_a_tower(world, thing);
+    let stays = match person.order() {
+        Some(Order::PreachFrom(_)) => true,
+        Some(Order::Enter(it)) => it == building,
+        Some(Order::Fight { .. }) => in_tower,
+        Some(Order::AttackThing(target)) => {
+            in_tower
+                && world
+                    .things
+                    .get(target)
+                    .is_some_and(|at| crate::fights::within_shot(world, thing, at))
+        }
+        _ => false,
+    };
+    if stays {
         return;
     }
     leave(world, thing, building);

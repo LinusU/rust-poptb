@@ -108,6 +108,17 @@ fn by_height(world: &World, thing: &Thing, reach: i32) -> i32 {
     }
 }
 
+/// Whether a firewarrior is near enough a thing to shoot at it
+/// (`0x520170`): its reach as it watches with nothing to do, by its
+/// height, made odd, in half cells, squared, no less than how far apart
+/// their half cells are, squared. (In some mode of the game, bit 2 of
+/// `0x89d17c`, it is otherwise: not ported.)
+pub(crate) fn within_shot(world: &World, thing: &Thing, at: &Thing) -> bool {
+    let reach = by_height(world, thing, REACH[PersonKind::Firewarrior as usize][0]) | 1;
+    let half = |pos: WorldPos| ((pos.x >> 8) as u8 & 0xfe, (pos.z >> 8) as u8 & 0xfe);
+    crate::ghosts::apart_squared(half(thing.pos), half(at.pos)) <= reach * reach
+}
+
 /// How much further a firewarrior shoots and watches from a guard tower.
 const TOWER_REACH: i32 = 4;
 
