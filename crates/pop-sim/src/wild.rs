@@ -30,6 +30,12 @@ const EYE_CATCHING: u32 = 0x18;
 /// Turns until the first splash once he stands in the water.
 pub(crate) const FIRST_SPLASH: u8 = 0x19;
 
+/// The sound of a wild man roaming, and his two at a tree and in the
+/// water, by a draw from the sound seed, odd or even.
+const ROAMS: u16 = 0x16;
+const AT_TREE: (u16, u16) = (3, 0xbe);
+const IN_WATER: (u16, u16) = (4, 0xbf);
+
 /// The stages of roaming.
 mod stage {
     pub const WALKING: u8 = 0;
@@ -50,12 +56,26 @@ pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
     let home = default_state(world, PersonKind::Wild);
     match state {
         State::ROAMING => {
+            // Now and then he is heard, by a draw from the sound seed
+            // (`0x4d60d0`).
+            if world.sound.next() & 0xff == 0 {
+                crate::sounds::at(world, thing.pos, ROAMS);
+            }
             roam(world, thing);
             None
         }
         State::TO_TREE => to_tree(world, thing),
         State::TO_WATER => to_water(world, thing),
         State::AT_TREE => {
+            // He is heard at it, one of two sounds by a draw from the
+            // sound seed (`0x4d6be0`; the original draws only while he is
+            // not sounding, which the front end knows).
+            let sound = if world.sound.next() & 1 != 0 {
+                AT_TREE.0
+            } else {
+                AT_TREE.1
+            };
+            crate::sounds::going_on(world, thing, sound, 0);
             let person = thing.person.as_mut()?;
             // With the tree gone there is nothing to stay for. (The
             // original has him look for someone carrying wood first.)
@@ -80,6 +100,13 @@ pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
             if person.stage == 0 {
                 person.stage = (world.random.next() % 12) as u8 + 8;
             }
+            // He is heard in the water as at a tree (`0x4d6e40`).
+            let sound = if world.sound.next() & 1 != 0 {
+                IN_WATER.0
+            } else {
+                IN_WATER.1
+            };
+            crate::sounds::going_on(world, thing, sound, 0);
             None
         }
         _ => None,
