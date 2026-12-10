@@ -8178,7 +8178,8 @@ and gives up, with the order done, if the hut is gone or not finished.
   hut is crowded (bit `0x40` of `0x14`), `0xae` is set to 16 and `0xad`
   counted up (to `0x78` at most), the hut becoming crowded with more
   than it holds.
-* Stage 5, to the front: on an even turn within `0x70` of it, the
+* Stage 5, to the front, gone on into from stage 4 on the same turn:
+  on an even turn within `0x70` of it, the
   person goes in (`0x407150`): into the first free of six places at
   `0x86` of the hut, counted at `0xa6`. Its orders are taken away
   (`0x4d80e0`, with `0x436ca0`, for a building whose row at `0x5a7270`
