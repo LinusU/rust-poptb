@@ -126,7 +126,6 @@ fn on_appearing(thing: &Thing) -> Option<u16> {
         ThingClass::Marker(7, model) => match model {
             effect::BURST => 178,
             effect::FIRESTORM => 179,
-            effect::INVISIBILITY => 49,
             effect::SHIELD => 195,
             _ => return None,
         },

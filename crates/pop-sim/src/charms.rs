@@ -27,6 +27,9 @@ pub fn make(world: &mut World, model: u8, tribe: Tribe, at: WorldPos, height: i1
     thing.effect = Some(Effect::Charm);
 }
 
+/// The sound of Invisibility taking people.
+const INVISIBLE: u16 = 0x31;
+
 /// A charm's turn: it works on the people round it and goes.
 pub fn turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
@@ -42,6 +45,10 @@ pub fn turn(world: &mut World, id: ThingId) {
                 && other.person.is_some_and(|person| person.invisible == 0)
         });
         let turns = world.rules.charm_for[0];
+        // Taking anyone, it is heard (`0x50a89d`).
+        if !chosen.is_empty() {
+            crate::sounds::at(world, at, INVISIBLE);
+        }
         for other in chosen {
             if let Some(person) = world.things.get_mut(other).and_then(|o| o.person.as_mut()) {
                 person.invisible = turns;
