@@ -5,7 +5,7 @@
 //! as it is made. See "The tribe's numbers" under "Building" in
 //! `docs/original-engine.md`.
 
-use pop_world::{BuildingKind, PersonKind, ThingClass, Tribe, World, WorldPos};
+use pop_world::{BuildingKind, PersonKind, Thing, ThingClass, Tribe, World, WorldPos};
 
 /// The most room a tribe can have for people.
 const MOST_ROOM: i32 = 200;
@@ -96,6 +96,25 @@ pub fn zones_now(world: &mut World) {
             let count = &mut world.wild_zones[zone(thing.pos)];
             *count = count.wrapping_add(1);
         }
+    }
+}
+
+/// Counts a person removed (`0x4d4b50`) out at once: its tribe has one
+/// fewer of its kind, or for a wild man there is one fewer, if any. (A
+/// ghost, counted apart, is passed over.)
+pub fn removed(world: &mut World, thing: &Thing) {
+    match (thing.class, thing.tribe) {
+        (ThingClass::Person(PersonKind::Wild), _) => {
+            if world.wild_men > 0 {
+                world.wild_men -= 1;
+            }
+        }
+        (ThingClass::Person(_), _) if thing.person.is_some_and(|person| person.ghost) => {}
+        (ThingClass::Person(kind), Some(tribe)) => {
+            let count = &mut world.tribes[tribe.index()].people[kind as usize];
+            *count = count.wrapping_sub(1);
+        }
+        _ => {}
     }
 }
 

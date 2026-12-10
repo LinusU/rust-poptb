@@ -603,12 +603,14 @@ fn die(world: &mut World, thing: &mut Thing) -> bool {
     }
     crate::guard::let_go(world, thing);
     forget_shaman(world, thing);
+    census::removed(world, thing);
     world.things.remove(thing.id);
     true
 }
 
-/// A person is removed (`0x4d4b50`): its route is given up (`0x4ea460`)
-/// and it lets go of its orders (see [`crate::guard::let_go`]). (What
+/// A person is removed (`0x4d4b50`): its route is given up (`0x4ea460`),
+/// it lets go of its orders (see [`crate::guard::let_go`]) and is counted
+/// out (see [`census::removed`]). (What
 /// else it lets go of, the building it was going into and its line among
 /// them, is not ported.)
 pub(crate) fn remove(world: &mut World, id: ThingId) {
@@ -622,6 +624,7 @@ pub(crate) fn remove(world: &mut World, id: ThingId) {
     }
     crate::guard::let_go(world, &thing);
     forget_shaman(world, &thing);
+    census::removed(world, &thing);
     world.things.remove(id);
 }
 
