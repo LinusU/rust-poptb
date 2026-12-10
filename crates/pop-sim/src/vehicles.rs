@@ -1305,3 +1305,36 @@ fn show_hull(world: &mut World, id: ThingId, vehicle: VehicleKind) {
         record.hull = Some(shown);
     }
 }
+
+/// Those aboard a vehicle are let out (`0x440514`): the first aboard, or
+/// as many as it seats, one after another. Each lets go of its orders
+/// (`0x436ca0`) and gets out at the place by the vehicle, if that is one
+/// free to rest in (`0x466c80`); else it stays aboard. (Whose the vehicle
+/// is is not asked. The `0xa1` each has cleared is not kept.)
+pub(crate) fn unload(world: &mut World, id: ThingId, all: bool) {
+    let Some(ThingClass::Vehicle(kind)) = world.things.get(id).map(|thing| thing.class) else {
+        return;
+    };
+    let times = if all { vehicle::seats(kind) } else { 1 };
+    for _ in 0..times {
+        let Some(record) = world.things.get(id).and_then(|thing| thing.vehicle) else {
+            return;
+        };
+        if record.got_in == 0 {
+            continue;
+        }
+        let Some(mut person) = record.aboard[0].and_then(|first| world.things.get(first).cloned())
+        else {
+            continue;
+        };
+        crate::guard::let_go(world, &person);
+        if let Some(record) = person.person.as_mut() {
+            forget_orders(record);
+        }
+        let (place, free) = place_by(world, id);
+        if free {
+            get_out(world, &mut person, id, place);
+        }
+        world.things.put_back(person);
+    }
+}

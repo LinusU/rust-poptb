@@ -133,6 +133,8 @@ pub mod packet {
     pub const SELECT: u8 = 0x7b;
     /// A cheat the original still handles: charges every spell full.
     pub const FILL_SPELLS: u8 = 0x76;
+    /// Those aboard a vehicle get out (`0x440514`).
+    pub const UNLOAD: u8 = 0x60;
     /// Another: gives the tribe every spell that charges.
     pub const ALL_SPELLS: u8 = 0x44;
     pub const CAST: u8 = 0x6e;
@@ -296,6 +298,13 @@ pub enum Command {
         spell: u8,
         at: WorldPos,
     },
+    /// Has the first aboard a vehicle get out by it, or as many as it
+    /// seats (`0x440514`), as the panel's button for it does.
+    Unload {
+        tribe: Tribe,
+        vehicle: ThingId,
+        all: bool,
+    },
     /// Charges all the tribe's spells full at once, as the original's
     /// cheat does.
     FillSpells {
@@ -425,6 +434,11 @@ impl Command {
                 at: WorldPos::new(b as u16, (b >> 16) as u16),
             }),
             packet::FILL_SPELLS => Some(Self::FillSpells { tribe }),
+            packet::UNLOAD => Some(Self::Unload {
+                tribe,
+                vehicle: ThingId(a & 0xffff),
+                all: b != 0,
+            }),
             packet::ALL_SPELLS => Some(Self::AllSpells { tribe }),
             packet::CAST => Some(Self::Cast {
                 tribe,
@@ -629,6 +643,11 @@ impl Command {
             Self::GiveUp { tribe, at } => (tribe, packet::GIVE_UP, 0, half_cells(at)),
             Self::Cast { tribe, spell, at } => (tribe, packet::CAST, spell as u32, place(at)),
             Self::FillSpells { tribe } => (tribe, packet::FILL_SPELLS, 0, 0),
+            Self::Unload {
+                tribe,
+                vehicle,
+                all,
+            } => (tribe, packet::UNLOAD, vehicle.0, all as u32),
             Self::AllSpells { tribe } => (tribe, packet::ALL_SPELLS, 0, 0),
             Self::Make { .. } | Self::AdjustLand { .. } => return None,
         })
@@ -1068,6 +1087,7 @@ pub fn apply(world: &mut World, command: &Command) {
         Command::GiveUp { at, .. } => build::give_up(world, at),
         Command::Make { tribe, class, at } => make(world, tribe, class, at),
         Command::FillSpells { tribe } => mana::fill(world, tribe),
+        Command::Unload { vehicle, all, .. } => vehicles::unload(world, vehicle, all),
         Command::AllSpells { tribe } => {
             for (model, spell) in world.rules.spells.iter().enumerate().skip(1) {
                 if spell.sort == 1 {
