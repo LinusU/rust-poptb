@@ -1,6 +1,6 @@
 //! Effects, shots and fires, drawn with the sprites of the effects bank
-//! (`HFX20-0`); and plants, with sprites of the bank of the interface and
-//! things of the world (`hfx0-0`).
+//! (`HFX20-0`); and plants and wood piles, with sprites of the bank of the
+//! interface and things of the world (`hfx0-0`).
 //!
 //! The original gives each effect an animation of its own; which frames
 //! of the bank each one plays is not yet known, so each kind is drawn
@@ -74,10 +74,13 @@ const DEBRIS: Look = look(231, 9, 1.0, true);
 const SPLASH: Look = look(199, 19, 1.0, false);
 const LIGHTNING: Look = look(224, 7, 2.0, false);
 const TWISTER: Look = look(280, 15, 1.5, false);
-/// The two kinds of plant (scenery models 7 and 8). Which frame the
-/// original shows for which plant is not known; each plant is given one.
-const PLANT_TALL: Look = solid(537, 7);
-const PLANT_SMALL: Look = solid(544, 5);
+/// The two kinds of plant (scenery models 7 and 8) and a wood pile
+/// (model 11): the sprite their look names (the `u16` at `0x12` of the
+/// model's row at `0x5a79a8`), from the table the original fills from
+/// `hfx0-0` (`0x59df14`).
+const PLANT_TALL: Look = solid(2, 1);
+const PLANT_SMALL: Look = solid(3, 1);
+const WOOD_PILE: Look = solid(23, 1);
 /// What the editor shows for a trigger (a flag) and a discovery (an
 /// "i"), when markers are shown.
 const TRIGGER_MARK: Look = Look {
@@ -93,7 +96,7 @@ const MARK_ABOVE: f32 = 2.6;
 
 /// The sprites of `hfx0-0` that are drawn in the world.
 fn solid_sprite(index: usize) -> bool {
-    (537..549).contains(&index) || (174..176).contains(&index)
+    matches!(index, 2 | 3 | 23) || (174..176).contains(&index)
 }
 
 /// Whether triggers and discoveries, unseen in the game, are marked as
@@ -113,6 +116,7 @@ fn look_of(thing: &Thing, markers: bool) -> Option<Look> {
         ThingClass::Scenery(SceneryKind::Fire) => FLAMES,
         ThingClass::Scenery(SceneryKind::Plant(0)) => PLANT_TALL,
         ThingClass::Scenery(SceneryKind::Plant(_)) => PLANT_SMALL,
+        ThingClass::Scenery(SceneryKind::WoodPile) => WOOD_PILE,
         ThingClass::Marker(6, 6) if markers => TRIGGER_MARK,
         ThingClass::Marker(6, 2) if markers => DISCOVERY_MARK,
         ThingClass::Marker(8, model) => match model {
