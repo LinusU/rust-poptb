@@ -135,6 +135,10 @@ pub struct Rules {
     /// How much life each kind of person gets back every eighth turn, by
     /// [`PersonKind`] (`0x16` of the people table's row).
     pub heals: [i32; 8],
+    /// How many rings of cells round a guard tower each kind of person
+    /// inside it watches, by [`PersonKind`] (`0x1e` of the people table's
+    /// row).
+    pub watches: [i32; 8],
     /// How much wood there is in a full-grown tree of each species.
     pub tree_wood: [i16; 6],
     /// How much a tree's wood grows by every sixteenth turn.
@@ -328,6 +332,7 @@ impl Default for Rules {
             bridge_most_change: 256,
             // Read from the executable ([`Rules::take_executable`]).
             heals: [0; 8],
+            watches: [0; 8],
             tree_wood: [400; 6],
             tree_growth: [2; 6],
             vehicle_wood: [600, 1000],
@@ -464,6 +469,7 @@ impl Rules {
                 continue;
             };
             self.heals[kind] = row[0x16] as i32;
+            self.watches[kind] = row[0x1e] as i32;
             // The balance file has the rest of these.
             if kind == PersonKind::Wild as usize {
                 self.life[kind] = i32::from_le_bytes([row[0xc], row[0xd], row[0xe], row[0xf]]);
