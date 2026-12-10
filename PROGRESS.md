@@ -926,10 +926,12 @@ not already going (`0x5acf69`); `0x74a2f4` and `0x87cb48` are the land
 drawn near not at sea, low (to `0x200`) and high. Here the points near
 the view's middle stand for those drawn.
 Of the calls left, those in the game's own turns: a wild
-man won over (state 32, `0x4d9420`, sound 5 as the brave is made; the
-state is not ported) and internal model 16 in state 15 (`0x502eb0`,
-`0xc0` going on, sparkles, gone after 3000 turns or off land; what makes
-it is not found). The rest are the menus' widgets (`0x44bf50`: `0x60`,
+man won over (state 32, `0x4d9420`, sound 5 as the brave is made) and
+internal model 16 in state 15 (`0x502eb0`, `0xc0` going on, sparkles,
+gone after 3000 turns or off land) are never reached, as kind 29 is not:
+nothing writes state 32 (only `0x4eced6` reads it), the internal models
+the code makes are 1, 7, 8, 9, `0xa`, `0xc`, `0x12` and `0x13`, and no
+level's things are internal. The rest are the menus' widgets (`0x44bf50`: `0x60`,
 `0x73`, `0x6a`), the multiplayer and options screens (`0x45ea00`,
 `0x47b1d0`), and the boxes the interface opens. Every panel action that
 sends a packet now has a key. Left:
