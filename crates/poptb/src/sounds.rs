@@ -76,6 +76,12 @@ pub struct SoundsPlugin;
 #[derive(Resource, Default)]
 pub(crate) struct Interface(pub(crate) Vec<(u16, Option<WorldPos>)>);
 
+/// Sounds the interface plays at things, as the original does from what
+/// it draws: each heard where its thing is, and (with `true`) not while
+/// the thing is sounding already.
+#[derive(Resource, Default)]
+pub(crate) struct Voiced(pub(crate) Vec<(u16, WorldPos, ThingId, bool)>);
+
 /// The click of an order given.
 pub(crate) const ORDERED: u16 = 0x6a;
 
@@ -84,12 +90,14 @@ impl Plugin for SoundsPlugin {
         app.add_audio_source::<Pcm>()
             .init_resource::<Library>()
             .init_resource::<Interface>()
+            .init_resource::<Voiced>()
             .add_systems(Startup, load_library)
             .add_systems(
                 Update,
                 (
                     crate::ambient::play,
                     crate::ambient::keep_going,
+                    crate::ambient::heads_talk,
                     play_what_happens,
                 )
                     .chain(),
@@ -151,6 +159,7 @@ fn play_what_happens(
     playing: Query<(), With<PlaybackSettings>>,
     time: Res<Time>,
     mut interface: ResMut<Interface>,
+    mut voiced: ResMut<Voiced>,
 ) {
     // Taken without marking the world changed, which would have the
     // panels filled anew every frame.
@@ -190,6 +199,13 @@ fn play_what_happens(
         std::mem::take(&mut interface.0)
             .into_iter()
             .map(|(sound, at)| (sound, at, world.tick as u32, None)),
+    );
+    heard.extend(
+        std::mem::take(&mut voiced.0)
+            .into_iter()
+            .map(|(sound, at, thing, unless)| {
+                (sound, Some(at), world.tick as u32, Some((thing, unless)))
+            }),
     );
     if quiet {
         return;

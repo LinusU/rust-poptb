@@ -16,12 +16,13 @@ use std::collections::HashMap;
 
 use bevy::audio::Volume;
 use bevy::prelude::*;
-use pop_render::GameWorld;
+use pop_assets::morph::Morphs;
 use pop_render::ViewFocus;
 use pop_render::globe::cells_of;
-use pop_world::{SceneryKind, ThingClass};
+use pop_render::{GameFiles, GameWorld};
+use pop_world::{SceneryKind, ThingClass, ThingId};
 
-use crate::sounds::{Interface, Library};
+use crate::sounds::{Interface, Library, Voiced};
 
 /// The sea about the view (one in 256 frames, all near it at sea, but in
 /// land style 30), and the trees in view (one in 128 frames: `0xc2` in
@@ -172,4 +173,84 @@ pub(crate) fn keep_going(
             going.insert(sound, entity);
         }
     }
+}
+
+/// The sound of a stone head as its look turns past its second shape.
+const HEAD_TALKS: u16 = 0xc1;
+
+/// The models that move, of the level's bank, and each head's clock
+/// (`0x37`, in quarter frames) with how it was shown when last seen, and
+/// whether it got to the frame it was to move on to.
+#[derive(Default)]
+pub(crate) struct Mouths {
+    bank: Option<(u16, u8)>,
+    morphs: Morphs,
+    clocks: HashMap<ThingId, (u16, (u16, Option<u8>, bool), bool)>,
+}
+
+/// A stone head whose look moves turns it on each frame drawn
+/// (`0x4ee969`, by 4 of a quarter frame, from look kind 4's row at
+/// `0x5a6af8`), back to the first after its last; held at a frame it does
+/// not, but one to move on to that frame first does until it is there
+/// (`0x40c9f0`). Its turn (`0x4a8b00`) hears it (`0xc1`) at the frame its
+/// second shape starts at, and past it while it is not sounding. Here a
+/// head in reach of the view is turned and heard; one whose look changes
+/// starts again (as `0x4ee700` sets its clock to 0).
+pub(crate) fn heads_talk(
+    world: Res<GameWorld>,
+    files: Res<GameFiles>,
+    focus: Res<ViewFocus>,
+    mut mouths: Local<Mouths>,
+    mut voiced: ResMut<Voiced>,
+) {
+    let world = &world.0;
+    let bank = (world.info.number, world.info.object_bank);
+    if mouths.bank != Some(bank) {
+        mouths.bank = Some(bank);
+        mouths.morphs = Morphs::load_for_level(&files.0, bank.1).unwrap_or_default();
+        mouths.clocks.clear();
+    }
+    let Mouths { morphs, clocks, .. } = &mut *mouths;
+    for thing in world.things() {
+        let Some(head) = thing.head.filter(|head| head.look != 0) else {
+            continue;
+        };
+        if cells_of(thing.pos).distance(focus.cells) >= TREES_WITHIN {
+            continue;
+        }
+        let Some(morph) = morphs.of(head.look) else {
+            continue;
+        };
+        let shown = (head.look, head.held, head.once);
+        let (clock, was, there) = clocks.entry(thing.id).or_insert((0, shown, false));
+        if was.0 != shown.0 {
+            *clock = 0;
+        }
+        if *was != shown {
+            (*was, *there) = (shown, false);
+        }
+        let moving = head.held.is_none() || (head.once && !*there);
+        if !moving {
+            continue;
+        }
+        *clock += 4;
+        if *clock >= morph.last * 4 + 4 {
+            *clock = 0;
+        }
+        let frame = (*clock >> 2) % (morph.last + 1);
+        if let Some(to) = head.held.filter(|_| head.once)
+            && to as u16 == frame + 1
+        {
+            *there = true;
+        }
+        let Some(&second) = morph.starts.get(1) else {
+            continue;
+        };
+        if frame >= second {
+            voiced
+                .0
+                .push((HEAD_TALKS, thing.pos, thing.id, frame != second));
+        }
+    }
+    clocks.retain(|id, _| world.things.get(*id).is_some());
 }
