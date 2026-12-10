@@ -107,7 +107,6 @@ const DUST: Look = look(105, 13, 0.8, false);
 const EMBERS: Look = look(32, 11, 1.0, true);
 const DEBRIS: Look = look(231, 9, 1.0, true);
 const SPLASH: Look = look(199, 19, 1.0, false);
-const LIGHTNING: Look = look(224, 7, 2.0, false);
 const TWISTER: Look = look(280, 15, 1.5, false);
 /// The two kinds of plant (scenery models 7 and 8) and a wood pile
 /// (model 11): the sprite their look names (the `u16` at `0x12` of the
@@ -220,7 +219,6 @@ fn look_of(thing: &Thing, markers: bool) -> Option<Look> {
             effect::DUST => DUST,
             effect::DEBRIS | effect::LEAVES => DEBRIS,
             effect::SPLASH => SPLASH,
-            effect::STREAK => LIGHTNING,
             effect::FUNNEL => TWISTER,
             effect::SWARM | effect::INSECT | effect::MOTE => EMBERS,
             _ => return None,
@@ -306,6 +304,8 @@ pub struct EffectAtlas {
     glowing: Sheet,
     solid: Sheet,
     own: Sheet,
+    /// The colour a leg of Lightning's bolt is drawn in.
+    streak: Color,
 }
 
 impl EffectAtlas {
@@ -367,13 +367,50 @@ impl EffectAtlas {
             images,
             materials,
         );
+        let [r, g, b] = palette.rgb(STREAK_COLOUR);
         Ok(Self {
             glowing,
             solid,
             own,
+            streak: Color::srgb_u8(r, g, b),
         })
     }
 }
+
+/// The palette's colour a leg of Lightning's bolt is drawn in (`0x2f`,
+/// `0x46fc30`).
+const STREAK_COLOUR: u8 = 0x2f;
+
+/// Draws each leg of Lightning's bolt as the original does
+/// (`0x46fc30`): a line from where it is to as far again as its reach,
+/// where the next leg begins. (The original leaves it out of the drawing
+/// of things, `0x8116` of its look, and puts the line on the frame's
+/// list itself.)
+pub fn draw_streaks(
+    world: Res<GameWorld>,
+    focus: Res<ViewFocus>,
+    atlas: Option<Res<EffectAtlas>>,
+    mut gizmos: Gizmos,
+) {
+    let Some(atlas) = atlas else {
+        return;
+    };
+    for thing in world.0.things() {
+        let Some(Effect::Streak { reach, .. }) = thing.effect else {
+            continue;
+        };
+        let from = cells_of(thing.pos);
+        let height = thing.height as f32 / HEIGHT_UNITS_PER_CELL;
+        let to = from + Vec2::new(reach[0] as f32, reach[2] as f32) / UNITS_PER_CELL;
+        let rise = reach[1] as f32 / HEIGHT_UNITS_PER_CELL;
+        let (start, _) = focus.place(from, height);
+        let (end, _) = focus.place(to, height + rise);
+        gizmos.line(start, end, atlas.streak);
+    }
+}
+
+/// World units across a cell.
+const UNITS_PER_CELL: f32 = pop_world::CELL_UNITS as f32;
 
 /// Which sheet a batch of quads is of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -105,6 +105,7 @@ impl Plugin for PopRenderPlugin {
                 things::shake_things,
                 sprites::update_sprites,
                 effects::update_effects,
+                effects::draw_streaks,
                 plans::update_plans,
             )
                 .chain()
