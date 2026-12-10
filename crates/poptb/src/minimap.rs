@@ -148,12 +148,13 @@ fn draw_minimap(
 }
 
 /// A click on the map has the camera look at the place under the
-/// pointer.
+/// pointer, heard as the original's (`0x64`, `0x451150`).
 fn look_there(
     window: Single<&Window>,
     map: Single<(&ComputedNode, &UiGlobalTransform, &InheritedVisibility), With<Minimap>>,
     buttons: Res<ButtonInput<MouseButton>>,
     focus: Option<ResMut<ViewFocus>>,
+    interface: Option<ResMut<crate::sounds::Interface>>,
 ) {
     let (node, transform, visible) = *map;
     let across = window
@@ -165,8 +166,14 @@ fn look_there(
     {
         let cells = focus.cells + (across - 0.5) * MAP_SIZE as f32;
         focus.cells = cells.rem_euclid(Vec2::splat(MAP_SIZE as f32));
+        if let Some(mut interface) = interface {
+            interface.0.push((MAP_CLICKED, None));
+        }
     }
 }
+
+/// The sound of a click on the map.
+const MAP_CLICKED: u16 = 0x64;
 
 fn toggle_minimap(
     keys: Res<ButtonInput<KeyCode>>,
