@@ -281,7 +281,9 @@ pub(crate) fn point_and_click(
 /// under the pointer, or lets go of it (action `0x7d`: packet `0x2a`, and
 /// the click). K sets the player's building under the pointer to be
 /// dismantled, or keeps it (packet `0x40`; the original does this from
-/// the building's panel).
+/// the building's panel). J has the picked spies disguise themselves as
+/// the tribe of the person or building under the pointer (order kind
+/// 16).
 fn let_out(
     window: Single<&Window>,
     camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
@@ -296,7 +298,8 @@ fn let_out(
     let picks = keys.just_pressed(KeyCode::KeyI);
     let toggles = keys.just_pressed(KeyCode::KeyO);
     let dismantles = keys.just_pressed(KeyCode::KeyK);
-    if !vehicles && !buildings && !picks && !toggles && !dismantles {
+    let disguises = keys.just_pressed(KeyCode::KeyJ);
+    if !vehicles && !buildings && !picks && !toggles && !dismantles && !disguises {
         return;
     }
     let Some(pointer) = window.cursor_position() else {
@@ -307,6 +310,13 @@ fn let_out(
         .0
         .things()
         .filter(|thing| {
+            if disguises {
+                return thing.tribe.is_some()
+                    && matches!(
+                        thing.class,
+                        ThingClass::Building(_) | ThingClass::Person(_)
+                    );
+            }
             thing.tribe == Some(player())
                 && match thing.class {
                     ThingClass::Vehicle(_) => vehicles || picks,
@@ -326,6 +336,21 @@ fn let_out(
     let Some((_, thing)) = under else {
         return;
     };
+    if disguises {
+        let looks = world
+            .0
+            .things()
+            .find(|other| other.id == thing)
+            .and_then(|other| other.tribe);
+        if let Some(looks) = looks {
+            giving.orders.0.push(Command::Disguise {
+                tribe: player(),
+                looks,
+                keep_picked: true,
+            });
+        }
+        return;
+    }
     if vehicles {
         giving.orders.0.push(Command::Unload {
             tribe: player(),
