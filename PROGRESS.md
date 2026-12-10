@@ -341,13 +341,16 @@ Each step is checked against the oracle.
    looks again now and then, and starves (`walk-nowhere`, 1500 turns:
    `turns` and `play` match on every turn).
 
+   Being thrown (`pop-sim::motion`, the mover's flying branch) is checked
+   wherever a wave, a whirlwind, the angel or a quake throws someone
+   (`cast-whirlwind`, `cast-firestorm`, `cast-angel-long`,
+   `cast-quake-huts`), and an idle brave looking for a site to work on
+   (`0x4d9bd0`) in `build-joined`.
    A player's walk can be added to the picked people's queues (packets
    `0x58` to `0x5e`, `walk-queued`, 500 turns, all the same).
 
    Left besides: adding orders other than walks to the queue, and the
-   packets `0x37` to `0x3e` that keep those picked; being
-   thrown; an idle follower finding work (only its giving up
-   is ported); reading the lengths of the fidgets from the animation
+   packets `0x37` to `0x3e` that keep those picked; reading the lengths of the fidgets from the animation
    file (`Rules::fidget` has them as the original counts them for the
    stock files, which for the warrior is not what the file's frames
    give); the turns of

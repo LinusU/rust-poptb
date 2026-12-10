@@ -4502,7 +4502,10 @@ walked. That is why people shuffle about as a reincarnation site is
 made.
 
 Being thrown (flag `0x2000`) and drowning or sliding (flag `0x80000`) are
-other branches of the mover that have not been read closely.
+other branches of the mover. `pop-sim::motion` has them as the
+scenarios that throw people and sink the ground under them show
+(`cast-whirlwind`, `cast-firestorm`, `cast-quake-huts`), without the
+code having been read line by line.
 
 ### How fast
 
