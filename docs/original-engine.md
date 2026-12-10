@@ -2538,7 +2538,17 @@ is done for every tribe in the game with nothing at `0x949`
   1500, or a 240th of it when it is 241 × 1500 or more.
 * The trainers come first; see "Training" under "Building". A tribe
   the computer does not play then has its spells' progress worked out
-  for the advisor (`0x961`), which is not ported.
+  for the advisor (`0x961`), if any spell it has is charging and not
+  full (`0x41ad70`): the dearest of them by the cost at 4 of its row,
+  its cost times how many there are, over the game's turns a second
+  (`0x89d161`, 12) times the `i16` at `0x3a` of its row (the balance
+  file's `SPELL_X_OPT_S`, seconds) over 4 (`0x5aa44c` + 1), plus the
+  trainers' half of the mana come in (0 with none training). When the
+  people bring mana (`0x4ed49f`) it is set to 0. For the player at this
+  machine, from turn 1440 (`0x5a0`), with the people bringing no more
+  than 38 256ths of it, the player is told text `0x25d` ("Your Spell
+  Charge Rate is too low"), once a game (`0x499d90` with `0x800000`,
+  kept at `0x89b739`), in a pop-up (`0x430bd0`, sound `0xe3`).
 * A computer player's tribe (`0xc1f` 1) keeps all its mana in one pool
   at `0x94d` instead: what has come in is added to it, held between 0
   and `MAX_MANA` (1000000). On map 84 red's 30027 goes there.
