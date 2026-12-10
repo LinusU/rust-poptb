@@ -194,12 +194,8 @@ pub struct ShowMarkers(pub bool);
 
 /// How a thing is drawn from the sprite banks, if it is.
 fn look_of(thing: &Thing, markers: bool) -> Option<Look> {
-    if thing
-        .building
-        .is_some_and(|building| building.burning.is_some())
-    {
-        return Some(look(FLAMES.first, FLAMES.count, 2.0, false));
-    }
+    // A burning building's flames are the fires it sets at its
+    // footprint's places, each drawn as a fire is.
     Some(match thing.class {
         ThingClass::Scenery(SceneryKind::Plant(0)) => PLANT_TALL,
         ThingClass::Scenery(SceneryKind::Plant(_)) => PLANT_SMALL,
