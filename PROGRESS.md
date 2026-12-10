@@ -785,7 +785,9 @@ Each step is checked against the oracle.
    triggers (`0x7b`, `0x8f`), ported, unchecked. Nearly beaten, from
    level 12 on, it makes a last stand (`0xc1`, `pop-sim::last_stand`):
    it thinks and grows no more and all its people go for the player's
-   shaman (unchecked). A raid on an enemy's building by one of its spies
+   shaman (unchecked). Its script sends all its
+   people to a marker (`0x3a`, task `0x19`, `pop-sim::to_marker`,
+   unchecked). A raid on an enemy's building by one of its spies
    (kind `0xd`, `pop-sim::to_raid`) is ported, unchecked as no level
    switches it on, though the sabotage it sends the spy to is checked.
    An attack's preachers preach at places about where it is going and,

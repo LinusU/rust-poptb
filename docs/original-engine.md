@@ -3411,6 +3411,19 @@ And of those that do more:
   order: to attack the shaman of the player at this machine (kind
   `0x1c`), or with no such shaman to walk (kind 3) to that player's
   first person, else first building, else reincarnation site.
+* `0x3a` (`0x4e6440`): a marker. The first free task is put to use,
+  kind `0x19`, made with the marker; none free, nothing. Its steps
+  (`0x4cf2e0`), by stage:
+  * 0 or 2: with the flag to gather with (`0x4f5c80`), stage 3.
+  * 3: each of the tribe's people without bit `0x100000` of `0x0c`
+    goes into state 14; stage 4.
+  * 4: stage 5 (`0x4f5d10`).
+  * 5: of the first 23 cells of the square rings round the marker
+    (`0x49c890`), the first free to rest in (`0x518200`) has those
+    waiting walk to it (`0x435730` kind 3, `0x4359b0`); then, or with
+    none free, the flag is given up (`0x4f6440`), those still waiting
+    are let go (`0x418ce0`), stage 6.
+  * 6: the task ends (`0x4f6840`, `0x462770`).
 
 The rest give the player tasks, set its people to things, send
 messages and the like, and are not ported: their operands are passed
