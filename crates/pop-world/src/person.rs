@@ -428,6 +428,20 @@ impl Person {
         self.new_order = true;
     }
 
+    /// Adds an order to its queue (`0x435cb0`): at the first empty
+    /// place from the one it has reached on, round the end to the first;
+    /// with none empty, before the queue (`0x436d00` with -1).
+    pub fn append(&mut self, order: Order) {
+        let at = self.at as usize;
+        match (0..ORDERS)
+            .map(|step| (at + step) % ORDERS)
+            .find(|&place| self.orders[place].is_none())
+        {
+            Some(place) => self.queue(place, order),
+            None => self.give_over(order),
+        }
+    }
+
     /// Puts an order at a place of its queue. It forgets where it came
     /// from.
     pub fn queue(&mut self, at: usize, order: Order) {

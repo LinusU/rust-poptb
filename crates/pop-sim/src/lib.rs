@@ -116,6 +116,11 @@ pub mod packet {
     pub const DESELECT: u8 = 0x1e;
     pub const SELECT_ALL: u8 = 0x48;
     pub const ORDER: u8 = 0x57;
+    /// The same, adding the order to the queue: `0x58` to `0x5e`, by the
+    /// place in it the player meant (the order goes into the first empty
+    /// one all the same).
+    pub const QUEUE_FIRST: u8 = 0x58;
+    pub const QUEUE_LAST: u8 = 0x5e;
     pub const SELECT: u8 = 0x7b;
     /// A cheat the original still handles: charges every spell full.
     pub const FILL_SPELLS: u8 = 0x76;
@@ -171,6 +176,16 @@ pub enum Command {
     Walk {
         tribe: Tribe,
         to: WorldPos,
+    },
+    /// Has the picked people walk somewhere once they are done with what
+    /// they were told before: the order is added to their queues. The
+    /// place is that of the packet's type; picked after as with
+    /// [`Command::Enter`].
+    QueueWalk {
+        tribe: Tribe,
+        to: WorldPos,
+        place: u8,
+        keep_picked: bool,
     },
     /// Sends the picked people into a building. Unless they are to stay
     /// picked (flag `0x20000` of the packet's second argument, which a
@@ -307,6 +322,17 @@ impl Command {
                     ((b >> 8 & 0xff) << 8 | 0x80) as u16,
                 ),
             }),
+            packet::QUEUE_FIRST..=packet::QUEUE_LAST if a == packet::WALK => {
+                Some(Self::QueueWalk {
+                    tribe,
+                    to: WorldPos::new(
+                        ((b & 0xff) << 8 | 0x80) as u16,
+                        ((b >> 8 & 0xff) << 8 | 0x80) as u16,
+                    ),
+                    place: kind - packet::ORDER,
+                    keep_picked: b & 0x20000 != 0,
+                })
+            }
             packet::ORDER if a & 0xffff == packet::ENTER => Some(Self::Enter {
                 tribe,
                 building: ThingId(a >> 16),
@@ -389,6 +415,17 @@ impl Command {
                 packet::ORDER,
                 packet::WALK,
                 (to.x >> 8) as u32 | ((to.z >> 8) as u32) << 8,
+            ),
+            Self::QueueWalk {
+                tribe,
+                to,
+                place,
+                keep_picked,
+            } => (
+                tribe,
+                packet::ORDER + place,
+                packet::WALK,
+                (to.x >> 8) as u32 | ((to.z >> 8) as u32) << 8 | keep(keep_picked),
             ),
             Self::Enter {
                 tribe,
@@ -693,7 +730,22 @@ fn followers(world: &mut World, tribe: Tribe) -> impl Iterator<Item = &mut pop_w
 /// Gives the tribe's picked people an order, replacing what they were
 /// doing (`0x444f60`); a shaman's order only the shaman.
 fn tell(world: &mut World, tribe: Tribe, order: Order) {
-    // They are told one after another, the oldest first.
+    let told = told(world, tribe, order);
+    // First each has the order it had taken away, which takes it
+    // out of the group it walked in.
+    for &id in &told {
+        if let Some(thing) = world.things.get_mut(id) {
+            groups::leave(thing, &world.rules, &mut world.random);
+        }
+    }
+    for id in told {
+        people::give_order(world, id, order);
+    }
+}
+
+/// Who of a tribe is told an order: those picked who take it, one after
+/// another, the oldest first.
+fn told(world: &World, tribe: Tribe, order: Order) -> Vec<ThingId> {
     let mut told = world.things.turn_order();
     told.reverse();
     told.retain(|&id| {
@@ -705,16 +757,7 @@ fn tell(world: &mut World, tribe: Tribe, order: Order) {
                     && (kind == PersonKind::Shaman || !order.shaman_only()))
         })
     });
-    // First each has the order it had taken away, which takes it
-    // out of the group it walked in.
-    for &id in &told {
-        if let Some(thing) = world.things.get_mut(id) {
-            groups::leave(thing, &world.rules, &mut world.random);
-        }
-    }
-    for id in told {
-        people::give_order(world, id, order);
-    }
+    told
 }
 
 /// Does what a player asked for. In a turn this comes before any thing
@@ -755,6 +798,19 @@ pub fn apply(world: &mut World, command: &Command) {
             followers(world, tribe).for_each(|follower| follower.selected = false);
         }
         Command::Walk { tribe, to } => tell(world, tribe, Order::Walk(to)),
+        Command::QueueWalk {
+            tribe,
+            to,
+            keep_picked,
+            ..
+        } => {
+            for id in told(world, tribe, Order::Walk(to)) {
+                people::queue_order(world, id, Order::Walk(to));
+            }
+            if !keep_picked {
+                followers(world, tribe).for_each(|follower| follower.selected = false);
+            }
+        }
         Command::Enter {
             tribe,
             building,

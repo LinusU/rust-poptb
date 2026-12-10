@@ -577,6 +577,31 @@ pub(crate) fn send_all(world: &mut World, id: ThingId, orders: &[Order]) {
     order_now(world, id, orders, false);
 }
 
+/// Adds an order to a person's queue from its player (`0x58` to `0x5e`):
+/// it keeps the orders it has, and is put in its default state there and
+/// then, as with any order from its player.
+pub fn queue_order(world: &mut World, id: ThingId, order: Order) {
+    let Some(mut thing) = world.things.get(id).cloned() else {
+        return;
+    };
+    let ThingClass::Person(kind) = thing.class else {
+        return;
+    };
+    let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) else {
+        return;
+    };
+    person.append(order);
+    settle(motion);
+    let default = default_state(world, kind);
+    enter(world, &mut thing, default);
+    if let Some(person) = thing.person.as_mut()
+        && person.state == default
+    {
+        person.came_from = State::NONE;
+    }
+    world.things.put_back(thing);
+}
+
 fn order_now(world: &mut World, id: ThingId, orders: &[Order], from_player: bool) {
     let Some((&order, rest)) = orders.split_first() else {
         return;
