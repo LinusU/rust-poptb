@@ -285,10 +285,10 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) -> Listened {
 /// in a drawn direction (to the yard, if a building stands there), to
 /// rest in the middle of that cell, walking, and is to walk back to its
 /// tribe first when it next looks for something to do; a halo is made
-/// over it. (The tribe it was of counts it lost, the player is told, a
-/// computer player's preacher may be given a task, and a sound is
-/// played: not ported. Flag `0x1000000` of `0x14` is set on the one
-/// made: not ported.)
+/// over it, heard as it is made (sound 5). (The tribe it was of counts
+/// it lost, the player is told, and a computer player's preacher may be
+/// given a task: not ported. Flag `0x1000000` of `0x14` is set on the
+/// one made: not ported.)
 fn convert(world: &mut World, thing: &Thing, preacher: &Thing) -> bool {
     let ThingClass::Person(kind) = thing.class else {
         return false;
@@ -317,7 +317,9 @@ fn convert(world: &mut World, thing: &Thing, preacher: &Thing) -> bool {
         crate::fights::walk(world, &mut one);
         world.things.put_back(one);
     }
-    crate::convert::halo(world, None, thing.pos, Some(made));
+    if crate::convert::halo(world, None, thing.pos, Some(made)) {
+        crate::sounds::at(world, thing.pos, crate::convert::CONVERTED);
+    }
     true
 }
 

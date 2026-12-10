@@ -177,8 +177,8 @@ fn nearest(world: &mut World, at: WorldPos, reach: i32) -> Option<ThingId> {
 }
 
 /// Converts a wild man (`0x4d7fd0`): a brave of the tribe takes his place,
-/// facing his way, with a halo over it (model 58, of no tribe), and he
-/// is gone. The brave walks back towards its tribe the first time it
+/// facing his way, with a halo over it (model 58, of no tribe), heard as
+/// it is made (sound 5), and he is gone. The brave walks back towards its tribe the first time it
 /// looks for something to do.
 ///
 /// One the level's script spared does not send the brave back. (The
@@ -195,13 +195,24 @@ pub(crate) fn convert(world: &mut World, wild: ThingId, tribe: Tribe) {
     if let Some(person) = world.things.get_mut(brave).and_then(|b| b.person.as_mut()) {
         person.go_back = !spared;
     }
-    halo(world, None, at, Some(brave));
+    if halo(world, None, at, Some(brave)) {
+        crate::sounds::at(world, at, CONVERTED);
+    }
     world.things.remove(wild);
     world.wild_men = (world.wild_men - 1).max(0);
 }
 
-/// Makes a halo (model 58) on the ground, over one or nobody.
-pub(crate) fn halo(world: &mut World, tribe: Option<Tribe>, at: WorldPos, over: Option<ThingId>) {
+/// The sound of one converted, as its halo is made.
+pub(crate) const CONVERTED: u16 = 5;
+
+/// Makes a halo (model 58) on the ground, over one or nobody. Whether it
+/// was made.
+pub(crate) fn halo(
+    world: &mut World,
+    tribe: Option<Tribe>,
+    at: WorldPos,
+    over: Option<ThingId>,
+) -> bool {
     let ground = world.land.height_at(at);
     if let Some(halo) = world
         .things
@@ -212,7 +223,9 @@ pub(crate) fn halo(world: &mut World, tribe: Option<Tribe>, at: WorldPos, over: 
             turns: HALO_FOR,
             over,
         });
+        return true;
     }
+    false
 }
 
 /// A turn of the halo over one just converted (`0x5138b0`, state 45): it

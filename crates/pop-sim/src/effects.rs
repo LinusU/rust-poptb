@@ -1898,7 +1898,7 @@ fn in_cell_levelled(
                 && let Some(tribe) = tribe
             {
                 crate::convert::convert(world, other, tribe);
-                crate::convert::halo(world, Some(tribe), thing.pos, None);
+                let _ = crate::convert::halo(world, Some(tribe), thing.pos, None);
             }
             continue;
         }
