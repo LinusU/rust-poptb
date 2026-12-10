@@ -598,8 +598,14 @@ fn order_now(world: &mut World, id: ThingId, orders: &[Order], from_player: bool
         person.queue(person.at as usize + 1 + place, order);
     }
     settle(motion);
-    enter(world, &mut thing, default_state(world, kind));
-    if from_player && let Some(person) = thing.person.as_mut() {
+    // From its player it comes from no state (`0x44514a`); one that goes
+    // straight on from its default state to another comes from that.
+    let default = default_state(world, kind);
+    enter(world, &mut thing, default);
+    if from_player
+        && let Some(person) = thing.person.as_mut()
+        && person.state == default
+    {
         person.came_from = State::NONE;
     }
     world.things.put_back(thing);
