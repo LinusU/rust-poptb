@@ -51,8 +51,12 @@ pub fn make(world: &mut World, tribe: Tribe, at: WorldPos, height: i16) {
     }
 }
 
+/// The sound of a swamp.
+const SWAMP_SOUND: u16 = 0xaa;
+
 /// A turn of a swamp (`0x511400`). Its turns go down; with none left it
-/// goes. Every fourth turn of its own it looks at the three by three
+/// goes, else it is heard (sound `0xaa`, while it is not sounding). Every
+/// fourth turn of its own it looks at the three by three
 /// cells round its own, a row along x at a time: each person there on
 /// its feet and not yet past saving sinks into it (state 27), and with
 /// ten taken the swamp is gone. So it is if more of those cells are sea
@@ -80,6 +84,9 @@ pub fn turn(world: &mut World, id: ThingId) {
     if turns < 1 {
         world.things.remove(id);
         return;
+    }
+    if let Some(heard) = world.things.get(id).cloned() {
+        crate::sounds::going_on(world, &heard, SWAMP_SOUND, 0x40);
     }
     if age & 3 != 0 {
         return;
