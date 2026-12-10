@@ -6,7 +6,7 @@
 //! [`crate::followers`] for a tribe's people. See "People" in
 //! `docs/original-engine.md`.
 
-use pop_world::{tally, 
+use pop_world::{BuildingKind, tally, 
     Aim, Entering, FULL_TURN, Motion, Order, Pass, Person, PersonKind, State, Thing, ThingClass,
     ThingId, Tribe, World, WorldPos,
 };
@@ -188,6 +188,13 @@ pub fn update(world: &mut World, id: ThingId) {
             enter(world, &mut thing, default_state(world, kind));
         }
         routes::follow(world, &mut thing);
+    }
+    if world
+        .things
+        .get(id)
+        .is_some_and(|before| before.pos != thing.pos)
+    {
+        step_down(world, &mut thing);
     }
     // Whoever looks through the cells this turn finds it where it is.
     world.things.move_to(id, thing.pos);
@@ -657,6 +664,27 @@ fn tally_death(world: &mut World, thing: &Thing) {
         if let Some(killer) = killer {
             world.tallies[killer.index()][killed] += 1;
         }
+    }
+}
+
+/// One who moves stands on the ground again, unless on the cells of a
+/// building that keeps people up: a boat or balloon hut (`0x4e6d00`,
+/// by the word at `0x5a724e` of the building's row). One let out of a
+/// building is put to the same rule.
+pub(crate) fn step_down(world: &World, thing: &mut Thing) {
+    let (cx, cz) = thing.pos.cell();
+    let kept = world
+        .land
+        .built(cx as i32, cz as i32)
+        .and_then(|built| world.things.get(built.building))
+        .is_some_and(|building| {
+            matches!(
+                building.class,
+                ThingClass::Building(BuildingKind::BoatHut | BuildingKind::BalloonHut)
+            )
+        });
+    if !kept && let Some(person) = thing.person.as_mut() {
+        person.perch = 0;
     }
 }
 
