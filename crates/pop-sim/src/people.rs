@@ -454,13 +454,33 @@ fn drown(world: &mut World, thing: &mut Thing) -> Option<State> {
 
 /// Whether a person drowns (`0x4eeff0`): on its feet, no higher than the
 /// ground, where there is no ground to stand on by the cell as it was
-/// last set up (`0x44f980`). (The original spares
-/// one in a boat, `0x9f`, and one with flag `0x1000000` of `0x10` on the
-/// shore, which no recording has shown.)
-fn drowns(world: &World, thing: &Thing) -> bool {
-    thing.motion.is_some_and(|motion| !motion.lost_footing)
-        && thing.height <= world.land.height_at(thing.pos)
-        && !world.land.is_set_up_ground(thing.pos)
+/// last set up (`0x44f980`). But for the wild and angels (whose flag
+/// `0x800000` of `0x10` is cleared as they are made, `0x4d23d0`), one in
+/// a vehicle is spared, and so is one just out of one on a cell of the
+/// shore (flag `0x3c` of its kind's row at `0x5aa328`); standing on the
+/// ground, it is no longer just out of one.
+fn drowns(world: &World, thing: &mut Thing) -> bool {
+    let ThingClass::Person(kind) = thing.class else {
+        return false;
+    };
+    if thing.motion.is_none_or(|motion| motion.lost_footing)
+        || thing.height > world.land.height_at(thing.pos)
+    {
+        return false;
+    }
+    let Some(person) = thing.person.as_mut() else {
+        return false;
+    };
+    if world.land.is_set_up_ground(thing.pos) {
+        person.out_of_vehicle = false;
+        return false;
+    }
+    if matches!(kind, PersonKind::Wild | PersonKind::AngelOfDeath) {
+        return true;
+    }
+    let (cx, cz) = thing.pos.cell();
+    let shore = !matches!(world.land.land_corners(cx as i32, cz as i32), 0 | 4);
+    person.vehicle.is_none() && !(shore && person.out_of_vehicle)
 }
 
 /// A person looks to its life (`0x4d43a0`): in the sea it drowns (state
@@ -476,7 +496,7 @@ fn live(world: &mut World, thing: &mut Thing) -> Option<State> {
     if !looks_to_life(thing.person?.state) {
         return None;
     }
-    if drowns(world, thing) {
+    if drowns(world, &mut *thing) {
         enter(world, thing, State::DROWNING);
         if let Some(motion) = thing.motion.as_mut() {
             motion.speed = 0;
