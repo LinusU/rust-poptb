@@ -38,6 +38,10 @@ const PADDING: usize = 2;
 // animations by kind has it; the outfit is layered over them.
 const ANIM_WILD_STAND: usize = 8;
 const ANIM_WILD_WALK: usize = 0;
+/// A wild man in an angel's claws (group 12 of his model). The others of
+/// his groups but standing and walking are none (`0xffff`): he is shown
+/// standing when he does anything else.
+const ANIM_WILD_CARRIED: usize = 248;
 const ANIM_FOLLOWER_STAND: usize = 48;
 const ANIM_FOLLOWER_WALK: usize = 40;
 /// Standing and walking with wood in its arms.
@@ -132,6 +136,7 @@ impl Figure {
         Some(match (self, action) {
             (Figure::Wild, Action::Stand) => (ANIM_WILD_STAND, 0, None),
             (Figure::Wild, Action::Walk) => (ANIM_WILD_WALK, 0, None),
+            (Figure::Wild, Action::Carried) => (ANIM_WILD_CARRIED, 0, None),
             (Figure::Follower { tribe, outfit }, action) => (
                 match action {
                     Action::Stand => ANIM_FOLLOWER_STAND,
