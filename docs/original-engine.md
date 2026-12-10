@@ -52,6 +52,11 @@ reached the original in, from the seed that turn began with: a command
 changes people before any of them takes its turn, and the rows alone do
 not say why.
 
+`record --script TRIBE:FILE` writes a script of one's own over a computer
+player's once the level is loaded, so that a command no campaign level
+runs early can be tried. The recording's header keeps it, and `turns` and
+`play` run it too.
+
 A scenario is a level plus orders. `--dat` and `--hdr` run any pair of level
 files; `Level::to_dat` and `LevelHeader::to_hdr` in `pop-assets` write them
 (the original runs a rewritten level 2 exactly like the shipped one).
@@ -813,12 +818,19 @@ Its turn:
   there is armed instead, and this copy made all the same. A discovery
   with 1 at `0x7d` is found there and then by the tribe counted most:
   `0x7a` is `0x52`, `0x7e` the tribe, `0x7f` 6 (see "Discoveries").
+  A copied bolt of lightning is aimed where it stands, and its turn there
+  and then is its first.
 * After going off its nearness is 0. If it goes off only so many times
   and that was the last, what it is linked to (unless another trigger is
   linked to it too, `0x4fc290`) and the trigger itself are gone. A
   discovery gone so (`0x4ef180`) takes with it the first mark in the
   things' order showing one like it (the same `0x7a` as its `0x7c`, the
-  same `0x74`), and that mark's glow; then its own glow goes.
+  same `0x74`), and that mark's glow; then its own glow goes. A glow
+  (effect model 79) gone so is only made to fade (`0x4ef180` through
+  `0x50d150`), which one waiting out of the world has no turn to do, so
+  it stays.
+* The blood (effect model 39) a level puts down outside any trigger is
+  there 12 turns (`0x6c`), as any other is.
   Otherwise, the first time, `0xa2 / 4` is added to `0x9a`; it is no
   longer armed, its head is shown, and it rests `0x94` turns.
 
