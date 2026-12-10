@@ -422,6 +422,28 @@ sprites too: seven of a taller one (537 to 543) and five of a smaller
 of the byte at `0x5a79c5` + 24 × model, the index is chosen among four
 by the thing's cell.
 
+**How a look steps.** A look is set up (`0x4ee700`) with its index, its
+type, the flags of its row (`u16` at 9, with `0x100`), byte 7 of the row
+at 9, and its frame (`u16` at 4, the thing's `0x37`) put back to 0 if
+past four times the type's count (byte 1) or if byte 8 is set. Each
+frame drawn, unless the game is paused, `0x4ee770` (from `0x4a4468`)
+steps the looks of two lists of things (`0x890324`, `0x890330`) by byte
+4 of the row (`0x4ee7b0`); not a look whose index is `0x650` (1616,
+nothing) nor one with bit 2 of its flags. Mode 1: unless the thing
+shows its first turn's look (`+0x18` against `0x897981`) with bit 2 of
+`0x16`, the frame goes up by byte 3 (4 for every effect's type); past
+four times the count it comes round, and an index from 1099 to 1304 is
+then set to 1616 unless the table at `0x4ee5b5` keeps it going (1120,
+1136, 1152, 1160, 1210, 1214, 1280, 1288 and 1294 go on; 1099, 1108,
+1240 and 1304 end). Mode 2 counts the frame down from byte 3 and then
+steps `0x39` round a person's sequence (`0x59df44`); mode 3 takes the
+index from a table at `0x5aa118` by `0x3b`; mode 4 is a building's.
+The sprite drawn is the index plus the frame over four, of `hfx0-0`.
+In the recordings, which draw about three frames a turn, each effect
+model shows one look for each of its states (dust 1160 of type 37, 20
+frames; a splash 1304 of type 44, 16; a flash 1099 of type 30, 9;
+smoke 1385 of type 40, 16; and so on).
+
 A person's look is a row of `0x5a6858` (a sequence of `VSTART` and a
 layer), taken from its animation group: 28 groups of nine `u16` rows
 at `0x5a6d50`, one for each kind (wild, brave, warrior, preacher, spy,
