@@ -467,14 +467,24 @@ pub fn ride(world: &mut World, id: ThingId) {
     }
 }
 
-/// What rides on it is let go (`0x4f1590`): a building takes its turns
-/// again, setting its ground, and scenery its own.
+/// The buildings and scenery riding on it are let go (`0x4f1590`): a
+/// building is under way again (state 1, `0x4030c0`), scenery takes its
+/// own turns. An add-on is not, and goes with the effect.
 fn let_go(world: &mut World, id: ThingId) {
     for thing in world.things.turn_order() {
-        if let Some(thing) = world.things.get_mut(thing)
-            && thing.riding.is_some_and(|riding| riding.on == id)
-        {
-            thing.riding = None;
+        let Some(it) = world.things.get_mut(thing) else {
+            continue;
+        };
+        if !it.riding.is_some_and(|riding| riding.on == id) {
+            continue;
+        }
+        match it.class {
+            ThingClass::Building(_) => {
+                it.riding = None;
+                crate::build::begin_again(world, thing);
+            }
+            ThingClass::Scenery(_) => it.riding = None,
+            _ => {}
         }
     }
 }
