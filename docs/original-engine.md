@@ -6684,9 +6684,13 @@ Every turn, after its state's code, a person looks to its life
 44. First, on its feet, no higher than the ground and where there is no
 ground to stand on (`0x4eeff0`, `0x44f980`), it drowns: state 2, which
 stops it and makes a splash (type 7, model `0x41`, of its tribe, there
-for 16 turns; `0x4d295f`). The original spares one in a boat (`0x9f`)
-and one on the shore with flag `0x1000000` of `0x10`, which no
-recording has shown. Then, not off its feet, with no life left it dies (state 3, which sets its life
+for 16 turns; `0x4d295f`). But for the wild and angels, whose flag
+`0x800000` of `0x10` (set as anyone is made, `0x4d5920`) is cleared as
+they are made (`0x4d23d0`), one in a vehicle (`0x9f`) is spared, and so
+is one on a cell of the shore (flag `0x3c` of its kind's row at
+`0x5aa328`) with flag `0x1000000` of `0x10`: set as it gets out of a
+vehicle (`0x4659d0`) and cleared once it stands where there is ground
+(`scenarios/boat-wait.jsonl`, turn 238). Then, not off its feet, with no life left it dies (state 3, which sets its life
 to 0). Going into state 2, 3 or 27 sets flag `0x100000` of `0x0c`: past
 saving, the person is not put in its default state again by a new order
 (flag `0x10`, `0x4d42a0`) or by finding its feet (`0x4e9160`), nor set
