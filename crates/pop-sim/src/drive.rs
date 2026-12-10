@@ -1950,6 +1950,23 @@ fn ask_again(world: &mut World, id: ThingId, driver: &mut Thing) {
     }
 }
 
+/// Whether a balloon with none yet in mind may come down in a cell
+/// (`0x465440`): one no building stands on, with no vehicle in it, with
+/// land at one corner or more.
+pub(crate) fn balloon_lands_at(world: &World, cx: i32, cz: i32) -> bool {
+    !world.land.standing(cx, cz)
+        && world.land.land_corners(cx, cz) >= 1
+        && !world
+            .things
+            .in_cell(cx.rem_euclid(128) as usize, cz.rem_euclid(128) as usize)
+            .any(|other| {
+                world
+                    .things
+                    .get(other)
+                    .is_some_and(|thing| matches!(thing.class, ThingClass::Vehicle(_)))
+            })
+}
+
 /// Whether a vehicle may land in a cell (`0x4650d0`): one no building
 /// stands on, with no other vehicle in it, of open sea or of shallows
 /// with one or two corners near land.

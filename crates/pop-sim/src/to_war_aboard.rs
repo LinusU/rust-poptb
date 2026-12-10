@@ -762,8 +762,8 @@ pub(crate) fn wait_for_boarding(
 /// The nine half cells about one, the first itself and the rest round
 /// it two each way, for a vehicle of a model to go to (`0x4cec10`): for
 /// a boat, none if that one was not sea all over when last set up, and
-/// of the rest those where a vehicle may not land are -1. (For a
-/// balloon, those it may not land in, `0x465440`, are not left out.)
+/// of the rest those where a vehicle may not land are -1, as for a
+/// balloon (model 3) are those it may not land in.
 pub(crate) fn about(world: &World, at: u16, model: u8) -> Option<[i32; 9]> {
     let (x, z) = (at as u8, (at >> 8) as u8);
     let half = |dx: i8, dz: i8| {
@@ -788,6 +788,15 @@ pub(crate) fn about(world: &World, at: u16, model: u8) -> Option<[i32; 9]> {
             let cell = *place as u16;
             let (cx, cz) = ((cell as u8 >> 1) as i32, ((cell >> 8) as u8 >> 1) as i32);
             if !crate::drive::lands_at(world, ThingId(0), cx, cz) {
+                *place = -1;
+            }
+        }
+    }
+    if model == 3 {
+        for place in &mut list {
+            let cell = *place as u16;
+            let (cx, cz) = ((cell as u8 >> 1) as i32, ((cell >> 8) as u8 >> 1) as i32);
+            if !crate::drive::balloon_lands_at(world, cx, cz) {
                 *place = -1;
             }
         }

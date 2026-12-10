@@ -3,17 +3,15 @@
 //! tribe's land, as near as it gets over the water, or else out from the
 //! tribe's boat hut. Its record keeps where it goes (`0x12`), the
 //! vehicle (`0x16`), the driver (`0x18`), a cell of the sea to go by on
-//! the way (`0x1e`, with `0x20`), and whether the vehicle is to be
-//! marked as sent once the driver goes (`0x23`).
-//!
-//! Balloons (whose place is worked out by `0x4f6020` and `0x4cec10`),
-//! and a boat with someone aboard whose way home is all over land (stages
-//! 8 to 11, those aboard told to get out, order kind `0x17`), are not
-//! ported: the task ends.
+//! the way (`0x1e`, with `0x20`), whether those aboard are to get out
+//! there (`0x21`), and whether the vehicle is to be marked as sent once
+//! the driver goes (`0x23`). A balloon, or a boat whose way home is all
+//! over land, already home has those aboard told to get out (stages 8
+//! to 11, order kind `0x17`).
 
 use pop_world::{Order, State, ThingClass, ThingId, Tribe, VehicleKind, World};
 
-use crate::{people, tasks, to_build};
+use crate::{people, tasks, to_build, to_war, to_war_aboard};
 
 mod stage {
     pub const BEGIN: u16 = 0;
@@ -23,6 +21,10 @@ mod stage {
     pub const GATHERING: u16 = 5;
     pub const GATHERED: u16 = 6;
     pub const SENDING: u16 = 7;
+    pub const SPARE: u16 = 8;
+    pub const CALLING_OUT: u16 = 9;
+    pub const CALLED_OUT: u16 = 0xa;
+    pub const GETTING_OUT: u16 = 0xb;
     pub const DONE: u16 = 0xc;
 }
 
@@ -32,6 +34,7 @@ mod field {
     pub const DRIVER: usize = 0x18;
     pub const BY: usize = 0x1e;
     pub const GOES_BY: usize = 0x20;
+    pub const LEAVES: usize = 0x21;
     pub const MARKS: usize = 0x23;
 }
 
@@ -52,6 +55,12 @@ fn taken(tribe: Tribe) -> u32 {
 
 /// The attribute that says how many boats the player keeps by it.
 const KEPT_BOATS: usize = 0x25;
+
+/// And how many balloons.
+const KEPT_BALLOONS: usize = 0x26;
+
+/// How near its place, squared, a balloon is not sent there.
+const NEAR: i64 = 0x190_0000;
 
 fn task_mut(world: &mut World, tribe: Tribe, index: usize) -> &mut pop_world::computer::Task {
     &mut world.tribes[tribe.index()].computer.tasks[index]
@@ -290,6 +299,10 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
                 orders.push(Order::Walk(tasks::place(task.i16_at(field::BY) as u16)));
             }
             orders.push(Order::Walk(tasks::place(task.i16_at(field::TO) as u16)));
+            if task.u8_at(field::LEAVES) != 0 {
+                let middle = to_build::middle(&world.tribes[tribe.index()].computer);
+                orders.push(Order::GetOut(tasks::place(middle)));
+            }
             tasks::send(world, tribe, &orders, None);
             tasks::done_gathering(&mut world.tribes[tribe.index()].computer, index);
             tasks::let_go(world, tribe, None);
@@ -299,6 +312,30 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
             {
                 mark(world, sent, SENT);
             }
+        }
+        stage::SPARE => spare(world, tribe, index, sent),
+        stage::CALLING_OUT => {
+            let Some(sent) = sent else {
+                task_mut(world, tribe, index).stage = stage::LOOKING;
+                return;
+            };
+            let aboard = world
+                .things
+                .get(sent)
+                .and_then(|thing| thing.vehicle)
+                .map(|record| record.aboard);
+            for id in aboard.into_iter().flatten().flatten() {
+                to_war::to_wait(world, id);
+            }
+            task_mut(world, tribe, index).stage = stage::CALLED_OUT;
+        }
+        stage::CALLED_OUT => task_mut(world, tribe, index).stage = stage::GETTING_OUT,
+        stage::GETTING_OUT => {
+            let middle = to_build::middle(&world.tribes[tribe.index()].computer);
+            tasks::send(world, tribe, &[Order::GetOut(tasks::place(middle))], None);
+            tasks::done_gathering(&mut world.tribes[tribe.index()].computer, index);
+            tasks::let_go(world, tribe, None);
+            task_mut(world, tribe, index).stage = stage::LOOKING;
         }
         stage::DONE => {
             // No vehicle is any longer the tribe's task's (`0x4f7660`).
@@ -325,6 +362,73 @@ fn mark(world: &mut World, vehicle: ThingId, bits: u32) {
     }
 }
 
+/// With more vehicles of its sort driven by its people at ease than the
+/// player keeps, takes the flag to gather those aboard this one.
+fn spare(world: &mut World, tribe: Tribe, index: usize, sent: Option<ThingId>) {
+    let Some(kind) = sent.and_then(|sent| kind_of(world, sent)) else {
+        task_mut(world, tribe, index).stage = stage::LOOKING;
+        return;
+    };
+    let attribute = match kind {
+        VehicleKind::Boat => KEPT_BOATS,
+        VehicleKind::Balloon => KEPT_BALLOONS,
+    };
+    let kept = world.tribes[tribe.index()].computer.attributes[attribute] as i32;
+    if driven(world, tribe, kind) <= kept {
+        task_mut(world, tribe, index).stage = stage::LOOKING;
+        return;
+    }
+    let computer = &mut world.tribes[tribe.index()].computer;
+    if tasks::gather(computer, index) {
+        computer.tasks[index].stage = stage::CALLING_OUT;
+        computer.gathered_wait = AFTER_GATHERING;
+    }
+}
+
+fn kind_of(world: &World, id: ThingId) -> Option<VehicleKind> {
+    match world.things.get(id)?.class {
+        ThingClass::Vehicle(kind) => Some(kind),
+        _ => None,
+    }
+}
+
+/// Where a balloon goes: the middle of the tribe's land, or the first
+/// half cell about it a balloon may land in. Within ten cells of there
+/// and at home, it is done with, and those aboard may be told to get
+/// out; otherwise its driver is sent, to get out there if the player
+/// has balloons to spare.
+fn place_balloon(world: &mut World, tribe: Tribe, index: usize, sent: ThingId) {
+    let kept = world.tribes[tribe.index()].computer.attributes[KEPT_BALLOONS] as i32;
+    let leaves = kept < driven(world, tribe, VehicleKind::Balloon);
+    let middle = to_build::middle(&world.tribes[tribe.index()].computer);
+    let to = to_war_aboard::about(world, middle, 3)
+        .and_then(|list| list.into_iter().find(|&place| place != -1))
+        .map_or(middle, |place| place as u16);
+    let near = world.things.get(sent).is_some_and(|thing| {
+        let (dx, dz) = thing.pos.delta_to(tasks::middle_of(to & 0xfefe));
+        (dx as i64).pow(2) + (dz as i64).pow(2) <= NEAR
+    });
+    {
+        let task = task_mut(world, tribe, index);
+        task.set_u8(field::LEAVES, leaves as u8);
+        task.set_i16(field::TO, to as i16);
+        task.stage = stage::WAITING;
+    }
+    if near && home(world, tribe, sent) {
+        mark(world, sent, SENT | taken(tribe));
+        let aboard = got_into(world, sent);
+        task_mut(world, tribe, index).stage = if aboard { stage::SPARE } else { stage::LOOKING };
+    }
+}
+
+fn got_into(world: &World, id: ThingId) -> bool {
+    world
+        .things
+        .get(id)
+        .and_then(|thing| thing.vehicle)
+        .is_some_and(|record| record.got_in != 0)
+}
+
 /// Works out where the boat goes. Not at rest at the shore, with a way
 /// from its driver to the middle of the tribe's land: the place after the
 /// last over water on that way, or that last one itself. With none over
@@ -344,12 +448,11 @@ fn place(world: &mut World, tribe: Tribe, index: usize, sent: Option<ThingId>) {
         task.set_u8(field::GOES_BY, 0);
         task.set_u8(field::MARKS, 0);
     }
-    if world.things.get(sent).map(|thing| thing.class)
-        == Some(ThingClass::Vehicle(VehicleKind::Balloon))
-    {
-        task_mut(world, tribe, index).stage = stage::DONE;
+    if kind_of(world, sent) == Some(VehicleKind::Balloon) {
+        place_balloon(world, tribe, index, sent);
         return;
     }
+    task_mut(world, tribe, index).set_u8(field::LEAVES, 0);
     let Some(driver) = driver(world, sent) else {
         task_mut(world, tribe, index).stage = stage::LOOKING;
         return;
@@ -359,17 +462,12 @@ fn place(world: &mut World, tribe: Tribe, index: usize, sent: Option<ThingId>) {
         let to = after_last_afloat(world);
         let Some(to) = to else {
             // Home over land: it looks again for another, or with someone
-            // aboard, those aboard are to get out (stage 8 on, not
-            // ported).
+            // aboard, those aboard may be told to get out.
             mark(world, sent, SENT | taken(tribe));
-            let aboard = world
-                .things
-                .get(sent)
-                .and_then(|thing| thing.vehicle)
-                .is_some_and(|record| record.got_in != 0);
+            let aboard = got_into(world, sent);
             let task = task_mut(world, tribe, index);
             task.set_u8(field::MARKS, 1);
-            task.stage = if aboard { stage::DONE } else { stage::LOOKING };
+            task.stage = if aboard { stage::SPARE } else { stage::LOOKING };
             return;
         };
         let kept = world.tribes[tribe.index()].computer.attributes[KEPT_BOATS] as i32;
