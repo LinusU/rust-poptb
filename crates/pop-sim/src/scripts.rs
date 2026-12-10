@@ -1121,6 +1121,16 @@ impl Run<'_> {
                 computer.flags &= !flags::BY_59;
                 crate::tasks::to_markers(self.world, self.tribe, entries, hold);
             }
+            // The player has lost, or won (`0x49a1f0`, `0x49a1c0`): what
+            // the next look at the tribes goes by.
+            0x8d => {
+                self.at += 1;
+                self.world.tribes[Tribe::Blue.index()].told_lost = true;
+            }
+            0x8e => {
+                self.at += 1;
+                self.world.tribes[Tribe::Blue.index()].told_won = true;
+            }
             _ => {
                 // Not ported: its operands are passed over.
                 self.at = first + operands(command);

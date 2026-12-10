@@ -38,11 +38,13 @@ const ANGEL_LEFT: i16 = 2;
 /// Every 16th turn after the 16th (`0x418e30`, before the things take
 /// their turns), the player's tribe and the others are looked at, unless
 /// the player is beaten already. With people left, any other tribe in
-/// the level that is not out and has nobody is beaten; with none, the
-/// player is.
+/// the level that is not out and has nobody is beaten; with none, or
+/// lost by a level's script, the player is (its people losing all their
+/// life).
 ///
 /// Each beaten tribe's count of being out goes up first, unless it is
-/// past `0x5f`. With every other tribe beaten the player has won: its
+/// past `0x5f`. With every other tribe beaten, or won by a script, the
+/// player has won: its
 /// people celebrate (see [`celebrate::won`]), and the game is over. In a
 /// game of several human players it goes otherwise: see [`several`].
 pub fn check(world: &mut World) {
@@ -64,7 +66,22 @@ pub fn check(world: &mut World) {
     if world.tribes[player.index()].out != 0 {
         return;
     }
-    if census::everyone(world, player) == 0 {
+    let lost = world.tribes[player.index()].told_lost;
+    if census::everyone(world, player) == 0 || lost {
+        // Lost by a script, its people are unshielded and their life
+        // taken from them.
+        if lost {
+            for id in world.things.turn_order() {
+                if let Some(thing) = world.things.get_mut(id)
+                    && thing.tribe == Some(player)
+                    && let Some(person) = thing.person.as_mut()
+                {
+                    person.shielded = 0;
+                    person.bloodlust = 0;
+                    person.life = 0;
+                }
+            }
+        }
         world.tribes[player.index()].out += 1;
         beaten(world, player);
         return;
@@ -82,7 +99,7 @@ pub fn check(world: &mut World) {
             all_beaten = false;
         }
     }
-    if all_beaten {
+    if all_beaten || world.tribes[player.index()].told_won {
         celebrate::won(world, player);
     }
 }

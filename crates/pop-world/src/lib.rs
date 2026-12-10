@@ -170,6 +170,10 @@ pub struct TribeState {
     /// Its shaman is not to make a site of her own (bit `0x10000` of
     /// `0x93d`): a computer player's script says so.
     pub no_site: bool,
+    /// A level's script has said the player has lost, or won (bits
+    /// `0x20000` and `0x40000` of `0x93d`, `0x49a1f0` and `0x49a1c0`).
+    pub told_lost: bool,
+    pub told_won: bool,
     /// How high the land lies round where the site is being made: what
     /// the shaman made of it before levelling.
     pub lie_of_land: i16,
