@@ -1087,6 +1087,11 @@ impl Raw<'_> {
                 ThingClass::Building(kind) if kind.is_hut() => {
                     (self.i16_at(0x33) - 107).max(0) as u8 / 12
                 }
+                // An add-on's kind, in which of model records 51 to 53
+                // shows it.
+                ThingClass::Marker(6, pop_world::building::ADD_ON) => {
+                    (self.i16_at(0x33) - 51).clamp(0, 2) as u8
+                }
                 _ => 0,
             },
             dormant: self.state() == 0,
