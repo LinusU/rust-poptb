@@ -769,7 +769,9 @@ pub(crate) fn update(world: &mut World, id: ThingId) {
         ThingClass::Scenery(SceneryKind::Fire) => fire::flame_turn(world, id),
         ThingClass::Scenery(SceneryKind::Stump) => wood::stump_turn(world, id),
         ThingClass::Scenery(SceneryKind::Rock) => rocks::turn(world, id),
-        ThingClass::Scenery(SceneryKind::Portal) => stand_on_ground(world, id),
+        ThingClass::Scenery(SceneryKind::Portal | SceneryKind::Decoration(_)) => {
+            stand_on_ground(world, id)
+        }
         ThingClass::Marker(10, unseen::SOUL) => souls::turn(world, id),
         ThingClass::Marker(10, unseen::PIECE) => pieces::turn(world, id),
         ThingClass::Marker(10, unseen::RUIN) => downfall::ruin_turn(world, id),
@@ -783,9 +785,11 @@ pub(crate) fn update(world: &mut World, id: ThingId) {
 }
 
 /// A turn of scenery that only stands (state 1, `0x4a6f40`, for what does
-/// not grow): jolted, it is put back on the ground (`0x4a80b0`). The
-/// land never moves without jolting what stands about it, so putting it
-/// there every turn comes to the same.
+/// not grow, as a portal; and state 10, `0x4a8b00`, as a decoration):
+/// jolted, it is put back on the ground (`0x4a80b0`). The land never
+/// moves without jolting what stands about it, so putting it there every
+/// turn comes to the same. (A decoration jolted where there is no land
+/// then sinks, state 2: not ported.)
 fn stand_on_ground(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get_mut(id) else {
         return;
