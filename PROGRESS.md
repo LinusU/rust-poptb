@@ -406,7 +406,15 @@ Each step is checked against the oracle.
    * mana: what the people bring every fourth turn, busy or idle, and
      how it is shared out among the tribe's spells, which buy charges
      with it (`pop-sim::mana`, "Mana" under "Tribes" in the doc). The
-     advisor is not ported.
+     advisor reckons for a tribe not the computer's what its spells
+     charging want (`0x961`: the dearest's cost times how many, over
+     its balance-file `SPELL_X_OPT_S` seconds at 12 turns a second, with
+     the trainers' half), set to 0 when the people bring mana; from turn
+     1440, the player's people bringing no more than 38 256ths of it,
+     the player is told once that the charge rate is too low (text
+     `0x25d` of the language file, shown across the top of the screen
+     with the pop-up's sound `0xe3`, `poptb/src/told.rs`; the original's
+     box for it is not built). Every recording's tribes agree.
    * clearing the ground of trees and piles of wood (stage 3): felled,
      the wood taken to the yard; a tree on ground being levelled comes
      down with it; what a felled tree leaves is in no cell's list.
@@ -821,7 +829,7 @@ it there (`poptb/src/spells.rs`). Sounds are played by the original's
 own numbers for them (its samples and loudness read from the original's
 row for each), as loud as they are near where the camera looks
 (`poptb/src/sounds.rs`). The simulation keeps those it plays where the
-original does (`pop-sim::sounds`, about 130 of the original's 211
+original does (`pop-sim::sounds`, about 131 of the original's 211
 calls: shots, chopping and building, buildings burning, worn or
 shaken, spells and their effects as they are set up, Flatten,
 Armageddon, the angel, vehicles, vaults, sinking heads, a site's
@@ -835,7 +843,7 @@ only the front end knows), the answers of people told an order), with the mixer'
 rules for sounds that go on, sounds spoken for a tribe and a sound not
 started again within 250 ms. The front end plays those, the click of
 an order given, a building laid out, refused where it cannot stand or
-turned (`0x25`, `0x24`, `0x26`, in cases `0x77` and `0x7b` of the
+turned, something told popping up (`0xe3`) (`0x25`, `0x24`, `0x26`, in cases `0x77` and `0x7b` of the
 panel's actions at `0x4aab80`,
 whose jump table is at `0x4ad814` by `0x4ad8dc`) and the answer of the people the player picks (by how
 many spies, preachers, shamans and others are picked, `0x489c40`); the
