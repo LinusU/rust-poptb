@@ -298,6 +298,7 @@ impl Raw<'_> {
             beset_by_fire: self.u32_at(0x10) & 0x20_0000 != 0,
             fight: self.id_at(0x9d),
             vehicle: self.id_at(0x9f),
+            out_of_vehicle: self.u32_at(0x10) & 0x100_0000 != 0,
             anim: self.u16_at(0x33),
             frame: self.0[0x39],
             frame_held: self.u16_at(0x37) != 0,

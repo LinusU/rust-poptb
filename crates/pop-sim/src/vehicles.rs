@@ -1080,6 +1080,7 @@ pub(crate) fn get_out(
         return true;
     };
     record.vehicle = None;
+    record.out_of_vehicle = true;
     let bloodlust = record.bloodlust != 0;
     record.anim = match kind {
         pop_world::PersonKind::Shaman => SHAMAN_GETS_IN,

@@ -294,6 +294,9 @@ pub struct Person {
     pub fight: Option<ThingId>,
     /// The vehicle it is in (`0x9f`).
     pub vehicle: Option<ThingId>,
+    /// It has got out of a vehicle and not yet stood on the ground (flag
+    /// `0x1000000` of `0x10`): it does not drown on the shore.
+    pub out_of_vehicle: bool,
     /// The first frame of what it is shown doing (`0x33`). Only what it
     /// does in a fight goes by it; elsewhere it is left as it was.
     pub anim: u16,
