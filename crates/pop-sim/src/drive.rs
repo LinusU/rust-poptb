@@ -214,6 +214,9 @@ fn rise(world: &mut World, id: ThingId) {
 /// The sounds of a boat and a balloon breaking up.
 const BOAT_BREAKS: u16 = 0x4d;
 const BALLOON_BREAKS: u16 = 0x4c;
+/// The sounds of a boat and a balloon going on their way.
+const BOAT_GOING: u16 = 0x4f;
+const BALLOON_GOING: u16 = 0x4e;
 
 /// The models a boat and a balloon are drawn with.
 const BOAT_MODEL: usize = 143;
@@ -494,6 +497,10 @@ fn go(world: &mut World, id: ThingId) {
         // Those aboard are shown as they go (`0x4d3ea0`; not kept).
         throttle(world, id, driver, driving);
         step(world, id);
+        // It is heard as it goes, while it is not sounding.
+        if let Some(thing) = world.things.get(id).cloned() {
+            crate::sounds::going_on(world, &thing, BOAT_GOING, 0x40);
+        }
     } else {
         stop_or_settle(world, id);
     }
@@ -544,6 +551,10 @@ fn fly_on(world: &mut World, id: ThingId) {
             && let Some(driver) = driver
         {
             take_on(world, id, driver);
+        }
+        // It is heard as it goes, while it is not sounding.
+        if let Some(thing) = world.things.get(id).cloned() {
+            crate::sounds::going_on(world, &thing, BALLOON_GOING, 0x40);
         }
     }
     seat(world, id);
