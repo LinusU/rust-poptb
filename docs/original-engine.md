@@ -2295,7 +2295,8 @@ in order:
   1, to fly from there (`0x53`) to the building's front (`0x4f`,
   `0x404420`), and the swarm is held (flag `0x4000`); 4, once every insect
   is there (flag `0x10` of `0x35`), on; 5, those inside the building come
-  out (`0x407490`) stung (state 26, unless past saving) and lose
+  out (`0x407490`; the new order that coming out leaves, flag `0x10`
+  of `0x0c`, is not seen to) stung (state 26, unless past saving) and lose
   `SWARM_PERSON_DAMAGE` life, and it waits 4 (`0x70`); 6, the wait goes
   down, on at 0; 7, every insect goes into its stage 3 and draws ten
   `(draw & 0x1ff) - 0x100` (`0x76` on); 8, once no insect is there, on;
