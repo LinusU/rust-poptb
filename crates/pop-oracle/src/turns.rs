@@ -1672,6 +1672,7 @@ impl Row {
             }
             state.room = raw.u32_at(0x921) as i32;
             state.in_play = raw.0[0xc20] != 0;
+            state.last_stand = raw.u32_at(0x941) & 0x40 != 0;
             state.out = raw.u32_at(0x949) as i32;
             state.player = raw.0[0xc1f];
             state.shaman = raw.pointer_at(0x89d);

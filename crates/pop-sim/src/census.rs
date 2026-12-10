@@ -152,6 +152,10 @@ pub fn everyone(world: &World, tribe: Tribe) -> i32 {
 /// what it has besides, which is never more than 200.
 pub fn has_room(world: &World, tribe: Tribe) -> bool {
     let state = &world.tribes[tribe.index()];
+    // One that has made its last stand grows no more.
+    if state.last_stand {
+        return false;
+    }
     let huts: i32 = [
         BuildingKind::SmallHut,
         BuildingKind::MediumHut,

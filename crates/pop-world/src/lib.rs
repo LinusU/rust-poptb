@@ -174,6 +174,10 @@ pub struct TribeState {
     /// `0x20000` and `0x40000` of `0x93d`, `0x49a1f0` and `0x49a1c0`).
     pub told_lost: bool,
     pub told_won: bool,
+    /// Its computer player has staked everything on one attack (bit
+    /// `0x40` of `0x941`, set by its script): it thinks no more and
+    /// grows no more.
+    pub last_stand: bool,
     /// How high the land lies round where the site is being made: what
     /// the shaman made of it before levelling.
     pub lie_of_land: i16,

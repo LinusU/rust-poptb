@@ -128,7 +128,8 @@ pub fn turn(world: &mut World) {
     for tribe in Tribe::ALL {
         let state = &world.tribes[tribe.index()];
         let beaten = !state.in_play || state.out > 0x60;
-        if beaten {
+        // Nor does one that has made its last stand.
+        if beaten || state.last_stand {
             continue;
         }
         if state.player != 1 {
@@ -1304,6 +1305,17 @@ impl Run<'_> {
                 let cell = ((x as u8 >> 1) as usize, (z as u8 >> 1) as usize);
                 if let Some(id) = self.trigger_in(cell) {
                     self.world.things.remove(id);
+                }
+            }
+            // Stakes everything on one attack, or takes that back
+            // (`0x48e6c0`).
+            0xc1 => {
+                let on = self.next();
+                self.at += 1;
+                match on {
+                    ON => crate::last_stand::make(self.world, self.tribe),
+                    OFF => self.world.tribes[tribe].last_stand = false,
+                    _ => {}
                 }
             }
             _ => {

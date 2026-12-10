@@ -46,6 +46,7 @@ pub mod heads;
 pub mod huts;
 pub mod hypnotise;
 mod ideas;
+mod last_stand;
 mod listeners;
 pub mod mana;
 pub mod melee;
