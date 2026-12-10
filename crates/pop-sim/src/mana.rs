@@ -362,7 +362,9 @@ pub fn fill(world: &mut World, tribe: Tribe) {
 /// taken from its spells as mana taken away is, and her killer, if
 /// another tribe, is owed its part of that. A human player's
 /// mana is what its spells and its trainers hold, a computer's its pool.
-/// (The players are also told, which only shows.)
+/// Then, killed by another tribe, the player is told (`0x481da0`, the box
+/// for it not built): sound `0xd1` when the shaman was theirs, `0xd0`
+/// when they killed her.
 pub fn shaman_died(world: &mut World, tribe: Tribe, killer: Option<Tribe>) {
     let rules = &world.rules;
     let state = &world.tribes[tribe.index()];
@@ -384,12 +386,25 @@ pub fn shaman_died(world: &mut World, tribe: Tribe, killer: Option<Tribe>) {
         rules.shaman_dead_gain * mana / 256,
     );
     world.tribes[tribe.index()].mana_in -= lost;
-    if gained != 0
-        && let Some(killer) = killer.filter(|&killer| killer != tribe)
-    {
-        owe(&mut world.tribes[killer.index()], gained);
+    let gains = world.rules.shaman_dead_gain != 0;
+    if gains && let Some(killer) = killer.filter(|&killer| killer != tribe) {
+        if gained != 0 {
+            owe(&mut world.tribes[killer.index()], gained);
+        }
+        if tribe == PLAYER {
+            crate::sounds::everywhere(world, OUR_SHAMAN_KILLED);
+        } else if killer == PLAYER {
+            crate::sounds::everywhere(world, THEIR_SHAMAN_KILLED);
+        }
     }
 }
+
+/// The player, the tribe at this machine.
+const PLAYER: Tribe = Tribe::Blue;
+/// The sounds of the player's shaman killed, and of the player killing
+/// another's.
+const OUR_SHAMAN_KILLED: u16 = 0xd1;
+const THEIR_SHAMAN_KILLED: u16 = 0xd0;
 
 /// A tribe is owed mana (`0x41a500`): it starts to come in after a wait.
 /// (A shorter one, 50, with bit 8 of `0x89c661`, not seen.)
