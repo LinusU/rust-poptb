@@ -115,6 +115,7 @@ impl Recorded {
             dormant: false,
             age: self.raw[0x2e],
             selected: false,
+            groups: 0,
             effect: None,
             shot: None,
             stone: None,

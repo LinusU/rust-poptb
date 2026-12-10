@@ -1075,6 +1075,11 @@ impl Raw<'_> {
             person,
             // Picked by its player to take orders.
             selected: person.is_some() && self.0[0x7a] & 0x80 != 0,
+            groups: if person.is_some() {
+                self.0[0x7a] & 0x7e
+            } else {
+                0
+            },
             effect,
             shot,
             stone,

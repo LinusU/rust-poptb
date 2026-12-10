@@ -1553,6 +1553,10 @@ pub struct Thing {
     pub person: Option<Person>,
     /// Picked by its tribe's player to take the next order.
     pub selected: bool,
+    /// The groups the player stored it in, one bit each (bits 1 to 6 of
+    /// a person's `0x7a`; bit 0, set with any of them, is not kept here, as
+    /// it is set otherwise too).
+    pub groups: u8,
     /// What it is in the middle of, for effects.
     pub effect: Option<Effect>,
     /// Where it is going and why, for shots.
@@ -1736,6 +1740,7 @@ impl Thing {
             motion: None,
             person: None,
             selected: false,
+            groups: 0,
             effect: None,
             shot: None,
             stone: None,

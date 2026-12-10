@@ -243,6 +243,7 @@ impl Things {
             motion: None,
             person: None,
             selected: false,
+            groups: 0,
             effect: None,
             shot: None,
             stone: None,
