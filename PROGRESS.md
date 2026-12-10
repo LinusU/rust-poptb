@@ -941,7 +941,18 @@ the code makes are 1, 7, 8, 9, `0xa`, `0xc`, `0x12` and `0x13`, and no
 level's things are internal. The rest are the menus' widgets (`0x44bf50`: `0x60`,
 `0x73`, `0x6a`), the multiplayer and options screens (`0x45ea00`,
 `0x47b1d0`), and the boxes the interface opens. Every panel action that
-sends a packet now has a key. What was left of the drawing is done:
+sends a packet now has a key. Also heard: a click on the map (`0x64`,
+`0x451150`); the noise of fighting (`0x6c`, `0x489e50`, every melee but
+the first six of a turn adding by how near it is to the view); views
+kept and gone back to (`0xdd`, `0xde`; Ctrl+Alt+1-4 and Alt+1-4,
+`poptb/src/views.rs`); a tribe's fall (`0xa2`, twice, by the count at
+`0x89d166` that `0x41b8b0` sets); a building picked on the panel
+(`0x6a`). Not heard: a panel page opened by a key (`0x6d`), the boxes'
+bounce (`0xe4`) and the discovery's banner (`0xce`, `0xcd`), which the
+port does not draw; the shaman conjured at her site (effect 91, `0xc5`,
+`0xb2`), which nothing found makes; and the island of Atlantis raised
+again (`0x478ee0`, `0xaf`, `0xb0`), not ported. What was left of the
+drawing is done:
 
 * a building under way is drawn by the faces its stage shows (bits 0
   to 3 of a face's second flags, `pop-render::things`; the player's own
