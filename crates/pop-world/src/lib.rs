@@ -327,6 +327,10 @@ const BOLT_ABOVE: i16 = 0x400;
 /// The seed the original starts every level from.
 const LEVEL_SEED: u32 = 0x09d7_8afe;
 
+/// How far out a tribe that owns nothing in the level's file is from the
+/// start (`0x949`): past where a beaten tribe's count stops going up.
+const OUT_FROM_THE_START: i32 = 0x61;
+
 impl World {
     /// Whether scenery fills a cell (flag 2 of the cell): a tree, a
     /// stone head or the like stands in it. What looks for scenery in
@@ -831,10 +835,30 @@ impl World {
             tribe.room = TRIBE_ROOM;
         }
         for thing in things.iter().filter(|thing| !thing.dormant) {
-            match (thing.class, thing.tribe) {
-                (ThingClass::Person(PersonKind::Wild), _) => wild_men_at_start += 1,
-                (ThingClass::Person(_), Some(tribe)) => tribes[tribe.index()].in_play = true,
-                _ => {}
+            if thing.class == ThingClass::Person(PersonKind::Wild) {
+                wild_men_at_start += 1;
+            }
+        }
+        // Each tribe the level is for takes part in the game (`0x42b660`),
+        // and one that owns nothing in the file is out from the start
+        // (`0x484a10`; an effect of model `0x51` and a general thing of
+        // model 6 are taken to be the first tribe's).
+        let players = (level.header.num_players as usize).min(tribes.len());
+        let mut owns = [false; 4];
+        for raw in &level.things {
+            if !(0..players as i8).contains(&raw.owner) {
+                continue;
+            }
+            let owner = match (raw.kind, raw.model) {
+                (ThingKind::Effect, 0x51) | (ThingKind::General, 6) => 0,
+                _ => raw.owner as usize,
+            };
+            owns[owner] = true;
+        }
+        for (index, tribe) in tribes.iter_mut().enumerate().take(players) {
+            tribe.in_play = true;
+            if !owns[index] {
+                tribe.out = OUT_FROM_THE_START;
             }
         }
         // The first tribe is the human player's and has the spells the
