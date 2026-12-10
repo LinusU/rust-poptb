@@ -3022,8 +3022,12 @@ And of those that do more:
   about its land on its first turn. (Things of other types use `0x7f`
   for other ends; creatures, `0x446b60`, `0x447580`, read the same
   bit.)
-* `0xa5` takes no values. It clears bit `0x10000` of the player's
-  (tribe 0's) flags (`0x4f1b90`) and sends her shaman to her site as
+* `0xa5` takes no values (`0x48e1ea`). It sets bit `0x10000` of the
+  player's (tribe 0's) flags, so she has no site of her own, and makes
+  the cells about her site nobody's (`0x44ff80` with -1), as `0x88` on
+  does for the script's own.
+* `0xaf` takes no values (`0x48e38e`). It clears bit `0x10000` of the
+  player's flags (`0x4f1b90`) and sends her shaman to her site as
   the loader does (`0x419880`). If she stands on a prison's cell she
   is held there instead, unless she is past saving (bit `0x10` of
   `0x0e`, as one held already is), and the tribe gets the bit back and
@@ -9377,8 +9381,7 @@ original's places and with its seed:
   up anew about it (`0x44ddf0` with 13) and is gone itself. Ours sinks
   it as the level begins (`pop_sim::atlantis`); what raises it again is
   not ported. On level 10's first turn the original's player then has
-  no site of its own and its shaman, sent to make one by `0xa5`, has
-  it made at once; ours does not (what sets the flag is not found).
+  no site of its own: its script begins with `0xa5`.
 * A vehicle in the file (a boat on levels 5 and 22) is set up as one
   made is (`0x4631b0`, `0x463ba0`): it goes to the nearest place for it
   (`0x464ae0`, with nobody to take it there), a boat off the middle of
