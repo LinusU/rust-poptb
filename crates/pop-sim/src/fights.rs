@@ -2735,6 +2735,9 @@ fn turn(world: &mut World, id: ThingId, mut me: Option<&mut Thing>) {
 /// The two in a fight take their turns in it, the one who set on the
 /// other first. Whether the fight goes on; `close` says they come to
 /// fight hand to hand.
+/// The sound of a blow landing in a fight.
+const BLOW: u16 = 0xd;
+
 fn take_turns(
     world: &mut World,
     attacker: &mut Thing,
@@ -2892,6 +2895,8 @@ fn take_turns(
                 if person.countdown <= 0 {
                     person.stage = stage::CLOSE;
                     person.entered = true;
+                    // The blow is heard as the swing ends.
+                    crate::sounds::at(world, one.pos, BLOW);
                 }
             }
             stage::KNOCKED => {
