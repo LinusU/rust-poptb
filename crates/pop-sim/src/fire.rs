@@ -165,6 +165,10 @@ pub(crate) fn start(
     Some(fire.id)
 }
 
+/// The sound of a fire as it burns, and how it is played.
+const CRACKLES: u16 = 6;
+const CRACKLES_FLAGS: u16 = 0x40;
+
 /// A fire's turn (`0x4a7170`): it turns to the player, counts down to
 /// going out, sends up smoke and, near its end, leaves its mark. Three
 /// draws a turn, for the smoke, and one for the mark.
@@ -176,6 +180,9 @@ pub(crate) fn flame_turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
     };
+    // It crackles all the while it burns (`0x4a7170`).
+    let thing = thing.clone();
+    crate::sounds::going_on(world, &thing, CRACKLES, CRACKLES_FLAGS);
     let (at, mut height, tribe, age) = (thing.pos, thing.height, thing.tribe, thing.age);
     let Some(mut flame) = thing.flame else {
         return;
