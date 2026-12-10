@@ -111,6 +111,8 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing, at: WorldPos) -> bool {
                 let ahead = toward_front(world, thing, building);
                 let spot = queue::moved(thing.pos, ahead, CHARGE_OUT);
                 lay_charge(world, thing.tribe, spot);
+                // The spy is heard as it lays it.
+                crate::sounds::at(world, thing.pos, CHARGE_LAID);
                 to_stage(thing, stage::BACKING);
             }
             if seen(world, thing) {
@@ -171,6 +173,9 @@ fn found_out(world: &mut World, thing: &mut Thing, building: ThingId) {
         own_looks(thing);
     }
 }
+
+/// The sound of a spy laying its charge.
+const CHARGE_LAID: u16 = 0x36;
 
 /// Lays the charge, a mark of the spy's tribe on the ground.
 fn lay_charge(world: &mut World, tribe: Option<Tribe>, at: WorldPos) {
