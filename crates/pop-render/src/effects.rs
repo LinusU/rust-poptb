@@ -1,14 +1,12 @@
-//! Effects, shots and fires, drawn with the sprites of the effects bank
-//! (`HFX20-0`); and plants and wood piles, with sprites of the bank of the
-//! interface and things of the world (`hfx0-0`).
+//! Effects and shots, plants and wood piles, drawn with sprites of the
+//! bank of the interface and things of the world (`hfx0-0`).
 //!
 //! The original gives most effects an animation of their own, a run of
 //! sprites of `hfx0-0` (see "How a thing looks" in
-//! `docs/original-engine.md`): those seen in the recordings are played
-//! here as it plays them, from when the effect is first seen. The rest
-//! are drawn with the run of frames of `HFX20-0` that looks most like
-//! them: flames for what burns, a burst for what explodes, and so on.
-//! What an effect only does to the land or to people (raising it,
+//! `docs/original-engine.md`): each is played here as it plays it, from
+//! when the effect is first seen. Those it hides are not drawn, and a
+//! few have drawers of their own (Lightning's bolt, insects). What an
+//! effect only does to the land or to people (raising it,
 //! levelling it, a spell's unseen middle) is not drawn.
 
 use bevy::asset::RenderAssetUsages;
@@ -29,8 +27,6 @@ use crate::sprites::{ATLAS_WIDTH, Cell, Packer, scatter};
 
 /// World units covered by one pixel of an effect.
 const UNITS_PER_PIXEL: f32 = 7.5;
-/// Frames shown per second.
-const FRAMES_PER_SECOND: f32 = 12.0;
 /// Frames of an effect's own animation shown per second: the original
 /// steps one on each frame it draws, about three a turn of the twelve a
 /// second.
@@ -48,7 +44,7 @@ struct Look {
     /// Its middle at the point, rather than its foot.
     centred: bool,
     /// Drawn solid and lit, from `hfx0-0`, with a frame chosen per thing
-    /// rather than played; else glowing, from `HFX20-0`.
+    /// rather than played.
     solid: bool,
     /// An effect's own animation, from `hfx0-0`, played from when it is
     /// first seen, and only once if so.
@@ -286,7 +282,6 @@ impl Sheet {
 /// How a thing is drawn from the sprite banks, if it is.
 #[derive(Resource)]
 pub struct EffectAtlas {
-    glowing: Sheet,
     solid: Sheet,
     own: Sheet,
     faint: Sheet,
@@ -295,7 +290,7 @@ pub struct EffectAtlas {
 }
 
 impl EffectAtlas {
-    /// Both banks' colours are those of the base palette (`pal0-0`),
+    /// The bank's colours are those of the base palette (`pal0-0`),
     /// not the level's.
     pub fn build(
         game: &GameDir,
@@ -303,23 +298,6 @@ impl EffectAtlas {
         materials: &mut Assets<StandardMaterial>,
     ) -> pop_assets::Result<Self> {
         let palette = Palette::parse(&game.read("data/pal0-0.dat")?)?;
-        let effects = SpriteBank::load_with_table(game, "data/hfx20-0.dat", "data/hfx20-0.tab")?;
-        let glowing = Sheet::build(
-            &effects,
-            &palette,
-            |_| true,
-            StandardMaterial {
-                // Fire and light give off their own, and glow over what
-                // is behind them.
-                alpha_mode: AlphaMode::Add,
-                unlit: true,
-                double_sided: true,
-                cull_mode: None,
-                ..default()
-            },
-            images,
-            materials,
-        );
         let world = SpriteBank::load(game, "data/hfx0-0.dat")?;
         let solid = Sheet::build(
             &world,
@@ -367,7 +345,6 @@ impl EffectAtlas {
         );
         let [r, g, b] = palette.rgb(STREAK_COLOUR);
         Ok(Self {
-            glowing,
             solid,
             own,
             faint,
@@ -461,7 +438,6 @@ const UNITS_PER_CELL: f32 = pop_world::CELL_UNITS as f32;
 /// Which sheet a batch of quads is of.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Kind {
-    Glowing,
     Solid,
     Own,
     Faint,
@@ -473,10 +449,8 @@ impl Look {
             Kind::Faint
         } else if self.own.is_some() {
             Kind::Own
-        } else if self.solid {
-            Kind::Solid
         } else {
-            Kind::Glowing
+            Kind::Solid
         }
     }
 }
@@ -484,7 +458,6 @@ impl Look {
 impl EffectAtlas {
     fn sheet(&self, kind: Kind) -> &Sheet {
         match kind {
-            Kind::Glowing => &self.glowing,
             Kind::Solid => &self.solid,
             Kind::Own => &self.own,
             Kind::Faint => &self.faint,
@@ -502,8 +475,8 @@ pub fn spawn_effect_batches(
     commands: &mut Commands,
     meshes: &mut Assets<Mesh>,
     atlas: &EffectAtlas,
-) -> [Entity; 4] {
-    [Kind::Glowing, Kind::Solid, Kind::Own, Kind::Faint].map(|kind| {
+) -> [Entity; 3] {
+    [Kind::Solid, Kind::Own, Kind::Faint].map(|kind| {
         let sheet = atlas.sheet(kind);
         crate::sprites::spawn_batch(
             commands,
@@ -539,7 +512,6 @@ pub fn update_effects(
     let (Some(atlas), Ok(camera)) = (atlas, camera.single()) else {
         return;
     };
-    let mut glowing = Quads::default();
     let mut solid = Quads::default();
     let mut own = Quads::default();
     let mut faint = Quads::default();
@@ -554,7 +526,6 @@ pub fn update_effects(
         };
         let sheet = atlas.sheet(look.kind());
         let quads = match look.kind() {
-            Kind::Glowing => &mut glowing,
             Kind::Solid => &mut solid,
             Kind::Own => &mut own,
             Kind::Faint => &mut faint,
@@ -566,10 +537,8 @@ pub fn update_effects(
                 continue;
             }
             frame
-        } else if look.solid {
-            (scatter(thing.id.0, 9) * look.count as f32) as usize
         } else {
-            (time.elapsed_secs() * FRAMES_PER_SECOND + scatter(thing.id.0, 5) * 64.0) as usize
+            (scatter(thing.id.0, 9) * look.count as f32) as usize
         };
         let Some(Some(cell)) = sheet.cells.get(look.first + frame % look.count) else {
             continue;
@@ -625,7 +594,6 @@ pub fn update_effects(
 
     for (handle, batch) in &batches {
         let quads = std::mem::take(match batch.kind {
-            Kind::Glowing => &mut glowing,
             Kind::Solid => &mut solid,
             Kind::Own => &mut own,
             Kind::Faint => &mut faint,
