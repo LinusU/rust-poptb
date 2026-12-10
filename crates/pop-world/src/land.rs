@@ -257,6 +257,14 @@ impl Land {
             }
         }
         land.lift_inland_points();
+        // As a level begins, the original's cells are folded as the
+        // points lifted are (its loader sets the whole map up again,
+        // `0x484cc0`): they are folded again.
+        for z in 0..MAP_SIZE as i32 {
+            for x in 0..MAP_SIZE as i32 {
+                land.folds[index(x, z)] = land.fold_of(x, z);
+            }
+        }
         land.judge_all_shallows();
         land.judge_all_kinds();
         land.judge_all_footing();
