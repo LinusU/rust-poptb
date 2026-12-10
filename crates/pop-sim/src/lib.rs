@@ -50,6 +50,7 @@ pub mod motion;
 pub mod people;
 pub mod prison;
 pub mod pieces;
+pub mod players;
 mod preach;
 pub mod quake;
 pub mod queue;
