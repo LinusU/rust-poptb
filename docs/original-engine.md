@@ -4821,7 +4821,7 @@ it finds no way to a cell of the open sea. (`0x4ea970` also has such a
 one on foot going further than `0x64` (squared half cells, `0x450590`)
 first look for a way to the nearest vehicle it may get into within
 `0x800` (`0x466920`), and, finding no way, to one from `0x800` to
-`0x2800`: a route to a boat, flag 2. Not ported; no recording has one.
+`0x2800`: a route to a vehicle, flag 2, to the vehicle's quarter.
 `0x466920` takes the nearest vehicle by the square of the distance
 (`0x450450`) from the middle of the start's cell, not full, at rest,
 without flag `0x1_0000`, empty or driven by one of the tribe, and for
@@ -4835,8 +4835,16 @@ never reaches one. A balloon (bit 1 of byte `0x0d` of its model's row at
 `0x5a7940`) is at rest on land too (kinds `0x3d`), so it is balloons
 this finds: `balloon-near` has a red brave a cell from a red balloon
 sent to the blue island, who on turn 65 is the balloon's (`0x9f`, its
-count getting in 1), walks to it and is flown over. Crossing by a boat on the way is ported (`boat-across`), as
-is walking past one off it (`boat-passed`).)
+count getting in 1) and is flown over. Following a route with flag 2
+(`0x4eadc0`), at its last place and within `0x240` of it along each
+axis, one gets into the balloon in that cell (`0x4664c0`: the first
+vehicle there that is a balloon, which it may get into as above;
+`0x4663c0` looks for a boat likewise for other ends), else asks the
+way again; getting in, it gives up the route and steers for where it
+is going. Here he is near enough at once, and gets in on the turn the
+route is made. All this is ported (`balloon-near`), as is crossing by
+a boat on the way (`boat-across`) and walking past one off it
+(`boat-passed`).)
 Nor is looking once more without going over, by the way round it was
 shut in, for one on foot that carried a boat and was shut in.) A step
 (`0x422020`), after the map of ground:
