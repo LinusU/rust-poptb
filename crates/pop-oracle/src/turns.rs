@@ -1130,6 +1130,16 @@ impl Raw<'_> {
                 } else {
                     0
                 },
+                look: if self.0[0x3a] == 4 {
+                    self.u16_at(0x33)
+                } else {
+                    0
+                },
+                held: (self.u16_at(0x35) & 0x400 != 0).then_some(self.0[0x70]),
+                // Its drawing takes the flag off as it gets to the frame:
+                // a head of kind 1 held at 49 got there so.
+                once: self.u16_at(0x35) & 0x800 != 0
+                    || (self.u16_at(0x35) & 0x400 != 0 && self.0[0x70] == 49 && self.0[0x97] == 1),
             }),
             trigger: (class == ThingClass::Marker(6, 6)).then(|| Trigger {
                 kind: self.0[0x68],

@@ -856,10 +856,9 @@ impl World {
                     .is_some_and(|thing| thing.head.is_some() && thing.pos.cell() == cell)
             });
             if let Some(head) = newest.and_then(|id| things.get_mut(id)) {
-                head.head = Some(Head {
-                    kind,
-                    ..Head::default()
-                });
+                let mut shown = Head::default();
+                shown.show(kind, trigger::ARMED, false, true);
+                head.head = Some(shown);
             }
         }
         // Nobody walks through the cell of a stone head or a portal.

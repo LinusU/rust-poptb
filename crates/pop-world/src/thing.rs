@@ -1677,6 +1677,80 @@ pub struct Head {
     pub wait: i16,
     pub by: i16,
     pub sunk: i16,
+    /// The look it is shown with when that is one that moves (`0x33`,
+    /// with 4 at `0x3a`; 0 else), the frame of it the head is held at
+    /// (`0x70`, with flag `0x400` of `0x35`), and whether it is to move
+    /// on to that frame first (flag `0x800`, which the original's drawing
+    /// takes off as it gets there).
+    pub look: u16,
+    pub held: Option<u8>,
+    pub once: bool,
+}
+
+impl Head {
+    /// How a trigger shows the head in its cell (`0x4fbd20`), with the
+    /// trigger's flags (`0x6d`): of kind 1 (look 8) it is held at frame 1,
+    /// or moves on to frame 49 if `once`; of kind 2 (look `0x2d`) it moves
+    /// while the trigger is armed; of kind 3 it shows look `0x92` while
+    /// the trigger is armed and counting, and else one that does not
+    /// move (`0x93`); of kind 4 (look `0x95`) it is held at frame 1 while
+    /// the trigger is not armed, moves while it counts, and else is held
+    /// at 7; of kind 5 its look does not move (`0x9d`). The looks of kinds
+    /// 1, 2 and 4 are set only with `set_look`; a head held already is
+    /// not held anew (`0x40cb90`).
+    pub fn show(&mut self, kind: u8, flags: u8, once: bool, set_look: bool) {
+        use crate::trigger::{ARMED, COUNTING};
+        self.kind = kind;
+        let hold = |head: &mut Self, frame: u8| {
+            if head.held.is_none() {
+                head.held = Some(frame);
+                head.once = false;
+            }
+        };
+        match kind {
+            1 => {
+                if set_look {
+                    self.look = 8;
+                }
+                if once {
+                    self.held = Some(49);
+                    self.once = true;
+                } else {
+                    hold(self, 1);
+                }
+            }
+            5 => self.look = 0,
+            2 => {
+                if set_look {
+                    self.look = 0x2d;
+                }
+                if flags & ARMED != 0 {
+                    self.held = None;
+                } else {
+                    hold(self, 1);
+                }
+            }
+            3 => {
+                self.look = if flags & ARMED != 0 && flags & COUNTING != 0 {
+                    0x92
+                } else {
+                    0
+                };
+            }
+            _ => {
+                if set_look {
+                    self.look = 0x95;
+                }
+                if flags & ARMED == 0 {
+                    hold(self, 1);
+                } else if flags & COUNTING != 0 {
+                    self.held = None;
+                } else {
+                    hold(self, 7);
+                }
+            }
+        }
+    }
 }
 
 /// The model of the thing of type 6 that shows the angel of death.

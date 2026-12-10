@@ -54,10 +54,10 @@ pub fn turn(world: &mut World, id: ThingId) {
         None => return,
     };
     if record.show_head != 0 {
-        show(world, &record, pos, None);
+        show(world, &record, pos, None, false, false);
         if record.show_head >= 2 && record.flags & ARMED != 0 {
             record.show_head = 1;
-            show(world, &record, pos, None);
+            show(world, &record, pos, None, false, true);
         }
         record.flags &= !SET_OFF;
         record.show_head = 0;
@@ -70,7 +70,7 @@ pub fn turn(world: &mut World, id: ThingId) {
             if record.until_armed == 0 {
                 record.flags |= ARMED;
                 record.show_head = 1;
-                show(world, &record, pos, None);
+                show(world, &record, pos, None, false, true);
             }
         }
         put(world, id, record);
@@ -101,7 +101,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     }
     if (record.flags & SET_OFF != 0 || off) && off && record.until_off == 0 {
         record.until_off = if record.kind == SHAMAN_NEAR {
-            show(world, &record, pos, None);
+            show(world, &record, pos, None, true, false);
             SHAMAN_WAITS
         } else {
             0
@@ -291,7 +291,7 @@ fn count(world: &mut World, id: ThingId, record: &mut trigger::Trigger) -> bool 
         if record.flags & COUNTING == 0 {
             record.flags |= COUNTING;
             let pos = world.things.get(id).map_or(pos, |thing| thing.pos);
-            show(world, record, pos, None);
+            show(world, record, pos, None, false, false);
         }
     } else {
         if record.tally != 0 {
@@ -299,7 +299,7 @@ fn count(world: &mut World, id: ThingId, record: &mut trigger::Trigger) -> bool 
         }
         if record.flags & COUNTING != 0 {
             record.flags &= !COUNTING;
-            show(world, record, pos, None);
+            show(world, record, pos, None, false, false);
         }
     }
     off
@@ -328,13 +328,17 @@ fn head_in_cell(world: &World, pos: pop_world::WorldPos) -> Option<ThingId> {
 
 /// Shows a trigger's stone head as the trigger stands (`0x4fbd20`): of
 /// kind 1 for a trigger of kind 3, 5 for one of kind 5, else 2 linked to
-/// a discovery with 3 at `0x80`, 3 to one with 1 there, and 4. (How it
-/// is shown is not kept.)
+/// a discovery with 3 at `0x80`, 3 to one with 1 there, and 4; its look
+/// is set and held by [`pop_world::Head::show`], to move on once as a
+/// shaman near sets the trigger off (`0x4fba79`), its look set anew as
+/// the trigger is armed (`0x4fb2d8`, `0x4fbce5`).
 fn show(
     world: &mut World,
     record: &trigger::Trigger,
     pos: pop_world::WorldPos,
     head: Option<ThingId>,
+    once: bool,
+    set_look: bool,
 ) {
     let Some(head) = head.or_else(|| head_in_cell(world, pos)) else {
         return;
@@ -346,12 +350,13 @@ fn show(
         _ if record.flags & trigger::TO_DISCOVERY_1 != 0 => 3,
         _ => 4,
     };
-    if let Some(record) = world
+    let flags = record.flags;
+    if let Some(head) = world
         .things
         .get_mut(head)
         .and_then(|thing| thing.head.as_mut())
     {
-        record.kind = kind;
+        head.show(kind, flags, once, set_look);
     }
 }
 
@@ -444,7 +449,7 @@ fn go_off(world: &mut World, id: ThingId, record: &mut trigger::Trigger) {
             record.needed += (record.more_needed / 4) as i32;
         }
         record.flags &= !ARMED;
-        show(world, record, pos, None);
+        show(world, record, pos, None, false, false);
         record.until_armed = wait - 1;
     }
     put(world, id, *record);
