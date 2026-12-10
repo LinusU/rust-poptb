@@ -71,20 +71,57 @@ pub(crate) fn break_off(world: &mut World, thing: &Thing, breaking: Breaking, ho
     let ThingClass::Building(kind) = thing.class else {
         return;
     };
-    let (tribe, pos, height, look) = (thing.tribe, thing.pos, thing.height, thing.look);
     let progress = thing.building.map_or(0, |record| record.progress) as i8;
-    let index = tribe.map_or(0, Tribe::index);
-    let Some(model) = world.shapes.models.game_model(kind.model(index, look)) else {
+    let index = thing.tribe.map_or(0, Tribe::index);
+    let breaks = |flags2: u8| match breaking {
+        Breaking::From(was) => breaks(flags2, was),
+        Breaking::All => progress > 3 || flags2 as u32 & (1 << (progress as u32 & 0x1f)) != 0,
+    };
+    break_model(world, thing, kind.model(index, thing.look), 0, breaks, how);
+}
+
+/// A wrecked vehicle breaks up into all the faces of its model, turned
+/// as it faces (`0x407860`).
+pub(crate) fn break_up(world: &mut World, thing: &Thing, model: usize, how: How) {
+    break_model(world, thing, model, thing.angle, |_| true, how);
+}
+
+/// The faces of a model that `breaks` picks by their second flags break
+/// off a thing, its points turned about the upright by the angle (as
+/// `0x47fab0` turns them, by the angle the other way) and scaled.
+fn break_model(
+    world: &mut World,
+    thing: &Thing,
+    model: usize,
+    angle: i32,
+    breaks: impl Fn(u8) -> bool,
+    how: How,
+) {
+    let (tribe, pos, height) = (thing.tribe, thing.pos, thing.height);
+    let Some(model) = world.shapes.models.game_model(model) else {
         return;
     };
     let scale = model.scale as i32;
-    // A point over a cell whose ground has moved under the building is
+    let (sine, cosine) = (
+        crate::motion::sine(angle) >> 2,
+        crate::motion::cosine(-angle) >> 2,
+    );
+    // A point over a cell whose ground has moved under the thing is
     // raised or lowered with the ground there.
     let points: Vec<[i32; 3]> = model
         .points
         .iter()
         .map(|point| {
             let [x, y, z] = point.map(|along| (along as i32 * scale) >> 8);
+            let [x, y, z] = if angle & 0x7ff != 0 {
+                [
+                    (cosine * x + sine * z) >> 14,
+                    y,
+                    (cosine * z - sine * x) >> 14,
+                ]
+            } else {
+                [x, y, z]
+            };
             let at = WorldPos::new(
                 pos.x.wrapping_add((x as i16 as u16).wrapping_mul(2)),
                 pos.z.wrapping_add((z as i16 as u16).wrapping_mul(2)),
@@ -99,13 +136,7 @@ pub(crate) fn break_off(world: &mut World, thing: &Thing, breaking: Breaking, ho
         .collect();
     let mut pieces = Vec::new();
     for (number, face) in model.faces.iter().enumerate() {
-        let breaks = match breaking {
-            Breaking::From(was) => breaks(face.flags2, was),
-            Breaking::All => {
-                progress > 3 || face.flags2 as u32 & (1 << (progress as u32 & 0x1f)) != 0
-            }
-        };
-        if !breaks {
+        if !breaks(face.flags2) {
             continue;
         }
         let corners = face.corners.len() as i32;
