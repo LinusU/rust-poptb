@@ -8,7 +8,12 @@
 //! none, the shaman draws a new speed for walking. Those
 //! following her keep near her ([`keep_up`]).
 
-use pop_world::{PersonKind, Thing, ThingId, World, WorldPos};
+use pop_world::{Order, PersonKind, State, Thing, ThingClass, ThingId, Tribe, World, WorldPos};
+
+use pop_world::Aim;
+
+use crate::angel::along;
+use crate::followers::free_to_rest;
 
 use crate::fights::walk;
 use crate::people::go_to;
@@ -91,7 +96,7 @@ pub(crate) fn dropped(world: &mut World, thing: &Thing) {
         .orders
         .iter()
         .flatten()
-        .filter(|order| matches!(order, pop_world::Order::Escort(_)))
+        .filter(|order| matches!(order, Order::Escort(_)))
         .count() as i16;
     if had != 0 {
         let state = &mut world.tribes[tribe.index()];
@@ -101,18 +106,8 @@ pub(crate) fn dropped(world: &mut World, thing: &Thing) {
             return;
         }
         // With none left, a shaman on her way draws her speed anew.
-        let Some(shaman) = crate::spells::shaman(world, tribe) else {
-            return;
-        };
-        if let Some(shaman) = world.things.get_mut(shaman)
-            && let (Some(person), Some(motion)) = (shaman.person, shaman.motion.as_mut())
-            && motion.speed != 0
-        {
-            motion.speed = world.rules.roll_speed_for(
-                PersonKind::Shaman,
-                person.bloodlust != 0,
-                &mut world.random,
-            );
+        if let Some(shaman) = crate::spells::shaman(world, tribe) {
+            redraw(world, shaman);
         }
     }
 }
@@ -123,50 +118,214 @@ fn within(a: WorldPos, b: WorldPos, reach: i32) -> bool {
     along(a.x, b.x) <= reach && along(a.z, b.z) <= reach
 }
 
+/// The cells about a place that those following the shaman are looked
+/// for in, in turn, in half cells from it.
+const ABOUT: [(i8, i8); 9] = [
+    (-2, 2),
+    (0, 2),
+    (2, 2),
+    (2, 0),
+    (2, -2),
+    (0, -2),
+    (-2, -2),
+    (-2, 0),
+    (0, 0),
+];
+
+/// How far from her the ring of her followers is, and how far it turns a
+/// turn while she stands.
+const RING: i32 = 200;
+const RING_TURNS: u16 = 0x38;
+
+/// Bits of [`pop_world::TribeState::escort_marks`].
+const IN_AN_ENEMYS: u8 = 1;
+const NO_ROOM: u8 = 2;
+const HAS_WALKED: u8 = 4;
+
+/// The slowest she is slowed to by her followers.
+const SLOWEST: i32 = 0x10;
+
+/// A turn of each shaman with followers (`0x4f0460`). The followers are
+/// counted anew when one has come or gone, each given its place. Those
+/// within a cell of her are put on a ring about her, evenly spaced, which
+/// turns while she stands; walking, she goes no faster than seven eighths
+/// of the slowest of them. With her in an enemy's building they are
+/// told to fight there instead, but for preachers.
 pub(crate) fn turn(world: &mut World) {
     for index in 0..world.tribes.len() {
+        let tribe = Tribe::ALL[index];
         let state = &world.tribes[index];
-        if !state.in_play || state.followers == 0 || !state.followers_changed {
+        if !state.in_play {
             continue;
         }
-        let Some(shaman) = state.shaman else {
+        let Some(id) = state.shaman else {
             continue;
         };
-        if world.things.get(shaman).is_none() {
+        let Some(shaman) = world.things.get(id).cloned() else {
             continue;
+        };
+        let (Some(person), Some(motion)) = (shaman.person, shaman.motion) else {
+            continue;
+        };
+        let state = &mut world.tribes[index];
+        if motion.speed != 0 {
+            state.escort_marks |= HAS_WALKED;
+        }
+        let was_in_an_enemys = state.escort_marks & IN_AN_ENEMYS != 0;
+        state.escort_marks &= !IN_AN_ENEMYS;
+        if state.followers == 0 {
+            continue;
+        }
+        if state.followers_changed {
+            state.followers_changed = false;
+            let mut following = 0;
+            for id in crate::tasks::people_of(world, tribe) {
+                let Some(thing) = world.things.get_mut(id) else {
+                    continue;
+                };
+                if follows(thing)
+                    && let Some(person) = thing.person.as_mut()
+                {
+                    person.rank = following as u8;
+                    following += 1;
+                }
+            }
+            world.tribes[index].followers = following;
+            if following == 0 {
+                redraw(world, id);
+                continue;
+            }
+        }
+
+        // Where the ring is about: her, or the yard of the building she
+        // is in, or before the head she worships at.
+        let (cx, cz) = shaman.pos.cell();
+        let building = world
+            .land
+            .built(cx as i32, cz as i32)
+            .and_then(|built| world.things.get(built.building))
+            .map(|building| (building.id, building.tribe));
+        let mut about = shaman.pos;
+        let mut enemys = false;
+        if let Some((building, owner)) = building {
+            if let Some(yard) = crate::build::building_yard(world, building) {
+                about = WorldPos::new((yard.x & 0xfe00) + 0x100, (yard.z & 0xfe00) + 0x100);
+            }
+            if owner != Some(tribe) {
+                enemys = true;
+                world.tribes[index].escort_marks |= IN_AN_ENEMYS;
+            }
+        } else if let Some(Order::Worship(head)) = person.order()
+            && matches!(person.state, State::UNDER_ORDERS | State(33))
+            && !person.order_cancelled()
+            && person.stage != 0
+            && let Some(head) = world.things.get(head)
+        {
+            about = crate::heads::before(head);
+        }
+        // Out of it again, they stop what they fought there for.
+        if was_in_an_enemys && !enemys {
+            for id in crate::tasks::people_of(world, tribe) {
+                if let Some(thing) = world.things.get_mut(id)
+                    && let Some(person) = thing.person.as_mut()
+                    && person.over.is_some()
+                    && matches!(person.orders[person.at as usize], Some(Order::Escort(_)))
+                {
+                    person.over = None;
+                    person.new_order = true;
+                }
+            }
+        }
+
+        // Stopping, she looks whether there is room all round.
+        if motion.speed != 0 {
+            world.tribes[index].escort_marks &= !NO_ROOM;
+        } else if world.tribes[index].escort_marks & HAS_WALKED != 0 {
+            world.tribes[index].escort_marks &= !(HAS_WALKED | NO_ROOM);
+            if (0..8).any(|way| !free_to_rest(world, along(about, way * 0x100, RING))) {
+                world.tribes[index].escort_marks |= NO_ROOM;
+            }
+        }
+        if world.tribes[index].escort_marks & NO_ROOM != 0 {
+            about = WorldPos::new((about.x & 0xfe00) + 0x100, (about.z & 0xfe00) + 0x100);
         }
         let state = &mut world.tribes[index];
-        state.followers_changed = false;
-        let following = world
-            .things()
-            .filter(|thing| {
-                thing.tribe.map(|tribe| tribe.index()) == Some(index)
-                    && thing.person.is_some_and(|person| {
-                        matches!(person.order(), Some(pop_world::Order::Escort(_)))
-                            && !person.order_cancelled()
-                    })
-            })
-            .count();
-        world.tribes[index].followers = following as i16;
-        if following != 0 {
-            continue;
+        if motion.speed == 0 || building.is_some() {
+            state.escort_ring = state.escort_ring.wrapping_add(RING_TURNS) & 0x7ff;
         }
-        let Some(thing) = world.things.get(shaman) else {
-            continue;
-        };
-        if thing.motion.is_none_or(|motion| motion.speed == 0) {
-            continue;
+        let (ring, apart) = (state.escort_ring as i32, 0x800 / state.followers.max(1) as i32);
+
+        let (x, z) = ((about.x >> 8) as u8 & 0xfe, (about.z >> 8) as u8 & 0xfe);
+        let mut slowest = None::<i32>;
+        for (dx, dz) in ABOUT {
+            let cell = (
+                (x.wrapping_add(dx as u8) >> 1) as usize,
+                (z.wrapping_add(dz as u8) >> 1) as usize,
+            );
+            let there: Vec<ThingId> = world.things.in_cell(cell.0, cell.1).collect();
+            for other in there {
+                let Some(thing) = world.things.get_mut(other) else {
+                    continue;
+                };
+                if thing.tribe != Some(tribe) || !follows(thing) {
+                    continue;
+                }
+                if let Some(motion) = thing.motion {
+                    let speed = motion.speed as i32;
+                    slowest = Some(slowest.map_or(speed, |slowest| slowest.min(speed)));
+                }
+                let preacher = thing.class == ThingClass::Person(PersonKind::Preacher);
+                let Some(person) = thing.person.as_mut() else {
+                    continue;
+                };
+                if enemys && !preacher {
+                    person.give_over(Order::Fight {
+                        cell: ((shaman.pos.x >> 8) as u8 & 0xfe, (shaman.pos.z >> 8) as u8 & 0xfe),
+                        reach: 0,
+                        buildings: false,
+                        building: true,
+                    });
+                    continue;
+                }
+                let to = along(about, person.rank as i32 * apart + ring, RING);
+                crate::routes::give_up(&mut world.routes, thing);
+                if let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) {
+                    person.goal = to;
+                    motion.waypoint = to;
+                    motion.aim = Aim::Point(to);
+                    motion.re_aim = true;
+                    motion.turns_at_once = true;
+                }
+            }
         }
-        let bloodlust = thing.person.is_some_and(|person| person.bloodlust != 0);
-        let speed = world
-            .rules
-            .roll_speed_for(PersonKind::Shaman, bloodlust, &mut world.random);
-        if let Some(motion) = world
-            .things
-            .get_mut(shaman)
-            .and_then(|thing| thing.motion.as_mut())
+        if motion.speed != 0
+            && let Some(slowest) = slowest.filter(|&slowest| slowest > 0)
+            && let Some(motion) = world.things.get_mut(id).and_then(|it| it.motion.as_mut())
         {
-            motion.speed = speed;
+            motion.speed = (slowest - slowest * 4 / 32).max(SLOWEST);
         }
+    }
+}
+
+/// Whether one is carrying out an order to follow the shaman.
+fn follows(thing: &Thing) -> bool {
+    thing.person.is_some_and(|person| {
+        matches!(person.state, State::UNDER_ORDERS | State(33))
+            && matches!(person.order(), Some(Order::Escort(_)))
+            && !person.order_cancelled()
+    })
+}
+
+/// Has a shaman on her way draw her speed anew.
+fn redraw(world: &mut World, shaman: ThingId) {
+    if let Some(shaman) = world.things.get_mut(shaman)
+        && let (Some(person), Some(motion)) = (shaman.person, shaman.motion.as_mut())
+        && motion.speed != 0
+    {
+        motion.speed = world.rules.roll_speed_for(
+            PersonKind::Shaman,
+            person.bloodlust != 0,
+            &mut world.random,
+        );
     }
 }

@@ -188,6 +188,11 @@ impl Raw<'_> {
             .filter(|&slot| slot != 0)
             .and_then(&order)
             .is_some_and(|record| record[1] & 0x40 != 0);
+        // Others keep other things where one following keeps its place.
+        person.rank = match person.order() {
+            Some(Order::Escort(_)) => self.0[0xae],
+            _ => 0,
+        };
         let overriding = self.u16_at(0x9b);
         if overriding != 0 {
             person.over = decode(overriding);
@@ -305,6 +310,7 @@ impl Raw<'_> {
             over: None,
             over_cancelled: false,
             heedless: false,
+            rank: 0,
             ghost: self.u32_at(0x10) & 0x800 != 0,
             rest: WorldPos::new(self.u16_at(0x68), self.u16_at(0x6a)),
             life: self.i16_at(0x6e),
@@ -1680,6 +1686,12 @@ impl Row {
             state.room = raw.u32_at(0x921) as i32;
             state.in_play = raw.0[0xc20] != 0;
             state.last_stand = raw.u32_at(0x941) & 0x40 != 0;
+            state.escort_ring = raw.u16_at(0x919);
+            // Kept with the shaman.
+            let shaman = raw.pointer_at(0x89d);
+            state.escort_marks = shaman
+                .and_then(|id| self.things.get(&id.0))
+                .map_or(0, |thing| thing[0xb2] & 7);
             state.stand_again = raw.u32_at(0x941) & 0x400 != 0;
             state.stand_after_shaman = raw.u32_at(0x941) & 0x80 != 0;
             state.out = raw.u32_at(0x949) as i32;

@@ -266,7 +266,7 @@ fn apart(a: WorldPos, b: WorldPos) -> (i32, i32) {
 
 /// The place before a stone head, a cell out from the middle of its
 /// cell the way it faces (`0x4a8e70`).
-fn before(head: &Thing) -> WorldPos {
+pub(crate) fn before(head: &Thing) -> WorldPos {
     let middle = WorldPos::new((head.pos.x & 0xfe00) + 0x100, (head.pos.z & 0xfe00) + 0x100);
     moved(middle, (((head.angle >> 9) + 2) & 3) << 9, 0x200)
 }

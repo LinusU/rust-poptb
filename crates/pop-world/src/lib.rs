@@ -183,6 +183,12 @@ pub struct TribeState {
     /// be gone after then (bit `0x80`).
     pub stand_again: bool,
     pub stand_after_shaman: bool,
+    /// Which way the ring of followers about the shaman has turned to
+    /// (`0x919`), and the bits of her `0xb2` about it: 1, she is in an
+    /// enemy's building; 2, there is no room to ring her where she
+    /// stands; 4, she has walked since that was last looked at.
+    pub escort_ring: u16,
+    pub escort_marks: u8,
     /// How high the land lies round where the site is being made: what
     /// the shaman made of it before levelling.
     pub lie_of_land: i16,

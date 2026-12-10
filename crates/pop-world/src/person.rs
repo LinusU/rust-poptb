@@ -156,6 +156,9 @@ pub struct Person {
     /// The order first in its queue is one not to stop and fight for
     /// (bit `0x40` of the order's flags), as those of a last stand are.
     pub heedless: bool,
+    /// One following the shaman has its place in the ring about her
+    /// (`0xae`).
+    pub rank: u8,
     /// Which places of the queue hold an order that is cancelled (bit 1
     /// of the order's flags), one bit a place: what it was about is gone.
     pub cancelled: u8,
@@ -434,6 +437,7 @@ impl Person {
         self.over = None;
         self.over_cancelled = false;
         self.heedless = false;
+        self.rank = 0;
         self.came_from_cell = 0;
         self.patrol();
     }
