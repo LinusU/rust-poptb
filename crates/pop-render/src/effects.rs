@@ -205,6 +205,7 @@ fn look_of(thing: &Thing, markers: bool) -> Option<Look> {
         ThingClass::Marker(8, model) => match model {
             // Its own animation, as the recordings show it.
             shot::BLAST => own(1123, 16, Plays::Loops),
+            shot::FIRE => own(1120, 4, Plays::Loops),
             shot::BOMB => FIREBALL,
             shot::CINDER => SMALL_FLAME,
             _ => return None,
