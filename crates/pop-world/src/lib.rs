@@ -310,6 +310,10 @@ pub struct World {
     /// The sounds the game has played (`0x48a050`), the latest last, for
     /// the front end to take; only the last [`HEARD_KEPT`] are kept.
     pub heard: Vec<Heard>,
+    /// The turn each tribe's player last told its people to walk, for the
+    /// voice that says one of them found no way (`0x89bc22`, kept by the
+    /// original for its own player alone, as the click is made).
+    pub walked_at: [Option<u64>; 4],
     /// How many wild men there were at the last count, and when the level
     /// began (`0x89bc76`, `0x96aa7e`).
     pub wild_men: i32,
@@ -979,6 +983,7 @@ impl World {
             sound: Random::new(0),
             sound_seeds: Vec::new(),
             heard: Vec::new(),
+            walked_at: [None; 4],
             wild_men: wild_men_at_start,
             wild_men_at_start,
             last_wild_man: None,

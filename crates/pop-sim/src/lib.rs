@@ -968,6 +968,9 @@ pub fn apply(world: &mut World, command: &Command) {
             let Some((tribe, order, keep_picked)) = command.order() else {
                 return;
             };
+            if matches!(command, Command::Walk { .. }) {
+                world.walked_at[tribe.index()] = Some(world.tick);
+            }
             tell(world, tribe, order);
             if !keep_picked {
                 followers(world, tribe).for_each(|follower| follower.selected = false);
