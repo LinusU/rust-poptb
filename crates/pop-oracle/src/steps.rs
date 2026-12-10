@@ -138,6 +138,7 @@ impl Recorded {
             trigger: None,
             discovery: None,
             mark: None,
+            shaken_from: None,
             vehicle: None,
             person: None,
             motion: Some(Motion {

@@ -1141,6 +1141,16 @@ impl Raw<'_> {
                 begun: self.0[0x2c] == 8 && self.0[0x2d] != 0,
                 glow: self.id_at(0x78),
             }),
+            shaken_from: {
+                let shakes = match class {
+                    ThingClass::Building(_) => true,
+                    ThingClass::Scenery(kind) => {
+                        kind.flags() & pop_world::thing::scenery::SHAKES != 0
+                    }
+                    _ => false,
+                };
+                (shakes && self.0[0x65] != 0).then(|| (self.0[0x61] >> 1, self.0[0x62] >> 1))
+            },
             vehicle: matches!(class, ThingClass::Vehicle(_)).then(|| Vehicle {
                 state: self.state(),
                 aboard: std::array::from_fn(|seat| self.id_at(0x7a + 2 * seat)),
@@ -1721,6 +1731,9 @@ fn but_for_show(mut thing: Thing) -> Thing {
         person.fresh = false;
         person.settling = 0;
     }
+    // A shaken tree or building is drawn shaken over the frames of a turn,
+    // and the drawing clears the mark before the turn is recorded.
+    thing.shaken_from = None;
     thing
 }
 

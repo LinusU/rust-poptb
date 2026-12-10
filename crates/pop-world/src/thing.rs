@@ -151,6 +151,8 @@ pub mod scenery {
     pub const BURNS: u32 = 0x20;
     /// It stands too low to count for what stands highest in its cell.
     pub const LOW: u32 = 0x1_0000;
+    /// A shot or a Blast's wave shakes it.
+    pub const SHAKES: u32 = 0x4_0000;
 }
 
 impl SceneryKind {
@@ -1599,6 +1601,10 @@ pub struct Thing {
     pub discovery: Option<Discovery>,
     /// For the mark that shows a discovery.
     pub mark: Option<Mark>,
+    /// For a building or a tree: the cell of the shot or Blast's wave that
+    /// shook it (`0x65` set, the cell at `0x61`), to be drawn shaken. The
+    /// drawing clears it.
+    pub shaken_from: Option<(u8, u8)>,
 }
 
 /// The mark that shows a discovery found at the start (general model 10,
@@ -1690,6 +1696,23 @@ pub struct Figure {
 }
 
 impl Thing {
+    /// Shakes it from a cell, unless it is shaking already.
+    pub fn shake(&mut self, (x, z): (i32, i32)) {
+        if self.shaken_from.is_none() {
+            self.shaken_from = Some((x as u8, z as u8));
+        }
+    }
+
+    /// Whether a shot or a Blast's wave shakes it: a building, or scenery
+    /// with flag `0x4_0000` (a tree, or model 10).
+    pub fn shakes(&self) -> bool {
+        match self.class {
+            ThingClass::Building(_) => true,
+            ThingClass::Scenery(kind) => kind.flags() & scenery::SHAKES != 0,
+            _ => false,
+        }
+    }
+
     /// Converts a thing as stored in a level file. Returns `None` for kinds
     /// that carry no meaning we understand at all.
     pub fn from_level(raw: &RawThing, id: ThingId) -> Option<Self> {
@@ -1736,6 +1759,7 @@ impl Thing {
             trigger: None,
             discovery: None,
             mark: None,
+            shaken_from: None,
         })
     }
 }
