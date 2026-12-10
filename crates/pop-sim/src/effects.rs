@@ -1082,7 +1082,9 @@ fn kindle(world: &mut World, id: ThingId) {
 /// the last is gone through twice, so what is in the wave's own cell is
 /// thrown twice. Then it reaches further, or goes.
 ///
-/// It hurts vehicles of other tribes too, and throws any.
+/// It hurts vehicles of other tribes too, and throws any. The buildings
+/// and trees it reaches, and the building standing on each cell, are
+/// shaken from its own cell ([`Thing::shake`]).
 ///
 /// (The original also spares people in vehicles.)
 fn blast(world: &mut World, id: ThingId) {
@@ -1116,6 +1118,9 @@ fn blast(world: &mut World, id: ThingId) {
                 continue;
             };
             let friendly = tribe.is_none() || other.tribe.is_none() || other.tribe == tribe;
+            if other.shakes() {
+                other.shake((cx as i32, cz as i32));
+            }
             if let Some(building) = other.building.as_mut()
                 && matches!(other.class, ThingClass::Building(_))
             {
@@ -1251,15 +1256,19 @@ fn blast(world: &mut World, id: ThingId) {
             }
             world.things.put_back(other);
         }
-        // The building standing on the cell, unless friendly.
-        if !begun
-            && world.land.standing(x, z)
+        // The building standing on the cell is shaken, and damaged unless
+        // friendly.
+        if world.land.standing(x, z)
             && let Some(standing) = world.land.taken_by(x, z)
             && let Some(thing) = world.things.get_mut(standing)
-            && (tribe.is_some() && thing.tribe.is_some() && thing.tribe != tribe)
-            && let Some(building) = thing.building.as_mut()
         {
-            damage(building, tribe);
+            thing.shake((cx as i32, cz as i32));
+            if !begun
+                && (tribe.is_some() && thing.tribe.is_some() && thing.tribe != tribe)
+                && let Some(building) = thing.building.as_mut()
+            {
+                damage(building, tribe);
+            }
         }
     }
     let Some(Effect::Blast { turns, rings, .. }) =

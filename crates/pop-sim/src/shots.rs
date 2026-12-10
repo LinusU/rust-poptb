@@ -618,8 +618,11 @@ pub(crate) fn fire(
 /// from the shooter to it and `0x6e` faster up, unless it is a warrior
 /// or a shaman still alive, who only goes `0x24` up; and is posed.
 ///
-/// (Trees set alight, `0x61` and `0x65`; more damage from a guard tower,
-/// `0x5aa478`; the building's mark at `0x61` and `0x65`; a shaman in a
+/// Each tree there, and the building it went for, is shaken from the
+/// shot's cell ([`Thing::shake`]).
+///
+/// (Trees set alight; more damage from a guard tower,
+/// `0x5aa478`; a shaman in a
 /// vehicle hurt by her life; one killed in a vehicle getting out,
 /// `0x466c80`; a firewarrior or spy turning on the shooter, `0x520610`
 /// and `0x4de570`; and what the shooter's tribe learns, `0x431ea0`, are
@@ -686,6 +689,14 @@ fn hit(world: &mut World, id: ThingId, tribe: Option<Tribe>, target: ThingId) {
                     vehicle.life -= SHOT_HURT as i16;
                 }
             }
+            // A tree is shaken.
+            ThingClass::Scenery(_) => {
+                if let Some(thing) = world.things.get_mut(other_id)
+                    && thing.shakes()
+                {
+                    thing.shake((cx as i32, cz as i32));
+                }
+            }
             _ => {}
         }
         if other_id == target {
@@ -738,14 +749,13 @@ fn hit(world: &mut World, id: ThingId, tribe: Option<Tribe>, target: ThingId) {
             {
                 noticed(world, owner, target, at);
             }
-            if let Some(building) = world
-                .things
-                .get_mut(target)
-                .and_then(|thing| thing.building.as_mut())
-            {
-                building.damage = building.damage.wrapping_add((damage * times) as i16);
-                if tribe.is_some() {
-                    building.burned_by = tribe;
+            if let Some(thing) = world.things.get_mut(target) {
+                thing.shake((cx as i32, cz as i32));
+                if let Some(building) = thing.building.as_mut() {
+                    building.damage = building.damage.wrapping_add((damage * times) as i16);
+                    if tribe.is_some() {
+                        building.burned_by = tribe;
+                    }
                 }
             }
         }
