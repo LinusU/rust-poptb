@@ -41,7 +41,7 @@ pub struct Looking(pub Option<View>);
 #[derive(Clone, Default)]
 pub struct Log {
     pub orders: Vec<(u64, Command)>,
-    pub views: Vec<(u64, View)>,
+    pub views: Vec<(u64, Tribe, View)>,
 }
 
 impl Log {
@@ -86,8 +86,13 @@ impl Script {
                 else {
                     return Err(format!("{}: not a view: {line}", path.display()));
                 };
+                let tribe = Tribe::ALL
+                    .get(field("player").unwrap_or(0) as usize)
+                    .copied()
+                    .ok_or_else(|| format!("{}: no such player: {line}", path.display()))?;
                 script.views.push((
                     turn,
+                    tribe,
                     View {
                         at: WorldPos::new(x as u16, z as u16),
                         angle: angle as i32,
@@ -142,14 +147,15 @@ impl Script {
                 }),
             ))
         });
-        let views = self.0.views.iter().map(|(turn, view)| {
-            (
-                *turn,
-                serde_json::json!({
-                    "turn": turn,
-                    "view": [view.at.x, view.at.z, view.angle],
-                }),
-            )
+        let views = self.0.views.iter().map(|(turn, tribe, view)| {
+            let mut line = serde_json::json!({
+                "turn": turn,
+                "view": [view.at.x, view.at.z, view.angle],
+            });
+            if *tribe != Tribe::Blue {
+                line["player"] = tribe.index().into();
+            }
+            (*turn, line)
         });
         let mut lines: Vec<(u64, serde_json::Value)> = views.chain(orders).collect();
         lines.sort_by_key(|(turn, _)| *turn);
@@ -173,21 +179,20 @@ impl Script {
         log: &mut Log,
     ) {
         let turn = world.tick;
-        let view = self
+        let me = crate::orders::player();
+        let mut views: Vec<(Tribe, View)> = self
             .0
             .views
             .iter()
-            .find(|(at, _)| *at == turn)
-            .map(|(_, view)| *view)
-            .or(looking);
-        let player = &mut world.tribes[crate::orders::player().index()];
-        if let Some(view) = view
-            && (player.view, player.view_angle) != (view.at, view.angle)
+            .filter(|(at, ..)| *at == turn)
+            .map(|&(_, tribe, view)| (tribe, view))
+            .collect();
+        if let Some(view) = looking
+            && !views.iter().any(|(tribe, _)| *tribe == me)
         {
-            player.view = view.at;
-            player.view_angle = view.angle;
-            log.views.push((turn, view));
+            views.push((me, view));
         }
+        look_from(world, turn, views, log);
         let mut commands: Vec<Command> = self
             .0
             .orders
@@ -279,11 +284,7 @@ fn play_together(
     let Some((commands, views)) = net.take(turn) else {
         return;
     };
-    for (tribe, view) in views {
-        let state = &mut world.tribes[tribe.index()];
-        state.view = view.at;
-        state.view_angle = view.angle;
-    }
+    look_from(world, turn, views, log);
     pop_sim::step(world, &commands);
     // Every player's game should be the same: what to compare if not.
     if turn % 100 == 0 {
@@ -295,4 +296,17 @@ fn play_together(
     }
     log.orders
         .extend(commands.into_iter().map(|command| (turn, command)));
+}
+
+/// Has each player look where it says on a turn, logging where it looks
+/// if that changed.
+fn look_from(world: &mut pop_world::World, turn: u64, views: Vec<(Tribe, View)>, log: &mut Log) {
+    for (tribe, view) in views {
+        let state = &mut world.tribes[tribe.index()];
+        if (state.view, state.view_angle) != (view.at, view.angle) {
+            state.view = view.at;
+            state.view_angle = view.angle;
+            log.views.push((turn, tribe, view));
+        }
+    }
 }

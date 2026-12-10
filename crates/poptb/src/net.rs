@@ -218,6 +218,11 @@ impl Net {
         net
     }
 
+    /// How many play.
+    pub fn players(&self) -> usize {
+        self.players
+    }
+
     /// The tribes the human players play.
     pub fn tribes(&self) -> impl Iterator<Item = Tribe> {
         Tribe::ALL.into_iter().take(self.players)

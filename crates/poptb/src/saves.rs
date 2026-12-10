@@ -4,6 +4,9 @@
 //! a saved game is only the level's number, the turn it was saved on and
 //! every order given until then; loading opens the level afresh and gives
 //! the orders again. F5 saves to `saves/quicksave.jsonl`, F9 loads it.
+//! A game of several players saves how many played, and where each
+//! looked: loaded, it plays again the same, the others' tribes played
+//! by nobody from then on.
 
 use std::path::{Path, PathBuf};
 
@@ -30,23 +33,36 @@ fn save(
     world: Res<GameWorld>,
     list: Res<LevelList>,
     played: Res<Played>,
+    net: Option<Res<crate::net::Net>>,
 ) {
     if !keys.just_pressed(KeyCode::F5) {
         return;
     }
     let path = quicksave();
-    match write(&path, list.current, world.0.tick, &played) {
+    let players = net.map_or(1, |net| net.players());
+    match write(&path, list.current, world.0.tick, players, &played) {
         Ok(()) => info!("saved turn {} to {}", world.0.tick, path.display()),
         Err(e) => error!("cannot save to {}: {e}", path.display()),
     }
 }
 
-/// The first line names the level and the turn, the rest are the orders.
-fn write(path: &Path, level: u16, turn: u64, played: &Played) -> std::io::Result<()> {
+/// The first line names the level, the turn and, for a game of several
+/// players, how many; the rest are the orders.
+fn write(
+    path: &Path,
+    level: u16,
+    turn: u64,
+    players: usize,
+    played: &Played,
+) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
-    let mut text = serde_json::json!({ "level": level, "turn": turn }).to_string();
+    let mut header = serde_json::json!({ "level": level, "turn": turn });
+    if players > 1 {
+        header["players"] = players.into();
+    }
+    let mut text = header.to_string();
     for line in Script::from_played(played).to_lines() {
         text.push('\n');
         text.push_str(&line);
@@ -97,6 +113,10 @@ fn read(path: &Path, opener: &Opener) -> Result<(u16, pop_world::World, Log), St
     let level = u16::try_from(level).map_err(|_| "no such level")?;
     let script = Script::load(path)?;
     let mut world = opener.open(level)?;
+    let players = header["players"].as_u64().unwrap_or(1) as usize;
+    for tribe in pop_world::Tribe::ALL.into_iter().take(players).skip(1) {
+        pop_sim::players::play_by_human(&mut world, tribe);
+    }
     let mut given = Log::default();
     while world.tick < turn {
         script.play_turn(&mut world, &mut Vec::new(), None, &mut given);
