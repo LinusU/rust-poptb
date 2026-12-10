@@ -1028,6 +1028,9 @@ fn look_round(world: &mut World, id: ThingId, moved: bool) {
         return;
     };
     let (age, pos) = (thing.age, thing.pos);
+    let ThingClass::Vehicle(thing_kind) = thing.class else {
+        return;
+    };
     let Some(record) = thing.vehicle.as_mut() else {
         return;
     };
@@ -1069,6 +1072,7 @@ fn look_round(world: &mut World, id: ThingId, moved: bool) {
         .map_or(state, |record| record.state);
     let (cx, cz) = pos.cell();
     if (stirred || age & 0xf == 0)
+        && thing_kind == VehicleKind::Boat
         && state != BEACHED
         && world.land.is_all_land(cx as i32, cz as i32)
     {
