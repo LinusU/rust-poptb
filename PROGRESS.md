@@ -285,7 +285,14 @@ Each step is checked against the oracle.
    facing, timers) is kept in them, and every level's people start out as
    the original's, all of their record compared. (On level 10 the player
    has no site of its own from the first turn: its script begins with
-   `0xa5`.) Left: why level 24's wild man stands by the fold before. (No level of the
+   `0xa5`.) Left: why level 24's wild man stands by the fold before.
+   Placing people on the land lifted but not folded again puts him
+   right but two others wrong (levels 11 and 13, at the middles of
+   cells with lifted corners too), and trees go by the land folded
+   again (level 80); the three wild men's cells fit no one fold rule,
+   raw or lifted. The original folds through a queue of points
+   (`0x44df40`, `0x690ae8`), so how far that queue has got when each
+   is placed is likely what decides it: not looked into. (No level of the
    game has stones of a site in its file, so how the original raises
    such stones as it loads is left.)
 4. Things table and movement. Done:
