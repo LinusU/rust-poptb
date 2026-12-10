@@ -463,6 +463,21 @@ turns, enough of them to clear it.
 (Ours: `pop_world::Thing::shaken_from`, drawn by
 `pop_render::things::shake_things`.)
 
+**Splashes from the drawing.** Drawing a thing whose shape is sunk in
+the sea (flag `0x200000` of `0x14`, as a sinking tree has; `0x4708d0`)
+makes splashes: on frames of one parity (`0x897981`), at up to two
+points of its shape no more than `0x0f` above the ground and no less
+than `0xb3` below it, where there is no ground (`0x44f980`) and no
+splash already (`0x515d80`), a splash (type 7, model `0x41`) with
+flag `0x400` and `0x3b` set to `0xe0`. With flag 4 of `0x89c661` or
+`0x10` of `0x98f746` it is only shown (`0x4edbd0`); otherwise it is a
+thing of the high pool (`0x4ed8a0`), and takes a slot as anything the
+simulation makes does. One sinking on land (flag `0x400000`) raises
+dust (model `0x33`) so, only shown. As it goes by what is in view and
+how many frames are drawn, ours does not make them: on level 10 the
+original's first, on turn 272, as a tree sinks in a channel, puts the
+slots of what is made after them out of step.
+
 ### Things in a cell
 
 The things standing in a cell are a list from the cell record's slot at
