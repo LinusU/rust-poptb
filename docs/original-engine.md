@@ -5382,13 +5382,14 @@ Every turn the count at `0x87` goes up. Then by stage:
   or `0xa3`: animations 712, 728 and 720 at `0x33`, rows 14, 15 and 18
   of the table at `0x5a6af9` at `0x3a`). The countdown is the frames of
   the animation (`0x59df44`, 6 bytes an animation, the count at 1),
-  times one more than the row's byte at 2, plus one (`0x4d7d88`). That
-  comes to 13 for a brave and 13 for a warrior, as `cast-volcano` shows,
-  though the rings of frames `VSTART-0.ANI` gives 712 and 728 have 12
-  and 14 (the table is built from them at `0x42c504`; why the warrior's
-  is 12 is not understood). A firewarrior's is 25, as `celebrate-fire`
-  shows: 12 frames played twice, though 720 has 14 in the file.
-  `pop-sim` has those numbers and does not read them from the file.
+  times one more than the row's byte at 2, plus one (`0x4d7d88`). The
+  animation it counts is not the person's but the one whose number is
+  the word at `0x5a6adc`, 712, the brave's, whoever fidgets: 12 frames
+  as the file has them (`0x42c504` follows each animation's frames by
+  their next, from its first, until it comes round or reaches frame 0).
+  So it comes to 13 for a brave and for a warrior, as `cast-volcano`
+  shows, and 25 for a firewarrior (byte 2 of row 18 is 1), as
+  `celebrate-fire` shows. `Rules::take_animations` reads them so.
 
 In stages 2 to 7, every fourth turn, a person whose cell's spots were
 numbered anew (bit 1 of `0x76`) goes to stage 1 to walk to where its
