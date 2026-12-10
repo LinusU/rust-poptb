@@ -798,6 +798,10 @@ Each step is checked against the oracle.
    seen in the long `cast-angel`, and its firewarriors shooting into
    the air in `celebrate-fire`, and those in a vehicle turning to their
    shaman (stage 7, `celebrate-boat`).
+   A computer player's script may also say the player has lost or won
+   (tokens `0x491`, `0x492`): lost, its people lose all their life and
+   it is beaten at the next look at the tribes, as green's script has
+   blue on level 10 in `atlantis-rise` (turn 591).
    A game is saved as the level, the turn and every order given until
    then, the original's packets one to a line (`poptb/src/saves.rs`, F5
    and F9); loading plays the level again from its start. Ten seconds
