@@ -887,3 +887,15 @@ fn shaman(world: &mut World, thing: &mut Thing) {
         face(world, thing, way);
     }
 }
+
+/// The crowd's cheer, heard everywhere once the player has won.
+const CHEER: u16 = 0x30;
+
+/// Once the player has won, the crowd is heard cheering on about every
+/// other turn, by a draw from the sound seed (`0x41c050`, after the
+/// things' turns).
+pub(crate) fn cheer(world: &mut World) {
+    if world.won && world.sound.next() & 0xf >= 8 {
+        crate::sounds::everywhere(world, CHEER);
+    }
+}
