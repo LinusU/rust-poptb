@@ -13,6 +13,25 @@ const EVERY: u64 = 0x10;
 /// up to where.
 const OUT_MORE: i32 = 0x10;
 const OUT_MOST: i32 = 0x5f;
+/// From what turn a tribe's fall is heard, and the count that has it heard
+/// (`0x41b8b0`): every 16 turns down of it, as it goes.
+const FALL_HEARD_FROM: u64 = 0x20;
+const FALL_HEARD_FOR: u8 = 0x14;
+/// The sound of a tribe's fall, heard everywhere.
+const FALL: u16 = 0xa2;
+
+/// The count that has a tribe's fall heard goes down every turn (`0x41b6d0`),
+/// heard at every 16th: twice, 4 and 20 turns after.
+fn hear_fall(world: &mut World) {
+    if world.fall_heard == 0 {
+        return;
+    }
+    world.fall_heard -= 1;
+    if world.fall_heard & 0xf == 0 {
+        crate::sounds::everywhere(world, FALL);
+    }
+}
+
 /// The life an angel of death of a beaten tribe is left with.
 const ANGEL_LEFT: i16 = 2;
 
@@ -27,6 +46,7 @@ const ANGEL_LEFT: i16 = 2;
 /// people celebrate (see [`celebrate::won`]), and the game is over. In a
 /// game of several human players it goes otherwise: see [`several`].
 pub fn check(world: &mut World) {
+    hear_fall(world);
     let turn = world.tick + 1;
     if !turn.is_multiple_of(EVERY) || turn <= EVERY {
         return;
@@ -110,6 +130,9 @@ fn several(world: &mut World) {
 /// bears (by 16 for each of the low four bits of its slot), and is
 /// damaged more every turn (see `huts::fall`).
 fn beaten(world: &mut World, tribe: Tribe) {
+    if world.tick + 1 > FALL_HEARD_FROM {
+        world.fall_heard = FALL_HEARD_FOR;
+    }
     armageddon::sink(world, tribe);
     let at = world.tribes[tribe.index()].site;
     site::mark(&mut world.land, at, None);

@@ -401,6 +401,8 @@ pub struct World {
     /// A game of several human players (bit 8 of `0x89c661`): who is
     /// beaten and who has won goes otherwise.
     pub several_players: bool,
+    /// Turns left of the count that has a tribe's fall heard (`0x89d166`).
+    pub fall_heard: u8,
     /// Each tribe's computer player's script, by tribe (none for the
     /// first, the human player's).
     pub scripts: [Option<Script>; 4],
@@ -1051,6 +1053,7 @@ impl World {
             vehicles_sent_to: Vec::new(),
             won: false,
             several_players: false,
+            fall_heard: 0,
             scripts: std::array::from_fn(|index| {
                 let script = index
                     .checked_sub(1)
