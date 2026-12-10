@@ -51,6 +51,10 @@ fn model_index(thing: &Thing) -> Option<usize> {
             SceneryKind::Tree(species) => 13 + species as usize,
             SceneryKind::StoneHead => 45,
             SceneryKind::ReincarnationPillar => 30,
+            // A fire's look is object model 5 (type 2, index 5), which
+            // only banks 2 to 6 have: on a level of another bank the
+            // original draws nothing of it, only the smoke it sends up.
+            SceneryKind::Fire => 5,
             SceneryKind::Decoration(model) if model != 0 => model as usize,
             _ => return None,
         },

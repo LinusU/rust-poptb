@@ -201,7 +201,6 @@ fn look_of(thing: &Thing, markers: bool) -> Option<Look> {
         return Some(look(FLAMES.first, FLAMES.count, 2.0, false));
     }
     Some(match thing.class {
-        ThingClass::Scenery(SceneryKind::Fire) => FLAMES,
         ThingClass::Scenery(SceneryKind::Plant(0)) => PLANT_TALL,
         ThingClass::Scenery(SceneryKind::Plant(_)) => PLANT_SMALL,
         ThingClass::Scenery(SceneryKind::WoodPile) => WOOD_PILE,
