@@ -339,6 +339,11 @@ fn stand_stone(world: &mut World, tribe: Tribe, at: WorldPos) -> Option<ThingId>
     Some(id)
 }
 
+/// The sounds of a stone as it begins to rise, every other one, and to
+/// sink.
+const STONE_RISES: u16 = 0x9f;
+const STONE_SINKS: u16 = 0xc5;
+
 /// Takes a stone through one turn (`0x4a7eb0`). Rising, it comes a bit
 /// further out of the ground. Standing, it does nothing but keep to the
 /// ground when that changes. Sinking, as Armageddon has it, it goes a bit
@@ -355,6 +360,7 @@ pub fn stone_turn(world: &mut World, id: ThingId) {
     let ground = world.land.height_at(at);
     if stone.sinking {
         if stone.entered {
+            crate::sounds::at(world, at, STONE_SINKS);
             stone.entered = false;
             stone.countdown = SINKING;
             height = ground;
@@ -376,6 +382,10 @@ pub fn stone_turn(world: &mut World, id: ThingId) {
         }
     } else {
         if stone.entered {
+            world.stones_risen = world.stones_risen.wrapping_add(1);
+            if world.stones_risen & 1 == 1 {
+                crate::sounds::at(world, at, STONE_RISES);
+            }
             stone.entered = false;
             stone.countdown = RISING;
             stone.buried = STONE_DEPTH;

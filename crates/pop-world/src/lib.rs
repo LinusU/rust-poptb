@@ -314,6 +314,9 @@ pub struct World {
     /// voice that says one of them found no way (`0x89bc22`, kept by the
     /// original for its own player alone, as the click is made).
     pub walked_at: [Option<u64>; 4],
+    /// How many stones of a reincarnation site have begun to rise: every
+    /// other one is heard (`0x98e7e4`).
+    pub stones_risen: u32,
     /// How many wild men there were at the last count, and when the level
     /// began (`0x89bc76`, `0x96aa7e`).
     pub wild_men: i32,
@@ -984,6 +987,7 @@ impl World {
             sound_seeds: Vec::new(),
             heard: Vec::new(),
             walked_at: [None; 4],
+            stones_risen: 0,
             wild_men: wild_men_at_start,
             wild_men_at_start,
             last_wild_man: None,
