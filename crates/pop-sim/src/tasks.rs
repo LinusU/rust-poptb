@@ -490,16 +490,30 @@ pub(crate) fn way_to(world: &mut World, id: ThingId, cell: u16) -> bool {
 }
 
 /// How many of the tribe's people are already guarding about a half
-/// cell, or patrolling (`0x4f3880`): those under orders, or in state 33,
-/// whose order is to guard or patrol, not cancelled (`0x4df1c0`), and
-/// whose order at their place in the queue is about the same cell; for
-/// patrolling, the second marker's cell will do too.
+/// cell, or patrolling (`0x4f3880`): see [`guarding_about`].
 fn going_to(world: &World, tribe: Tribe, at: u16, then: Option<u16>) -> i32 {
+    guarding_about(world, tribe, at, then).len() as i32
+}
+
+/// Those of the tribe's people guarding about a half cell, or
+/// patrolling, oldest first (as `0x4f3880` and `0x4f3720` go through
+/// them): those under orders, or in state 33, whose order is to guard or
+/// patrol, not cancelled (`0x4df1c0`), and whose order at their place in
+/// the queue is about the same cell; for patrolling, the second marker's
+/// cell will do too.
+pub(crate) fn guarding_about(
+    world: &World,
+    tribe: Tribe,
+    at: u16,
+    then: Option<u16>,
+) -> Vec<ThingId> {
     let same = |a: u16, x: u8, z: u8| (x ^ a as u8) & 0xfe == 0 && (z ^ (a >> 8) as u8) & 0xfe == 0;
     people_of(world, tribe)
         .into_iter()
-        .filter_map(|id| world.things.get(id)?.person)
-        .filter(|person| {
+        .filter(|&id| {
+            let Some(person) = world.things.get(id).and_then(|thing| thing.person) else {
+                return false;
+            };
             matches!(person.state, State::UNDER_ORDERS | State(33))
                 && matches!(person.order(), Some(Order::Guard { .. } | Order::Patrol(_)))
                 && !person.order_cancelled()
@@ -512,7 +526,7 @@ fn going_to(world: &World, tribe: Tribe, at: u16, then: Option<u16>) -> i32 {
                     _ => false,
                 }
         })
-        .count() as i32
+        .collect()
 }
 
 /// The tribe's people, oldest first, as its list has them.

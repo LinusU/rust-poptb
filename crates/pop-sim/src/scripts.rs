@@ -5,7 +5,7 @@
 //! `docs/original-engine.md`.
 
 use pop_world::computer::{BEGIN, END, END_OF_SCRIPT, MarkerEntry, SpellEntry, flags};
-use pop_world::{BuildingKind, ThingClass, Tribe, World};
+use pop_world::{BuildingKind, Order, ThingClass, Tribe, World, WorldPos};
 
 use crate::census;
 
@@ -1120,6 +1120,39 @@ impl Run<'_> {
                 let hold = computer.flags & flags::BY_59 != 0;
                 computer.flags &= !flags::BY_59;
                 crate::tasks::to_markers(self.world, self.tribe, entries, hold);
+            }
+            // Call back those guarding or patrolling about the places of
+            // up to four entries (`0x492090`, `0x4f3720`): each is told to
+            // walk to the corner of the half cell in the middle of the
+            // tribe's land (`0x43b2a0`).
+            0x41 => {
+                let entries = [
+                    self.next_value(),
+                    self.next_value(),
+                    self.next_value(),
+                    self.next_value(),
+                ];
+                self.at += 1;
+                let middle = crate::to_build::middle(&self.world.tribes[tribe].computer) & 0xfefe;
+                let to = WorldPos::new((middle & 0xff) << 8, middle & 0xff00);
+                for entry in entries {
+                    let Some(&record) = usize::try_from(entry)
+                        .ok()
+                        .and_then(|entry| self.world.tribes[tribe].computer.entries.get(entry))
+                    else {
+                        continue;
+                    };
+                    let [first, second] = record.markers;
+                    if first == -1 {
+                        continue;
+                    }
+                    let at = crate::tasks::marker(self.world, first.into());
+                    let then =
+                        (second != -1).then(|| crate::tasks::marker(self.world, second.into()));
+                    for id in crate::tasks::guarding_about(self.world, self.tribe, at, then) {
+                        crate::huts::tell(self.world, id, Order::Walk(to));
+                    }
+                }
             }
             // The player has lost, or won (`0x49a1f0`, `0x49a1c0`): what
             // the next look at the tribes goes by.
