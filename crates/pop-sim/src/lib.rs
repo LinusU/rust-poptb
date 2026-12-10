@@ -87,6 +87,7 @@ mod to_guard;
 mod to_haunt;
 mod to_home;
 mod to_hut;
+mod to_marker;
 mod to_preach;
 mod to_raid;
 mod to_sail;

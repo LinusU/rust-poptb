@@ -1318,6 +1318,12 @@ impl Run<'_> {
                     _ => {}
                 }
             }
+            // Sends all its people to a marker (`0x4e6440`).
+            0x3a => {
+                let marker = self.next_value();
+                self.at += 1;
+                crate::to_marker::make(self.world, self.tribe, marker);
+            }
             _ => {
                 // Not ported: its operands are passed over.
                 self.at = first + operands(command);
