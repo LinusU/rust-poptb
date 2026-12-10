@@ -112,6 +112,17 @@ things of the script as well). Level 1 shows one on turn 76.
 `pop-oracle` closes the window as each turn ends, as a player would at
 once (`0x89bb81` to 0), and takes the pause off (bit 1 of `0x89c661`).
 
+The messages are 32 records of `0x2d` bytes at `0x683b92`: a time left
+in turns at `0x10`, its text's number at `0x12`, its kind at `0x20` and
+bits at `0x21`, set from its kind's row (`0x59caf8`, `0x1c` a row, the
+bits at `0x18`). The kinds' marks fall down the screen's side and stack.
+Script opcodes change the record last made (`0x6841e7`): `0x97` its time
+(`0x430f30`, for a kind with bit `0x80`), `0x98` to `0x9f` set one bit
+each, from `0x200` (`0x48eb10`) to `0x20000` (`0x48ecd0`). A record with
+bit `0x20000` opens its window of itself once its mark has come to rest
+(`0x4314c0`). One whose time runs out is thrown away. What the bits of
+`0x98` to `0x9e` do has not been read.
+
 The last of those, `0x4ec6f0`, is where the things take their turns. It
 does nothing while bit 1 of `0x89c661` is set, the game being paused.
 In order, as far as it has been read:
