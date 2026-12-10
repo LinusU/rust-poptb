@@ -398,6 +398,53 @@ impl Command {
 }
 
 impl Command {
+    /// For a command that tells the picked people to do something: the
+    /// tribe, what they are told, and whether they stay picked after. A
+    /// walk keeps them picked.
+    pub fn order(&self) -> Option<(Tribe, Order, bool)> {
+        Some(match *self {
+            Self::Walk { tribe, to } => (tribe, Order::Walk(to), true),
+            Self::Enter {
+                tribe,
+                building,
+                keep_picked,
+            } => (tribe, Order::Enter(building), keep_picked),
+            Self::Board {
+                tribe,
+                vehicle,
+                cell,
+                keep_picked,
+            } => (tribe, Order::Board(vehicle, cell), keep_picked),
+            Self::GetOut {
+                tribe,
+                to,
+                keep_picked,
+            } => (tribe, Order::GetOut(to), keep_picked),
+            Self::Worship {
+                tribe,
+                head,
+                keep_picked,
+            } => (tribe, Order::Worship(head), keep_picked),
+            Self::Attack {
+                tribe,
+                cell,
+                keep_picked,
+            } => (tribe, Order::Attack { cell, reach: (0, 0) }, keep_picked),
+            Self::Pray {
+                tribe,
+                vault,
+                keep_picked,
+            } => (tribe, Order::Pray(vault), keep_picked),
+            Self::Sabotage {
+                tribe,
+                at,
+                keep_picked,
+                ..
+            } => (tribe, Order::Sabotage(at), keep_picked),
+            _ => return None,
+        })
+    }
+
     /// The tribe that gives the command and the original's packet that
     /// stands for it (its type and two arguments), as
     /// [`Command::from_packet`] reads them. `None` for what no packet
@@ -797,7 +844,6 @@ pub fn apply(world: &mut World, command: &Command) {
         Command::Deselect { tribe } => {
             followers(world, tribe).for_each(|follower| follower.selected = false);
         }
-        Command::Walk { tribe, to } => tell(world, tribe, Order::Walk(to)),
         Command::QueueWalk {
             tribe,
             to,
@@ -811,74 +857,18 @@ pub fn apply(world: &mut World, command: &Command) {
                 followers(world, tribe).for_each(|follower| follower.selected = false);
             }
         }
-        Command::Enter {
-            tribe,
-            building,
-            keep_picked,
-        } => {
-            tell(world, tribe, Order::Enter(building));
-            if !keep_picked {
-                followers(world, tribe).for_each(|follower| follower.selected = false);
-            }
-        }
-        Command::Board {
-            tribe,
-            vehicle,
-            cell,
-            keep_picked,
-        } => {
-            tell(world, tribe, Order::Board(vehicle, cell));
-            if !keep_picked {
-                followers(world, tribe).for_each(|follower| follower.selected = false);
-            }
-        }
-        Command::GetOut {
-            tribe,
-            to,
-            keep_picked,
-        } => {
-            tell(world, tribe, Order::GetOut(to));
-            if !keep_picked {
-                followers(world, tribe).for_each(|follower| follower.selected = false);
-            }
-        }
-        Command::Worship {
-            tribe,
-            head,
-            keep_picked,
-        } => {
-            tell(world, tribe, Order::Worship(head));
-            if !keep_picked {
-                followers(world, tribe).for_each(|follower| follower.selected = false);
-            }
-        }
-        Command::Attack {
-            tribe,
-            cell,
-            keep_picked,
-        } => {
-            tell(world, tribe, Order::Attack { cell, reach: (0, 0) });
-            if !keep_picked {
-                followers(world, tribe).for_each(|follower| follower.selected = false);
-            }
-        }
-        Command::Pray {
-            tribe,
-            vault,
-            keep_picked,
-        } => {
-            tell(world, tribe, Order::Pray(vault));
-            if !keep_picked {
-                followers(world, tribe).for_each(|follower| follower.selected = false);
-            }
-        }
-        Command::Sabotage {
-            tribe,
-            at,
-            keep_picked,
-            ..
-        } => {
-            tell(world, tribe, Order::Sabotage(at));
+        Command::Walk { .. }
+        | Command::Enter { .. }
+        | Command::Board { .. }
+        | Command::GetOut { .. }
+        | Command::Worship { .. }
+        | Command::Attack { .. }
+        | Command::Pray { .. }
+        | Command::Sabotage { .. } => {
+            let Some((tribe, order, keep_picked)) = command.order() else {
+                return;
+            };
+            tell(world, tribe, order);
             if !keep_picked {
                 followers(world, tribe).for_each(|follower| follower.selected = false);
             }
