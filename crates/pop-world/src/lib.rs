@@ -701,12 +701,26 @@ impl World {
         });
         for shaman in shamans {
             let speed = rules.roll_speed(PersonKind::Shaman, &mut random);
+            // One standing on a prison's cell is given no order: she is
+            // held in it (`pop_sim::prison::hold_loaded`), which draws
+            // the speed.
+            let held = things.get(shaman).is_some_and(|thing| {
+                covering(&things, shapes, thing.pos).is_some_and(|building| {
+                    building.class == ThingClass::Building(BuildingKind::Prison)
+                })
+            });
             let Some(thing) = things.get_mut(shaman) else {
                 continue;
             };
             if let Some(tribe) = thing.tribe {
                 tribes[tribe.index()].site = thing.pos;
                 tribes[tribe.index()].site_height = thing.height;
+            }
+            if held {
+                if let Some(motion) = thing.motion.as_mut() {
+                    motion.speed = speed;
+                }
+                continue;
             }
             // Where she goes is the middle of her cell.
             let middle = WorldPos::new(thing.pos.x & 0xfe00 | 0x100, thing.pos.z & 0xfe00 | 0x100);

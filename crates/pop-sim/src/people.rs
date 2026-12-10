@@ -657,6 +657,13 @@ fn anyones(world: &mut World, thing: &mut Thing) -> Option<State> {
 /// that keep the old), and the state sets up what it needs. The state's
 /// first stage is left to set itself up on the person's next turn in it.
 pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
+    enter_drawn(world, thing, state, true);
+}
+
+/// Puts a person into a state as [`enter`] does, but with a new speed
+/// only if `draw`: otherwise the speed it has was drawn for the state
+/// already.
+pub(crate) fn enter_drawn(world: &mut World, thing: &mut Thing, state: State, draw: bool) {
     let (land, rules, random) = (&world.land, &world.rules, &mut world.random);
     let ThingClass::Person(kind) = thing.class else {
         return;
@@ -685,7 +692,7 @@ pub fn enter(world: &mut World, thing: &mut Thing, state: State) {
     motion.sinks = false;
     // It may go into no building until something says otherwise.
     motion.entering = Entering::No;
-    if !state.keeps_speed() {
+    if draw && !state.keeps_speed() {
         motion.speed = rules.roll_speed_for(kind, person.bloodlust != 0, random);
     }
     person.entered = true;

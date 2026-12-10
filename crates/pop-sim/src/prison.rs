@@ -1,8 +1,8 @@
 //! A shaman held in a prison (state 42).
 //!
-//! A level's script may ask for its player's shaman to be sent to make
-//! her site (`0xa5`, `0x419880`); one standing on a prison's cell is held
-//! in it instead. She is taken in (`0x4e2770`) and paces about inside
+//! As a level is loaded each shaman is sent to make her site, and a
+//! level's script may ask for its player's shaman to be so again (`0xa5`,
+//! `0x419880`); one standing on a prison's cell is held in it instead. She is taken in (`0x4e2770`) and paces about inside
 //! (`0x4e2870`): she stands, walks a little way about the prison's
 //! middle, stands again, and walks to its edge, over and over.
 //!
@@ -11,7 +11,7 @@
 //! prison is gone, are not ported.)
 
 use pop_world::{
-    BuildingKind, Entering, State, Thing, ThingClass, ThingId, Tribe, World, WorldPos,
+    BuildingKind, Entering, PersonKind, State, Thing, ThingClass, ThingId, Tribe, World, WorldPos,
 };
 
 use crate::armageddon::look;
@@ -30,9 +30,9 @@ const PACED: i32 = 12;
 const AT_EDGE: i32 = 0xc;
 
 /// What `0xa5` does for a tribe (`0x419880`): its shaman, standing on a
-/// prison's cell, is held in it, unless she is past saving; the tribe then makes no site of its own
-/// and the cells about its site are nobody's. (Otherwise she is sent to
-/// make her site anew: not ported.)
+/// prison's cell, is held in it, unless she is past saving; the tribe
+/// then makes no site of its own and the cells about its site are
+/// nobody's. (Otherwise she is sent to make her site anew: not ported.)
 pub(crate) fn hold_shaman(world: &mut World, tribe: Tribe) {
     let Some(shaman) = crate::spells::shaman(world, tribe) else {
         return;
@@ -40,64 +40,100 @@ pub(crate) fn hold_shaman(world: &mut World, tribe: Tribe) {
     let Some(mut thing) = world.things.get(shaman).cloned() else {
         return;
     };
-    if prison_under(world, &thing).is_none() {
+    let (cx, cz) = thing.pos.cell();
+    let Some(prison) = world
+        .land
+        .built(cx as i32, cz as i32)
+        .map(|built| built.building)
+        .filter(|&id| is_prison(world, id))
+    else {
         return;
-    }
+    };
     // One past saving (as one held already is) is left as it is.
     if !thing
         .person
         .is_some_and(|person| crate::people::past_saving(person.state))
     {
-        hold(world, &mut thing);
+        hold(world, &mut thing, prison, true);
         world.things.put_back(thing);
     }
+    no_site(world, tribe);
+}
+
+/// The loader's site orders (`0x419880`) for the shamans that stand on a
+/// prison's cell: she is given none, and is held in it instead. (Her
+/// speed was drawn as she was loaded, as entering the state draws it.)
+pub fn hold_loaded(world: &mut World) {
+    let prisons: Vec<(ThingId, Vec<(i32, i32)>)> = world
+        .things
+        .iter()
+        .filter(|thing| !thing.dormant && is_prison(world, thing.id))
+        .map(|thing| (thing.id, crate::build::building_cells(world, thing.id)))
+        .collect();
+    let shamans: Vec<ThingId> = world
+        .things
+        .iter()
+        .filter(|thing| !thing.dormant && thing.class == ThingClass::Person(PersonKind::Shaman))
+        .map(|thing| thing.id)
+        .collect();
+    for shaman in shamans {
+        let Some(mut thing) = world.things.get(shaman).cloned() else {
+            continue;
+        };
+        let (cx, cz) = thing.pos.cell();
+        let Some(&(prison, _)) = prisons
+            .iter()
+            .find(|(_, cells)| cells.contains(&(cx as i32, cz as i32)))
+        else {
+            continue;
+        };
+        let tribe = thing.tribe;
+        hold(world, &mut thing, prison, false);
+        world.things.put_back(thing);
+        if let Some(tribe) = tribe {
+            no_site(world, tribe);
+        }
+    }
+}
+
+/// The tribe makes no site of its own, and the cells about its site are
+/// nobody's (`0x44ff80`).
+fn no_site(world: &mut World, tribe: Tribe) {
     let state = &mut world.tribes[tribe.index()];
     state.no_site = true;
     let site = state.site;
     crate::site::mark(&mut world.land, site, None);
 }
 
-/// The prison that has the cell a person stands in, if one does.
-fn prison_under(world: &World, thing: &Thing) -> Option<ThingId> {
-    let (cx, cz) = thing.pos.cell();
-    let built = world.land.built(cx as i32, cz as i32)?;
-    let building = world.things.get(built.building)?;
-    (building.class == ThingClass::Building(BuildingKind::Prison)).then_some(built.building)
+fn is_prison(world: &World, id: ThingId) -> bool {
+    world
+        .things
+        .get(id)
+        .is_some_and(|thing| thing.class == ThingClass::Building(BuildingKind::Prison))
 }
 
-/// Going into state 42 (`0x4e2770`): past saving, no longer picked, it
-/// works at the building of its cell and may go about its cells; a
-/// prison takes it in, though it may still move.
-fn hold(world: &mut World, thing: &mut Thing) {
-    if let Some(person) = thing.person.as_mut() {
-        person.came_from = person.state;
-        person.state = HELD;
-        person.stage = 0;
-        person.entered = true;
-    }
+/// Going into state 42 (`0x4d2740`, `0x4e2770`): past saving, no longer
+/// picked, it works at the prison of its cell and may go about its
+/// cells; the prison takes it in, though it may still move, and its
+/// orders are let go. A new speed is drawn if `draw`.
+fn hold(world: &mut World, thing: &mut Thing, prison: ThingId, draw: bool) {
+    crate::people::enter_drawn(world, thing, HELD, draw);
     thing.selected = false;
-    let (cx, cz) = thing.pos.cell();
-    let work = world
-        .land
-        .built(cx as i32, cz as i32)
-        .map(|built| built.building);
     if let Some(motion) = thing.motion.as_mut() {
         motion.turns_at_once = true;
         motion.slows_to_stop = true;
         motion.entering = Entering::Its;
     }
     if let Some(person) = thing.person.as_mut() {
-        person.work = work;
+        person.work = Some(prison);
     }
-    if let Some(prison) = prison_under(world, thing) {
-        crate::huts::take_in(world, thing, prison);
-        if let Some(person) = thing.person.as_mut() {
-            person.orders = [None; pop_world::person::ORDERS];
-            person.at = 0;
-        }
-        if let Some(motion) = thing.motion.as_mut() {
-            motion.held = false;
-        }
+    crate::huts::take_in(world, thing, prison);
+    if let Some(person) = thing.person.as_mut() {
+        person.orders = [None; pop_world::person::ORDERS];
+        person.at = 0;
+    }
+    if let Some(motion) = thing.motion.as_mut() {
+        motion.held = false;
     }
 }
 

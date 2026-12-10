@@ -543,6 +543,8 @@ pub fn begin(world: &mut World) {
     }
     world.land.judge_all_footing();
     build::stand_all(world);
+    // A shaman standing on a prison's cell is held in it.
+    prison::hold_loaded(world);
     census::count(world);
     census::count_zones(world);
     // Its huts get their head start, as one finished does.

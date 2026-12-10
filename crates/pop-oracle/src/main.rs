@@ -700,6 +700,7 @@ fn check_level(
     rules.take_executable(&pop_assets::executable::Executable::load(game)?);
     let mut ours = World::from_level(&level, shapes, rules);
     pop_sim::vehicles::set_up_loaded(&mut ours);
+    pop_sim::prison::hold_loaded(&mut ours);
     for thing in ours.things() {
         let ThingClass::Vehicle(_) = thing.class else {
             continue;
