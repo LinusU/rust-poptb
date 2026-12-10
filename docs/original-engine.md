@@ -485,7 +485,9 @@ kind `0x11` (`0x46ae12`), a square 7 pixels across, 5 left of and 10
 above the point, in the palette colour of its byte `0x8a`. That is set
 (`0x510f3a`) by a draw from the seed of what is only seen: one in
 sixteen its tribe's colour (`0x5a89ca`), else the colour at
-`0x89c6f5`. Mode 2 counts the frame down from byte 3 and then
+`0x89c6f5`: the palette's nearest to (12, 12, 12), one of the colours
+`0x42adc0` picks (by `0x526660`) into `0x89c6f4` on as the palette is
+set (white, that near-black, red, green, blue and others). Mode 2 counts the frame down from byte 3 and then
 steps `0x39` round a person's sequence (`0x59df44`); mode 3 takes the
 index from a table at `0x5aa118` by `0x3b`; mode 4 is a building's.
 The sprite drawn is the index plus the frame over four, of `hfx0-0`.
