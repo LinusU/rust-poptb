@@ -886,7 +886,11 @@ raised or lowered with `]` and `[` (actions `0xc3` and `0xc2`: packet
 guard towers called to arms with V (action `0xbf`: packet `0x7c`,
 `0x40bd20`: a tower with a warrior first inside that sees an enemy sends
 the tribe's people where it watches, and those in its buildings there,
-to fight about its yard; no recording sends it) (`0x25`, `0x24`, `0x26`, in cases `0x77` and `0x7b` of the
+to fight about its yard; no recording sends it); the panel turning to
+those picked (`0x62`, `0x47a550` to page `0xc`, as the player comes to
+have someone picked), a shaman killed (`0xd1` the player's, `0xd0` by
+the player, `0x481da0` from `0x4d5fe0`) and a discovery told
+(`0xcc` and `0xcb` for a building, `0x71` else, `0x481550`) (`0x25`, `0x24`, `0x26`, in cases `0x77` and `0x7b` of the
 panel's actions at `0x4aab80`,
 whose jump table is at `0x4ad814` by `0x4ad8dc`) and the answer of the people the player picks (by how
 many spies, preachers, shamans and others are picked, `0x489c40`); the
