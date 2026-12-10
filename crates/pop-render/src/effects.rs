@@ -179,6 +179,7 @@ fn own_look(model: u8) -> Option<Look> {
         effect::SCORCH => own(1180, 14, Once),
         effect::BLAZE => own(1194, 16, Once),
         effect::EMBER => own(1224, 16, Loops),
+        effect::LEAVES => own(1584, 9, Loops),
         _ => return None,
     })
 }
@@ -229,7 +230,7 @@ fn look_of(thing: &Thing, markers: bool) -> Option<Look> {
             effect::FLASH => BURST,
             effect::PUFF | effect::GUST => SMOKE,
             effect::DUST => DUST,
-            effect::DEBRIS | effect::LEAVES => DEBRIS,
+            effect::DEBRIS => DEBRIS,
             effect::SPLASH => SPLASH,
             effect::FUNNEL => TWISTER,
             effect::SWARM | effect::INSECT | effect::MOTE => EMBERS,
