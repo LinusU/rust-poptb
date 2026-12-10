@@ -7,7 +7,7 @@ use bevy::mesh::{Indices, PrimitiveTopology};
 use bevy::prelude::*;
 use bevy::render::render_resource::{Extent3d, TextureDimension, TextureFormat};
 use pop_assets::object_texture::{ObjectTextures, TILE_COUNT, TILE_SIZE};
-use pop_assets::object3d::Model;
+use pop_assets::object3d::{Face, Model};
 use pop_assets::palette::Palette;
 
 use crate::globe::MODEL_UNITS_PER_CELL;
@@ -122,6 +122,11 @@ pub fn model_scale(model: &Model) -> f32 {
 /// Builds a flat shaded mesh, in cells, with its origin where the model
 /// stands on the ground.
 pub fn model_mesh(model: &Model, palette: &Palette) -> Mesh {
+    model_mesh_of(model, palette, |_| true)
+}
+
+/// As [`model_mesh`], of only the faces `shown` keeps.
+pub fn model_mesh_of(model: &Model, palette: &Palette, shown: impl Fn(&Face) -> bool) -> Mesh {
     let scale = model_scale(model);
     let mut positions: Vec<[f32; 3]> = Vec::new();
     let mut normals: Vec<[f32; 3]> = Vec::new();
@@ -129,7 +134,7 @@ pub fn model_mesh(model: &Model, palette: &Palette) -> Mesh {
     let mut colors: Vec<[f32; 4]> = Vec::new();
     let mut indices: Vec<u32> = Vec::new();
 
-    for face in &model.faces {
+    for face in model.faces.iter().filter(|face| shown(face)) {
         let corners: Vec<Vec3> = face
             .corners
             .iter()

@@ -16,13 +16,27 @@ use pop_world::{FULL_TURN, SceneryKind, Thing, ThingClass, ThingId, VehicleKind}
 use crate::GameWorld;
 use crate::globe::{HEIGHT_UNITS_PER_CELL, ViewFocus, cells_of, wrap_delta};
 use crate::land_field::RenderLand;
-use crate::models::model_mesh;
+use crate::models::{model_mesh, model_mesh_of};
 
 #[derive(Component)]
 pub struct ThingView {
     pub id: ThingId,
     /// Kept afloat rather than following the sea bed.
     floats: bool,
+}
+
+/// What a view shows: the game's number for the model, and for a
+/// building under way below its last stage, the stage, of which only
+/// the faces the stage shows are drawn (bit `stage` of a face's second
+/// flags, as `0x407860` reads them); finished, every face is.
+type Shown = (usize, Option<u8>);
+
+fn shown(thing: &Thing) -> Option<Shown> {
+    let stage = thing
+        .building
+        .filter(|building| building.under_way && building.progress <= 3)
+        .map(|building| building.progress);
+    Some((model_index(thing)?, stage))
 }
 
 /// Which model shows a thing, as the game numbers models.
@@ -53,10 +67,10 @@ pub struct ThingModels {
     bank: ModelBank,
     palette: Palette,
     material: Handle<StandardMaterial>,
-    /// Meshes built so far, by the game's model number.
-    meshes: HashMap<usize, Option<Handle<Mesh>>>,
-    /// The view of each thing drawn, and the model it shows.
-    views: HashMap<ThingId, (Entity, usize)>,
+    /// Meshes built so far, by what they show.
+    meshes: HashMap<Shown, Option<Handle<Mesh>>>,
+    /// The view of each thing drawn, and what it shows.
+    views: HashMap<ThingId, (Entity, Shown)>,
     /// Each thing drawn shaken: how often it has been drawn so since it was
     /// shaken, and the mesh it is drawn with this frame.
     shaking: HashMap<ThingId, (u8, Option<Handle<Mesh>>)>,
@@ -90,7 +104,7 @@ pub fn sync_things(
     let models = &mut *models;
     let mut seen = std::collections::HashSet::new();
     for thing in world.0.things().filter(|thing| !thing.dormant) {
-        let Some(index) = model_index(thing) else {
+        let Some(index) = shown(thing) else {
             continue;
         };
         seen.insert(thing.id);
@@ -103,10 +117,15 @@ pub fn sync_things(
         }
         let (bank, palette) = (&models.bank, &models.palette);
         let mesh = models.meshes.entry(index).or_insert_with(|| {
-            bank.game_model(index).map(|model| {
+            bank.game_model(index.0).map(|model| {
                 // Kept in the main world too: a shaken thing's mesh is
                 // made from its points (`shake_things`).
-                let mut mesh = model_mesh(model, palette);
+                let mut mesh = match index.1 {
+                    Some(stage) => {
+                        model_mesh_of(model, palette, |face| face.flags2 & (1 << stage) != 0)
+                    }
+                    None => model_mesh(model, palette),
+                };
                 mesh.asset_usage = RenderAssetUsages::all();
                 meshes.add(mesh)
             })
@@ -168,13 +187,7 @@ pub fn place_things(
         let turn = Quat::from_rotation_y(-(thing.angle as f32) / FULL_TURN as f32 * TAU);
         transform.translation = position;
         transform.rotation = upright * turn;
-        // A building under way stands as far as it has come, a fifth more
-        // for each of its stages.
-        let stood = match thing.building {
-            Some(building) if building.under_way => (building.progress.min(3) as f32 + 1.0) / 5.0,
-            _ => 1.0,
-        };
-        transform.scale = Vec3::new(1.0, stood, 1.0);
+        transform.scale = Vec3::ONE;
     }
 }
 
@@ -244,14 +257,10 @@ pub fn shake_things(
         let middle = Vec2::new(cx as f32 + 0.5, cz as f32 + 0.5);
         let at = wrap_delta(cells_of(thing.pos) - middle);
         let turn = Quat::from_rotation_y(-(thing.angle as f32) / FULL_TURN as f32 * TAU);
-        let stood = match thing.building {
-            Some(building) if building.under_way => (building.progress.min(3) as f32 + 1.0) / 5.0,
-            _ => 1.0,
-        };
         let shaken: Vec<[f32; 3]> = positions
             .into_iter()
             .map(|point| {
-                let placed = turn * (Vec3::from(point) * Vec3::new(1.0, stood, 1.0));
+                let placed = turn * Vec3::from(point);
                 let up = ((placed.y * HEIGHT_UNITS_PER_CELL) as i32).min(0x100);
                 if up < 1 {
                     return point;
