@@ -1340,7 +1340,10 @@ impl Run<'_> {
                 self.at += 1;
                 crate::to_escort::make(self.world, self.tribe, count);
             }
-            0x4b => crate::to_escort::recall(self.world, self.tribe),
+            0x4b => {
+                self.at += 1;
+                crate::to_escort::recall(self.world, self.tribe);
+            }
             // Looks for a finished building of a model that a tribe has
             // near a half cell, and puts how far off it is into a
             // variable (`0x492240`, `0x4f30a0`).
