@@ -403,14 +403,7 @@ pub fn may_stand(
     facing: u8,
     at: (u8, u8),
 ) -> bool {
-    let buildings = world
-        .things()
-        .filter(|thing| {
-            thing.tribe == Some(tribe)
-                && matches!(thing.class, ThingClass::Building(_) | ThingClass::Shape)
-        })
-        .count();
-    if buildings >= MOST_BUILDINGS {
+    if too_many_buildings(world, tribe) {
         return false;
     }
     let Some(print) = world
@@ -475,10 +468,27 @@ pub fn may_stand(
         })
 }
 
+/// Whether a tribe has as many buildings and shapes of buildings as it
+/// may (`0x41b4c0`: its counts at `0x925` and `0x929`).
+fn too_many_buildings(world: &World, tribe: Tribe) -> bool {
+    world
+        .things()
+        .filter(|thing| {
+            thing.tribe == Some(tribe)
+                && matches!(thing.class, ThingClass::Building(_) | ThingClass::Shape)
+        })
+        .count()
+        >= MOST_BUILDINGS
+}
+
 /// What laying out a building on a cell would show (`0x4b9190` as it
 /// marks the cells for the one being placed): each cell it would cover
 /// and whether that cell may be covered (else flag `0x100`), and the
-/// cell of its footprint holding its yard (flag `0x800`).
+/// cell of its footprint holding its yard (flag `0x800`). No cell may be
+/// covered while the tribe has as many buildings as it may.
+///
+/// (The original also refuses a cell holding a thing of type 10, model
+/// 16, none of which is ported.)
 pub fn preview(
     world: &World,
     tribe: Tribe,
@@ -504,6 +514,7 @@ pub fn preview(
         at.1.wrapping_sub(print.origin.1),
     );
     let computer = world.tribes[tribe.index()].player == COMPUTER;
+    let too_many = too_many_buildings(world, tribe);
     // The yard's cell of the footprint, as the original takes it: its
     // place times 32, in cells.
     let yard = (
@@ -521,7 +532,8 @@ pub fn preview(
                 yard_cell = Some((x, z));
             }
             if says & cell::COVERED != 0 {
-                let fits = cell_fit(world, tribe, kind, (x, z), says & !7, computer);
+                let fits =
+                    !too_many && cell_fit(world, tribe, kind, (x, z), says & !7, computer);
                 cells.push(((x, z), fits));
             }
         }
