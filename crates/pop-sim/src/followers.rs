@@ -470,8 +470,9 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 | Order::Worship(shape)
                 | Order::Pray(shape) => thing.person.as_mut()?.target = Some(shape),
                 // Told to preach from a building, he is put at its front
-                // there and then, as high as he was (`0x432df0`). (The
-                // tribe's record counts it, `0x89dadf`: not ported.)
+                // there and then, as high as he was, and is counted
+                // among those who follow the shaman, as the order to
+                // follow her is (`0x432df0`).
                 Order::PreachFrom(to) => {
                     if let Some(building) = huts::in_building(world, thing) {
                         if let Some((front, _)) =
@@ -479,6 +480,11 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                         {
                             thing.pos = front;
                         }
+                    }
+                    if let Some(tribe) = thing.tribe {
+                        let state = &mut world.tribes[tribe.index()];
+                        state.followers += 1;
+                        state.followers_changed = true;
                     }
                     go_to(world, thing, to);
                 }

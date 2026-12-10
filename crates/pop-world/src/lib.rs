@@ -182,6 +182,12 @@ pub struct TribeState {
     /// Its shaman (`0x89da65`): the one the level puts down, not any
     /// made later.
     pub shaman: Option<ThingId>,
+    /// How many follow its shaman (`0x917`), counted up as one is told
+    /// to (and as a preacher is told to preach from a building), and
+    /// counted anew once it changed.
+    pub followers: i16,
+    /// Who follows its shaman changed this turn (`0x91b`).
+    pub followers_changed: bool,
     /// Mana come in that is yet to be shared out among its spells
     /// (`0x955`).
     pub mana_in: i32,

@@ -326,6 +326,7 @@ pub fn after_things(world: &mut World, late: &[ThingId]) {
         crate::shots::fire_turn(world, id);
     }
     turns(world);
+    crate::escort::turn(world);
 }
 
 /// One who goes lets go of its orders (`0x436ca0`, from `0x4d4b50`): a

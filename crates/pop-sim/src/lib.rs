@@ -24,6 +24,7 @@ pub mod busy;
 pub mod celebrate;
 pub mod census;
 pub mod charms;
+mod escort;
 pub mod convert;
 pub mod defeat;
 mod defend;
