@@ -15,6 +15,7 @@ use crate::vehicles::{lands_fit, seat};
 const STANDING: u8 = 1;
 const AFLOAT: u8 = 2;
 const GOING: u8 = 3;
+const FLYING: u8 = 4;
 const ADRIFT: u8 = 7;
 const BEACHED: u8 = 8;
 const SINKING: u8 = 5;
@@ -58,7 +59,8 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
         record.kept -= 1;
     }
     // A balloon's going anywhere is not ported: it stays where it is.
-    if kind == VehicleKind::Balloon && !matches!(record.state, STANDING | AFLOAT | ADRIFT | RISING)
+    if kind == VehicleKind::Balloon
+        && !matches!(record.state, STANDING | AFLOAT | FLYING | ADRIFT | RISING)
     {
         return;
     }
@@ -66,6 +68,7 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
     match record.state {
         STANDING | AFLOAT => stand(world, id),
         GOING => go(world, id),
+        FLYING => fly_on(world, id),
         ADRIFT => drift(world, id),
         BEACHED => beached(world, id),
         SINKING => {
@@ -311,7 +314,10 @@ fn wait_for_driver(world: &mut World, id: ThingId) {
         if record.until_off != 0 {
             record.until_off -= 1;
         } else {
-            set_state(world, id, GOING);
+            // Its going state (`0x5a7943`): a balloon's is 4.
+            let balloon = world.things.get(id).map(|thing| thing.class)
+                == Some(ThingClass::Vehicle(VehicleKind::Balloon));
+            set_state(world, id, if balloon { FLYING } else { GOING });
         }
     }
     if let Some(record) = record_of(world, id)
@@ -413,6 +419,239 @@ fn go(world: &mut World, id: ThingId) {
     seat(world, id);
 }
 
+/// A balloon's turn going (state 4, `0x4641d0`): as a boat's, but it
+/// steps as a balloon does, the driver taking it on, and comes down in
+/// a cell a balloon may stop in.
+fn fly_on(world: &mut World, id: ThingId) {
+    let Some(record) = record_of(world, id) else {
+        return;
+    };
+    if record.holding_back != 0 {
+        record.holding_back -= 1;
+    }
+    if record.flags & flag::NEW != 0 {
+        record.flags &= !flag::NEW;
+        step(world, id);
+        if let Some(record) = record_of(world, id) {
+            record.flags |= flag::GOT_IN;
+        }
+    }
+    let Some(record) = record_of(world, id) else {
+        return;
+    };
+    record.until_off = (record.until_off - 1).max(0);
+    let driver = driver(world, id);
+    let driving = driver
+        .and_then(|driver| world.things.get(driver))
+        .and_then(|thing| thing.motion)
+        .map_or(0, |motion| motion.speed);
+    let speed = world
+        .things
+        .get(id)
+        .and_then(|thing| thing.vehicle)
+        .map_or(0, |record| record.speed);
+    if driving == 0 && speed <= 1 {
+        if let Some(record) = record_of(world, id) {
+            record.velocity = [0; 3];
+        }
+        stop_or_settle(world, id);
+    } else {
+        // Those aboard are shown as they go (`0x4d3ea0`; not kept).
+        throttle(world, id, driver, driving);
+        balloon_step(world, id);
+        if driving != 0
+            && let Some(driver) = driver
+        {
+            take_on(world, id, driver);
+        }
+    }
+    seat(world, id);
+}
+
+/// How much a balloon turns a turn at most (`0x5a7b90` of its row).
+const BALLOON_TURNS_BY: i32 = 170;
+
+/// How long a balloon is held back after it nearly runs into another.
+const BALLOON_HELD_BACK: u8 = 9;
+
+/// A balloon's step (`0x4e89a0`). Driven, it goes on the way it is
+/// heading, held back if another balloon is in the cell it comes to; out
+/// of the cell of the driver's next place it turns towards that, at most
+/// so far a turn. Held back, it slows and swings aside, away from the
+/// other balloon or any way, and goes that way. Not driven, it goes on
+/// only into a cell it may be in, or stops. Then it rises or falls.
+fn balloon_step(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let Some(record) = thing.vehicle else {
+        return;
+    };
+    let (mut at, angle) = (thing.pos, thing.angle);
+    let speed = record.speed as i32;
+    if speed >= 2 {
+        let driver = record.aboard[0].filter(|&driver| world.things.get(driver).is_some());
+        if let Some(driver) = driver {
+            let next = world
+                .things
+                .get(driver)
+                .and_then(|thing| thing.motion)
+                .map_or(at, |motion| motion.waypoint);
+            if record.holding_back == 0 {
+                let (dx, dz) = at.delta_to(next);
+                let towards = bearing(dx, dz) & 0x7ff;
+                if record.flags & flag::FROM_HUT == 0 {
+                    at = crate::angel::along(at, record.heading, speed);
+                    let in_way = in_way(world, id, at) != Way::Clear;
+                    if let Some(record) = record_of(world, id)
+                        && in_way
+                    {
+                        record.holding_back = BALLOON_HELD_BACK;
+                        record.flags |= SWERVES;
+                    }
+                    world.things.move_to(id, at);
+                }
+                if (next.x ^ at.x) & 0xfe00 != 0 || (next.z ^ at.z) & 0xfe00 != 0 {
+                    let off = short_way(angle, towards);
+                    let turn = off.signum() * off.abs().min(BALLOON_TURNS_BY);
+                    let angle = (angle + turn) & 0x7ff;
+                    if let Some(thing) = world.things.get_mut(id) {
+                        thing.angle = angle;
+                        if let Some(record) = thing.vehicle.as_mut() {
+                            record.heading = angle;
+                        }
+                    }
+                }
+            }
+            let record = world.things.get(id).and_then(|thing| thing.vehicle);
+            if let Some(mut record) = record
+                && record.holding_back != 0
+            {
+                if record.flags & SWERVES != 0 {
+                    record.flags &= !SWERVES;
+                    record.speed = (record.speed as i32 * 24 / 32) as i16;
+                    let (cx, cz) = at.cell();
+                    let other = world
+                        .things
+                        .in_cell(cx, cz)
+                        .filter(|&other| other != id)
+                        .filter_map(|other| world.things.get(other))
+                        .find(|other| {
+                            other.class == ThingClass::Vehicle(VehicleKind::Balloon)
+                                && other.vehicle.is_some_and(|other| other.holding_back == 0)
+                        })
+                        .map(|other| other.pos);
+                    let pos = world.things.get(id).map_or(at, |thing| thing.pos);
+                    let way = match other {
+                        Some(other) => {
+                            let (dx, dz) = other.delta_to(pos);
+                            let away = bearing(dx, dz) & 0x7ff;
+                            if world.random.next() & 1 != 0 {
+                                away + 0x100
+                            } else {
+                                away - 0x100
+                            }
+                        }
+                        None => (world.random.next() & 0x7ff) as i32,
+                    };
+                    record.swing = (way & 0x7ff) as i16;
+                }
+                let to = crate::angel::along(at, record.swing as i32 & 0x7ff, record.speed as i32);
+                if let Some(thing) = world.things.get_mut(id) {
+                    thing.vehicle = Some(record);
+                }
+                world.things.move_to(id, to);
+            }
+        } else {
+            let to = crate::angel::along(at, record.heading, speed);
+            let (cx, cz) = to.cell();
+            if crate::vehicles::fits(world, id, VehicleKind::Balloon, cx as i32, cz as i32) {
+                world.things.move_to(id, to);
+            } else if let Some(record) = record_of(world, id) {
+                record.speed = 0;
+            }
+        }
+    }
+    rise_or_fall(world, id);
+}
+
+/// A balloon nearly run into another swings aside (flag `0x8_0000`).
+const SWERVES: u32 = 0x8_0000;
+
+/// How near the driver's next place a balloon is to be for the driver
+/// to see to its coming down there (`0x4eb9a0`).
+const COMES_DOWN_NEAR: i32 = 0x40f;
+
+/// The driver takes the balloon on (`0x4eb9a0`): within reach of its
+/// next place, one under an order of its player (a walk or a boarding,
+/// flag `0x4000` of the order's kind: flag `0x800_0000` of `0x10`) has
+/// it come in to land there if it may be there, else moves the place to
+/// the nearest one it may be at, or failing that has all aboard take up
+/// their orders again; any other gets out towards its goal.
+fn take_on(world: &mut World, id: ThingId, driver: ThingId) {
+    if let Some(record) = record_of(world, id) {
+        record.flags &= !flag::LANDING;
+    }
+    let Some(pos) = world.things.get(id).map(|thing| thing.pos) else {
+        return;
+    };
+    let Some(person) = world.things.get(driver).cloned() else {
+        return;
+    };
+    let (Some(motion), Some(record)) = (person.motion, person.person) else {
+        return;
+    };
+    let (dx, dz) = pos.delta_to(motion.waypoint);
+    if dx.abs() > COMES_DOWN_NEAR || dz.abs() > COMES_DOWN_NEAR {
+        return;
+    }
+    let commanded = matches!(
+        record.order(),
+        Some(pop_world::person::Order::Walk(_) | pop_world::person::Order::Board(..))
+    );
+    if !commanded {
+        let mut person = person;
+        crate::vehicles::get_out(world, &mut person, id, record.goal);
+        world.things.put_back(person);
+        return;
+    }
+    let (cx, cz) = motion.waypoint.cell();
+    if crate::vehicles::fits(world, id, VehicleKind::Balloon, cx as i32, cz as i32) {
+        if let Some(record) = record_of(world, id) {
+            record.flags |= flag::LANDING;
+        }
+        return;
+    }
+    match crate::vehicles::place_for(world, id, VehicleKind::Balloon, record.goal, None) {
+        Ok(place) => {
+            if let Some(motion) = world
+                .things
+                .get_mut(driver)
+                .and_then(|thing| thing.motion.as_mut())
+            {
+                motion.waypoint = place;
+            }
+        }
+        Err(_) => {
+            let aboard = world
+                .things
+                .get(id)
+                .and_then(|thing| thing.vehicle)
+                .map(|record| record.aboard)
+                .unwrap_or_default();
+            for one in aboard.into_iter().flatten() {
+                if let Some(person) = world
+                    .things
+                    .get_mut(one)
+                    .and_then(|thing| thing.person.as_mut())
+                {
+                    person.new_order = true;
+                }
+            }
+        }
+    }
+}
+
 /// With no one driving it on and barely moving: at the middle of a cell
 /// it may stop in, it stops and stands; otherwise it moves towards one.
 fn stop_or_settle(world: &mut World, id: ThingId) {
@@ -422,11 +661,19 @@ fn stop_or_settle(world: &mut World, id: ThingId) {
     let at = thing.pos;
     let middle = at.x & 0x1ff == 0x100 && at.z & 0x1ff == 0x100;
     let (cx, cz) = at.cell();
-    if middle && lands_fit(world, id, cx as i32, cz as i32) {
+    let kind = match thing.class {
+        ThingClass::Vehicle(kind) => kind,
+        _ => return,
+    };
+    let fits = match kind {
+        VehicleKind::Boat => lands_fit(world, id, cx as i32, cz as i32),
+        VehicleKind::Balloon => crate::vehicles::balloon_fits(world, id, cx as i32, cz as i32),
+    };
+    if middle && fits {
         if let Some(record) = record_of(world, id) {
             record.speed = 0;
         }
-        set_state(world, id, STANDING);
+        set_state(world, id, own_state(kind));
     } else {
         settle(world, id);
     }
@@ -965,6 +1212,7 @@ fn set_state(world: &mut World, id: ThingId, state: u8) {
             record.flags |= flag::LOOK_ROUND;
         }
         AFLOAT => record.speed = 0,
+        FLYING => record.heading = angle,
         GOING => {
             record.swing = 0;
             record.flags &= !(flag::LANDING | flag::IN_LANDING_CELL);
@@ -1009,7 +1257,11 @@ fn settle(world: &mut World, id: ThingId) -> bool {
         return false;
     };
     let at = thing.pos;
-    let place = landing_place(world, id, at).unwrap_or(at);
+    let place = if thing.class == ThingClass::Vehicle(VehicleKind::Balloon) {
+        crate::vehicles::balloon_place(world, id, at).unwrap_or(at)
+    } else {
+        landing_place(world, id, at).unwrap_or(at)
+    };
     let middle = WorldPos::new((place.x & 0xfe00) + 0x100, (place.z & 0xfe00) + 0x100);
     if at == middle {
         return false;

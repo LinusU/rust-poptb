@@ -659,33 +659,39 @@ pub(crate) fn place_for(
     }
 }
 
+/// Whether a balloon may stop in a cell (`0x4651b0`, `0x4641d0`): no
+/// building on it, no tree in it, no other vehicle and, unless someone
+/// is aboard, some land. (Cells with flag 4 are not for one either; not
+/// kept.)
+pub(crate) fn balloon_fits(world: &World, id: ThingId, cx: i32, cz: i32) -> bool {
+    let aboard = world
+        .things
+        .get(id)
+        .and_then(|thing| thing.vehicle)
+        .is_some_and(|record| record.got_in != 0);
+    let (x, z) = (cx.rem_euclid(128), cz.rem_euclid(128));
+    let mut things = world
+        .things
+        .in_cell(x as usize, z as usize)
+        .filter_map(|other| world.things.get(other));
+    !world.land.standing(x, z)
+        && (aboard || !world.land.is_set_up_sea(x, z))
+        && !things.any(|thing| {
+            (thing.id != id && matches!(thing.class, ThingClass::Vehicle(_)))
+                || matches!(
+                    thing.class,
+                    ThingClass::Scenery(pop_world::SceneryKind::Tree(_))
+                )
+        })
+}
+
 /// The nearest place for a balloon to drift to (`0x4651b0`): the middle
 /// of the nearest cell, rings 0 to 16 about it, with no building on it,
 /// no tree in it, no other vehicle and, unless someone is aboard, some
 /// land. (Cells with flag 4 are not for one either; not kept.) `None`
 /// if the cell it is in is such a cell already, or none is found.
 pub(crate) fn balloon_place(world: &World, id: ThingId, at: WorldPos) -> Option<WorldPos> {
-    let aboard = world
-        .things
-        .get(id)
-        .and_then(|thing| thing.vehicle)
-        .is_some_and(|record| record.got_in != 0);
-    let fits = |cx: i32, cz: i32| {
-        let (x, z) = (cx.rem_euclid(128), cz.rem_euclid(128));
-        let mut things = world
-            .things
-            .in_cell(x as usize, z as usize)
-            .filter_map(|other| world.things.get(other));
-        !world.land.standing(x, z)
-            && (aboard || !world.land.is_set_up_sea(x, z))
-            && !things.any(|thing| {
-                (thing.id != id && matches!(thing.class, ThingClass::Vehicle(_)))
-                    || matches!(
-                        thing.class,
-                        ThingClass::Scenery(pop_world::SceneryKind::Tree(_))
-                    )
-            })
-    };
+    let fits = |cx: i32, cz: i32| balloon_fits(world, id, cx, cz);
     let (cx, cz) = at.cell();
     let (cx, cz) = (cx as i32, cz as i32);
     if fits(cx, cz) {
