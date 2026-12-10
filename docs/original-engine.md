@@ -3280,6 +3280,11 @@ And of those that do more:
   `0x4f3880`), are told to walk (`0x43b2a0`) to the corner of the half
   cell in the middle of the tribe's land (`0x4f6020`, `& 0xfefe`).
   Tribe 3 in `atlantis-rise` calls its firewarriors back so on turn 517.
+* `0x37`, `0x38` (`0x4929c0`, `0x4e6470`): a marker (for `0x38`, two),
+  four counts as for `0x3f`, and with ghosts or not. With a task free, a
+  task of kind `0x18` (below) is made at once with them as its one entry,
+  those it sends not held, `0x32` 1 with ghosts. Levels 13, 21 and 38
+  use `0x38`, without.
 * `0x43`: a count and a kind of person (`0x4e6640`). With a task free
   (`0x462730`) and any of its people at ease or building (`0x4f67b0`,
   `0x4f6730`), a task of kind 6 is made with the first finished

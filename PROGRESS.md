@@ -790,9 +790,10 @@ Each step is checked against the oracle.
    the enemy while the attack is fighting (the same). An attack (`0x14`,
    `pop-sim::to_war`) on a shaman goes after her, and its shaman casts at
    a marker on the way (both ported, never checked). Not ported: what a
-   spy's disguise does, the other commands that act (messages), and the
-   rest of the player's turn: a
-   task of kind `0x18` made as its people are struck on its land. (`0x4c6680`, an attack on tribe 0's
+   spy's disguise does and the other commands that act (messages).
+   Guarding between markers (commands `0x37`, `0x38`), which levels 13,
+   21 and 38 use (ported, never checked), makes a task of kind `0x18`, and so do its people hit
+   on its land (`pop-sim::attacked`). (`0x4c6680`, an attack on tribe 0's
    shaman, never acts.)
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
