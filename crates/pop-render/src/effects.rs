@@ -208,17 +208,20 @@ fn look_of(thing: &Thing, markers: bool) -> Option<Look> {
             own(first, 4, Plays::Loops)
         }
         ThingClass::Marker(7, model) if let Some(look) = own_look(model) => look,
+        // Those the original hides (bit `0x10` of the look's flags, with
+        // look 0: Kindling, a burst, an impact, Blast, Lightning's wave,
+        // strike and bolt, a vent, a whirlwind) are not drawn: what is
+        // seen of them is what they make.
         ThingClass::Marker(7, model) => match model {
-            effect::BLAZE | effect::KINDLING => FLAMES,
+            effect::BLAZE => FLAMES,
             effect::EMBER | effect::SCORCH | effect::GLOW => SMALL_FLAME,
-            effect::BURST | effect::FLASH | effect::IMPACT => BURST,
-            effect::BLAST | effect::LIGHTNING_WAVE => look(BURST.first, BURST.count, 1.6, true),
+            effect::FLASH => BURST,
             effect::PUFF | effect::GUST => SMOKE,
-            effect::DUST | effect::VENT => DUST,
+            effect::DUST => DUST,
             effect::DEBRIS | effect::LEAVES => DEBRIS,
             effect::SPLASH => SPLASH,
-            effect::STRIKE | effect::STREAK | effect::BOLT => LIGHTNING,
-            effect::WHIRLWIND | effect::FUNNEL => TWISTER,
+            effect::STREAK => LIGHTNING,
+            effect::FUNNEL => TWISTER,
             effect::SWARM | effect::INSECT | effect::MOTE => EMBERS,
             _ => return None,
         },
