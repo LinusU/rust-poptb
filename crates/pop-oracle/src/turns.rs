@@ -2307,6 +2307,11 @@ pub fn turns(
             for (ours, theirs) in world.tribes.iter_mut().zip(&theirs) {
                 ours.view = theirs.view;
                 ours.view_angle = theirs.view_angle;
+                // A shaman's marks about her followers are of no account
+                // with none, and ours are not kept in step with hers.
+                if theirs.followers == 0 {
+                    ours.escort_marks = theirs.escort_marks;
+                }
             }
             tribes.0 += 1;
             tribes.1 += (world.tribes != theirs) as usize;
