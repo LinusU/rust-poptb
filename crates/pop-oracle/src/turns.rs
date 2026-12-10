@@ -2196,8 +2196,10 @@ pub fn turns(
         }
         // What the turn put right of the gentle ground, and what it
         // judged of the shallows and the slopes, is kept: the recording
-        // does not have it.
+        // does not have it. Nor does it have the cells nobody walks
+        // through, which a portal made or a head gone changes.
         land.footing_as(&world.land);
+        land.blocked_as(&world.land);
         land.shallows_as(&world.land);
         land.slopes_as(&world.land);
         land.standing_as(&world.land);

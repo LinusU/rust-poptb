@@ -384,6 +384,11 @@ impl Land {
         self.moved_under.clone_from(&other.moved_under);
     }
 
+    /// Takes which cells another copy of the land has nobody walk through.
+    pub fn blocked_as(&mut self, other: &Land) {
+        self.blocked.clone_from(&other.blocked);
+    }
+
     /// Takes what another copy of the land has judged of the shallows.
     pub fn shallows_as(&mut self, other: &Land) {
         self.shallows.clone_from(&other.shallows);
