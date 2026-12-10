@@ -346,6 +346,8 @@ Each step is checked against the oracle.
    (`cast-whirlwind`, `cast-firestorm`, `cast-angel-long`,
    `cast-quake-huts`), and an idle brave looking for a site to work on
    (`0x4d9bd0`) in `build-joined`.
+   A levelling sets alight the trees, plants and wood in reach
+   (`level-tree`), and turns wild men to the tribe.
    A player's walk can be added to the picked people's queues (packets
    `0x58` to `0x5e`, `walk-queued`, 500 turns, all the same).
 
@@ -354,8 +356,7 @@ Each step is checked against the oracle.
    file (`Rules::fidget` has them as the original counts them for the
    stock files, which for the warrior is not what the file's frames
    give); the turns of
-   scenery other than trees; what the levelling does besides the land
-   (it turns wild men to the tribe and sets trees alight); a stone
+   scenery other than trees; a stone
    sinking away. (`pop-oracle steps` is the older check of the walking
    step alone and can go.)
 5. Wood, building, huts, population and mana. **This is where the work

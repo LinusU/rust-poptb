@@ -707,8 +707,10 @@ record at `0x915`.
   point's own gets flag 4 at `0x0c` (`0x44f2f0`); see "Jolts" under
   "People" for what a person makes of it.
   Scenery in the cell that is not a fire, a pillar or a rock keeps the
-  effect alive at the end, and trees, plants and wood are set alight
-  (effect model 5; not ported). With flag 1 of `0x76`, a wild man there
+  effect alive at the end, and what of it burns (flag `0x20` of its
+  row, not `0x200`) and is not burning (bit 4 of `0x90`) gets a kindling
+  (effect model 5) of the levelling's tribe at the cell's corner, in the
+  same pass over the cell as the people (`level-tree`). With flag 1 of `0x76`, a wild man there
   joins the tribe (`0x4d7fd0`, as under "Convert"), and a halo (model 58)
   of the levelling's tribe is made where he stood, after his own. With flag 2 (`0x50c830`), as for a
   shaman coming back, a person of another tribe there, model 2 to 6
