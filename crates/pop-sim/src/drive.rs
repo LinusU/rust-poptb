@@ -65,12 +65,44 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
         STANDING | AFLOAT => stand(world, id),
         GOING => go(world, id),
         ADRIFT => drift(world, id),
+        SINKING => {
+            sink(world, id);
+            return;
+        }
         _ => {}
     }
     bob(world, id);
     look_round(world, id, moved);
     if let Some(record) = record_of(world, id) {
         record.thrown = false;
+    }
+}
+
+/// How far a sinking vehicle goes down a turn, how far it tips, to at
+/// most a little past this, and how deep it goes before it is gone.
+const SINKS_BY: i16 = 8;
+const TIPS_BY: u16 = 8;
+const TIPS_TO: u16 = 0x18d;
+const GONE_AT: i16 = -0xc0;
+
+/// A turn of a wrecked vehicle (state 5, `0x463780`): on the water it
+/// tips and goes down until it is gone. (On land it would break up:
+/// not ported.)
+fn sink(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    if world.land.is_set_up_ground(thing.pos) {
+        return;
+    }
+    if let Some(record) = thing.vehicle.as_mut()
+        && record.tipped <= TIPS_TO
+    {
+        record.tipped += TIPS_BY;
+    }
+    thing.height -= SINKS_BY;
+    if thing.height <= GONE_AT {
+        world.things.remove(id);
     }
 }
 
