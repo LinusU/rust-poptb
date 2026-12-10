@@ -1208,6 +1208,9 @@ const PILE_SPIN: i32 = 0x93;
 /// How far a shaken pile of wood comes down in a turn.
 const PILE_SETTLES: i16 = 0x50;
 
+/// The sound of a log of wood laid down.
+const LAID_DOWN: u16 = 0xb;
+
 /// How many turns a pile of wood lies before it rots away.
 const ROTS_AFTER: i32 = 0x2a30;
 
@@ -1220,9 +1223,9 @@ const TO_THE_YARD: i32 = 200;
 /// How far from a search's yard a new pile is put on its list.
 const NOTICED_WITHIN: i32 = 16 * 0x200;
 
-/// Has a person put down the wood it carries, a pile for each log
-/// (`0x4d73e0`, at ease). With no room for another pile the rest is
-/// still carried.
+/// Has a person put down the wood it carries, a pile for each log, each
+/// heard (sound `0xb`; `0x4d73e0`, at ease, and `0x4d58c0`). With no room
+/// for another pile the rest is still carried.
 pub(crate) fn lay_down(world: &mut World, thing: &mut Thing) {
     let Some(mut wood) = thing.person.map(|person| person.wood) else {
         return;
@@ -1232,6 +1235,7 @@ pub(crate) fn lay_down(world: &mut World, thing: &mut Thing) {
             break;
         }
         wood -= A_LOG;
+        crate::sounds::at(world, thing.pos, LAID_DOWN);
     }
     if let Some(person) = thing.person.as_mut() {
         person.wood = wood.max(0);
