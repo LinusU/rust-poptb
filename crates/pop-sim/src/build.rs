@@ -2180,16 +2180,29 @@ fn dig_out_if_shut(world: &mut World, hut: &Shape, tribe: Option<Tribe>, at: Wor
 
 /// A hut is finished a little short of making its first brave.
 pub(crate) fn head_start(world: &mut World, id: ThingId) {
+    let heads = world
+        .things
+        .get(id)
+        .and_then(|thing| thing.tribe)
+        .map_or(0, |tribe| census::heads(world, tribe));
+    head_start_by(world, id, heads);
+}
+
+/// A hut is finished a little short of making its first brave, by the
+/// time for a tribe of `heads` people. One the level comes with is
+/// finished as the level loads, while its tribe has nobody counted yet
+/// (`0x91d`, cleared at `0x42b660`).
+pub(crate) fn head_start_by(world: &mut World, id: ThingId, heads: i32) {
     let Some(thing) = world.things.get(id) else {
         return;
     };
-    let (ThingClass::Building(kind), Some(tribe)) = (thing.class, thing.tribe) else {
+    let ThingClass::Building(kind) = thing.class else {
         return;
     };
-    if !kind.is_hut() {
+    if !kind.is_hut() || thing.tribe.is_none() {
         return;
     }
-    let time = world.rules.sprog_time(kind, census::heads(world, tribe)) - huts::SPROG_HEAD_START;
+    let time = world.rules.sprog_time(kind, heads) - huts::SPROG_HEAD_START;
     if let Some(record) = world
         .things
         .get_mut(id)

@@ -653,9 +653,10 @@ pub fn begin(world: &mut World) {
     prison::hold_loaded(world);
     census::count(world);
     census::count_zones(world);
-    // Its huts get their head start, as one finished does.
+    // Its huts get their head start, as one finished does, but with
+    // nobody counted yet.
     for id in buildings {
-        build::head_start(world, id);
+        build::head_start_by(world, id, 0);
     }
     mana::start(world);
     vehicles::set_up_loaded(world);
