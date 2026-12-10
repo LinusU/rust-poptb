@@ -676,6 +676,9 @@ pub enum Order {
     /// found: one in its cell under this order finds it. No level has
     /// such a discovery.
     Find(ThingId),
+    /// Take a building apart and carry off its wood (kind 10). An order
+    /// to go into or build a building to be dismantled is this one.
+    Dismantle(ThingId),
 }
 
 impl Order {
@@ -690,7 +693,8 @@ impl Order {
             | Self::Pray(thing)
             | Self::AttackThing(thing)
             | Self::Find(thing)
-            | Self::Follow(thing) => Some(thing),
+            | Self::Follow(thing)
+            | Self::Dismantle(thing) => Some(thing),
             Self::Walk(_)
             | Self::Patrol(_)
             | Self::GetOut(_)
@@ -727,7 +731,8 @@ impl Order {
             | Self::AttackThing(_)
             | Self::Follow(_)
             | Self::Find(_)
-            | Self::Sabotage(_) => 2,
+            | Self::Sabotage(_)
+            | Self::Dismantle(_) => 2,
             Self::MakeSite(_)
             | Self::Fight { .. }
             | Self::Guard { .. }
@@ -749,6 +754,7 @@ impl Order {
                 | Self::Build(_)
                 | Self::Fetch(..)
                 | Self::Enter(_)
+                | Self::Dismantle(_)
                 | Self::LayWood(_)
                 | Self::Guard { .. }
                 | Self::Attack { .. }

@@ -134,6 +134,7 @@ impl Raw<'_> {
                 18 => Some(Order::MakeSite(place)),
                 6 => Some(Order::Build(thing)),
                 8 => Some(Order::Enter(thing)),
+                10 => Some(Order::Dismantle(thing)),
                 0x16 => Some(Order::Board(
                     thing,
                     u16::from_le_bytes([record[8], record[9]]),
@@ -838,6 +839,7 @@ impl Raw<'_> {
         let trainer = matches!(class, ThingClass::Building(kind) if kind.trains().is_some());
         let vault = class == ThingClass::Building(BuildingKind::VaultOfKnowledge);
         let building = matches!(class, ThingClass::Building(_)).then(|| Building {
+            dismantling: self.0[0x9d] & 0x80 != 0,
             under_way: self.state() == 1,
             progress: self.0[0x78],
             shape: self.id_at(0x82),

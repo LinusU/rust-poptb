@@ -28,6 +28,7 @@ mod escort;
 pub mod convert;
 pub mod defeat;
 mod defend;
+mod dismantle;
 pub mod discoveries;
 pub mod downfall;
 pub mod drive;
@@ -139,6 +140,8 @@ pub mod packet {
     pub const UNLOAD: u8 = 0x60;
     /// The first inside a building comes out (`0x43f1a6`).
     pub const LET_OUT: u8 = 0x2b;
+    /// A building is set to be dismantled, or kept (`0x40a0c0`).
+    pub const DISMANTLE: u8 = 0x40;
     /// The tribe's guard towers call their people to arms (`0x44191c`).
     pub const CALL_TO_ARMS: u8 = 0x7c;
     /// The land round a grid point raised or lowered (`0x442140`).
@@ -376,6 +379,13 @@ pub enum Command {
         tribe: Tribe,
         building: ThingId,
     },
+    /// Sets a building to be dismantled, or keeps it (`0x40a0c0`), as
+    /// the panel's button for it does.
+    Dismantle {
+        tribe: Tribe,
+        building: ThingId,
+        on: bool,
+    },
     /// Charges all the tribe's spells full at once, as the original's
     /// cheat does.
     FillSpells {
@@ -539,6 +549,11 @@ impl Command {
                 tribe,
                 thing: ThingId(b & 0xffff),
                 pick: a != 0,
+            }),
+            packet::DISMANTLE => Some(Self::Dismantle {
+                tribe,
+                building: ThingId(b & 0xffff),
+                on: a != 0,
             }),
             packet::LET_OUT => Some(Self::LetOut {
                 tribe,
@@ -759,6 +774,11 @@ impl Command {
                 all,
             } => (tribe, packet::UNLOAD, vehicle.0, all as u32),
             Self::LetOut { tribe, building } => (tribe, packet::LET_OUT, building.0, 0),
+            Self::Dismantle {
+                tribe,
+                building,
+                on,
+            } => (tribe, packet::DISMANTLE, on as u32, building.0),
             Self::CallToArms { tribe } => (tribe, packet::CALL_TO_ARMS, 0, 0),
             Self::ShapeLand { tribe, raise, at } => (
                 tribe,
@@ -1348,6 +1368,7 @@ pub fn apply(world: &mut World, command: &Command) {
         Command::FillSpells { tribe } => mana::fill(world, tribe),
         Command::Unload { vehicle, all, .. } => vehicles::unload(world, vehicle, all),
         Command::LetOut { building, .. } => huts::let_out(world, building),
+        Command::Dismantle { building, on, .. } => dismantle::set(world, building, on),
         Command::PickIn { tribe, thing, pick } => pick_in(world, tribe, thing, pick),
         Command::Toggle {
             tribe,

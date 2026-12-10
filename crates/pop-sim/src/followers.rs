@@ -410,6 +410,7 @@ fn rest_when_stopped(world: &World, thing: &Thing, order: Order) -> Option<World
     let half = |(x, z): (u8, u8)| WorldPos::new(u16::from(x) << 8, u16::from(z) << 8);
     let place = match order {
         Order::Build(_)
+        | Order::Dismantle(_)
         | Order::Worship(_)
         | Order::Pray(_)
         | Order::AttackThing(_)
@@ -497,6 +498,7 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 | Order::PreachHere(to) => go_to(world, thing, to),
                 Order::Build(shape)
                 | Order::Enter(shape)
+                | Order::Dismantle(shape)
                 | Order::Board(shape, _)
                 | Order::Worship(shape)
                 | Order::Pray(shape)
@@ -785,6 +787,8 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         }
         // Where a builder rests afterwards is settled as it builds.
         Order::Build(shape) => (None, build::work(world, thing, shape)),
+        // Where one dismantling rests is settled as it begins.
+        Order::Dismantle(building) => (None, crate::dismantle::turn(world, thing, building)),
         // Done, it rests where it stands, or by the building it stands
         // in.
         Order::Fetch(at, _) => {
@@ -961,6 +965,7 @@ fn come_back(world: &mut World, thing: &mut Thing) -> bool {
     if !may {
         return false;
     }
+    let order = crate::dismantle::meant(world, order);
     let person = thing.person.as_mut().unwrap();
     person.queue(0, order);
     person.at = 0;

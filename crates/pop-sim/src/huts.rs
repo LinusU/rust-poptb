@@ -793,6 +793,7 @@ pub(crate) fn share_out(world: &mut World, tribe: Tribe) {
 /// which it turns to when its turn comes (`0x43b180` to go into a
 /// building, `0x43b2a0` to walk somewhere).
 pub(crate) fn tell(world: &mut World, person: ThingId, order: Order) {
+    let order = crate::dismantle::meant(world, order);
     let Some(thing) = world.things.get_mut(person) else {
         return;
     };

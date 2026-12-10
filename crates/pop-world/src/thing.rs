@@ -1367,6 +1367,8 @@ pub struct Shape {
 pub struct Building {
     /// It is still being built (state 1); else it is finished (state 2).
     pub under_way: bool,
+    /// It is to be dismantled (bit `0x80` of `0x9d`).
+    pub dismantling: bool,
     /// How much of it stands, 0 to 3 while it is being built and 4 once
     /// it is finished (`0x78`).
     pub progress: u8,
@@ -1513,6 +1515,7 @@ impl Building {
     pub fn begun(corner: WorldPos, shape: Option<ThingId>) -> Self {
         Self {
             under_way: true,
+            dismantling: false,
             progress: 0,
             shape,
             corner,

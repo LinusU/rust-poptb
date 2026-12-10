@@ -5,9 +5,8 @@
 //! multiple of 256, the first of its boat huts (oldest first) has the
 //! cells of sea counted that can be reached from six half cells before
 //! it, up to 100 (`0x4f6fd0`). With fewer, the player's attribute `0x2d`
-//! is set: the hut is on a lake. (With attribute `0x2c` set the hut
-//! would first be closed and everyone in it turned out, `0x40a0c0`: not
-//! ported.)
+//! is set: the hut is on a lake. With attribute `0x2c` set the hut is
+//! first set to be dismantled (`0x40a0c0`).
 
 use std::collections::HashSet;
 
@@ -15,6 +14,9 @@ use pop_world::{BuildingKind, ThingClass, Tribe, World};
 
 /// The player's attribute that says its boat hut is on a lake.
 const ON_A_LAKE: usize = 0x2d;
+
+/// The player's attribute that has such a hut dismantled.
+const DISMANTLES: usize = 0x2c;
 
 /// How many cells of sea are enough.
 const ENOUGH: i32 = 100;
@@ -31,10 +33,10 @@ pub(crate) fn now_and_then(world: &mut World, tribe: Tribe) {
     if (tribe.index() as u64 * 2 + world.tick + 0x11) & 0xff != 0 {
         return;
     }
-    let Some((corner, angle)) = crate::ideas::buildings_of(world, tribe)
+    let Some((hut, corner, angle)) = crate::ideas::buildings_of(world, tribe)
         .into_iter()
         .find(|thing| thing.class == ThingClass::Building(BuildingKind::BoatHut))
-        .and_then(|thing| Some((thing.building?.corner, thing.angle)))
+        .and_then(|thing| Some((thing.id, thing.building?.corner, thing.angle)))
     else {
         return;
     };
@@ -47,6 +49,9 @@ pub(crate) fn now_and_then(world: &mut World, tribe: Tribe) {
         _ => x = x.wrapping_sub(BEFORE),
     }
     if sea_from(world, (x, z), ENOUGH) < ENOUGH {
+        if world.tribes[tribe.index()].computer.attributes[DISMANTLES] != 0 {
+            crate::dismantle::set(world, hut, true);
+        }
         world.tribes[tribe.index()].computer.attributes[ON_A_LAKE] = 1;
     }
 }

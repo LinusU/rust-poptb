@@ -442,7 +442,7 @@ const SHAMAN_STANDS_STILL: u16 = 0x1a8;
 
 /// Stands still where it is, shown standing to fight (`0x4d50d0`). (Off
 /// its feet it is shown otherwise; not ported.)
-fn stand(thing: &mut Thing) {
+pub(crate) fn stand(thing: &mut Thing) {
     if let Some(motion) = thing.motion.as_mut() {
         motion.speed = 0;
     }

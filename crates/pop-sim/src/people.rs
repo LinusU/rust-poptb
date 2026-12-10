@@ -670,7 +670,7 @@ pub fn queue_order(world: &mut World, id: ThingId, order: Order) {
     let (Some(person), Some(motion)) = (thing.person.as_mut(), thing.motion.as_mut()) else {
         return;
     };
-    person.append(order);
+    person.append(crate::dismantle::meant(world, order));
     settle(motion);
     let default = default_state(world, kind);
     enter(world, &mut thing, default);
@@ -683,6 +683,12 @@ pub fn queue_order(world: &mut World, id: ThingId, order: Order) {
 }
 
 fn order_now(world: &mut World, id: ThingId, orders: &[Order], from_player: bool) {
+    // One to go into or build a building to be dismantled is one to
+    // dismantle it.
+    let orders: Vec<Order> = orders
+        .iter()
+        .map(|&order| crate::dismantle::meant(world, order))
+        .collect();
     let Some((&order, rest)) = orders.split_first() else {
         return;
     };

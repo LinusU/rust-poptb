@@ -279,7 +279,9 @@ pub(crate) fn point_and_click(
 /// those in the player's building or vehicle under the pointer (action
 /// `0x76`: packet `0x67`, and the click). O picks the player's person
 /// under the pointer, or lets go of it (action `0x7d`: packet `0x2a`, and
-/// the click).
+/// the click). K sets the player's building under the pointer to be
+/// dismantled, or keeps it (packet `0x40`; the original does this from
+/// the building's panel).
 fn let_out(
     window: Single<&Window>,
     camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
@@ -293,7 +295,8 @@ fn let_out(
     let buildings = keys.just_pressed(KeyCode::KeyY);
     let picks = keys.just_pressed(KeyCode::KeyI);
     let toggles = keys.just_pressed(KeyCode::KeyO);
-    if !vehicles && !buildings && !picks && !toggles {
+    let dismantles = keys.just_pressed(KeyCode::KeyK);
+    if !vehicles && !buildings && !picks && !toggles && !dismantles {
         return;
     }
     let Some(pointer) = window.cursor_position() else {
@@ -307,7 +310,7 @@ fn let_out(
             thing.tribe == Some(player())
                 && match thing.class {
                     ThingClass::Vehicle(_) => vehicles || picks,
-                    ThingClass::Building(_) => buildings || picks,
+                    ThingClass::Building(_) => buildings || picks || dismantles,
                     ThingClass::Person(_) => toggles,
                     _ => false,
                 }
@@ -333,6 +336,20 @@ fn let_out(
         giving.orders.0.push(Command::LetOut {
             tribe: player(),
             building: thing,
+        });
+    }
+    if dismantles {
+        // Pressed again on one being dismantled, it is kept.
+        let on = world
+            .0
+            .things()
+            .find(|other| other.id == thing)
+            .and_then(|other| other.building)
+            .is_some_and(|building| !building.dismantling);
+        giving.orders.0.push(Command::Dismantle {
+            tribe: player(),
+            building: thing,
+            on,
         });
     }
     if toggles {
