@@ -333,12 +333,10 @@ Each step is checked against the oracle.
 
    A computer player's brave whose way goes over the water by a boat
    gets in and crosses (`boat-across`, 1200 turns), and one with a boat
-   off its way walks past it (`boat-passed`, 900 turns), all as the
-   original. Left of finding the way (see "What is not ported" under
-   "Routes" in `docs/original-engine.md`): looking first for a way to
-   a vehicle near by, which only a balloon can be (a boat at rest is in
-   a cell along the shore, which the search never reaches on foot);
-   `balloon-near` records it, and differs on its turn 65. (The portal that
+   off its way walks past it (`boat-passed`, 900 turns), and one going
+   far with a balloon near by gets into it first (`balloon-near`, 400
+   turns; a boat near by is never got to on foot), all as the
+   original. (The portal that
    can be walked through is never made: nothing sets its byte `0x88`.)
    Where the original wipes a stretch of its gentle
    map by mistake we do the same, but when that stretch heals is a
