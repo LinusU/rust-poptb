@@ -9615,6 +9615,41 @@ player looks (`0x450450`, not at all past `0x9000000`), its loudness
 scaled by that; bit 1 of the flags plays it without a thing. (Its
 channels and the rest are the mixer's, `QMixer.dll`.)
 
+Of up to ten channels (`0x48abb0`) the quietest, by loudness and how
+many of its sound play (byte 9 of the row, doubled with flag `0x40` or
+2), gives way to a louder sound; but a sound does not start again
+within 250 ms of its last start (flag `0x100`, which every sound gets).
+Played at a thing, the channel keeps its slot and the thing is marked
+sounding (flag `0x10` of `0x10`) until the channel ends (`0x48ada3`).
+The sounds that go on are played every turn their thing is not
+sounding: a building burning (`0x53`, every turn until it loses a log),
+Erosion (`0xa9`), a swarm (`0xa4`), a swamp (`0xaa`), a whirlwind
+(`0xa3`), an earthquake's rumble (`0xad`) and a volcano's (`0xaf`), a
+vent (`0xb5`, stopped, `0x48a770`, with 8 turns of cooling left), one
+on fire or stung (`0x51`), one praying to a head (`0x52`, but the
+shaman). With flag `0x10` the channel keeps the thing's `0x33`; pitch
+is 100 give or take a draw up to byte 8 of the row.
+
+Some are spoken for a tribe, one sound for the tribe the player plays
+(`0x89c6f0`) and another for the others: a spell's name as the shaman
+casts it (`0x74` on from the spell's model; `0x8a` on for another
+tribe's shaman), a shaman caught up in a whirlwind or thrown into the
+air (`0x1a`, `0x89`), a preacher calling out to those listening
+(`0x33`, `0xbd`). A hut making a brave is heard by its tribe's player
+alone (`0x28`).
+
+Ported, besides those: a firewarrior's shots as they are made (`0xa1`)
+and the second arriving at a thing (`0xb2`); one starting to chop or
+to take from a pile (1, flag `0x10`; on a pile `0xa` every turn); a log
+laid down (`0xb`); the angel's spell (`0xac`), its beacon (`0xd9`), the
+angel made (`0xd8`) and bursting (`0x22`); Hypnotise (`0x2a`); a
+ripple (`0xda`); Blast's shot (`0xa1`) and wave (`0xa1`); Flatten
+(`0xae`); Convert (`0xb4`) and one converted (5); an earthquake
+splitting the land (`0x15`); a volcano bursting (`0xb0`); a person
+caught in a whirlwind (`0xd2`) and leaves torn off (`0xd4`); one going
+under the water (`0x11`); one thrown up fast (`0xc4`, rising more than
+`0x5a`) and coming down hard (9, the shaman `0x1b`, at 100 or more).
+
 ## Loading a level
 
 Checked by `pop-oracle check` on every level that starts. Of those 38
