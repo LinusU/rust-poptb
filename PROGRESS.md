@@ -781,8 +781,11 @@ Each step is checked against the oracle.
    uses, makes them. A raid on an enemy's building by one of its spies
    (kind `0xd`, `pop-sim::to_raid`) is ported, unchecked as no level
    switches it on, though the sabotage it sends the spy to is checked.
-   Not ported: of an
-   attack (`0x14`, `pop-sim::to_war`) its spells, its preachers, its
+   An attack's preachers preach at places about where it is going and,
+   every 64 turns, by the first enemy (`pop-sim::to_war`): level 14's
+   yellow preachers, sent over by boat on turn 4069, go as in the
+   original from then on. Not ported: of an
+   attack (`0x14`, `pop-sim::to_war`) its spells, its
    spies going after buildings, what a spy's
    disguise does, the other commands that act (messages), and the
    rest of the player's turn: a
