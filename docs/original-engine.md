@@ -470,7 +470,15 @@ model at `0x50a59c`) gives each its look: a scorch type 39 at 1180, a
 blaze type 40 at 1194, an ember type 44 at 1224, torn leaves type 38
 at 1584; a volcano's cinder type 29 at 1120 and bomb at 1248
 (`0x4bc500`). A swarm keeps the hidden look every effect starts with
-(`0x50bcd0`). Mode 2 counts the frame down from byte 3 and then
+(`0x50bcd0`). An insect (look type 26, drawer kind 13; the drawer's
+second pass dispatches by the table at `0x46f068`, cases at
+`0x46f03c`) is drawn by `0x46ef46` six times through `0x474080`: where
+it is, and at the five places about it at `0x76`, each a list entry of
+kind `0x11` (`0x46ae12`), a square 7 pixels across, 5 left of and 10
+above the point, in the palette colour of its byte `0x8a`. That is set
+(`0x510f3a`) by a draw from the seed of what is only seen: one in
+sixteen its tribe's colour (`0x5a89ca`), else the colour at
+`0x89c6f5`. Mode 2 counts the frame down from byte 3 and then
 steps `0x39` round a person's sequence (`0x59df44`); mode 3 takes the
 index from a table at `0x5aa118` by `0x3b`; mode 4 is a building's.
 The sprite drawn is the index plus the frame over four, of `hfx0-0`.
