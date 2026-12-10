@@ -104,6 +104,9 @@ const OFF: u16 = 0x3ff;
 /// The first command; a command's number is its token less this.
 const COMMANDS: u16 = 0x404;
 
+/// The operand that asks about a building rather than a spell.
+const BUILDING: u16 = 0x44c;
+
 /// The kinds of value.
 const NUMBER: i32 = 0;
 const VARIABLE: i32 = 1;
@@ -459,6 +462,15 @@ impl Run<'_> {
             .as_ref()
             .and_then(|script| script.values.get(index as usize).copied())
             .unwrap_or((NUMBER, 0))
+    }
+
+    /// Puts a number into the variable an operand names.
+    fn store(&mut self, to: u16, number: i32) {
+        let (_, which) = self.entry(to);
+        let computer = &mut self.world.tribes[self.tribe.index()].computer;
+        if let Some(variable) = computer.variables.get_mut(which as usize) {
+            *variable = number;
+        }
     }
 
     /// The number a value's entry holds, whatever its kind.
@@ -1182,6 +1194,82 @@ impl Run<'_> {
             0x8e => {
                 self.at += 1;
                 self.world.tribes[Tribe::Blue.index()].told_won = true;
+            }
+            // How many charges a tribe has of a spell, into a variable
+            // (`0x492860`).
+            0x31 => {
+                let operand = self.next();
+                let of = match operand {
+                    0x45e..=0x461 => operand as i32 - 0x45e,
+                    _ => self.value(operand),
+                };
+                let spell = self.next_value();
+                let to = self.next();
+                self.at += 1;
+                let charges = self
+                    .world
+                    .tribes
+                    .get(of as usize)
+                    .and_then(|state| state.charges.get(spell as usize))
+                    .map_or(0, |&charges| (charges & 0xf) as i32);
+                self.store(to, charges);
+            }
+            // Whether the tribe has a spell, which is to say a charge of
+            // it, or may build a building once, into a variable
+            // (`0x492500`).
+            0x46 => {
+                let what = self.next();
+                let model = self.next_value();
+                let to = self.next();
+                self.at += 1;
+                let state = &self.world.tribes[tribe];
+                let has = match what {
+                    BUILDING => state.buildings_once & 1 << (model & 0x1f) != 0,
+                    _ => state
+                        .charges
+                        .get(model as usize)
+                        .is_some_and(|&charges| charges & 0xf != 0),
+                };
+                self.store(to, has as i32);
+            }
+            // How many of a tribe's people listen to a preacher, into a
+            // variable (`0x4913f0`, `0x4f21f0`).
+            0x8c => {
+                let operand = self.next();
+                let of = match operand {
+                    0x45e..=0x461 => operand as i32 - 0x45e,
+                    _ => self.value(operand),
+                };
+                let to = self.next();
+                self.at += 1;
+                let listening = self
+                    .world
+                    .things()
+                    .filter(|thing| thing.tribe.map(|tribe| tribe.index() as i32) == Some(of))
+                    .filter(|thing| {
+                        thing
+                            .person
+                            .is_some_and(|person| person.state == pop_world::State(23))
+                    })
+                    .count();
+                self.store(to, listening as i32);
+            }
+            // Whether the tribe's shaman is free to be sent to war: she is
+            // there, held to no task, and no attack counts on her
+            // (`0x4f2840`).
+            0x6b => {
+                let to = self.next();
+                self.at += 1;
+                let free = crate::spells::shaman(self.world, self.tribe)
+                    .and_then(|shaman| self.world.things.get(shaman))
+                    .and_then(|shaman| shaman.person)
+                    .is_some_and(|person| person.held == 0)
+                    && !self.world.tribes[tribe].computer.tasks.iter().any(|task| {
+                        task.in_use()
+                            && task.kind == crate::to_war::KIND
+                            && task.more[crate::to_war::SHARES + 5] != 0
+                    });
+                self.store(to, free as i32);
             }
             _ => {
                 // Not ported: its operands are passed over.
