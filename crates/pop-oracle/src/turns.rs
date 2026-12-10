@@ -397,6 +397,9 @@ impl Raw<'_> {
             sent_on: self.u32_at(0x10) & 0x40 != 0,
             stays_aboard: model != 1 && self.0[0x7f] & 1 != 0,
             behind: self.id_at(0x85),
+            won_by: (self.state() == 32)
+                .then(|| Tribe::from_owner(self.0[0x85] as i8))
+                .flatten(),
             moving_up: self.0[0xa9],
             // The bit is the boat and balloon huts' only while one works
             // in one (stage 11; stage 10 sets it); others use it

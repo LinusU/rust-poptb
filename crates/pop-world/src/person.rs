@@ -275,6 +275,8 @@ pub struct Person {
     /// and who stands behind it (`0x85`).
     pub in_line: bool,
     pub behind: Option<ThingId>,
+    /// The tribe a wild man being won over (state 32) goes to (`0x85`).
+    pub won_by: Option<crate::Tribe>,
     /// Turns until it moves up to its right place in the line, the one
     /// ahead having gone (`0xa9`); 0 for none. In a boat or balloon hut
     /// the same byte is 1 while it is out for wood.
