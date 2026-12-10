@@ -71,6 +71,8 @@ struct Options {
     turns: u32,
     out: Option<PathBuf>,
     commands: Option<PathBuf>,
+    /// A tribe and a script it is to run in place of its own.
+    script: Option<(u8, PathBuf)>,
     recording: Option<PathBuf>,
     show: usize,
     slot: Option<u32>,
@@ -124,6 +126,7 @@ fn main() -> AnyResult<()> {
         turns: 100,
         out: None,
         commands: None,
+        script: None,
         recording: None,
         show: 10,
         slot: None,
@@ -140,6 +143,11 @@ fn main() -> AnyResult<()> {
             "--turns" => options.turns = value()?.parse()?,
             "--out" => options.out = Some(value()?.into()),
             "--commands" => options.commands = Some(value()?.into()),
+            "--script" => {
+                let given = value()?;
+                let (tribe, path) = given.split_once(':').ok_or("--script is TRIBE:FILE")?;
+                options.script = Some((tribe.parse()?, path.into()));
+            }
             "--recording" => options.recording = Some(value()?.into()),
             "--show" => options.show = value()?.parse()?,
             "--slot" => options.slot = Some(value()?.parse()?),
@@ -182,7 +190,7 @@ fn main() -> AnyResult<()> {
         }
         _ => {
             eprintln!(
-                "usage: pop-oracle record (--level N | --dat FILE --hdr FILE) [--turns T] [--out FILE]"
+                "usage: pop-oracle record (--level N | --dat FILE --hdr FILE) [--turns T] [--out FILE] [--script TRIBE:FILE]"
             );
             eprintln!("       pop-oracle check [--level N]");
             eprintln!("       pop-oracle steps --recording FILE [--show N]");
@@ -542,11 +550,17 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
         None => Vec::new(),
     };
     let mut session = Session::start(game, options, maps)?;
-    writeln!(
-        out,
-        "{}",
-        json!({"exe": layout::EXE, "exe_sha256": layout::EXE_SHA256, "level": level, "thing_size": layout::THING_SIZE})
-    )?;
+    let mut header = json!({"exe": layout::EXE, "exe_sha256": layout::EXE_SHA256, "level": level, "thing_size": layout::THING_SIZE});
+    if let Some((tribe, path)) = &options.script {
+        // The tokens and values the file begins with, over those the
+        // original loaded for the tribe.
+        let mut script = std::fs::read(path)?;
+        script.resize(layout::SCRIPT_VARIABLES as usize, 0);
+        let at = layout::SCRIPTS + layout::SCRIPT_SIZE * *tribe as u32;
+        session.drydock.write(at, &script)?;
+        header["script"] = json!({"tribe": tribe, "data": encode_hex(&script)});
+    }
+    writeln!(out, "{header}")?;
     let mut land_before = None;
     for _ in 0..=options.turns {
         let table = session.things()?;
@@ -846,5 +860,17 @@ fn check_level(
             thing.index, thing.kind, thing.model, thing.owner, thing.pos_x, thing.pos_z
         );
     }
+    Ok(())
+}
+
+/// Gives the world the script a recording was made with in place of a
+/// tribe's own, if it was.
+fn use_script(world: &mut World, header: &Value) -> AnyResult<()> {
+    let Some(tribe) = header["script"]["tribe"].as_u64() else {
+        return Ok(());
+    };
+    let data = header["script"]["data"].as_str().ok_or("a script with no data")?;
+    let script = pop_assets::level::Script::parse(&drydock::decode_hex(data)?);
+    world.scripts[tribe as usize] = Some(pop_world::computer::Computer::script(&script));
     Ok(())
 }

@@ -1982,6 +1982,7 @@ pub fn turns(
     rules.take_executable(&exe);
     rules.take_animations(&pop_assets::anim::Animations::load(game)?);
     let mut world = World::from_level(&level, &BuildingShapes::load(game)?, rules);
+    crate::use_script(&mut world, &header)?;
     // What an Atlantis set sinks, it keeps a record of before the first turn.
     pop_sim::atlantis::keep_records(&mut world);
     pop_sim::build::stand_all(&mut world);

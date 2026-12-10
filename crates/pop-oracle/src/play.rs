@@ -51,6 +51,7 @@ pub fn play(
     rules.take_executable(&exe);
     rules.take_animations(&pop_assets::anim::Animations::load(game)?);
     let mut world = World::from_level(&level, &BuildingShapes::load(game)?, rules);
+    crate::use_script(&mut world, &header)?;
     pop_sim::begin(&mut world);
 
     let mut before: Option<Value> = None;
