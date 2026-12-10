@@ -278,21 +278,15 @@ Each step is checked against the oracle.
    height but three: a hut's add-on on the ground, a discovery in a vault
    set up before it at the vault's second place, a bolt `0x400` above the
    ground, an effect no lower than sea level, a building at the ground
-   of where it is placed, a balloon 200 above it. A level's cells are
-   folded again once its points are lifted, as the original's are. The
-   one left, a wild man on level 24, stands at the very middle of a
-   cell whose fold that changes, at the height of the fold before. What the draws decide for people (life,
+   of where it is placed, a balloon 200 above it. The land is set up as
+   the loader does it, in batches over the whole map twice, and the
+   things are placed on it before every cell is folded again, so level
+   24's wild man stands by the fold his cell had before its corner was
+   lifted. What the draws decide for people (life,
    facing, timers) is kept in them, and every level's people start out as
    the original's, all of their record compared. (On level 10 the player
    has no site of its own from the first turn: its script begins with
-   `0xa5`.) Left: why level 24's wild man stands by the fold before.
-   Placing people on the land lifted but not folded again puts him
-   right but two others wrong (levels 11 and 13, at the middles of
-   cells with lifted corners too), and trees go by the land folded
-   again (level 80); the three wild men's cells fit no one fold rule,
-   raw or lifted. The original folds through a queue of points
-   (`0x44df40`, `0x690ae8`), so how far that queue has got when each
-   is placed is likely what decides it: not looked into. (No level of the
+   `0xa5`.) (No level of the
    game has stones of a site in its file, so how the original raises
    such stones as it loads is left.)
 4. Things table and movement. Done:
