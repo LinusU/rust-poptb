@@ -274,9 +274,18 @@ Each step is checked against the oracle.
    puts them (levels 5 and 22). One made on a building's cells rests at
    its yard (level 25's wild man), and a shaman on a prison's cells is
    held in it (level 15), and a trigger's people are put away in state 0
-   (level 79). Left: keep what the draws
+   (level 79). Every thing a level begins with starts at the original's
+   height but three: a hut's add-on on the ground, a discovery in a vault
+   set up before it at the vault's second place, a bolt `0x400` above the
+   ground, an effect no lower than sea level, a building at the ground
+   of where it is placed, a balloon 200 above it. The three left (wild
+   men on levels 11 and 13, a tree on level 80) stand at the very middle
+   of a cell, and the original's height there is the one for the cell
+   folded the other way: as it places them, those cells are folded
+   otherwise than they end up. Left: keep what the draws
    decide (life, facing, timers) in the things; on level 10 the player
-   having no site of its own after the first turn. (No level of the
+   having no site of its own after the first turn; why those three
+   cells are folded otherwise as things are placed. (No level of the
    game has stones of a site in its file, so how the original raises
    such stones as it loads is left.)
 4. Things table and movement. Done:
