@@ -3454,6 +3454,15 @@ And of those that do more:
   twice the reach of the half cell along both axes puts the mean of
   how far it is off along x and along z, each with its sign, into the
   variable; with none, 0.
+* `0x92`, `0x93`, `0x94` (`0x48ea80`, `0x48eab0`, `0x48eae0`): a
+  message, a number. Its text is the one of the number in the language
+  file that the table of `u16`s at `0x5ae310` gives. A box of it is
+  made (`0x430bd0`, of sort 1, 2 or 3, which are not told apart here),
+  unless bit `0x1000000` of `0x89c669` is set (`0xc2`).
+* `0x95` (`0x491040`): a message, a half cell and the way to face: the
+  same about a place, to go to from the box.
+* `0x97`, `0x98`, `0x9f`: how long the last box stays, and flags of
+  it; not ported.
 
 The rest give the player tasks, set its people to things, send
 messages and the like, and are not ported: their operands are passed

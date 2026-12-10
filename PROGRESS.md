@@ -801,7 +801,8 @@ Each step is checked against the oracle.
    `pop-sim::to_war`) on a shaman goes after her, and its shaman casts at
    a marker on the way (both ported, never checked). A spy in disguise is
    passed over by those it looks like (`spy-disguise`; J disguises the
-   picked spies). Not ported: the other commands that act (messages).
+   picked spies). Its messages are shown, one after another, at the top of the
+   screen (`0x92` to `0x95`, `poptb/src/told.rs`).
    Guarding between markers (commands `0x37`, `0x38`), which levels 13,
    21 and 38 use (ported, never checked), makes a task of kind `0x18`, and so do its people hit
    on its land (`pop-sim::attacked`). (`0x4c6680`, an attack on tribe 0's
