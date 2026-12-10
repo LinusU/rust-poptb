@@ -102,6 +102,7 @@ pub mod volcano;
 mod watch;
 pub mod whirlwind;
 pub mod wild;
+pub mod lookout;
 pub mod wood;
 
 use pop_world::thing::unseen;
@@ -789,6 +790,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     groups::muster(world);
     census::count(world);
     census::count_zones(world);
+    lookout::mark(world);
     mana::end_turn(world);
     busy::reckon(world);
     world.land.set_up_changed();

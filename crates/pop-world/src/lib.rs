@@ -280,6 +280,35 @@ pub const TRIBE_ROOM: i32 = 6;
 /// How many stones stand round a reincarnation site.
 pub const SITE_STONES: usize = 8;
 
+/// What the guard towers with someone inside watch (`0x502090`): for
+/// each cell, by bits of the tribes, which watch it (bits 4 to 7 of the
+/// byte at `0x0b` of its record, at `0x8a03e4`), which with a spy inside
+/// (bits 0 to 3 at `0x0f`) and which with a warrior inside (bits 4 to 7
+/// at `0x0c`).
+#[derive(Debug, Clone)]
+pub struct Watch {
+    pub by: Vec<u8>,
+    pub spies: Vec<u8>,
+    pub warriors: Vec<u8>,
+}
+
+impl Default for Watch {
+    fn default() -> Self {
+        Self {
+            by: vec![0; MAP_SIZE * MAP_SIZE],
+            spies: vec![0; MAP_SIZE * MAP_SIZE],
+            warriors: vec![0; MAP_SIZE * MAP_SIZE],
+        }
+    }
+}
+
+impl Watch {
+    /// The index of a cell's marks.
+    pub fn at((x, z): (usize, usize)) -> usize {
+        (z % MAP_SIZE) * MAP_SIZE + x % MAP_SIZE
+    }
+}
+
 /// The whole mutable state of a game in progress.
 #[derive(Debug, Clone)]
 pub struct World {
@@ -322,6 +351,8 @@ pub struct World {
     /// The player has been told the charge rate of the spells is too low
     /// (bit `0x800000` of `0x89b739`): it is told so once a game.
     pub advised: bool,
+    /// What the manned guard towers watch, by cell.
+    pub watch: Watch,
     /// The turn each tribe's player last told its people to walk, for the
     /// voice that says one of them found no way (`0x89bc22`, kept by the
     /// original for its own player alone, as the click is made).
@@ -1000,6 +1031,7 @@ impl World {
             heard: Vec::new(),
             told: Vec::new(),
             advised: false,
+            watch: Watch::default(),
             walked_at: [None; 4],
             stones_risen: 0,
             wild_men: wild_men_at_start,
