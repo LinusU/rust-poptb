@@ -3654,10 +3654,16 @@ For the first of the rest, every fourth step, the place may move as in
   first enemy preacher, else person, else the front of the first
   building.
 * shaman: at ease and more than 5 half cells from the place either way
-  (`0x4f2fc0`), she walks to its corner. With a spell to cast
-  (`0x4f4f60`: of the three, not 6 nor `0x13`, and with the tribe
-  flagged `0x40000` at `0x596` a charge of it), she casts it (not
-  ported); with none she walks home and is let go of the task.
+  (`0x4f2fc0`), she walks to its corner. The spell to cast is the first
+  of the three that is not 6 nor `0x13` and that the tribe's buckets
+  still allow (`0x4f4f60`); with none she walks home and is let go of
+  the task. Without a charge of it or the mana (`0x94d`) it is struck
+  off. Otherwise, once she may cast (`0x4c2d80`) and with the steps
+  (`0x08`) & 3 being 0, the half cell is the one attacked, or in state
+  25 or 29 her own; with that in reach (`0x4f3040`), `0x4f4680` says
+  where it goes, and if that is in reach she casts it (`0x4f4de0`) and
+  it is struck off, else the place attacked (`0x10`) moves there. (No
+  recording shows it: ported from the disassembly.)
 * any other: as a firewarrior, but the first enemy person.
 
 Let go of its orders (`0x436ca0`), one's queue and the order over it
