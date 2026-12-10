@@ -183,6 +183,11 @@ impl Raw<'_> {
                 person.cancelled |= 1 << index;
             }
         }
+        let first = self.u16_at(0x8b);
+        person.heedless = Some(first as usize)
+            .filter(|&slot| slot != 0)
+            .and_then(&order)
+            .is_some_and(|record| record[1] & 0x40 != 0);
         let overriding = self.u16_at(0x9b);
         if overriding != 0 {
             person.over = decode(overriding);
@@ -299,6 +304,7 @@ impl Raw<'_> {
             came_from_cell: if model == 8 { 0 } else { self.u16_at(0x83) },
             over: None,
             over_cancelled: false,
+            heedless: false,
             ghost: self.u32_at(0x10) & 0x800 != 0,
             rest: WorldPos::new(self.u16_at(0x68), self.u16_at(0x6a)),
             life: self.i16_at(0x6e),

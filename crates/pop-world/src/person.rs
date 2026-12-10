@@ -153,6 +153,9 @@ pub struct Person {
     pub over: Option<Order>,
     /// The order before its queue is cancelled.
     pub over_cancelled: bool,
+    /// The order first in its queue is one not to stop and fight for
+    /// (bit `0x40` of the order's flags), as those of a last stand are.
+    pub heedless: bool,
     /// Which places of the queue hold an order that is cancelled (bit 1
     /// of the order's flags), one bit a place: what it was about is gone.
     pub cancelled: u8,
@@ -430,6 +433,7 @@ impl Person {
         self.cancelled = 0;
         self.over = None;
         self.over_cancelled = false;
+        self.heedless = false;
         self.came_from_cell = 0;
         self.patrol();
     }

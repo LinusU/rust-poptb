@@ -141,6 +141,20 @@ fn may_watch(thing: &Thing) -> bool {
         .then(|| person.order())
         .flatten()
         .filter(|_| !person.order_cancelled());
+    // Nor does one on an order not to stop for, unless it is a wild man
+    // or an angel (flag `0x40` of the order's, with flag 8 of the
+    // model's row, `0x5a7091`).
+    if order.is_some()
+        && person.heedless
+        && person.over.is_none()
+        && person.at == 0
+        && !matches!(
+            thing.class,
+            ThingClass::Person(PersonKind::Wild | PersonKind::AngelOfDeath)
+        )
+    {
+        return false;
+    }
     // One invisible does not, unless it was told to go for a thing (an
     // order of kind `0x1c`).
     let told = matches!(order, Some(Order::AttackThing(_)));

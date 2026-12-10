@@ -100,6 +100,10 @@ fn send(world: &mut World, tribe: Tribe, first: bool) {
         }
         any = true;
         people::swap_orders(world, id, order);
+        // None of them stops to fight on the way.
+        if let Some(person) = world.things.get_mut(id).and_then(|it| it.person.as_mut()) {
+            person.heedless = true;
+        }
     }
     if any {
         world.tribes[tribe.index()].stand_after_shaman = shaman.is_some();
