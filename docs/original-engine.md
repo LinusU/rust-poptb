@@ -6820,7 +6820,10 @@ slot is freed first.
 A person thrown off its feet (flags of `0x10`: `0x400` in the air,
 `0x2000` knocked) moves by its own speed (`0x4e6d00`). Thrown, it first
 moves at its speed, height by its upward speed, which then falls by 32,
-and no lower than the ground. Off its feet on the ground, newly landed
+and no lower than the ground; come into a cell it may not go into (a
+building, or a stone head's), it is backed out of it the way it came
+without turning (`0x4e9be0` with 0), unless its row of movement has
+flag 4 at `0x06` (row 19 alone). Off its feet on the ground, newly landed
 from the air: coming down at 200 or more on a cell not sea it is hurt
 by 700 (`0x5aa534`), at 100 or more a sound plays; it is posed
 (`0x4d3ea0`: off its feet and no longer in the air, it is shown fallen
