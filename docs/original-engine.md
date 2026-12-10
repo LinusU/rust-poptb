@@ -4827,8 +4827,15 @@ first look for a way to the nearest vehicle it may get into within
 without flag `0x1_0000`, empty or driven by one of the tribe, and for
 a computer player not held for a task (`0xa2`). A red brave sent from
 `0x8100`, `0xf300` towards `0x8000`, `0xbe00` with an empty red boat at
-`0x8100`, `0xf94e`, at rest, walked over the land all the same; why is
-not known. Crossing by a boat on the way is ported (`boat-across`), as
+`0x8100`, `0xf94e`, at rest, walked over the land all the same: a boat
+is at rest (`0x465650`) only in a cell along the shore (kinds `0x3c` of
+`0x5aa328`), and the search to it, made with `a5` 0 so that one on foot
+may not go over, steps only onto quarters of cells land all over, so it
+never reaches one. A balloon (bit 1 of byte `0x0d` of its model's row at
+`0x5a7940`) is at rest on land too (kinds `0x3d`), so it is balloons
+this finds: `balloon-near` has a red brave a cell from a red balloon
+sent to the blue island, who on turn 65 is the balloon's (`0x9f`, its
+count getting in 1), walks to it and is flown over. Crossing by a boat on the way is ported (`boat-across`), as
 is walking past one off it (`boat-passed`).)
 Nor is looking once more without going over, by the way round it was
 shut in, for one on foot that carried a boat and was shut in.) A step
