@@ -294,8 +294,12 @@ pub(crate) fn catch_fire(world: &mut World, thing: &mut Thing) {
     }
 }
 
-/// A turn of one on fire (state 31, `0x4d9080`). Every eighth turn of its
-/// own it runs off another way drawn from the game's seed, giving up its
+/// The sound of one on fire.
+pub(crate) const ON_FIRE: u16 = 0x51;
+
+/// A turn of one on fire (state 31, `0x4d9080`). It is heard (sound
+/// `0x51`, while it is not sounding). Every eighth turn of its own it
+/// runs off another way drawn from the game's seed, giving up its
 /// route. It is kept burning, and loses a 32nd of the life its kind is
 /// made with. When its time is up it is back in its kind's default
 /// state, meaning to rest in the middle of the cell it is in. (A building
@@ -304,6 +308,7 @@ pub(crate) fn on_fire(world: &mut World, thing: &mut Thing) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {
         return None;
     };
+    crate::sounds::going_on(world, thing, ON_FIRE, 0);
     if thing.age & 7 == 0 {
         let angle = (world.random.next() & 0x7ff) as i32;
         crate::routes::give_up(&mut world.routes, thing);
