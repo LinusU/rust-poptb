@@ -282,7 +282,7 @@ pub fn mote_turn(world: &mut World, id: ThingId) {
 }
 
 /// Makes a ripple (model 69, set up at `0x514970`) at the grid point of
-/// the half cell a place is in. (The original also plays a sound.)
+/// the half cell a place is in, heard as it is (sound `0xda`).
 fn ripple(world: &mut World, tribe: Option<Tribe>, at: WorldPos) {
     let ground = world.land.height_at(at);
     if let Some(thing) = world
@@ -296,8 +296,12 @@ fn ripple(world: &mut World, tribe: Option<Tribe>, at: WorldPos) {
             rise: RIPPLE_RISE,
             from: half_cells(at),
         });
+        crate::sounds::at(world, at, RIPPLE_SOUND);
     }
 }
+
+/// The sound of a ripple as it is made.
+const RIPPLE_SOUND: u16 = 0xda;
 
 /// A turn of a ripple (`0x5149f0`). For its first nine turns it lowers
 /// the ring it raised last (from its second ring on), and for the first
