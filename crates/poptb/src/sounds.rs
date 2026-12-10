@@ -19,7 +19,7 @@ use bevy::audio::{AddAudioSource, Decodable, Volume};
 use bevy::prelude::*;
 use pop_assets::sound::SoundBank;
 use pop_render::{GameFiles, GameWorld, ViewFocus};
-use pop_world::thing::{effect, shot};
+use pop_world::thing::effect;
 use pop_world::{Thing, ThingClass, ThingId, WorldPos};
 
 /// How far off, in cells, a sound is still heard.
@@ -120,7 +120,6 @@ fn load_library(
 /// The original's sound for a thing as it appears.
 fn on_appearing(thing: &Thing) -> Option<u16> {
     Some(match thing.class {
-        ThingClass::Marker(8, shot::CINDER | shot::BOMB) => 188,
         ThingClass::Marker(7, model) => match model {
             effect::BURST => 178,
             effect::FIRESTORM => 179,

@@ -296,7 +296,8 @@ pub fn turn(world: &mut World, id: ThingId) {
 
 /// Throws up a shot (model 7 or 8, set up at `0x4bc500`) from a place, at
 /// a height: three draws give how fast it goes, `0x60` and `& 0x7f`, the
-/// way, `& 0x7ff`, and how fast it rises, `0x100` and `& 0x7f`.
+/// way, `& 0x7ff`, and how fast it rises, `0x100` and `& 0x7f`. It is
+/// heard as it goes (sound `0xbc`).
 fn lob(
     world: &mut World,
     model: u8,
@@ -318,8 +319,13 @@ fn lob(
         ],
         stage: 0,
     });
-    Some(thing)
+    let id = thing.id;
+    crate::sounds::at(world, at, LOBBED);
+    world.things.get_mut(id)
 }
+
+/// The sound of a shot a volcano throws up.
+const LOBBED: u16 = 0xbc;
 
 /// A turn of a shot a volcano threw (`0x4bc660`): it moves by its
 /// velocity, rising by less every turn, until it is under the ground,
