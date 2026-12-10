@@ -707,6 +707,32 @@ pub(crate) fn boat_to_board(
         .then_some(boat)
 }
 
+/// Whether a person may get into a vehicle, and for a computer player's
+/// it is held for no task (`0x4f2490`).
+fn may_take(world: &World, id: ThingId, person: &Thing) -> bool {
+    let computer = person
+        .tribe
+        .is_some_and(|tribe| world.tribes[tribe.index()].player == crate::build::COMPUTER);
+    let held = world
+        .things
+        .get(id)
+        .and_then(|vehicle| vehicle.vehicle)
+        .is_some_and(|record| record.task != 0);
+    crate::vehicles::may_board(world, id, person) && !(computer && held)
+}
+
+/// A balloon in a cell that a person may get into (`0x4664c0`): the
+/// first there, if it may.
+fn balloon_to_board(world: &World, person: &Thing, (cx, cz): (i32, i32)) -> Option<ThingId> {
+    let things = &world.things;
+    let balloon = things.in_cell(cx as usize, cz as usize).find(|&id| {
+        things
+            .get(id)
+            .is_some_and(|thing| thing.class == ThingClass::Vehicle(VehicleKind::Balloon))
+    })?;
+    may_take(world, balloon, person).then_some(balloon)
+}
+
 /// Looks for a way between two quarters of cells (`0x420840`): over
 /// gentle ground first, then over any that can be walked on. Where it
 /// starts and the spots where it turns, the last of them the one to get
@@ -937,6 +963,52 @@ fn boat_at(world: &World, at: Quarter) -> Option<ThingId> {
         })
 }
 
+/// Further apart than this, in half cells squared (`0x450590`), one
+/// looks first for a vehicle to get into.
+const FAR: i32 = 0x64;
+/// Within this of the middle of its cell a vehicle is near by, and
+/// within the other, further off.
+const NEAR_VEHICLE: i32 = 0x800;
+const FAR_VEHICLE: i32 = 0x2800;
+
+/// A quarter as the original packs it, x low.
+fn packed(quarter: Quarter) -> u16 {
+    (quarter.z as u16) << 8 | quarter.x as u16
+}
+
+/// The nearest vehicle by the list of vehicles a person may get into,
+/// at least `near` and less than `far` from the middle of the cell of
+/// a quarter (`0x466920`): for a computer player's, one not held for a
+/// task.
+fn nearest_vehicle(
+    world: &World,
+    thing: &Thing,
+    from: Quarter,
+    near: i32,
+    far: i32,
+) -> Option<ThingId> {
+    let middle = WorldPos::new(
+        (((from.x & 0xfe) as u16) + 1) << 8,
+        (((from.z & 0xfe) as u16) + 1) << 8,
+    );
+    let mut nearest = None;
+    let mut within = far * far;
+    for id in world.things.turn_order() {
+        let Some(vehicle) = world.things.get(id) else {
+            continue;
+        };
+        if !matches!(vehicle.class, ThingClass::Vehicle(_)) {
+            continue;
+        }
+        let apart = crate::melee::distance_squared(middle, vehicle.pos);
+        if near * near <= apart && apart < within && may_take(world, id, thing) {
+            within = apart;
+            nearest = Some(id);
+        }
+    }
+    nearest
+}
+
 /// Makes a route between two places, if there is a way. A search that
 /// finds none is remembered for a while, and not made again meanwhile.
 fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Option<u16> {
@@ -957,6 +1029,7 @@ fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Opt
         thing.person.and_then(|person| person.order()),
         Some(pop_world::Order::Walk(_))
     );
+    let person = thing.clone();
     let motion = thing.motion.as_mut()?;
     let routes = &mut world.routes;
     motion.no_way = false;
@@ -972,23 +1045,42 @@ fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Opt
     let mut searches = thing
         .tribe
         .map_or(0, |tribe| routes.searches[tribe.index()]);
-    let found = find(
-        world,
-        pass,
-        boat,
-        in_vehicle,
-        switching,
-        walking,
-        from,
-        to,
-        &mut searches,
-    );
+    let search = |to: Quarter, switching: bool, searches: &mut u16| {
+        find(
+            world, pass, boat, in_vehicle, switching, walking, from, to, searches,
+        )
+    };
+    // One of such a tribe on foot going further first looks for a way to
+    // the nearest vehicle it may get into near by; with none, for its
+    // own way; with none, for a way to one further off. Such a way is to
+    // the vehicle's quarter, and marked as one to a vehicle. The search
+    // to one does not go over the water, so only a balloon, which may be
+    // at rest on the land, is ever got to.
+    let vehicle_way = |near: i32, far: i32, searches: &mut u16| {
+        let vehicle = nearest_vehicle(world, &person, from, near, far)?;
+        let at = Quarter::of(world.things.get(vehicle)?.pos);
+        Some((at, search(at, false, searches)?))
+    };
+    let mut found = None;
+    if over_water
+        && !in_vehicle
+        && crate::vehicles::half_cells_apart(packed(from), packed(to)) > FAR
+    {
+        found = vehicle_way(0, NEAR_VEHICLE, &mut searches).map(|(at, way)| (at, way, true));
+    }
+    if found.is_none() {
+        found = search(to, switching, &mut searches).map(|way| (to, way, false));
+    }
+    if found.is_none() && over_water {
+        found =
+            vehicle_way(NEAR_VEHICLE, FAR_VEHICLE, &mut searches).map(|(at, way)| (at, way, true));
+    }
     let routes = &mut world.routes;
     if let Some(tribe) = thing.tribe {
         routes.searches[tribe.index()] = searches;
     }
     match found {
-        Some((places, afloat, left_out)) => {
+        Some((to, (places, afloat, left_out), to_vehicle)) => {
             if left_out {
                 motion.goal_moved = true;
             }
@@ -1000,6 +1092,7 @@ fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Opt
                     to,
                     places,
                     afloat,
+                    to_vehicle,
                 },
             );
             Some(slot)
@@ -1252,8 +1345,8 @@ pub(crate) fn send(world: &mut World, thing: &mut Thing, to: WorldPos) {
 /// With the next place over the water (or this one), it goes for that
 /// one, and within [`NEAR_BOAT`] of it gets into the boat there
 /// (`0x4664c0`, `0x4657d0`) and goes on to the place after it; with no
-/// boat to get into it asks the way again. (A route to a boat, flag 2,
-/// is not ported.)
+/// boat to get into it asks the way again. At the end of a route to a
+/// vehicle (flag 2) it gets into the balloon there likewise.
 pub(crate) fn follow(world: &mut World, thing: &mut Thing) {
     let (Some(person), Some(motion)) = (thing.person, thing.motion) else {
         return;
@@ -1267,6 +1360,30 @@ pub(crate) fn follow(world: &mut World, thing: &mut Thing) {
         return;
     };
     let at = motion.route_at as usize;
+    // At the end of a way to a vehicle, near enough, it gets into the
+    // balloon there and goes on to where it is going.
+    if route.to_vehicle && at + 1 >= route.places.len() {
+        let place = waypoint(route, at);
+        let (dx, dz) = thing.pos.delta_to(place);
+        if dx.abs() > NEAR_BOAT || dz.abs() > NEAR_BOAT {
+            return;
+        }
+        let (cx, cz) = place.cell();
+        let balloon = balloon_to_board(world, thing, (cx as i32, cz as i32));
+        let boarded = balloon.is_some_and(|balloon| crate::vehicles::board(world, thing, balloon));
+        let Some(motion) = thing.motion.as_mut() else {
+            return;
+        };
+        if !boarded {
+            motion.asks_again = true;
+            return;
+        }
+        world.routes.leave(motion.route);
+        motion.route = 0;
+        motion.route_at = 0;
+        motion.waypoint = person.goal;
+        return;
+    }
     let afloat = |at: usize| at < route.places.len() && route.afloat >> at & 1 != 0;
     let skip = usize::from(!afloat(at) && afloat(at + 1));
     if afloat(at) || skip != 0 {

@@ -26,6 +26,8 @@ pub struct Route {
     /// Which of the places are over water, a bit each, the first place
     /// the lowest. (The route's flag 1 says some of it is.)
     pub afloat: u32,
+    /// Whether it goes to a vehicle to get into (flag 2).
+    pub to_vehicle: bool,
 }
 
 /// A search that found no way, kept so that it is not made again at once.

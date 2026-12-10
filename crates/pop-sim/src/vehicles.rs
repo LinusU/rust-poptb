@@ -781,7 +781,7 @@ const BY_BALLOON: i32 = 0x400;
 
 /// How far apart two half cells are, squared, each way the short way
 /// round (`0x450590`).
-fn half_cells_apart(a: u16, b: u16) -> i32 {
+pub(crate) fn half_cells_apart(a: u16, b: u16) -> i32 {
     let along = |a: u8, b: u8| {
         let d = (b as i32 - a as i32).abs();
         if d >= 0x81 { 0x100 - d } else { d }
@@ -796,7 +796,7 @@ fn half_cells_apart(a: u16, b: u16) -> i32 {
 /// Whether a person may get into a vehicle (`0x4666f0`): it is not full,
 /// at rest, and empty or driven by one of the person's tribe. (Nor with
 /// flag `0x10000`.)
-fn may_board(world: &World, id: ThingId, person: &Thing) -> bool {
+pub(crate) fn may_board(world: &World, id: ThingId, person: &Thing) -> bool {
     let Some(vehicle) = world.things.get(id) else {
         return false;
     };
