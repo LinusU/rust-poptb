@@ -56,8 +56,8 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
     {
         record.kept -= 1;
     }
-    // A balloon's way of going is not ported.
-    if kind != VehicleKind::Boat {
+    // A balloon's going anywhere is not ported: it stays where it is.
+    if kind == VehicleKind::Balloon && !matches!(record.state, STANDING | AFLOAT) {
         return;
     }
     let moved = fly(world, id);
@@ -74,6 +74,9 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
     }
     bob(world, id);
     look_round(world, id, moved);
+    if kind == VehicleKind::Balloon {
+        hover(world, id);
+    }
     if let Some(record) = record_of(world, id) {
         record.thrown = false;
         record.shaken = false;
@@ -471,6 +474,10 @@ fn step(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
     };
+    if thing.class == ThingClass::Vehicle(VehicleKind::Balloon) {
+        rise_or_fall(world, id);
+        return;
+    }
     let Some(record) = thing.vehicle else {
         return;
     };
@@ -486,6 +493,108 @@ fn step(world: &mut World, id: ThingId) {
     };
     if thing.vehicle.is_some_and(|record| record.velocity[1] == 0) {
         thing.height = world.land.height_at(thing.pos);
+    }
+}
+
+/// How high over the ground a balloon keeps, and over a cell with a
+/// tree or a building standing in it (flags `0x202`), by its row at
+/// `0x5a7947` and `0x5a7945` (`0x466cf0`).
+const FLIES_AT: i32 = 200;
+const FLIES_OVER_AT: i32 = 560;
+
+/// How far a balloon rises and falls at most in a turn, by its row at
+/// `0x5a7b94` (`0x5a7b9a`, `0x5a7ba2`).
+const RISES_BY: i32 = 22;
+const FALLS_BY: i32 = 16;
+
+/// How high a balloon would keep over a place (`0x466cf0`).
+fn flies_at(world: &World, at: WorldPos) -> i32 {
+    let (cx, cz) = at.cell();
+    let over = world.land.standing(cx as i32, cz as i32)
+        || world
+            .things
+            .in_cell(cx, cz)
+            .filter_map(|id| world.things.get(id))
+            .any(|thing| {
+                matches!(
+                    thing.class,
+                    ThingClass::Scenery(pop_world::SceneryKind::Tree(_))
+                )
+            });
+    world.land.height_at(at) as i32 + if over { FLIES_OVER_AT } else { FLIES_AT }
+}
+
+/// A balloon's step up or down (`0x4e8f00`): towards the height it
+/// keeps over where it is, or going, the most it keeps over three steps
+/// ahead along its heading, as far as it may in a turn. Held back from
+/// it, it steps again next turn; there, it forgets it came from a hut.
+fn rise_or_fall(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get(id) else {
+        return;
+    };
+    let Some(record) = thing.vehicle else {
+        return;
+    };
+    let (pos, height) = (thing.pos, thing.height as i32);
+    let wanted = if record.flags & flag::FROM_HUT != 0 || record.speed == 0 {
+        flies_at(world, pos)
+    } else {
+        let along = record.speed as i32 * 2;
+        let way = record.heading & 0x7ff;
+        let mut at = pos;
+        let mut wanted = 0;
+        for _ in 0..3 {
+            at = WorldPos::new(
+                at.x.wrapping_add(((crate::motion::sine(way) * along) >> 16) as u16),
+                at.z.wrapping_add(((crate::motion::cosine(way) * along) >> 16) as u16),
+            );
+            wanted = wanted.max(flies_at(world, at));
+        }
+        wanted
+    };
+    if wanted == height {
+        return;
+    }
+    let off = wanted - height;
+    let most = if off >= 1 { RISES_BY } else { FALLS_BY };
+    let held = most < off.abs();
+    let by = off.abs().min(most) * off.signum();
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    thing.height = (height + by) as i16;
+    let Some(record) = thing.vehicle.as_mut() else {
+        return;
+    };
+    if held {
+        record.flags |= flag::NEW;
+    } else {
+        record.flags &= !flag::FROM_HUT;
+    }
+}
+
+/// A balloon not wrecked or beached hovers (`0x463780`): by its age it
+/// goes up for 16 turns, a little more each turn to the eighth and then
+/// less, and down for 16, and those aboard with it.
+fn hover(world: &mut World, id: ThingId) {
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    let Some(record) = thing.vehicle else {
+        return;
+    };
+    if record.flags & 0x1_0000 != 0 {
+        return;
+    }
+    let part = (thing.age & 0xf) as i16;
+    let by = if part >= 9 { 16 - part } else { part } / 2;
+    let by = if thing.age & 0x10 != 0 { -by } else { by };
+    thing.height += by;
+    let seats = vehicle::seats(VehicleKind::Balloon);
+    for aboard in record.aboard[..seats].iter().flatten() {
+        if let Some(aboard) = world.things.get_mut(*aboard) {
+            aboard.height += by;
+        }
     }
 }
 
