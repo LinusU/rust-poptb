@@ -114,7 +114,6 @@ const fn faint(first: usize, count: usize) -> Look {
     }
 }
 
-const FLAMES: Look = look(240, 16, 1.0, false);
 const SMALL_FLAME: Look = look(312, 8, 1.0, false);
 const FIREBALL: Look = look(320, 8, 1.2, true);
 const BURST: Look = look(135, 15, 1.0, true);
@@ -178,6 +177,10 @@ fn own_look(model: u8) -> Option<Look> {
         effect::FOLLOWING => own(1120, 4, Loops),
         effect::MARK => own(1345, 16, Loops),
         effect::GLOW => own(1369, 16, Loops),
+        // Not in the recordings: as their set-up gives them (`0x509c10`).
+        effect::SCORCH => own(1180, 14, Once),
+        effect::BLAZE => own(1194, 16, Once),
+        effect::EMBER => own(1224, 16, Loops),
         _ => return None,
     })
 }
@@ -224,8 +227,6 @@ fn look_of(thing: &Thing, markers: bool) -> Option<Look> {
         // strike and bolt, a vent, a whirlwind) are not drawn: what is
         // seen of them is what they make.
         ThingClass::Marker(7, model) => match model {
-            effect::BLAZE => FLAMES,
-            effect::EMBER | effect::SCORCH | effect::GLOW => SMALL_FLAME,
             effect::FLASH => BURST,
             effect::PUFF | effect::GUST => SMOKE,
             effect::DUST => DUST,
