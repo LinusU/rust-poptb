@@ -325,10 +325,12 @@ Each step is checked against the oracle.
      a stone where it lands, in a burst of debris and dust;
    * what is known of each tribe's record (`TribeState`).
 
-   Left of finding the way (see "What is not ported" under "Routes" in
-   `docs/original-engine.md`): those on foot looking for a boat to
-   take over the water (a vehicle's way may go over onto the land and
-   back, but nobody gets in or out on the way); the portal that can be
+   A computer player's brave whose way goes over the water by a boat
+   gets in and crosses (`boat-across`, 1200 turns), and one with a boat
+   off its way walks past it (`boat-passed`, 900 turns), all as the
+   original. Left of finding the way (see "What is not ported" under
+   "Routes" in `docs/original-engine.md`): looking first for a way to
+   a vehicle near by, which no recording has shown; the portal that can be
    walked through. Where the original wipes a stretch of its gentle
    map by mistake we do the same, but when that stretch heals is a
    guess. New scenarios are needed for each: walking into water, round a

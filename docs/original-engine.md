@@ -4763,6 +4763,14 @@ one on foot going further than `0x64` (squared half cells, `0x450590`)
 first look for a way to the nearest vehicle it may get into within
 `0x800` (`0x466920`), and, finding no way, to one from `0x800` to
 `0x2800`: a route to a boat, flag 2. Not ported; no recording has one.
+`0x466920` takes the nearest vehicle by the square of the distance
+(`0x450450`) from the middle of the start's cell, not full, at rest,
+without flag `0x1_0000`, empty or driven by one of the tribe, and for
+a computer player not held for a task (`0xa2`). A red brave sent from
+`0x8100`, `0xf300` towards `0x8000`, `0xbe00` with an empty red boat at
+`0x8100`, `0xf94e`, at rest, walked over the land all the same; why is
+not known. Crossing by a boat on the way is ported (`boat-across`), as
+is walking past one off it (`boat-passed`).)
 Nor is looking once more without going over, by the way round it was
 shut in, for one on foot that carried a boat and was shut in.) A step
 (`0x422020`), after the map of ground:
