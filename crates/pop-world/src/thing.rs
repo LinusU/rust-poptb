@@ -490,6 +490,8 @@ pub mod effect {
     pub const GHOST_ARMY: u8 = 12;
     /// Angel of death, making the angel.
     pub const ANGEL: u8 = 19;
+    /// Charges every spell of its tribe's.
+    pub const REFILL: u8 = 92;
     /// Blood at the angel of death's mouth as it throws its victim.
     pub const BLOOD: u8 = 39;
     /// Armageddon, raising an arena and gathering everyone to fight in

@@ -417,6 +417,12 @@ pub fn spell_effect(
             fading: false,
             drift: Drift::default(),
         },
+        // Nothing to set up: its turn does what it does (see
+        // `update`).
+        effect::REFILL => {
+            make(things, land, model, Some(tribe), at, height);
+            return;
+        }
         effect::FLASH => Effect::Passing { life: FLASH_LIFE },
         effect::BLAST => Effect::Blast {
             turns: BLAST_TURNS,
@@ -1486,6 +1492,15 @@ pub fn update(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
     };
+    // Effect 92 charges its tribe's spells on its first turn, and is
+    // gone (state `0x4d` of `0x50a750`, to `0x41aeb0`).
+    if thing.class == ThingClass::Marker(7, effect::REFILL) {
+        if let Some(tribe) = thing.tribe {
+            crate::mana::fill(world, tribe);
+        }
+        world.things.remove(id);
+        return;
+    }
     match thing.effect {
         Some(Effect::Levelling { .. }) => level(world, id),
         // A spark goes when the one after it has gone.
