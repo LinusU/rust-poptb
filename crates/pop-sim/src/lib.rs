@@ -887,6 +887,7 @@ pub fn begin(world: &mut World) {
 
 /// Advances the world by exactly one tick.
 pub fn step(world: &mut World, commands: &[Command]) {
+    world.shake = 0;
     for command in commands {
         apply(world, command);
     }

@@ -94,8 +94,8 @@ fn apart(a: (u8, u8), b: (u8, u8)) -> i32 {
 
 /// A turn of an earthquake (`0x50d9a0`). Its turns left go down; at 0 it
 /// is removed. It rumbles (sound `0xad`, while it is not sounding; the
-/// player's view shakes, by a draw from the sounds' numbers, which is not
-/// ported). Every 32nd turn it shakes the buildings within eight cells.
+/// player's view shakes, most half way through: see
+/// [`crate::effects::rumble`]). Every 32nd turn it shakes the buildings within eight cells.
 /// With 60 turns left it splits the land, heard as it does (sound
 /// `0x15`).
 pub fn turn(world: &mut World, id: ThingId) {
@@ -114,6 +114,8 @@ pub fn turn(world: &mut World, id: ThingId) {
     let (at, tribe) = (half_cells(thing.pos), thing.tribe);
     let heard = thing.clone();
     crate::sounds::going_on(world, &heard, RUMBLING, 2);
+    let by = crate::effects::rumble(turns, QUAKE_SHAKES_FOR, 0x100);
+    crate::effects::shake_view(world, by);
     if turns & SHAKES_EVERY == 0 {
         shake_buildings(world, at, tribe);
     }
@@ -130,6 +132,10 @@ const SPLITTING: u16 = 0x15;
 const VENTING: u16 = 0xb5;
 /// A vent's sound goes quiet with this many turns of cooling left.
 const QUIET_AT: i16 = 8;
+
+/// The turns over which an earthquake's shaking of the view rises and
+/// falls.
+const QUAKE_SHAKES_FOR: i32 = 0x78;
 
 /// How often an earthquake shakes the buildings round it, less one.
 const SHAKES_EVERY: i16 = 0x1f;

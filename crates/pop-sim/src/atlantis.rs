@@ -208,7 +208,7 @@ pub fn set_up(world: &mut World, id: ThingId) {
 ///    the people too.
 /// 4. It is gone, and the land about it set up anew.
 ///
-/// The screen shakes the while (`0x89ce82`): not ported.
+/// The player's view shakes the while (`0x89ce82`, see [`shaking`]).
 pub fn rise(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -308,6 +308,21 @@ pub fn rise(world: &mut World, id: ThingId) {
     }
     turns = turns.wrapping_add(1);
     put(world, id, stage, offset, turns, heard, true, tribe);
+    crate::effects::shake_view(world, shaking(turns));
+}
+
+/// How much the view shakes on a turn of the rise: rising over its first
+/// `0x22` turns to `0x20`, which it holds to turn `0xce`, then falling
+/// over `0x45`.
+fn shaking(turns: i16) -> i32 {
+    let turns = turns as i32;
+    if turns < 0x23 {
+        (turns << 5) / 0x22
+    } else if turns <= 0xce {
+        0x20
+    } else {
+        ((0x113 - turns) << 5) / 0x45
+    }
 }
 
 #[allow(clippy::too_many_arguments)]

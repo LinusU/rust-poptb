@@ -407,6 +407,11 @@ pub struct World {
     pub several_players: bool,
     /// Turns left of the count that has a tribe's fall heard (`0x89d166`).
     pub fall_heard: u8,
+    /// How much the player's view is to shake this turn (`0x89ce82`, with
+    /// flag `0x40` of `0x89c665`): an earthquake, a volcano, the arena of
+    /// Armageddon or the island of Atlantis coming up sets it. Taken up
+    /// by the drawing, and 0 again at the start of the next turn.
+    pub shake: u8,
     /// What an Atlantis set sank, to be brought up again.
     pub sunken: Sunken,
     /// Each tribe's computer player's script, by tribe (none for the
@@ -1060,6 +1065,7 @@ impl World {
             won: false,
             several_players: false,
             fall_heard: 0,
+            shake: 0,
             sunken: Sunken::default(),
             scripts: std::array::from_fn(|index| {
                 let script = index

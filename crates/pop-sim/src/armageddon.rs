@@ -612,6 +612,9 @@ const LIGHTNING: u8 = 3;
 const MADE: u16 = 0xaf;
 const RISES: u16 = 0xb0;
 
+/// How much the player's view shakes while the arena is raised.
+const ARENA_SHAKES: u8 = 0x10;
+
 /// Raises the arena a turn further (`0x477d50`); whether it is done.
 ///
 /// It goes through the cells of a square 24 across round its own, by
@@ -622,6 +625,8 @@ const RISES: u16 = 0xb0;
 /// cells' heights comes the rest of the way to the arena's by the share
 /// of the turns left, and the land round it is set up afresh.
 fn raise(world: &mut World, at: WorldPos, armageddon: &mut Armageddon) -> bool {
+    // The player's view shakes the while.
+    world.shake = ARENA_SHAKES;
     let (cx, cz) = at.cell();
     let (cx, cz) = (cx as i32, cz as i32);
     let first = -(ARENA_CELLS / 2 - 1);

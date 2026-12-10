@@ -2091,3 +2091,24 @@ fn in_the_way_of_levelling(kind: pop_world::SceneryKind) -> bool {
     use pop_world::SceneryKind::*;
     !matches!(kind, Fire | ReincarnationPillar | Rock)
 }
+
+/// Has the player's view shake by at least so much this turn (`0x89ce82`).
+pub(crate) fn shake_view(world: &mut World, by: i32) {
+    if (world.shake as i32) < by {
+        world.shake = by as u8;
+    }
+}
+
+/// How much a rumbling effect shakes the view with so many turns left of
+/// `lasts` (an earthquake's, `0x50da36`, and a volcano's, `0x50e0ff`): the
+/// sine of a half turn's share, rising to the middle and falling again,
+/// times `most`.
+pub(crate) fn rumble(turns: i16, lasts: i32, most: i32) -> i32 {
+    let turns = turns as i32;
+    let into = if turns > lasts / 2 {
+        lasts - turns
+    } else {
+        turns
+    };
+    (crate::motion::sine((into << 9) / lasts) * most) >> 16
+}

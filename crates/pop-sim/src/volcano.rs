@@ -120,8 +120,8 @@ const BURSTING: u16 = 0xb0;
 
 /// A turn of a volcano (`0x50e060`). Its turns go down; at 0 it is
 /// removed. It rumbles (sound `0xaf`, while it is not sounding; the
-/// player's view shakes, by a draw from the sounds' numbers, which is not
-/// ported), and on its 80th turn it is heard bursting (sound `0xb0`).
+/// player's view shakes, most half way through: see
+/// [`crate::effects::rumble`]), and on its 80th turn it is heard bursting (sound `0xb0`).
 /// For its first 80 it only rumbles, and in its last 20 it does
 /// nothing; in between, on the `n`th turn it works (1 to 59):
 ///
@@ -170,6 +170,8 @@ pub fn turn(world: &mut World, id: ThingId) {
     let (at, pos, height, tribe) = (half_cells(thing.pos), thing.pos, thing.height, thing.tribe);
     let heard = thing.clone();
     crate::sounds::going_on(world, &heard, RUMBLING, 2);
+    let by = crate::effects::rumble(turns, VOLCANO_TURNS as i32, 0x80);
+    crate::effects::shake_view(world, by);
     let gone = VOLCANO_TURNS - turns;
     if gone == RUMBLES {
         crate::sounds::at(world, pos, BURSTING);
