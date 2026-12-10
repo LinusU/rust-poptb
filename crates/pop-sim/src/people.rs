@@ -702,6 +702,8 @@ fn order_now(world: &mut World, id: ThingId, orders: &[Order], from_player: bool
     // From its player, one in a fight or a melee keeps at it with the
     // order given (`0x444f60`).
     if from_player && matches!(person.state, State::MELEE | State::FIGHTING) {
+        // It has the order and has not begun it.
+        person.unbegun = true;
         world.things.put_back(thing);
         return;
     }
