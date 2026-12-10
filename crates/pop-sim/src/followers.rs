@@ -103,8 +103,9 @@ fn own_spot(thing: &Thing) -> Option<WorldPos> {
 
 /// Whether a cell is one to stand about in (`0x4d55a0`): all land, not
 /// the yard of a shape, no building standing on it (flag `0x200`), with
-/// no scenery or building in it. (The original also keeps off cells with
-/// a boat or with someone at a certain task.)
+/// no scenery, building or vehicle in it (a boat's or balloon's flag 1
+/// at `0x5a794d` is clear). (The original also keeps off cells with
+/// someone at a certain task.)
 fn cell_to_stand_in(world: &World, cell: (u8, u8)) -> bool {
     world.land.is_all_land(cell.0 as i32, cell.1 as i32)
         && !world.land.is_yard(cell.0 as i32, cell.1 as i32)
@@ -118,6 +119,7 @@ fn cell_to_stand_in(world: &World, cell: (u8, u8)) -> bool {
                     thing.class,
                     ThingClass::Building(_)
                         | ThingClass::Scenery(SceneryKind::Tree(_) | SceneryKind::StoneHead)
+                        | ThingClass::Vehicle(_)
                 )
             })
 }
