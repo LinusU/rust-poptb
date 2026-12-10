@@ -4748,8 +4748,11 @@ man and the angel are not in it). The file is text, `P3CONST_NAME =
 number # remark`, with every bit of every byte flipped but one: bit
 `(place + 5) & 7`, by the byte's place in the file. `pop-assets` reads it
 and `pop-world::Rules` holds what is used of it. The game goes through
-its own table of names (`0x5aa5f0`, `0x1f` bytes each) and gives each
-the number of the first line that names it, so a name given twice keeps
+its own table of names (`0x5aa5f0`, `0x1f` bytes each: the name in up
+to `0x19` bytes, the size of its number at `0x19`, 1, 2 or 4, a flag
+set at `0x1a` once it is found, and where the number is kept at `0x1b`,
+built in until the file names it; 341 names, ending in a row with none)
+and gives each the number of the first line that names it, so a name given twice keeps
 the first: the file has `CONV_SPY` 1 among the head counts and again
 4000 further down, with names the game does not know (`CONV_TEMPLE`,
 `CONV_WARRIOR`, `CONV_SUPER`), and a spy counts 1. Level 14 trains a
