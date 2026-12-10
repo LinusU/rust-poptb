@@ -108,6 +108,9 @@ pub fn make(world: &mut World, tribe: Tribe, at: WorldPos, height: i16) {
     if let Some(thing) = world.things.get_mut(id) {
         thing.effect = Some(Effect::Armageddon(armageddon));
     }
+    if let Some(thing) = world.things.get(id).cloned() {
+        crate::sounds::going_on(world, &thing, MADE, 2);
+    }
 }
 
 /// The slots buildings are looked for in.
@@ -163,6 +166,16 @@ fn take_out(world: &mut World, id: ThingId) {
     take_out_at(world, tribe, at, height);
 }
 
+/// One cleared away is heard going (`0x4d4d10` with its flag).
+fn heard_going(world: &mut World, id: ThingId) {
+    if let Some(at) = world.things.get(id).map(|thing| thing.pos) {
+        crate::sounds::at(world, at, GOES);
+    }
+}
+
+/// The sound of a thing cleared away.
+const GOES: u16 = 0x22;
+
 /// The light where one is taken out of the world, or comes into it.
 fn take_out_at(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16) {
     let (things, land) = (&mut world.things, &world.land);
@@ -184,6 +197,7 @@ fn clear(world: &mut World, itself: ThingId) {
                 // They go as people go.
                 if matches!(kind, PersonKind::Wild | PersonKind::AngelOfDeath) {
                     take_out(world, id);
+                    heard_going(world, id);
                     people::remove(world, id);
                 }
                 false
@@ -201,6 +215,7 @@ fn clear(world: &mut World, itself: ThingId) {
                     && !matches!(kind, SceneryKind::Fire | SceneryKind::ReincarnationPillar);
                 if goes {
                     take_out(world, id);
+                    heard_going(world, id);
                 }
                 goes && !(kind == SceneryKind::StoneHead && heads::sinks(world, id))
             }
@@ -358,6 +373,7 @@ pub fn turn(world: &mut World, id: ThingId) {
         return;
     };
     let (at, age) = (thing.pos, thing.age);
+    let mut cheer = false;
     if armageddon.stage == 0 {
         if armageddon.fresh {
             armageddon.fresh = false;
@@ -413,6 +429,7 @@ pub fn turn(world: &mut World, id: ThingId) {
             armageddon.starting -= 1;
             if armageddon.starting == 0 {
                 release(world, at);
+                cheer = true;
             }
         }
         if armageddon.starting == 0 {
@@ -426,25 +443,56 @@ pub fn turn(world: &mut World, id: ThingId) {
         armageddon.showing += 1;
     }
     // While they are sent in, a tribe with some in the arena now and then
-    // cheers, and once the fight is on, each tribe does by chance for a
-    // while (sounds; but the draws are made).
+    // cheers, the louder the more of them are there (`0x2d`, from 6
+    // `0x2e`, from 18 `0x2f`). As the fight begins every tribe cheers
+    // (`0x30`), and while the crowd cheers on, a tribe does on an even
+    // draw, and so then do all the tribes after it. Each is heard at one
+    // of its people.
     for tribe in Tribe::ALL {
         if !in_play(world, tribe) {
             continue;
         }
+        let heard_at = one_of(world, tribe);
         if armageddon.stage == 1 {
             let there = world.tribes[tribe.index()].in_arena as i32;
             if there >= 1 {
+                let sound = match there {
+                    18.. => 0x2f,
+                    6.. => 0x2e,
+                    _ => 0x2d,
+                };
                 let rest = census::everyone(world, tribe) - there;
-                let _ = world.random.next() % (rest / 4).max(2) as u32;
+                if world.random.next() % (rest / 4).max(2) as u32 == 1
+                    && let Some(at) = heard_at
+                {
+                    crate::sounds::at(world, at, sound);
+                }
             }
-        } else if armageddon.stage == 2 && armageddon.starting == 0 && armageddon.cheering != 0 {
-            let _ = world.random.next();
+        } else if armageddon.stage == 2
+            && armageddon.starting == 0
+            && armageddon.cheering != 0
+            && world.random.next() & 1 == 0
+        {
+            cheer = true;
+        }
+        if cheer && let Some(at) = heard_at {
+            crate::sounds::at(world, at, CHEER);
         }
     }
     if let Some(thing) = world.things.get_mut(id) {
         thing.effect = Some(Effect::Armageddon(armageddon));
     }
+}
+
+/// The sound of a tribe cheering the fight on.
+const CHEER: u16 = 0x30;
+
+/// Where one of a tribe's people is, to hear it at.
+fn one_of(world: &World, tribe: Tribe) -> Option<WorldPos> {
+    world
+        .things()
+        .find(|thing| thing.tribe == Some(tribe) && matches!(thing.class, ThingClass::Person(_)))
+        .map(|thing| thing.pos)
 }
 
 /// How long stage 2 waits before the fight begins, and how long the
@@ -456,7 +504,7 @@ const CHEERING: i16 = 0x80;
 /// told to guard the arena's cell, 14 half cells about it along each
 /// axis, each tribe with an order of its own, first in its queue, and to
 /// drop what it was doing. (Four orders are taken first, and with none
-/// free nothing happens; not kept here.) Each tribe cheers (a sound).
+/// free nothing happens; not kept here.)
 fn release(world: &mut World, at: WorldPos) {
     let cell = ((at.x >> 8) as u8 & 0xfe, (at.z >> 8) as u8 & 0xfe);
     let order = Order::Guard {
@@ -560,6 +608,10 @@ const SHIELDED: u8 = 100;
 const BLAST: u8 = 2;
 const LIGHTNING: u8 = 3;
 
+/// The sounds of Armageddon made and of its arena beginning to rise.
+const MADE: u16 = 0xaf;
+const RISES: u16 = 0xb0;
+
 /// Raises the arena a turn further (`0x477d50`); whether it is done.
 ///
 /// It goes through the cells of a square 24 across round its own, by
@@ -579,6 +631,7 @@ fn raise(world: &mut World, at: WorldPos, armageddon: &mut Armageddon) -> bool {
         })
     };
     if armageddon.raising == RAISING {
+        crate::sounds::at(world, at, RISES);
         for (_, _, x, z) in cells() {
             let corner = WorldPos::new(((x & 0x7f) << 9) as u16, ((z & 0x7f) << 9) as u16);
             if crate::fights::distance(corner, at) > ARENA_REACH {
