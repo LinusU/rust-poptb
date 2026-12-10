@@ -2,8 +2,8 @@
 
 Orders for `pop-oracle record --commands`, one packet per line; the packet
 types are described in `docs/original-engine.md`. All but `vault-pray`
-(map 4, `--level 4`), `script-level-1`, `l1-intruder`, `l1-round-hut` and `l1-queued-enter` (`--level 1`)
-and `l3-convert` and `l3-preachers` (`--level 3`) are for map 84,
+(map 4, `--level 4`), `script-level-1`, `l1-intruder`, `l1-round-hut` and `l1-queued-enter` (`--level 1`),
+`l3-convert` and `l3-preachers` (`--level 3`) and `script-level-10` (`--level 10`) are for map 84,
 a small multiplayer map whose script does nothing but clear its
 variables, where blue's six braves have the slots 1775 to 1780 and its
 shaman 1784:
@@ -116,3 +116,4 @@ cargo run -p pop-oracle -- record --level 84 --turns 420 \
 | `l1-intruder.jsonl` | 800 | Level 1 (`--level 1`). On turn 100 a blue brave is made at cell (0, 22), on red's land. Red's people see it and are sent to fight it, the order kept before their queue; once it is beaten they take up their queue again or come back to the building they were by, and those in its huts count the turns they have been inside. `turns` and `play` match on all 800 turns, but for the seed after the turns of a building of model 3, from turn 52, as in `script-level-1`. |
 | `l3-convert.jsonl` | 800 | Level 3 (`--level 3`). Two blue preachers are made on turns 100 and 102 at cell (0, 44), by yellow's huts. They preach, yellow's people come to listen, and some are converted, from turn 303: the one made faces as the one converted did and sets off to walk back. Blue's new people see the shape of a hut yellow is laying out and are sent to fight; one tramples it until it is taken away on turn 331. `turns` and `play` match on all 800 turns. |
 | `l3-preachers.jsonl` | 1800 | Level 3 (`--level 3`, `--turns 1800`). The same two preachers made on turns 1300 and 1302, when yellow has a preacher and its shaman about: the preachers watch for each other, preach where they stand to those about them, fight each other, and go to help one of their own whom someone listens to. `turns` matches on all 1800 turns but for a person for a turn on 1043, 1067, 1072 and 1240. |
+| `script-level-10.jsonl` | 400 | Level 10 (`--level 10`), with no orders. An Atlantis set sinks its island before the first turn, a way out to sea in the file digs, and the level's boat stands by the shore. Red and yellow own nothing in the file and are out from the start; the player's script begins with `0xa5`, so she has no site of her own. A preacher of green's begins to preach on turn 23, which counts as following its shaman, whose speed is drawn anew. `turns` matches on all 400 turns; `play` counts four more things in the original from turn 272, splashes its drawing makes as a tree sinks in the channel (see "Splashes from the drawing" in the engine notes), and the next thing made, on turn 274, takes another slot. |
