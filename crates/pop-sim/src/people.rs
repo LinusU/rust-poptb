@@ -699,6 +699,12 @@ fn order_now(world: &mut World, id: ThingId, orders: &[Order], from_player: bool
     for (place, &order) in rest.iter().enumerate() {
         person.queue(person.at as usize + 1 + place, order);
     }
+    // From its player, one in a fight or a melee keeps at it with the
+    // order given (`0x444f60`).
+    if from_player && matches!(person.state, State::MELEE | State::FIGHTING) {
+        world.things.put_back(thing);
+        return;
+    }
     settle(motion);
     // From its player it comes from no state (`0x44514a`); one that goes
     // straight on from its default state to another comes from that.
