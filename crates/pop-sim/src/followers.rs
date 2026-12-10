@@ -474,6 +474,12 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 // the thing's cell, or of the yard of a building there,
                 // as the order begins (case 8 of `0x432df0`). (A spy gone
                 // after is found out, `0x4de7f0`: not ported.)
+                // Sent to find a discovery, it walks to it, to the yard
+                // of a building on its cell (`0x432961`).
+                Order::Find(discovery) => {
+                    let at = world.things.get(discovery).map_or(thing.pos, |at| at.pos);
+                    go_to(world, thing, huts::rest_at(world, at));
+                }
                 Order::AttackThing(target) => {
                     let at = world.things.get(target).map_or(thing.pos, |at| at.pos);
                     let rest = cell_middle(huts::rest_at(world, at));
@@ -774,6 +780,17 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         // kind).
         Order::Worship(head) => (None, crate::heads::worship(world, thing, head)),
         Order::Pray(_) => (None, crate::vaults::pray(world, thing)),
+        // Done once the discovery is found (its `0x7a` set), it rests in
+        // the cell of the place (flag `0x20` of the kind).
+        Order::Find(discovery) => {
+            let at = world.things.get(discovery).map(|at| at.pos);
+            let found = world
+                .things
+                .get(discovery)
+                .and_then(|it| it.discovery)
+                .is_none_or(|record| record.until_given != 0);
+            (at.map(|at| huts::rest_at(world, at)), found)
+        }
         // Done, he rests where he stands, or by the building he stands
         // in.
         Order::Preach(at) | Order::PreachFrom(at) | Order::PreachHere(at) => {

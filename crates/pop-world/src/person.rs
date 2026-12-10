@@ -666,6 +666,11 @@ pub enum Order {
     /// carried out as an order to preach is, but he first looks whether
     /// he may preach just there.
     PreachHere(WorldPos),
+    /// Go to a discovery not found straight away (kind 29, `0x432961`), to
+    /// the yard of a building on its cell, and wait there till it is
+    /// found: one in its cell under this order finds it. No level has
+    /// such a discovery.
+    Find(ThingId),
 }
 
 impl Order {
@@ -679,6 +684,7 @@ impl Order {
             | Self::Worship(thing)
             | Self::Pray(thing)
             | Self::AttackThing(thing)
+            | Self::Find(thing)
             | Self::Follow(thing) => Some(thing),
             Self::Walk(_)
             | Self::Patrol(_)
@@ -715,6 +721,7 @@ impl Order {
             | Self::Attack { .. }
             | Self::AttackThing(_)
             | Self::Follow(_)
+            | Self::Find(_)
             | Self::Sabotage(_) => 2,
             Self::MakeSite(_)
             | Self::Fight { .. }
@@ -745,6 +752,7 @@ impl Order {
                 | Self::Fight { .. }
                 | Self::Board(..)
                 | Self::Patrol(_)
+                | Self::Find(_)
         )
     }
 
