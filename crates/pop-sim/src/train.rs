@@ -267,8 +267,8 @@ fn trained(world: &mut World, id: ThingId, tribe: Tribe, trains: PersonKind, wor
 /// (`0x41a590`). One that is not training gives back what it was given,
 /// up to 100 a turn; those training share half of what has come in, each
 /// taking no more than a 32nd of its price, nor more than it still
-/// wants.
-pub(crate) fn share_mana(world: &mut World, tribe: Tribe) {
+/// wants. Gives the half they share, or 0 with none training.
+pub(crate) fn share_mana(world: &mut World, tribe: Tribe) -> i32 {
     // The tribe's buildings, newest first.
     let mut trainers: Vec<ThingId> = world
         .things()
@@ -298,11 +298,12 @@ pub(crate) fn share_mana(world: &mut World, tribe: Tribe) {
         }
     }
     if training.is_empty() {
-        return;
+        return 0;
     }
-    let share = world.tribes[tribe.index()].mana_in * 0x80 / 0x100 / training.len() as i32;
+    let half = world.tribes[tribe.index()].mana_in * 0x80 / 0x100;
+    let share = half / training.len() as i32;
     if share == 0 {
-        return;
+        return half;
     }
     // They are given theirs the other way round.
     for &id in training.iter().rev() {
@@ -330,4 +331,5 @@ pub(crate) fn share_mana(world: &mut World, tribe: Tribe) {
         record.paid = (record.paid as i32 + given) as u16;
         world.tribes[tribe.index()].mana_in -= given;
     }
+    half
 }

@@ -47,7 +47,8 @@ pub fn end_turn(world: &mut World) {
         if state.in_play && state.out == 0 {
             take_owed(&mut world.tribes[tribe.index()], tribe == Tribe::Blue);
             if world.tribes[tribe.index()].mana_in != 0 {
-                crate::train::share_mana(world, tribe);
+                let trainers = crate::train::share_mana(world, tribe);
+                advise(&mut world.tribes[tribe.index()], &world.rules, trainers);
             }
             let rules = &world.rules;
             share(&mut world.tribes[tribe.index()], rules);
@@ -109,6 +110,8 @@ fn bring(world: &mut World) {
         let mana = brought * taken_at / 0x100;
         state.mana_in += mana;
         state.mana_brought = mana;
+        // The advisor reckons again (`0x4ed49f`).
+        state.advice = 0;
     }
 }
 
@@ -116,6 +119,46 @@ fn bring(world: &mut World) {
 /// spells.
 fn has(state: &TribeState, sort: u8, model: usize) -> bool {
     sort != 0 && state.spells & 1 << model != 0
+}
+
+/// The turns a second the original's game takes (`0x89d161`), by which
+/// the advisor reckons how long a spell takes to charge.
+const TURNS_A_SECOND: i32 = 12;
+
+/// The advisor's reckoning for a tribe the computer does not play
+/// (`0x41a590`, with `0x41ad70`): of its spells charging and not full,
+/// the dearest; its cost times how many there are, over the turns it
+/// takes to charge (its seconds at [`TURNS_A_SECOND`], in the turns the
+/// people take to bring mana), and what the trainers have shared.
+fn advise(state: &mut TribeState, rules: &Rules, trainers: i32) {
+    if state.player == COMPUTER {
+        return;
+    }
+    let spells = &rules.spells;
+    let charging = (1..SPELLS).filter(|&model| {
+        let spell = spells[model];
+        spell.sort == 1
+            && has(state, spell.sort, model)
+            && ((state.charges[model] & 0xf) as u32) < spell.most as u32
+            && state.not_charging & 1 << (model - 1) == 0
+    });
+    let (mut count, mut dearest, mut most) = (0, 0, 0);
+    for model in charging {
+        count += 1;
+        if most < spells[model].cost {
+            most = spells[model].cost;
+            dearest = model;
+        }
+    }
+    if count == 0 || dearest == 0 || spells[dearest].charging_time == 0 {
+        return;
+    }
+    let turns = TURNS_A_SECOND * spells[dearest].charging_time as i32 / EVERY as i32;
+    state.advice = if turns != 0 {
+        spells[dearest].cost * count / turns + trainers
+    } else {
+        0
+    };
 }
 
 /// Shares out the mana a tribe has come by (`0x41a590`): first what it is

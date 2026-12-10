@@ -1619,6 +1619,7 @@ impl Row {
             state.mana_in = raw.u32_at(0x955) as i32;
             state.mana = raw.u32_at(0x959) as i32;
             state.mana_brought = raw.u32_at(0x95d) as i32;
+            state.advice = raw.u32_at(0x961) as i32;
             for (model, mana) in state.spell_mana.iter_mut().enumerate() {
                 *mana = raw.u32_at(0x969 + 4 * model) as i32;
             }

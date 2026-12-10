@@ -228,6 +228,12 @@ pub struct TribeState {
     pub owed_wait: i16,
     /// The mana its people brought when it was last counted (`0x95d`).
     pub mana_brought: i32,
+    /// What the advisor makes of how its spells are coming on (`0x961`):
+    /// the mana the dearest spell still charging costs, times the spells
+    /// charging, over how long that spell takes to charge, with what its
+    /// trainers are given besides. Its people bringing much less than
+    /// this, the player is told to charge fewer spells.
+    pub advice: i32,
     /// Its mana: what the spells it has have stored between them
     /// (`0x959`).
     pub mana: i32,
