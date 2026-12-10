@@ -209,6 +209,39 @@ impl BuildingShapes {
         self.footprints.get(model.footprints[quarter] as usize)
     }
 
+    /// The cells a building covers, by its footprint from the corner of
+    /// the cell it was placed by.
+    pub fn covered_cells(
+        &self,
+        kind: BuildingKind,
+        tribe: usize,
+        look: u8,
+        angle: i32,
+        corner: WorldPos,
+    ) -> Vec<(i32, i32)> {
+        let Some(print) = self.footprint(kind, tribe, look, angle) else {
+            return Vec::new();
+        };
+        // Where the footprint begins, in half cells.
+        let origin = (
+            ((corner.x >> 8) as u8).wrapping_sub(print.origin.0),
+            ((corner.z >> 8) as u8).wrapping_sub(print.origin.1),
+        );
+        let mut cells = Vec::new();
+        for row in 0..print.depth {
+            for column in 0..print.width {
+                let says = print.cells[row as usize * print.width as usize + column as usize];
+                // Bit 1: covered.
+                if says & 1 != 0 {
+                    let x = origin.0.wrapping_add(2 * column) >> 1;
+                    let z = origin.1.wrapping_add(2 * row) >> 1;
+                    cells.push((x as i32, z as i32));
+                }
+            }
+        }
+        cells
+    }
+
     /// Where the builders of a building gather (`0x404420`) and where
     /// its wood is laid down (`0x4044b0`), from the corner of the cell it
     /// was placed by.

@@ -332,26 +332,9 @@ pub(crate) fn building_cells(world: &World, id: ThingId) -> Vec<(i32, i32)> {
         return Vec::new();
     };
     let tribe = thing.tribe.map_or(0, Tribe::index);
-    let Some(print) = world.shapes.footprint(kind, tribe, thing.look, thing.angle) else {
-        return Vec::new();
-    };
-    // Where the footprint begins, in half cells.
-    let origin = (
-        ((building.corner.x >> 8) as u8).wrapping_sub(print.origin.0),
-        ((building.corner.z >> 8) as u8).wrapping_sub(print.origin.1),
-    );
-    let mut cells = Vec::new();
-    for row in 0..print.depth {
-        for column in 0..print.width {
-            let says = print.cells[row as usize * print.width as usize + column as usize];
-            if says & cell::COVERED != 0 {
-                let x = origin.0.wrapping_add(2 * column) >> 1;
-                let z = origin.1.wrapping_add(2 * row) >> 1;
-                cells.push((x as i32, z as i32));
-            }
-        }
-    }
-    cells
+    world
+        .shapes
+        .covered_cells(kind, tribe, thing.look, thing.angle, building.corner)
 }
 
 /// A place moved a way along an angle.
