@@ -50,7 +50,7 @@ pub(crate) fn make(world: &mut World, tribe: Tribe) {
         people::unmask(&mut thing);
         crate::vehicles::get_out_toward(world, &mut thing, to);
         world.things.put_back(thing);
-        people::send_all(world, id, &[order]);
+        people::swap_orders(world, id, order);
     }
 }
 

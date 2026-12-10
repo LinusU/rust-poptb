@@ -716,6 +716,24 @@ pub fn queue_order(world: &mut World, id: ThingId, order: Order) {
     world.things.put_back(thing);
 }
 
+/// Takes a person's orders away for one other, which it turns to when its
+/// turn comes: it is not put in a state there and then, as one sent is
+/// (`0x436ca0`, `0x436d00`).
+pub(crate) fn swap_orders(world: &mut World, id: ThingId, order: Order) {
+    let Some(had) = world.things.get(id).cloned() else {
+        return;
+    };
+    crate::escort::dropped(world, &had);
+    let Some(thing) = world.things.get_mut(id) else {
+        return;
+    };
+    groups::leave(thing, &world.rules, &mut world.random);
+    if let Some(person) = thing.person.as_mut() {
+        person.give(order);
+        person.new_order = true;
+    }
+}
+
 /// Sends several the same orders. The original's order is one record that
 /// all of them hold, so a guard post made for one is the others' too.
 pub(crate) fn send_each(world: &mut World, ids: Vec<ThingId>, orders: &[Order]) {

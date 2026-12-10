@@ -95,20 +95,7 @@ pub(crate) fn recall(world: &mut World, tribe: Tribe) {
     // The corner of its cell, not the middle as other walks have it.
     let corner = WorldPos::new((middle & 0xfe) << 8, middle & 0xfe00);
     for id in following(world, tribe) {
-        // Their orders are swapped for it, and they turn to it when
-        // their turns come (`0x43b2a0`).
-        let Some(had) = world.things.get(id).cloned() else {
-            continue;
-        };
-        crate::escort::dropped(world, &had);
-        let Some(thing) = world.things.get_mut(id) else {
-            continue;
-        };
-        crate::groups::leave(thing, &world.rules, &mut world.random);
-        if let Some(person) = thing.person.as_mut() {
-            person.give(Order::Walk(corner));
-            person.new_order = true;
-        }
+        people::swap_orders(world, id, Order::Walk(corner));
     }
 }
 
