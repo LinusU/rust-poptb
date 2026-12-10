@@ -216,11 +216,9 @@ pub(crate) fn point_and_click(
         // before, as the original's packet `0x58` does.
         let to = world_pos(cells);
         orders.0.push(if add {
-            Command::QueueWalk {
-                tribe: PLAYER,
-                to,
+            Command::Queue {
                 place: 1,
-                keep_picked: true,
+                command: Box::new(Command::Walk { tribe: PLAYER, to }),
             }
         } else {
             Command::Walk { tribe: PLAYER, to }

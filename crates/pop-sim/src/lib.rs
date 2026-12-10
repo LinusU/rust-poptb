@@ -177,16 +177,11 @@ pub enum Command {
         tribe: Tribe,
         to: WorldPos,
     },
-    /// Has the picked people walk somewhere once they are done with what
-    /// they were told before: the order is added to their queues. The
-    /// place is that of the packet's type; picked after as with
-    /// [`Command::Enter`].
-    QueueWalk {
-        tribe: Tribe,
-        to: WorldPos,
-        place: u8,
-        keep_picked: bool,
-    },
+    /// Has the picked people do what a command tells them once they are
+    /// done with what they were told before: the order is added to their
+    /// queues (packets `0x58` to `0x5e`). The place is that of the
+    /// packet's type; the command is one [`Command::order`] knows.
+    Queue { place: u8, command: Box<Command> },
     /// Sends the picked people into a building. Unless they are to stay
     /// picked (flag `0x20000` of the packet's second argument, which a
     /// click on the ground sends with a walk), nobody is picked after.
@@ -322,15 +317,12 @@ impl Command {
                     ((b >> 8 & 0xff) << 8 | 0x80) as u16,
                 ),
             }),
-            packet::QUEUE_FIRST..=packet::QUEUE_LAST if a == packet::WALK => {
-                Some(Self::QueueWalk {
-                    tribe,
-                    to: WorldPos::new(
-                        ((b & 0xff) << 8 | 0x80) as u16,
-                        ((b >> 8 & 0xff) << 8 | 0x80) as u16,
-                    ),
+            packet::QUEUE_FIRST..=packet::QUEUE_LAST => {
+                let command = Self::from_packet(tribe, packet::ORDER, a, b)?;
+                command.order()?;
+                Some(Self::Queue {
                     place: kind - packet::ORDER,
-                    keep_picked: b & 0x20000 != 0,
+                    command: Box::new(command),
                 })
             }
             packet::ORDER if a & 0xffff == packet::ENTER => Some(Self::Enter {
@@ -463,17 +455,10 @@ impl Command {
                 packet::WALK,
                 (to.x >> 8) as u32 | ((to.z >> 8) as u32) << 8,
             ),
-            Self::QueueWalk {
-                tribe,
-                to,
-                place,
-                keep_picked,
-            } => (
-                tribe,
-                packet::ORDER + place,
-                packet::WALK,
-                (to.x >> 8) as u32 | ((to.z >> 8) as u32) << 8 | keep(keep_picked),
-            ),
+            Self::Queue { place, ref command } => {
+                let (tribe, kind, a, b) = command.to_packet()?;
+                (tribe, kind + place, a, b)
+            }
             Self::Enter {
                 tribe,
                 building,
@@ -844,14 +829,12 @@ pub fn apply(world: &mut World, command: &Command) {
         Command::Deselect { tribe } => {
             followers(world, tribe).for_each(|follower| follower.selected = false);
         }
-        Command::QueueWalk {
-            tribe,
-            to,
-            keep_picked,
-            ..
-        } => {
-            for id in told(world, tribe, Order::Walk(to)) {
-                people::queue_order(world, id, Order::Walk(to));
+        Command::Queue { ref command, .. } => {
+            let Some((tribe, order, keep_picked)) = command.order() else {
+                return;
+            };
+            for id in told(world, tribe, order) {
+                people::queue_order(world, id, order);
             }
             if !keep_picked {
                 followers(world, tribe).for_each(|follower| follower.selected = false);
