@@ -360,8 +360,11 @@ Each step is checked against the oracle.
    their `0x57` to `0x5e` with the flag set (`walk-kept`), and a walk
    without that flag lets go of those it sends (`walk-unpicked`).
 
-   Left besides: the turns of
-   scenery other than trees. (A stone sinking away is ported: a site's
+   Scenery other than trees takes its turns as the original's
+   (`0x4a6450`, by state): a portal (state 1) and a decoration (state
+   10) are put back on the ground as the land moves (`level-portal`);
+   models 15 and 16 (state 8) do nothing. Not yet: a decoration sinking
+   off land, and models 20 and 21, which no level seen has. (A stone sinking away is ported: a site's
    stones under Armageddon and a beaten tribe's, `cast-armageddon`, and a
    rock sinking into the sea, `pop-sim::rocks`.) (`pop-oracle steps` is the older check of the walking
    step alone and can go.)

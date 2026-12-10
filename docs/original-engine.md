@@ -7848,6 +7848,22 @@ the tribe it is taken by is a computer player's, `0xc1f` 1) after which
 a new tree grows. Else its size (`0x68`) is set by how much is left, which is not
 ported.
 
+Scenery takes its turn by its state (`0x4a6450`, a table at
+`0x4a6680`): 1 `0x4a6f40`, 2 `0x4a6fd0` (sinking), 3 `0x4a7170`, 4
+`0x4a73d0`, 5 `0x4a7bd0` (burning), 6 `0x4a7eb0`, 7 sliding (`0x4e7a80`
+and more), 8 nothing, 9 `0x4a8370`, 10 `0x4a8b00`, 11 and 12
+`0x4a8950`, 13 `0x4f1530`. The state a model starts in is the byte at
+`0x5a79c1` of its row: 1 for trees, plants, portals (14) and model 20;
+10 for stone heads and the decorations (18, 19); 8 for models 15 and
+16. State 10 with the jolt flag clears it and puts the thing on the
+ground; then, unless its row has flag `0x800000`, it is on no land and
+flag `0x100000` is clear, it goes into state 2 to sink. A head does
+more (`0x4a8ed0`, and the land about it is set up again). The debug
+packet's scenery (`0x4a67d0`) is moved to the middle of its cell, owned
+by nobody, put in its row's state, and with flag `0x100` of its row
+(portals) given flag `0x40` and its cell barred (`0x403c10`); then
+jolted and put on the ground (`level-portal`).
+
 On its turn (scenery state 1, `0x4a6f40`) a tree at height 0 is taken
 to be jolted (flag 4 at `0x0c`, see "Jolts"), and a jolted one is put
 at the ground's height and the flag cleared (`0x4a80b0`), before it
