@@ -7386,7 +7386,9 @@ is new.
   be sent to (`0x4d55a0`): flags 2, 4, `0x200` and `0x4000` clear, land
   all over (the cell's kind is land, bit 1 of its row at `0x5aa328`),
   and nobody there in state 10 or 33 under an order of kind 24, nor a
-  vehicle of some models. With none, or no free order (`0x436c20`),
+  vehicle without flag 1 at `0x5a794d` (a boat; a balloon has it).
+  People standing about choose their cells by the same test
+  (`boat-beached-aboard`). With none, or no free order (`0x436c20`),
   activity 4. Else its own cell gets flag `0x4000`, and everyone in it
   that stands in the way (and lacks flag `0x1000000`) is given a new
   order of kind 3, flags `0x20`, to walk to the middle of that cell
@@ -9126,7 +9128,12 @@ The vehicle's turn (`0x463780`):
    goes into state 7. A boat on land all over goes into state 8, looked
    at every 16th turn and any turn it has flown or been thrown (state 8
    is ported: `boat-beached`). Going into state 8 (`0x464710`) the
-   speed is 0, those aboard get out, flag `0x1_0000` is set, its life
+   speed is 0, those aboard get out (`boat-beached-aboard`: each, the
+   first seat first, towards the place by the vehicle, `0x466190`; it
+   is to rest in the middle of its cell or its yard's, `0x4044b0`, with
+   no spot, and gets flag `0x10`, so it goes into its default state and
+   on to rest; still fidgeting from getting out, `0x7e`, it stays in
+   state 17 until in the cell), flag `0x1_0000` is set, its life
    is drawn anew from the game's seed, `0xa0` and up to 127 more, and
    with no lean (`0x6e`) another draw gives it 1 or -1 (even), kept to
    `0x7ff`. In state 8 (`0x4648a0`), jolted it is kept on the ground;
@@ -9254,8 +9261,7 @@ down.
 
 ### What is not ported
 
-* A balloon rising to pieces (6), and those aboard getting out as a
-  vehicle is wrecked or beached;
+* A balloon rising to pieces (6);
   the dust or spray where a thrown vehicle scrapes along the ground.
 * A balloon going anywhere.
 * Waiting for others walking to get in (`0x465c50`).

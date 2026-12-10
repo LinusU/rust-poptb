@@ -654,8 +654,10 @@ Each step is checked against the oracle.
    runs its life down and, wrecked, sinks on the water until it is gone
    (`boat-wrecked`, 5200 turns, all the same). One the land rises under
    is beached, and wrecked there breaks up into pieces with a wave
-   (`boat-beached`, 600 turns, all the same). Left of vehicles: those
-   aboard getting out as it is wrecked or beached, and balloons.
+   (`boat-beached`, 600 turns, all the same). Those aboard get out as
+   it is beached, rest by it and stand about off the boat's cell
+   (`boat-beached-aboard`, 450 turns, all the same), and as it is
+   wrecked. Left of vehicles: balloons.
 9. The computer players' script interpreter (`cpscr`/`cpatr`). Each
    player's record and script are loaded by the number the header gives
    it, and the script runs every turn (`pop-sim::scripts`): its blocks,
