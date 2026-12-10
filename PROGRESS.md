@@ -853,7 +853,13 @@ turned, something told popping up (`0xe3`) (`0x25`, `0x24`, `0x26`, in cases `0x
 panel's actions at `0x4aab80`,
 whose jump table is at `0x4ad814` by `0x4ad8dc`) and the answer of the people the player picks (by how
 many spies, preachers, shamans and others are picked, `0x489c40`); the
-calls in parts of the original not yet ported are not heard. Left:
+calls in parts of the original not yet ported are not heard: most are
+the interface's (its panel buttons and message boxes), some go by
+frames drawn (the angel's wings, mana flying to the panel, a
+decoration's `0xc1`), and the alarm of an intruder (`0x23`,
+`0x4f0e00`, set at `0x4da2a0` by one of another tribe in a cell the
+player's people see) wants the cells' sight, bits 4 to 7 of `0x8a03ef`
+of a cell, which is not kept. Left:
 
 * a building under way is drawn by the faces its stage shows (bits 0
   to 3 of a face's second flags, `pop-render::things`; the player's own
