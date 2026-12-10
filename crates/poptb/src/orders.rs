@@ -79,7 +79,8 @@ impl Plugin for OrdersPlugin {
             .add_systems(Startup, spawn_box)
             .add_systems(
                 Update,
-                (point_and_click, mark_selected, draw_box).run_if(resource_exists::<RenderLand>),
+                (point_and_click, mark_selected, draw_box, unload)
+                    .run_if(resource_exists::<RenderLand>),
             );
     }
 }
@@ -259,6 +260,53 @@ pub(crate) fn point_and_click(
         giving.interface.0.push((crate::sounds::ORDERED, None));
     }
 }
+
+/// U lets one of those aboard the player's vehicle under the pointer out
+/// by it, as the panel's button does (action `0x75` of `0x4aab80`: packet
+/// `0x60` for the first aboard, and the click). (The packet `0x67` it
+/// sends after is not ported.)
+fn unload(
+    window: Single<&Window>,
+    camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    world: Res<GameWorld>,
+    focus: Res<ViewFocus>,
+    land: Res<RenderLand>,
+    mut giving: Giving,
+) {
+    if !keys.just_pressed(KeyCode::KeyU) {
+        return;
+    }
+    let Some(pointer) = window.cursor_position() else {
+        return;
+    };
+    let (camera, camera_transform) = *camera;
+    let under = world
+        .0
+        .things()
+        .filter(|thing| {
+            matches!(thing.class, ThingClass::Vehicle(_)) && thing.tribe == Some(player())
+        })
+        .filter_map(|thing| {
+            let cells = cells_of(thing.pos);
+            let (foot, _) = focus.place(cells, land.height_at(cells).max(0.0));
+            let foot = camera.world_to_viewport(camera_transform, foot).ok()?;
+            let apart = pointer.distance(foot);
+            (apart < VEHICLE_REACH).then_some((apart, thing.id))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+    if let Some((_, vehicle)) = under {
+        giving.orders.0.push(Command::Unload {
+            tribe: player(),
+            vehicle,
+            all: false,
+        });
+        giving.interface.0.push((crate::sounds::ORDERED, None));
+    }
+}
+
+/// How near the pointer has to be to a vehicle to mean it, in pixels.
+const VEHICLE_REACH: f32 = 40.0;
 
 /// The people just picked answer, heard where the last of them stands
 /// (`0x489c40`, called as people are picked, `0x43e8e0` and
