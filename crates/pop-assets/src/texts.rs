@@ -25,7 +25,7 @@ impl Texts {
             .collect();
         let texts = units
             .split(|&unit| unit == 0)
-            .map(String::from_utf16_lossy)
+            .map(|text| plain(&String::from_utf16_lossy(text)))
             .collect();
         Self { texts }
     }
@@ -34,4 +34,13 @@ impl Texts {
     pub fn get(&self, number: u16) -> Option<&str> {
         self.texts.get(number as usize).map(String::as_str)
     }
+}
+
+/// The file keeps some punctuation by its number in the Windows code page,
+/// where Unicode has controls; they are put as plain characters.
+fn plain(text: &str) -> String {
+    text.replace('\u{85}', "...")
+        .replace(['\u{91}', '\u{92}'], "'")
+        .replace(['\u{93}', '\u{94}'], "\"")
+        .replace(['\u{96}', '\u{97}'], "-")
 }
