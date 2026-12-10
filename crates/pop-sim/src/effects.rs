@@ -583,9 +583,9 @@ const UNDER_WATER: i32 = -0x32_0000;
 const NO_FALL: i32 = -99_999;
 const DIAGONAL: i64 = 0xb505;
 
-/// A turn of Erosion (`0x50ff30`): it wears away the land about a place
-/// drawn up to four half cells off its own cell along x and along z (two
-/// draws).
+/// A turn of Erosion (`0x50ff30`): it is heard (sound `0xa9`, while it
+/// is not sounding) and wears away the land about a place drawn up to
+/// four half cells off its own cell along x and along z (two draws).
 fn erosion(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -600,6 +600,8 @@ fn erosion(world: &mut World, id: ThingId) {
     }
     let half = |at: u16| ((at >> 8) as u8) & 0xfe;
     let (x, z) = (half(thing.pos.x), half(thing.pos.z));
+    let heard = thing.clone();
+    crate::sounds::going_on(world, &heard, ERODING, 2);
     if let Some(thing) = world.things.get_mut(id) {
         thing.effect = Some(Effect::Eroding { turns });
     }
@@ -607,6 +609,9 @@ fn erosion(world: &mut World, id: ThingId) {
     let z = z.wrapping_add(((world.random.next() & 7) as u8).wrapping_sub(4));
     wear(world, x, z, EROSION_REACH);
 }
+
+/// The sound of Erosion at work.
+const ERODING: u16 = 0xa9;
 
 /// One grid point of the patch Erosion wears away.
 #[derive(Clone, Copy)]

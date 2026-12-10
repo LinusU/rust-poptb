@@ -133,7 +133,6 @@ fn on_appearing(thing: &Thing) -> Option<u16> {
             effect::FIRESTORM => 179,
             effect::QUAKE => 21,
             effect::VOLCANO => 173,
-            effect::EROSION => 169,
             effect::SWAMP => 170,
             effect::INVISIBILITY => 49,
             effect::CONVERT => 5,
