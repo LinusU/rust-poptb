@@ -184,6 +184,8 @@ fn place_camera(
     time: Res<Time>,
     focus: Res<ViewFocus>,
     land: Option<Res<RenderLand>>,
+    world: Option<Res<GameWorld>>,
+    mut frames: Local<u32>,
     mut orbit: ResMut<OrbitCamera>,
     mut camera: Single<&mut Transform, With<Camera3d>>,
 ) {
@@ -193,10 +195,46 @@ fn place_camera(
     let blend = 1.0 - (-6.0 * time.delta_secs()).exp();
     orbit.ground += (target_ground - orbit.ground) * blend;
 
-    let target = Vec3::new(0.0, orbit.ground, 0.0);
-    let rotation = Quat::from_euler(EulerRot::YXZ, orbit.yaw, -orbit.pitch, 0.0);
+    *frames = frames.wrapping_add(1);
+    let (along, across, turn) =
+        world.map_or((0.0, 0.0, 0.0), |world| shaken(world.0.shake, *frames));
+    let yaw = orbit.yaw + turn;
+    let target = Vec3::new(0.0, orbit.ground, 0.0)
+        + Quat::from_rotation_y(yaw) * Vec3::new(along, 0.0, across);
+    let rotation = Quat::from_euler(EulerRot::YXZ, yaw, -orbit.pitch, 0.0);
     camera.translation = target + rotation * Vec3::new(0.0, 0.0, orbit.distance);
     camera.rotation = rotation;
+}
+
+/// How far the view is jolted on a frame while the world shakes it
+/// (`0x47f510`): along and across by a draw each of up to the shake, half
+/// either way, in world units, and turned by one of up to a sixteenth of
+/// it, in 2048ths of a turn. The draws are the original's generator,
+/// seeded by the frame. Given in cells and radians.
+fn shaken(shake: u8, frame: u32) -> (f32, f32, f32) {
+    let by = shake as u32;
+    if by == 0 {
+        return (0.0, 0.0, 0.0);
+    }
+    let mut seed = frame;
+    let mut draw = || {
+        let next = seed.wrapping_mul(0x24a1).wrapping_add(0x24df);
+        seed = next.rotate_right(13);
+        seed
+    };
+    let half = (by >> 1) as i32;
+    let along = (draw() % by) as i32 - half;
+    let across = (draw() % by) as i32 - half;
+    let turn = if by >> 4 != 0 {
+        (draw() % (by >> 4)) as i32 - (by >> 5) as i32
+    } else {
+        0
+    };
+    (
+        along as f32 / 512.0,
+        across as f32 / 512.0,
+        turn as f32 * std::f32::consts::TAU / 2048.0,
+    )
 }
 
 /// The sun's inclination until a level says otherwise.
