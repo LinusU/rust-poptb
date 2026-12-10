@@ -79,7 +79,14 @@ impl Plugin for OrdersPlugin {
             .add_systems(Startup, spawn_box)
             .add_systems(
                 Update,
-                (point_and_click, mark_selected, draw_box, let_out, groups)
+                (
+                    point_and_click,
+                    mark_selected,
+                    draw_box,
+                    let_out,
+                    groups,
+                    drain,
+                )
                     .run_if(resource_exists::<RenderLand>),
             );
     }
@@ -340,6 +347,51 @@ fn let_out(
         });
     }
     giving.interface.0.push((crate::sounds::ORDERED, None));
+}
+
+/// G dries up the player's swamp under the pointer, as the panel's
+/// action `0xb3` does: only with one of theirs within three there
+/// (`0x49a220`), packet `0x78`, and the click. (The sparks it makes there,
+/// effect `0x3d` by `0x4edbd0`, are not shown.)
+fn drain(
+    window: Single<&Window>,
+    camera: Single<(&Camera, &GlobalTransform), With<Camera3d>>,
+    keys: Res<ButtonInput<KeyCode>>,
+    world: Res<GameWorld>,
+    focus: Res<ViewFocus>,
+    land: Res<RenderLand>,
+    mut giving: Giving,
+) {
+    if !keys.just_pressed(KeyCode::KeyG) {
+        return;
+    }
+    let (camera, camera_transform) = *camera;
+    let Some(cells) = window
+        .cursor_position()
+        .and_then(|pointer| camera.viewport_to_world(camera_transform, pointer).ok())
+        .and_then(|ray| ground_under(ray, &focus, &land))
+    else {
+        return;
+    };
+    let to = world_pos(cells);
+    let at = ((to.x >> 8) as u8, (to.z >> 8) as u8);
+    let near = |a: u8, b: u8| {
+        let apart = a.abs_diff(b);
+        apart.min(0u8.wrapping_sub(apart)) <= 3
+    };
+    let any = world.0.things().any(|thing| {
+        thing.tribe == Some(player())
+            && matches!(thing.effect, Some(pop_world::Effect::Swamp { .. }))
+            && near((thing.pos.x >> 8) as u8, at.0)
+            && near((thing.pos.z >> 8) as u8, at.1)
+    });
+    if any {
+        giving.orders.0.push(Command::Drain {
+            tribe: player(),
+            at,
+        });
+        giving.interface.0.push((crate::sounds::ORDERED, None));
+    }
 }
 
 /// Ctrl and a digit 1 to 5 stores the picked as that group (packet
