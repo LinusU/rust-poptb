@@ -347,6 +347,31 @@ impl World {
     /// everything random later depends on how many. The same draws are made
     /// here, in the same order; most of their values are not used yet.
     pub fn from_level(level: &Level, shapes: &BuildingShapes, rules: Rules) -> Self {
+        // The building, if any, that covers the cell of a place.
+        fn covering<'a>(
+            things: &'a Things,
+            shapes: &BuildingShapes,
+            at: WorldPos,
+        ) -> Option<&'a Thing> {
+            let (cx, cz) = at.cell();
+            things.iter().find(|building| {
+                let ThingClass::Building(kind) = building.class else {
+                    return false;
+                };
+                !building.dormant
+                    && building.building.is_some_and(|record| {
+                        shapes
+                            .covered_cells(
+                                kind,
+                                building.tribe.map_or(0, Tribe::index),
+                                building.look,
+                                building.angle,
+                                record.corner,
+                            )
+                            .contains(&(cx as i32, cz as i32))
+                    })
+            })
+        }
         let mut land = Land::from_heights(level.heights.clone());
         let mut random = Random::new(LEVEL_SEED);
         let mut things = Things::new();
@@ -404,6 +429,21 @@ impl World {
             let Some(read) = Thing::from_level(raw, ThingId(0)) else {
                 continue;
             };
+            // A person made on a building's cells rests in the middle of
+            // the cell of its yard (`0x4d5920`, `0x4044b0`).
+            let yard = match read.class {
+                ThingClass::Person(_) => covering(&things, shapes, read.pos).and_then(|building| {
+                    let ThingClass::Building(kind) = building.class else {
+                        return None;
+                    };
+                    let record = building.building?;
+                    let tribe = building.tribe.map_or(0, Tribe::index);
+                    shapes
+                        .front_and_yard(kind, tribe, building.look, record.corner, building.angle)
+                        .map(|(_, yard)| yard)
+                }),
+                _ => None,
+            };
             let Some(thing) = things.make(read.class, read.tribe, read.pos) else {
                 continue;
             };
@@ -438,8 +478,9 @@ impl World {
                     // A wild man starts out standing, a follower waiting
                     // for orders.
                     let wild = kind == PersonKind::Wild;
+                    let middle = yard.unwrap_or(thing.pos);
                     let middle =
-                        WorldPos::new(thing.pos.x & 0xfe00 | 0x100, thing.pos.z & 0xfe00 | 0x100);
+                        WorldPos::new(middle.x & 0xfe00 | 0x100, middle.z & 0xfe00 | 0x100);
                     let state = if wild {
                         State::ROAMING
                     } else {
