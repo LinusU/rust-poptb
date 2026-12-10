@@ -6027,7 +6027,9 @@ A person under an order of kind 27 (`0x43bcc0`) worships a stone head:
 the head's slot is at 6 of the order, and at `0x72` of the person once
 it is begun. The row's flags (`0x80211a`) make it walk in groups, rest
 where the order says, and have the order cancelled when the head is
-gone. (`0x43daa0`, much like it, is not what kind 27 runs.) Every turn
+gone; `0x436db0` also cancels it once the head is in state 12, sinking
+(blue's preacher 1750 in `atlantis-rise`, turn 502, goes to rest and
+preach). (`0x43daa0`, much like it, is not what kind 27 runs.) Every turn
 flag `0x200000` of `0x0c` is first taken off. By stage (`0x2d`):
 
 * **0, to the head.** On its first turn it is sent to the place before
