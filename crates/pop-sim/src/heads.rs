@@ -10,6 +10,9 @@ use crate::queue::moved;
 
 /// How far a sinking head goes down a turn (`0x5a79bc` of model 9's
 /// row), and how far down it goes, by its kind (`0x4a8950`).
+/// The sound of one praying to a head.
+const PRAYING: u16 = 0x52;
+
 const SINKS: i16 = -3;
 const DEEPEST: [i16; 3] = [-700, -600, -550];
 /// How long one of kind 5 waits before it sinks.
@@ -382,7 +385,11 @@ pub(crate) fn worship(world: &mut World, thing: &mut Thing, head: ThingId) -> bo
         }
         stage::PRAYING | stage::RESTING => {
             if person.stage == stage::PRAYING {
-                // (A sound is played: not ported.)
+                // But for the shaman it is heard praying (sound `0x52`,
+                // while it is not sounding).
+                if kind != PersonKind::Shaman {
+                    crate::sounds::going_on(world, thing, PRAYING, 0);
+                }
                 if entered {
                     set_entered(thing, false);
                     if let Some(person) = thing.person.as_mut() {
