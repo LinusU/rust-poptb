@@ -878,7 +878,14 @@ many spies, preachers, shamans and others are picked, `0x489c40`); the
 calls in parts of the original not yet ported are not heard: most are
 the interface's (its panel buttons and message boxes), some go by
 frames drawn (the angel's wings, mana flying to the panel, a
-decoration's `0xc1`). Left:
+decoration's `0xc1`, by a table of animations made at load,
+`0x87cc0c`). Of the panel's actions with a click, not yet given a key:
+`0x7d` (packet `0x2a`, picking one thing, `0x43ef7c`) and `0x8a` to
+`0x8e` (packets `0x78`, `0x49a220` on a cell, clearing `0x6c` of what it
+gives; `0x7c`, `0x40bce0` for the tribe; `0x84`, a spell's effects
+without the shaman; and `0x85`, an effect of model `0x2c`, or `0x2d`
+with `a` 0, made at a cell's corner on the ground, `0x4ed8a0`), none
+yet understood. Left:
 
 * a building under way is drawn by the faces its stage shows (bits 0
   to 3 of a face's second flags, `pop-render::things`; the player's own
