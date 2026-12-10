@@ -710,6 +710,18 @@ taken off. So Armageddon has it (see "Armageddon"). In state 12
 In `cast-armageddon` the head beside blue sinks from turn 100 and is gone
 on 298.
 
+A head set up (`0x4a5ef0`) after the world's second turn, as a trigger
+copies one out, and not already moving (flag `0x100000` of `0x0c`),
+rises out of the ground instead: state 11, through the same routine. It
+begins as deep as it would sink to, comes up 3 a turn (`0x86` the
+negative of the row's), and takes its first turn there and then; once
+`0x93` is 0 or above it stands on the ground in its row's state (10).
+A trigger used up and removed (`0x4ef180`, model 6) takes the heads in
+its cell with it (`0x4fbfa0`, any not in state 12, until none is left):
+each goes by `0x4a6e20`, so the last one sinks. In `atlantis-rise` the
+head on the islet sinks as its trigger goes off, and one elsewhere
+rises.
+
 ### Triggers
 
 A trigger is general model 6, in state 5 (set up by `0x4fa7f0`, flags
