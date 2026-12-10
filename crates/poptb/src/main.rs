@@ -84,19 +84,23 @@ fn main() {
         }
         None => game::Script::default(),
     };
-    // Without the balance file the game's built-in numbers are played by.
-    let mut rules = match Constants::load(&game) {
-        Ok(constants) => Rules::from_constants(&constants),
-        Err(e) => {
-            eprintln!("Could not load the balance file: {e}");
-            Rules::default()
-        }
-    };
     // Without the executable Armageddon raises no arena, and no spell is
     // one a tribe may have.
-    match pop_assets::executable::Executable::load(&game) {
-        Ok(exe) => rules.take_executable(&exe),
-        Err(e) => eprintln!("Could not read the game's executable: {e}"),
+    let exe = pop_assets::executable::Executable::load(&game)
+        .inspect_err(|e| eprintln!("Could not read the game's executable: {e}"))
+        .ok();
+    // What the balance file does not name is the game's built-in number,
+    // or without the executable the port's own.
+    let mut constants = Constants::load(&game).unwrap_or_else(|e| {
+        eprintln!("Could not load the balance file: {e}");
+        Constants::default()
+    });
+    if let Some(exe) = &exe {
+        constants.fill_in(exe);
+    }
+    let mut rules = Rules::from_constants(&constants);
+    if let Some(exe) = &exe {
+        rules.take_executable(exe);
     }
     match pop_assets::anim::Animations::load(&game) {
         Ok(animations) => rules.take_animations(&animations),

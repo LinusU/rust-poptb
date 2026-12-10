@@ -43,9 +43,12 @@ pub fn play(
             .ok_or("recording without a level")?,
     )?;
     let level = Level::load(game, number)?;
-    let mut rules = Rules::from_constants(&Constants::load(game)?);
+    let exe = pop_assets::executable::Executable::load(game)?;
+    let mut constants = Constants::load(game)?;
+    constants.fill_in(&exe);
+    let mut rules = Rules::from_constants(&constants);
     rules.take_models(&ModelBank::load_for_level(game, level.header.object_bank)?);
-    rules.take_executable(&pop_assets::executable::Executable::load(game)?);
+    rules.take_executable(&exe);
     rules.take_animations(&pop_assets::anim::Animations::load(game)?);
     let mut world = World::from_level(&level, &BuildingShapes::load(game)?, rules);
     pop_sim::begin(&mut world);
