@@ -107,7 +107,7 @@ pub(crate) fn turn(world: &mut World, thing: &mut Thing) {
         return;
     };
     match person.stage {
-        stage::BEGIN => begin_stage(thing),
+        stage::BEGIN => begin_stage(world, thing),
         stage::MILL => mill(world, thing),
         stage::RING => ring(world, thing),
         stage::JOIN => join(world, thing),
@@ -236,10 +236,10 @@ fn person_of(world: &World, thing: &Thing, id: ThingId) -> Option<Thing> {
     world.things.get(id).cloned()
 }
 
-/// Stage 0, as it begins: it drops what wood it carries (not ported),
-/// stops, and is shown standing; then the shaman goes to stage 8, one
-/// in a vehicle to stage 7, the others to stage 1.
-fn begin_stage(thing: &mut Thing) {
+/// Stage 0, as it begins: it lays down what wood it carries, each log
+/// heard, stops, and is shown standing; then the shaman goes to stage 8,
+/// one in a vehicle to stage 7, the others to stage 1.
+fn begin_stage(world: &mut World, thing: &mut Thing) {
     let Some(person) = thing.person.as_mut() else {
         return;
     };
@@ -250,6 +250,7 @@ fn begin_stage(thing: &mut Thing) {
     person.idle = 0;
     person.arena_place = 0;
     person.target = None;
+    crate::wood::lay_down(world, thing);
     stop(thing);
     show_footing(thing);
     let next = if kind(thing) == PersonKind::Shaman {
