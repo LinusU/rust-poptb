@@ -578,6 +578,9 @@ impl World {
             let id = thing.id;
             if let Some(pos) = shapes.position(kind, tribe, look, at, angle) {
                 things.move_to(id, pos);
+                if let Some(thing) = things.get_mut(id) {
+                    thing.height = land.height_at(pos);
+                }
             }
             if let Some((add_on, place)) = add_on
                 && let Some(pos) = shapes.add_on_position(kind, tribe, look, at, angle, place)
