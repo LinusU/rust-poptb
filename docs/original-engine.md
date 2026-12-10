@@ -1018,7 +1018,11 @@ shot has landed (see "Casting"), in this order:
 * **Debris** (model 3, as above): count 4, speed 20, and the spell's
   place (`0x57`) for the yaw and the pitch: x and z read as angles.
 * **The wave** (model 78, state 1; set up at `0x50b630` with `0x7d` set
-  after, turn at `0x50b740`). It is put on the ground, runs 3 turns
+  after, turn at `0x50b740`). `0x7d` has it set people burning (below):
+  a Blast's, Lightning's (`0x511ae0`), a fireball's (`0x511800`) and a
+  volcano's shot's (`0x4bc660`) have it; those of a building off its
+  ground (`0x406f40`), of a vehicle (`0x463780`) and of a spent angel
+  of death do not. It is put on the ground, runs 3 turns
   (`0x68`), reaches 2 rings round its cell (`0x70`) and 2 more each turn
   (`0x76`), 5 at most (`0x72`). See below.
 * **A flash** (model 38, state 36): on the ground, removed on its ninth
