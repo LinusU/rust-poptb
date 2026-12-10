@@ -447,6 +447,10 @@ fn looks_to_life(state: State) -> bool {
     !matches!(state.0, 2 | 3 | 22 | 24 | 27 | 28 | 37 | 40 | 42 | 44)
 }
 
+/// The sound of one going under the water (as it goes into state 2,
+/// `0x4d2740`).
+const DROWNING: u16 = 0x11;
+
 /// How far one drowning drifts in a turn.
 const DRIFTS: i32 = 0x28;
 /// How fast one drowning sinks, and how deep it sinks before it dies
@@ -538,6 +542,7 @@ fn live(world: &mut World, thing: &mut Thing) -> Option<State> {
     }
     if drowns(world, &mut *thing) {
         enter(world, thing, State::DROWNING);
+        crate::sounds::at(world, thing.pos, DROWNING);
         if let Some(motion) = thing.motion.as_mut() {
             motion.speed = 0;
             motion.sinks = true;
