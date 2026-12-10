@@ -1929,6 +1929,9 @@ pub(crate) fn add_wood(world: &mut World, at: ThingId, wood: i16) -> bool {
     so_far < 1 || record.progress != before
 }
 
+/// The sound of a boat hut finished.
+const BOAT_HUT_FINISHED: u16 = 0xd7;
+
 /// A building has all it takes: it is finished, and none but those who
 /// may go into a finished building walk into it.
 fn finish(world: &mut World, id: ThingId) {
@@ -1950,11 +1953,14 @@ fn finish(world: &mut World, id: ThingId) {
         record.corner,
         thing.angle,
     );
-    if kind == ThingClass::Building(BuildingKind::BoatHut)
-        && let Some(hut) = shape_of(world, BuildingKind::BoatHut, tribe, look, corner, angle)
-        && !open_to_sea(world, &hut)
-    {
-        effects::channel(world, tribe, at);
+    if kind == ThingClass::Building(BuildingKind::BoatHut) {
+        if let Some(hut) = shape_of(world, BuildingKind::BoatHut, tribe, look, corner, angle)
+            && !open_to_sea(world, &hut)
+        {
+            effects::channel(world, tribe, at);
+        }
+        // It is heard as it is finished (`0x4049d0`).
+        crate::sounds::at(world, at, BOAT_HUT_FINISHED);
     }
     let Some(record) = world.things.get(id).and_then(|thing| thing.building) else {
         return;
