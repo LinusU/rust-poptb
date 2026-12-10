@@ -896,9 +896,13 @@ whose jump table is at `0x4ad814` by `0x4ad8dc`) and the answer of the people th
 many spies, preachers, shamans and others are picked, `0x489c40`); the
 calls in parts of the original not yet ported are not heard: most are
 the interface's (its panel buttons and message boxes), some go by
-frames drawn (the angel's wings, mana flying to the panel, a
-decoration's `0xc1`, by a table of animations made at load,
-`0x87cc0c`). Of the 194 calls, 48 are not yet named in the port, and a
+frames drawn (the angel's wings, mana flying to the panel). A stone
+head's `0xc1` (`0x4a8b00`) is heard as its look turns past its second
+shape: the looks a trigger gives it and how it holds them are kept
+(`pop_world::Head::show`, checked against the original), the shapes'
+frames are read from `objects/morph0-N.dat` (`pop_assets::morph`), and
+the front end turns each head in view a frame per frame drawn
+(`poptb/src/ambient.rs`). Of the 194 calls, 48 are not yet named in the port, and a
 few of those are played under another routine's name (a wreck's
 `0x4c`/`0x4d` in `pop-sim::drive`, a pile's `0xb` in `pop-sim::wood`).
 The ambient sounds (`0x489770`, called from the frame at `0x411212`)
