@@ -204,16 +204,18 @@ fn play_what_happens(
             commands.entity(entity).try_despawn();
         }
     }
+    let me = crate::orders::player();
     let mut heard: Vec<(u16, Option<WorldPos>, u32, Option<(ThingId, bool)>)> = played
         .iter()
         .filter(|played| !played.stops)
+        .filter_map(|played| match played.voice {
+            Some((tribe, others)) if tribe != me => others.map(|sound| (sound, played)),
+            _ => Some((played.sound, played)),
+        })
         .enumerate()
-        .map(|(i, played)| {
+        .map(|(i, (sound, played))| {
             (
-                match played.voice {
-                    Some((tribe, others)) if tribe != crate::orders::player() => others,
-                    _ => played.sound,
-                },
+                sound,
                 played.at,
                 world.tick as u32 ^ i as u32,
                 played.thing.map(|thing| (thing, played.unless_sounding)),

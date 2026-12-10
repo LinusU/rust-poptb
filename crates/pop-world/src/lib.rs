@@ -70,8 +70,9 @@ pub struct Heard {
     pub unless_sounding: bool,
     pub stops: bool,
     /// Spoken for a tribe: `sound` is for the player's own tribe, this
-    /// other one for another's (`0x89c6f0`, the tribe the player plays).
-    pub voice: Option<(Tribe, u16)>,
+    /// other one, if any, for another's (`0x89c6f0`, the tribe the player
+    /// plays).
+    pub voice: Option<(Tribe, Option<u16>)>,
 }
 
 /// A position on the torus, in world units. Arithmetic wraps for free.

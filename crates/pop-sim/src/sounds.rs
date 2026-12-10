@@ -71,6 +71,16 @@ pub(crate) const CHOPPING_FLAGS: u16 = 0x10;
 /// Speaks for a tribe at a thing, here where it is: one sound for the
 /// player's own tribe, another for the others (see [`Heard::voice`]).
 pub(crate) fn voice(world: &mut World, pos: WorldPos, tribe: Tribe, (own, others): (u16, u16)) {
+    spoken(world, pos, tribe, own, Some(others));
+}
+
+/// Plays a sound at a thing, here where it is, only if it is of the
+/// player's own tribe.
+pub(crate) fn to_its_player(world: &mut World, pos: WorldPos, tribe: Tribe, sound: u16) {
+    spoken(world, pos, tribe, sound, None);
+}
+
+fn spoken(world: &mut World, pos: WorldPos, tribe: Tribe, own: u16, others: Option<u16>) {
     keep(
         world,
         Heard {
