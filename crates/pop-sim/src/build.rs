@@ -1091,6 +1091,9 @@ pub(crate) fn stepped_back(world: &mut World, thing: &mut Thing) -> bool {
 const AT_WORK: u16 = 0x14;
 const AT_WORK_FLAGS: u16 = 0x10;
 
+/// The sound of a leveller's dig at a corner.
+const DIGS: u16 = 2;
+
 /// Has a person stand where it is.
 fn stand(thing: &mut Thing) {
     if let Some(motion) = thing.motion.as_mut() {
@@ -3320,6 +3323,8 @@ fn levelling(world: &mut World, thing: &mut Thing, site: &Shape, at: ThingId) ->
                     },
                 );
                 thing.height = world.land.height_at(thing.pos);
+                // It is heard digging (`0x4974e9`).
+                crate::sounds::at(world, thing.pos, DIGS);
             } else {
                 turn_to_part(thing, activity::TO_CORNER);
             }
