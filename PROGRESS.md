@@ -842,8 +842,10 @@ calls in parts of the original not yet ported are not heard. Left:
   their shade, through a table built as it runs, is not followed), and
   only by their model, not their state; those the original hides (look 0, bit `0x10` of its
   flags: bursts, impacts, Blast, Lightning's strike and bolt and more)
-  are not drawn. Other effects, shots, fires and burning buildings are
-  drawn with the run of frames of `HFX20-0` that looks most like them
+  are not drawn. A fire is drawn as its own object model, 5, which
+  only banks 2 to 6 have, so on other levels only its smoke and glow
+  show, as in the original. Other effects, shots and burning buildings
+  are drawn with the run of frames of `HFX20-0` that looks most like them
   (Lightning's bolt is drawn as the original draws its legs, each a
   line in colour `0x2f` to where the next begins, `0x46fc30`);
 * followers carry wood in their arms, swing at a tree or a building
