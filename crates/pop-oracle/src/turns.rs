@@ -1164,6 +1164,7 @@ impl Raw<'_> {
                 speed: self.i16_at(0x5f),
                 swing: self.i16_at(0x9c),
                 lean: self.u16_at(0x6e),
+                tipped: self.u16_at(0x6c),
                 landing: WorldPos::new(self.u16_at(0x57), self.u16_at(0x59)),
                 holding_back: self.0[0x9f],
                 swung: self.0[0xa4],

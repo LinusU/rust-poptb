@@ -44,6 +44,8 @@ pub struct Vehicle {
     pub swing: i16,
     /// How far it leans as it turns (`0x6e`), shown.
     pub lean: u16,
+    /// How far it has tipped as it sinks (`0x6c`), shown.
+    pub tipped: u16,
     /// Where it comes in to land (`0x57`), with [`flag::LANDING`].
     pub landing: WorldPos,
     /// Turns it holds back after nearly running into another vehicle
