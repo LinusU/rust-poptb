@@ -9315,11 +9315,10 @@ middle of the nearest (`0x466fc0` with `0x4651b0`).
 ### What is not ported
 
 * The dust or spray where a thrown vehicle scrapes along the ground.
-* A balloon flying past another without its driver (`0x4e89a0`) is
-  taken to be kept out of cells a vehicle may not be in; its driver's
-  flag `0x800_0000` of `0x10` (set as an order of a kind with flag
-  `0x4000` begins, `0x432df0`) is taken to be set while the driver's
-  order is a walk or a boarding.
+* A balloon driver's flag `0x800_0000` of `0x10` (set as an order of a
+  kind with flag `0x4000` begins, `0x432df0`, and cleared as any other
+  begins) is not kept: it is taken to be set while the driver's order
+  is a walk or a boarding.
 * Waiting for others walking to get in (`0x465c50`).
 * Those aboard shown as they go (`0x4d3ea0`) and bobbing (`0xa0`).
 * A second boat from the same hut, with the first still lying off the
