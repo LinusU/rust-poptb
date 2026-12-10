@@ -646,10 +646,9 @@ Each step is checked against the oracle.
    boat with a driver is
    ported (`pop-sim::drive`, `boat-work` recorded for 2300 turns): it
    sets off, goes the way its driver's route takes it, comes in to land
-   and stands, all as the original up to turn 1897. A second boat from
-   the same hut is sent elsewhere than in the original (see "Vehicles"
-   in the doc, which lists what else is not ported: balloons, getting in
-   and out on the way, going to pieces). What a wave does to a vehicle
+   and stands, and a second boat from the same hut after it, all as the
+   original on every turn (see "Vehicles" in the doc for what else is
+   not ported). What a wave does to a vehicle
    is ported too (`cast-whirlwind-boat`, 400 turns): a whirlwind over a
    boat sends waves out from it, which hurt it and throw it; it flies,
    spinning, and comes down, and empty it drifts off and looks for a
