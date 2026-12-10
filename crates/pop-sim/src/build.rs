@@ -911,6 +911,7 @@ pub(crate) fn work(world: &mut World, thing: &mut Thing, shape: ThingId) -> bool
         if joined {
             person.work = Some(shape);
             if let Some(rest) = rest {
+                let rest = crate::huts::rest_at(world, rest);
                 rest_by(thing, rest);
             }
         }
@@ -980,10 +981,10 @@ fn to_site(world: &mut World, thing: &mut Thing, site: &Shape, facing: i32) -> O
     if thing.person?.entered {
         thing.person.as_mut()?.entered = false;
         // Where it will rest when the work is done: before the shape.
-        // (If a building stands there, the original has it rest at that
-        // building's door.)
+        // If a building stands there, it rests at that building's yard.
         let yard = yard(world, site)?;
-        rest_by(thing, along(yard, (facing + BEFORE) & 0x7ff, BEFORE));
+        let before = along(yard, (facing + BEFORE) & 0x7ff, BEFORE);
+        rest_by(thing, crate::huts::rest_at(world, before));
         let to = if thing.person?.wood != 0 {
             yard
         } else if let Some(building) = site.building {
