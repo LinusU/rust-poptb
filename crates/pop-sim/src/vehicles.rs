@@ -391,6 +391,11 @@ const CLEARED_RINGS: usize = 4;
 /// destination is the nearest place for the vehicle it finds a way to
 /// (`0x464ae0`), else a place a little way out the way the hut faces,
 /// or the nearest open sea or shallows to it (`0x464ce0`).
+///
+/// A balloon comes out where its hull was being made, as high above the
+/// ground as it was built (the `i16` at `0x5a724e` of the hut's row),
+/// and is sent to the nearest place for it to a point `0xc00` off, the
+/// way drawn.
 fn launch(world: &mut World, hut: ThingId, kind: VehicleKind, driver: ThingId, at: WorldPos) {
     let Some((tribe, facing, standing)) = world
         .things
@@ -403,6 +408,11 @@ fn launch(world: &mut World, hut: ThingId, kind: VehicleKind, driver: ThingId, a
         let (cx, cz) = standing.cell();
         world.land.clear_shallows(cx as i32 + dx, cz as i32 + dz);
     }
+    let balloon = kind == VehicleKind::Balloon;
+    let at = match hull(world, hut) {
+        Some(hull) if balloon => hull,
+        _ => at,
+    };
     let Some(id) = set_up(world, kind, tribe, at, true) else {
         return;
     };
@@ -417,7 +427,11 @@ fn launch(world: &mut World, hut: ThingId, kind: VehicleKind, driver: ThingId, a
     world.things.move_to(id, at);
     let ground = world.land.height_at(at);
     if let Some(thing) = world.things.get_mut(id) {
-        thing.height = ground;
+        thing.height = if balloon {
+            ground + deck(kind)
+        } else {
+            ground
+        };
         thing.angle = (shore_way(world_shore(&world.land, at), thing.angle) + 0x400) & 0x7ff;
         if let Some(record) = thing.vehicle.as_mut() {
             record.heading = thing.angle;
@@ -431,20 +445,26 @@ fn launch(world: &mut World, hut: ThingId, kind: VehicleKind, driver: ThingId, a
     board(world, &mut person, id);
     if let Some(record) = person.person.as_mut() {
         record.fidgeting = 0;
-        // Its work at the hut is over (the bit stays in the original,
-        // but means nothing out of the hut).
-        record.anew = false;
+        // Its work at the hut is over. (The driver of a balloon keeps
+        // the bit.)
+        record.anew &= balloon;
     }
     world.things.put_back(person);
     seat(world, id);
     let Some(mut person) = world.things.get(driver).cloned() else {
         return;
     };
-    let to = match place_for(world, id, kind, at, Some(&mut person)) {
-        Ok(to) => to,
-        Err(_) => {
-            let out = crate::queue::moved(at, facing & 0x7ff, SENT_OFF);
-            sea_or_shallows(world, id, out)
+    let to = if balloon {
+        let way = (world.random.next() & 0x7ff) as i32;
+        let out = crate::queue::moved(at, way, SENT_OFF);
+        place_for(world, id, kind, out, None).unwrap_or_else(|out| out)
+    } else {
+        match place_for(world, id, kind, at, Some(&mut person)) {
+            Ok(to) => to,
+            Err(_) => {
+                let out = crate::queue::moved(at, facing & 0x7ff, SENT_OFF);
+                sea_or_shallows(world, id, out)
+            }
         }
     };
     let to = walk_to(world, to);
