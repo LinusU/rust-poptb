@@ -250,7 +250,7 @@ pub(crate) fn point_and_click(
                 keep_picked: true,
             }
         });
-        giving.interface.0.push(crate::sounds::ORDERED);
+        giving.interface.0.push((crate::sounds::ORDERED, None));
     }
 }
 

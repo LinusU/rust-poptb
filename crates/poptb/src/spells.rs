@@ -246,6 +246,6 @@ fn cast(
         spell: spell | 0x80,
         at: world_pos(cells),
     });
-    interface.0.push(crate::sounds::ORDERED);
+    interface.0.push((crate::sounds::ORDERED, None));
     casting.0 = None;
 }

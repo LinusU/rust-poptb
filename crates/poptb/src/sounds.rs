@@ -69,11 +69,12 @@ impl Library {
 
 pub struct SoundsPlugin;
 
-/// The sounds the interface plays itself, heard everywhere alike: the
-/// original's click as the player gives an order (`0x6a`; `0x4aa8b0`
-/// for a walk, `0x4ac45b` for a spell cast).
+/// The sounds the interface plays itself: the original's click as the
+/// player gives an order (`0x6a`; `0x4aa8b0` for a walk, `0x4ac45b` for
+/// a spell cast), heard everywhere alike, and the voices of the people
+/// the player picks, heard where they are.
 #[derive(Resource, Default)]
-pub(crate) struct Interface(pub(crate) Vec<u16>);
+pub(crate) struct Interface(pub(crate) Vec<(u16, Option<WorldPos>)>);
 
 /// The click of an order given.
 pub(crate) const ORDERED: u16 = 0x6a;
@@ -180,7 +181,7 @@ fn play_what_happens(
     heard.extend(
         std::mem::take(&mut interface.0)
             .into_iter()
-            .map(|sound| (sound, None, world.tick as u32, None)),
+            .map(|(sound, at)| (sound, at, world.tick as u32, None)),
     );
     if quiet {
         return;
