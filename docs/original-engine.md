@@ -625,6 +625,37 @@ to the head of its list. Code that looks for something in a cell takes
 the first that fits, so the order matters. `pop-oracle check` compares
 the order at turn 0.
 
+### What the guard towers watch
+
+Each cell's record (16 bytes from `0x8a03e4`) has the tribes whose
+guard towers watch it in bits 4 to 7 of its byte at `0x0b`, those with
+a spy inside in bits 0 to 3 at `0x0f` and those with a warrior inside in
+bits 4 to 7 at `0x0c`. After the census (`0x4ec9a1`), for the tribes
+marked at `0x96eace` (a building pulled down, `0x403860`, or someone
+going in or out, `0x407158`, `0x40749c`), those bits are cleared on
+every cell and each of their towers (model 4) with someone inside
+(`0xa6`) marks rings 0 to its reach round its cell (`0x49a2f0` mode 2).
+The reach (`0x40b450`) is for the last of its first `0x5a7378` (1)
+places that holds someone: the byte at `0x1e` of that one's row of the
+people table (brave 4, warrior 7, preacher 5, spy 5, firewarrior 8,
+shaman 3), plus that times the tower's height × 32, over 65536.
+
+At the end of each person's turn (`0x4da2a0`, from `0x4d3b5a`), on
+every 16th turn of its own (`0x2e & 0xf` 0): one of a tribe other than
+the player's, where the player's towers watch, not with flag 1 of
+`0x0e`, not in state 23, 25 or 29, and not allied to the player, is the
+intruder (`0x8922dc`, its cell `0x89c6a1`, kept `0x60` turns at
+`0x89c6a5`), unless it is a spy wholly disguised as the player's tribe
+that no spy of the player's watches, or it has flag `0x100000` of
+`0x10`. Then, where a tribe other than its own watches, a spy disguised
+as (or, still putting a disguise on, belonging to) a tribe that has a
+spy watching there, if not invisible, has its disguise set to its own
+tribe with no turns left. The intruder is forgotten (`0x4f0e00`) once
+it is gone or in state 23, 25 or 29, or its turns run out; while there
+is one, the alarm `0x23` sounds when the turn is a multiple of 32, or
+4, 8 or 12 short of one too where a warrior of the player's watches its
+cell.
+
 ### Rings of cells
 
 What is done "round a place" mostly goes through cells by a table of
