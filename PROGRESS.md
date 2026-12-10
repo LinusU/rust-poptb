@@ -783,7 +783,7 @@ Each step is checked against the oracle.
    listening to a preacher and whether its shaman is free (commands
    `0x31`, `0x46`, `0x8c` and `0x6b`), and sets off or takes away
    triggers (`0x7b`, `0x8f`), ported, unchecked. Nearly beaten, from
-   level 12 on, it makes a last stand (`0xc1`, `pop-sim::last_stand`):
+   level 3 on, it makes a last stand (`0xc1`, `pop-sim::last_stand`):
    it thinks and grows no more and all its people go for the player's
    shaman (unchecked). Its script sends all its
    people to a marker (`0x3a`, task `0x19`, `pop-sim::to_marker`,
