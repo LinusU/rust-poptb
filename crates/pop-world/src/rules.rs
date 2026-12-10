@@ -277,8 +277,11 @@ impl Default for Rules {
             // (These are the balance file's as the game comes, not what
             // is built in, which has not all been read.)
             carries: [0, 100, 0, 0, 0, 0, 0, 0],
-            life: [32, 1400, 1800, 1400, 1400, 1200, 900, 10000],
-            fight_damage: [0, 60, 180, 60, 60, 180, 60, 60],
+            // The wild man's life and fight damage, and the angel of
+            // death's damage, are read from the executable
+            // ([`Rules::take_executable`]).
+            life: [0, 1400, 1800, 1400, 1400, 1200, 900, 10000],
+            fight_damage: [0, 60, 180, 60, 60, 180, 60, 0],
             swarm_hurt: 100,
             smoulders_for: 2000,
             firestorm_turns: 300,
@@ -299,7 +302,8 @@ impl Default for Rules {
             bridge_turns: 64,
             spy_disguise_delay: 63,
             bridge_most_change: 256,
-            heals: [0, 4, 6, 4, 4, 6, 32, 0],
+            // Read from the executable ([`Rules::take_executable`]).
+            heals: [0; 8],
             tree_wood: [400; 6],
             tree_growth: [2; 6],
             vehicle_wood: [600, 1000],
@@ -403,7 +407,8 @@ impl Rules {
 
     /// Takes what the game has in its executable and in no file: where
     /// Armageddon raises its arena to (`0x59da28`), the flags of each
-    /// model of scenery, how fast each kind of person runs at the least,
+    /// model of scenery, how much life each kind of person gets back (and
+    /// what the balance file does not say of its life and fight), how fast each kind of person runs at the least,
     /// and of each spell
     /// what it is and what it sends (the balance file has its cost, its
     /// charges and its range).
@@ -414,6 +419,22 @@ impl Rules {
         for (model, flags) in self.scenery_flags.iter_mut().enumerate() {
             if let Some(bytes) = exe.bytes::<4>(SCENERY_AT + model as u32 * SCENERY_ROW) {
                 *flags = u32::from_le_bytes(bytes);
+            }
+        }
+        for kind in 0..self.heals.len() {
+            let Some(row) =
+                exe.bytes::<{ PEOPLE_ROW as usize }>(PEOPLE_AT + (kind as u32 + 1) * PEOPLE_ROW)
+            else {
+                continue;
+            };
+            self.heals[kind] = row[0x16] as i32;
+            // The balance file has the rest of these.
+            if kind == PersonKind::Wild as usize {
+                self.life[kind] = i32::from_le_bytes([row[0xc], row[0xd], row[0xe], row[0xf]]);
+            }
+            if matches!(kind, k if k == PersonKind::Wild as usize || k == PersonKind::AngelOfDeath as usize)
+            {
+                self.fight_damage[kind] = row[0x17] as i32;
             }
         }
         for (kind, run) in self.run.iter_mut().enumerate() {
