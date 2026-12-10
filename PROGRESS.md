@@ -898,7 +898,19 @@ calls in parts of the original not yet ported are not heard: most are
 the interface's (its panel buttons and message boxes), some go by
 frames drawn (the angel's wings, mana flying to the panel, a
 decoration's `0xc1`, by a table of animations made at load,
-`0x87cc0c`). Of the calls left, those in the game's own turns: a wild
+`0x87cc0c`). Of the 194 calls, 48 are not yet named in the port, and a
+few of those are played under another routine's name (a wreck's
+`0x4c`/`0x4d` in `pop-sim::drive`, a pile's `0xb` in `pop-sim::wood`).
+The ambient sounds (`0x489770`, called from the frame at `0x411212`)
+go by what was last drawn: counts the drawing keeps (`0x87cb74`,
+`0x87cbc0`, `0x87cbbc`, `0x87cb4c`, copied to `0x895dc1` to `0x895dcb`
+at `0x467342`) and the level's look (`0x895dcd`, set at `0x42a473`):
+`0x50` by a draw when two of the counts agree, but in look 30; one in
+128 draws, with the third count, `0xc2` in look 22, `0xc6` in 30, `0x1c`
+in others; `0xc3` kept going while the fourth count is not 0; `0x54`
+one in 128 outside the game; and the three loudest of five kinds of
+thing in view (`0x489a30`). What the counts count is not yet known.
+Of the calls left, those in the game's own turns: a wild
 man won over (state 32, `0x4d9420`, sound 5 as the brave is made; the
 state is not ported) and internal model 16 in state 15 (`0x502eb0`,
 `0xc0` going on, sparkles, gone after 3000 turns or off land; what makes
