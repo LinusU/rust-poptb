@@ -119,6 +119,7 @@ fn press_panel(
         &InheritedVisibility,
     )>,
     mut laying: ResMut<Laying>,
+    mut interface: Option<ResMut<crate::sounds::Interface>>,
 ) {
     let Some(pointer) = window.cursor_position() else {
         return;
@@ -130,6 +131,10 @@ fn press_panel(
         visible.get() && across(pointer, node, transform).is_some()
     });
     if let Some((Button(kind), ..)) = pressed {
+        // The panel clicks as the original's does (`0x4aab80`).
+        if let Some(interface) = interface.as_mut() {
+            interface.0.push((crate::sounds::ORDERED, None));
+        }
         laying.0 = match laying.0 {
             Some((laid, _)) if laid == *kind => None,
             Some((_, facing)) => Some((*kind, facing)),
