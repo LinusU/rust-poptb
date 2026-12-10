@@ -14,6 +14,7 @@
 
 pub mod angel;
 pub mod armageddon;
+pub mod atlantis;
 mod attacked;
 pub mod blaze;
 mod boat_sea;
@@ -531,6 +532,8 @@ fn make(world: &mut World, tribe: Tribe, class: ThingClass, at: WorldPos) {
 /// buildings stand on their cells, the tribes are counted, and their
 /// people bring their mana.
 pub fn begin(world: &mut World) {
+    // An Atlantis set sinks its island.
+    atlantis::sink_loaded(world);
     // The level's buildings set their ground as it is loaded.
     let buildings: Vec<ThingId> = world
         .things
