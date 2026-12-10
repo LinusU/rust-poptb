@@ -80,6 +80,40 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
     }
 }
 
+/// Everyone aboard a beached vehicle gets out (`0x464710`), the first
+/// seat taken first, towards the place by it to get out at
+/// (`0x466190`): each is to rest in the middle of the cell it is in, or
+/// of the yard of a building there, with no spot, and takes up its
+/// order again on its next turn.
+fn put_out(world: &mut World, id: ThingId) {
+    let place = crate::vehicles::place_by(world, id).0;
+    loop {
+        let Some(aboard) = world
+            .things
+            .get(id)
+            .and_then(|thing| thing.vehicle)
+            .filter(|record| record.got_in != 0)
+            .and_then(|record| record.aboard.into_iter().flatten().next())
+        else {
+            return;
+        };
+        let Some(mut person) = world.things.get(aboard).cloned() else {
+            return;
+        };
+        if !crate::vehicles::get_out(world, &mut person, id, place) {
+            return;
+        }
+        let rest = crate::huts::rest_at(world, person.pos);
+        if let Some(record) = person.person.as_mut() {
+            record.rest = WorldPos::new((rest.x & 0xfe00) + 0x100, (rest.z & 0xfe00) + 0x100);
+            record.spot_slot = 0;
+            record.spot_sharers = 0;
+            record.new_order = true;
+        }
+        world.things.put_back(person);
+    }
+}
+
 /// The least life a beached vehicle is given.
 const BEACHED_LIFE: i16 = 0xa0;
 /// How far a beached vehicle's lean comes back a turn, and the lean it
@@ -758,6 +792,9 @@ fn driver(world: &mut World, id: ThingId) -> Option<ThingId> {
 
 /// The vehicle goes into a state (`0x463370`).
 fn set_state(world: &mut World, id: ThingId, state: u8) {
+    if state == BEACHED {
+        put_out(world, id);
+    }
     let Some(thing) = world.things.get_mut(id) else {
         return;
     };
@@ -790,9 +827,8 @@ fn set_state(world: &mut World, id: ThingId, state: u8) {
             record.speed = 0;
             record.flags |= 0x1_0000;
         }
-        // Beached it stops, those aboard get out where they may (not
-        // ported), and it is given a little life of its own, and a lean
-        // if it had none (`0x464710`).
+        // Beached it stops, those aboard get out, and it is given a
+        // little life of its own, and a lean if it had none (`0x464710`).
         BEACHED => {
             record.speed = 0;
             record.flags |= 0x1_0000;
