@@ -3463,6 +3463,31 @@ And of those that do more:
   same about a place, to go to from the box.
 * `0x97`, `0x98`, `0x9f`: how long the last box stays, and flags of
   it; not ported.
+* `0x49` (`0x4923b0`): a count, four markers and the token `0x450`
+  (boats, model 1) or `0x451` (balloons, model 3). A free task is put
+  to use, kind `0x1b` (`0x4e6880`), with the count and the model
+  (`0x1d`) and the markers (`0x23` on). Its steps (`0x4cf970`), by
+  stage (the vehicles and people it takes are held to it, `0xa2` and
+  `0xaf`):
+  * 0: it needs as many vehicles as seat the count; with that many of
+    the model, stage 2, else stage `0x12`, where it stays.
+  * 2: first every vehicle of the model not held with only
+    firewarriors at ease aboard, with them. Then, of those not held:
+    one at rest and sent home or at rest by the land (`0x4f3b20`),
+    empty, or with its driver at ease and not held, and then all but
+    the firewarriors at ease get out; or one elsewhere with all aboard
+    at ease and half the count or more firewarriors, which is then all
+    it takes. With too few, stage 10; else 3.
+  * 3: with the flag to gather with, stage 4.
+  * 4: those held go into state 14, then more firewarriors near the
+    middle of the land (`0x4f8490`, flags `0x47`) up to the count, and
+    all are let go. With none, stage 10; else, 20 turns on, 5.
+  * 5, 6: they get in (`0x4d1d90`) and are waited for (`0x4d21e0`),
+    as for an attack by boat; then 7.
+  * 7: with the flag, stage 8. 8: the drivers go into state 14.
+  * 9: those waiting are told to walk to each marker in turn
+    (`0x435730` kind 3), the flag given up; stage 10.
+  * 10: all it holds are let go, and the task ends.
 
 The rest give the player tasks, set its people to things, send
 messages and the like, and are not ported: their operands are passed
