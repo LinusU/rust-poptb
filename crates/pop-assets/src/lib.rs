@@ -13,6 +13,7 @@ pub mod game_dir;
 pub mod install;
 pub mod land_style;
 pub mod level;
+pub mod morph;
 pub mod object3d;
 pub mod object_texture;
 pub mod palette;
