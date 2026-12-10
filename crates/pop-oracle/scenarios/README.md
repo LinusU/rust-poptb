@@ -23,6 +23,7 @@ cargo run -p pop-oracle -- record --level 84 --turns 420 \
 | `walk-nowhere.jsonl`, long | 1500 | The same run on (`--turns 1500 --out target/oracle/walk-nowhere-long.jsonl`): he goes hungry, losing life from turn 488, and dies on turn 616. `turns` and `play` match on every turn. |
 | `l1-round-hut.jsonl` | 400 | On level 1, a brave is sent from beside blue's braves to the far side of blue's small hut at the map's edge, which the level comes with. His way goes round the hut's cells, and he is there on turn 160. `turns` and `play` match on every turn. |
 | `out-of-hut.jsonl` | 800 | As `build-hut.jsonl`, then on turn 710 a brave inside the finished hut is picked and sent nine cells off. He comes out on turn 713 and walks there, his way looked for from the hut. `turns` and `play` match on every turn. |
+| `level-tree.jsonl` | 200 | A tree made (debug packet `0x86`) on turn 5 a cell from where the shaman's opening levelling runs; the levelling sets it alight with a kindling at the cell's corner on turn 17. `turns` and `play` match on every turn. |
 | `walk-queued.jsonl` | 500 | As `walk.jsonl`, and two turns after the walk another is added to the brave's queue (packet `0x58`). He walks to the first place, then on to the second, there on turn 175. `turns` and `play` match on every turn. |
 | `walk-together.jsonl` | 300 | The six braves are selected, one a turn, and sent sixteen cells off; they walk there as a group. |
 | `build-hut.jsonl` | 420 | Everyone is selected and a small hut is placed; the shape appears on turn 74 and the hut stands on turn 409. |
