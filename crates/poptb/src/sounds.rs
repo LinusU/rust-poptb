@@ -9,10 +9,8 @@
 //! taken instead: not followed.) The simulation keeps the sounds it plays
 //! where the original does (`World::heard`), which are played as they
 //! come; where it does not yet, the front end plays the original's number
-//! for what it sees happen: a spell's effect or a shot as it appears, a
-//! brave starting to chop a tree or to work on a building, a building
-//! catching fire. Each is as loud as it is near where the camera looks,
-//! and not heard far off.
+//! for a few effects and shots as they appear. Each is as loud as it is
+//! near where the camera looks, and not heard far off.
 
 use std::collections::{HashMap, HashSet};
 use std::num::NonZero;
@@ -22,7 +20,7 @@ use bevy::prelude::*;
 use pop_assets::sound::SoundBank;
 use pop_render::{GameFiles, GameWorld, ViewFocus};
 use pop_world::thing::{effect, shot};
-use pop_world::{Order, State, Thing, ThingClass, ThingId, World, WorldPos};
+use pop_world::{Thing, ThingClass, ThingId, WorldPos};
 
 /// How far off, in cells, a sound is still heard.
 const HEARD_WITHIN: f32 = 24.0;
@@ -133,40 +131,11 @@ fn on_appearing(thing: &Thing) -> Option<u16> {
     })
 }
 
-/// What a brave under an order to build sets about, by the stage and
-/// activity of the order: working on a building under way (see
-/// `pop_render::sprites`).
-fn at_work(world: &World, thing: &Thing) -> Option<u16> {
-    let person = thing.person.as_ref()?;
-    let Some(Order::Build(shape)) = person.order() else {
-        return None;
-    };
-    if person.state != State::UNDER_ORDERS {
-        return None;
-    }
-    match (person.stage, person.activity) {
-        (2, 4)
-            if world
-                .things
-                .get(shape)
-                .and_then(|shape| shape.shape.as_ref())
-                .is_some_and(|shape| shape.building.is_some()) =>
-        {
-            Some(BUILDING)
-        }
-        _ => None,
-    }
-}
-
-/// The original's sound of building.
-const BUILDING: u16 = 20;
-
 /// What was seen last frame, to tell what is new.
 #[derive(Default)]
 struct Seen {
     level: Option<u16>,
     things: HashSet<ThingId>,
-    working: HashSet<ThingId>,
 }
 
 fn play_what_happens(
@@ -188,7 +157,6 @@ fn play_what_happens(
     let quiet = seen.level != Some(world.info.number);
     seen.level = Some(world.info.number);
     let mut things = HashSet::new();
-    let mut working = HashSet::new();
     for quiet in played.iter().filter(|played| played.stops) {
         if let Some(thing) = quiet.thing
             && let Some(&(sound, entity)) = sounding.get(&thing)
@@ -224,17 +192,10 @@ fn play_what_happens(
         {
             heard.push(guessed(sound, thing));
         }
-        if let Some(sound) = at_work(world, thing) {
-            working.insert(thing.id);
-            if !seen.working.contains(&thing.id) {
-                heard.push(guessed(sound, thing));
-            }
-        }
     }
     *seen = Seen {
         level: seen.level,
         things,
-        working,
     };
     if quiet {
         return;

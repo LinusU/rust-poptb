@@ -1086,6 +1086,11 @@ pub(crate) fn stepped_back(world: &mut World, thing: &mut Thing) -> bool {
     true
 }
 
+/// The sound of a builder at work on a building, and its flags (with the
+/// work, as chopping's).
+const AT_WORK: u16 = 0x14;
+const AT_WORK_FLAGS: u16 = 0x10;
+
 /// Has a person stand where it is.
 fn stand(thing: &mut Thing) {
     if let Some(motion) = thing.motion.as_mut() {
@@ -1282,6 +1287,8 @@ fn waiting(world: &mut World, thing: &mut Thing, site: &Shape) -> Option<u8> {
                         turn_at_once(thing, bearing(dx, dz) & 0xff);
                     }
                     stand(thing);
+                    // It is heard at work (`0x495a06`).
+                    crate::sounds::with_flags(world, thing.pos, AT_WORK, AT_WORK_FLAGS);
                     thing.person.as_mut()?.countdown = (world.random.next() & 0xf) as i16 + 0x10;
                 } else {
                     stand(thing);
