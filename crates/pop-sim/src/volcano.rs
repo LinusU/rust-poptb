@@ -114,8 +114,15 @@ pub(crate) fn apart(a: (u8, u8), b: (u8, u8)) -> i32 {
     crate::fights::square_root((dx * dx + dz * dz) as u32) as i32
 }
 
+/// The sounds of a volcano rumbling, and bursting.
+const RUMBLING: u16 = 0xaf;
+const BURSTING: u16 = 0xb0;
+
 /// A turn of a volcano (`0x50e060`). Its turns go down; at 0 it is
-/// removed. For its first 80 it only rumbles, and in its last 20 it does
+/// removed. It rumbles (sound `0xaf`, while it is not sounding; the
+/// player's view shakes, by a draw from the sounds' numbers, which is not
+/// ported), and on its 80th turn it is heard bursting (sound `0xb0`).
+/// For its first 80 it only rumbles, and in its last 20 it does
 /// nothing; in between, on the `n`th turn it works (1 to 59):
 ///
 /// * Each grid point of the 14 by 14 round its half cell (from 7 before
@@ -161,7 +168,12 @@ pub fn turn(world: &mut World, id: ThingId) {
     }
     thing.effect = Some(Effect::Volcano { turns });
     let (at, pos, height, tribe) = (half_cells(thing.pos), thing.pos, thing.height, thing.tribe);
+    let heard = thing.clone();
+    crate::sounds::going_on(world, &heard, RUMBLING, 2);
     let gone = VOLCANO_TURNS - turns;
+    if gone == RUMBLES {
+        crate::sounds::at(world, pos, BURSTING);
+    }
     if gone <= RUMBLES || gone >= RUMBLES + WORKS {
         return;
     }
