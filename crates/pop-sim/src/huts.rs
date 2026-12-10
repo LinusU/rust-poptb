@@ -1455,6 +1455,11 @@ pub(crate) fn take_in(world: &mut World, thing: &mut Thing, building: ThingId) {
     if let Some(motion) = thing.motion.as_mut() {
         motion.held = true;
     }
+    // A shaman held in a prison stays on her cell's list (`0x4d80e0`).
+    let prison = world.things.get(building).is_some_and(|target| {
+        target.class == ThingClass::Building(BuildingKind::Prison)
+            && thing.class == ThingClass::Person(PersonKind::Shaman)
+    });
     if let Some((at, height)) = perch(world, building) {
         // One going up a guard tower stays on the map, on watch at the
         // top (`0x40a3f0`, `0x4ee580`).
@@ -1462,7 +1467,7 @@ pub(crate) fn take_in(world: &mut World, thing: &mut Thing, building: ThingId) {
         if let Some(person) = thing.person.as_mut() {
             person.perch = height;
         }
-    } else {
+    } else if !prison {
         world.things.leave_cell(thing.id);
     }
     smoke(world, building);
