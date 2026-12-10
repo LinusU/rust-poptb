@@ -1313,6 +1313,19 @@ pub(crate) fn channel(world: &mut World, tribe: Option<Tribe>, at: WorldPos) {
     }
 }
 
+/// A way out to sea in the level's file is set up as one a boat hut
+/// makes is: it reaches nowhere yet (level 10 has one).
+pub(crate) fn channels_loaded(world: &mut World) {
+    for thing in world.things.iter_mut() {
+        if thing.class == ThingClass::Marker(7, effect::CHANNEL) && thing.effect.is_none() {
+            thing.effect = Some(Effect::Channel {
+                reach: 0,
+                widening: CHANNEL_WIDENING,
+            });
+        }
+    }
+}
+
 /// Makes something only to be seen, there for `life` turns, at a height
 /// or on the ground.
 pub(crate) fn passing(

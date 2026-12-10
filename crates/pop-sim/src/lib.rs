@@ -635,6 +635,8 @@ fn make(world: &mut World, tribe: Tribe, class: ThingClass, at: WorldPos) {
 pub fn begin(world: &mut World) {
     // An Atlantis set sinks its island.
     atlantis::sink_loaded(world);
+    // A level's way out to sea digs as one a boat hut makes does.
+    effects::channels_loaded(world);
     // The level's buildings set their ground as it is loaded.
     let buildings: Vec<ThingId> = world
         .things
