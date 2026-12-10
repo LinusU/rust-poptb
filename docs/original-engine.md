@@ -3398,6 +3398,19 @@ And of those that do more:
   off (bit 2 of its `0x6d`).
 * `0x8f` (`0x4f2160`): a half cell (x, z). The first trigger on it is
   deleted (`0x4ef180`).
+* `0xc1` (`0x48e6c0`): `ON` sets bit `0x40` of the tribe's `0x941`,
+  its last stand, and calls `0x41ca10`; `OFF` clears it. With the bit
+  the computer's player has no more turns (`0x461510`), so neither does
+  its script, and the tribe may not grow (`0x41b240`).
+  `0x41ca10`, over the tribe's people: one not a shaman gets out of the
+  vehicle it is in (`0x466c80`); a ghost is deleted; a spy loses its
+  disguise (`0x4de7f0`); and further things are done to angels and some
+  flagged ones that are not looked into, as is the removal of the
+  tribe's things of type 10 model 12 in state 7. Then (`0x41cc20`) each
+  with life left, in a state without bit `0x20` of its row, is given one
+  order: to attack the shaman of the player at this machine (kind
+  `0x1c`), or with no such shaman to walk (kind 3) to that player's
+  first person, else first building, else reincarnation site.
 
 The rest give the player tasks, set its people to things, send
 messages and the like, and are not ported: their operands are passed

@@ -782,7 +782,10 @@ Each step is checked against the oracle.
    uses, makes them. A script asks after its spells, how many are
    listening to a preacher and whether its shaman is free (commands
    `0x31`, `0x46`, `0x8c` and `0x6b`), and sets off or takes away
-   triggers (`0x7b`, `0x8f`), ported, unchecked. A raid on an enemy's building by one of its spies
+   triggers (`0x7b`, `0x8f`), ported, unchecked. Nearly beaten, from
+   level 12 on, it makes a last stand (`0xc1`, `pop-sim::last_stand`):
+   it thinks and grows no more and all its people go for the player's
+   shaman (unchecked). A raid on an enemy's building by one of its spies
    (kind `0xd`, `pop-sim::to_raid`) is ported, unchecked as no level
    switches it on, though the sabotage it sends the spy to is checked.
    An attack's preachers preach at places about where it is going and,
