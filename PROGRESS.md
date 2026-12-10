@@ -638,7 +638,9 @@ Each step is checked against the oracle.
    turns): it walks to the hut's door, crouches, lays its charge, steps
    back and sets the hut burning, and `turns` and `play` match on every
    turn. Left of them: triggers of kind 2
-   (the script), discoveries of mana or found by an order of kind 29. A
+   (the script), discoveries found by an order of kind 29 (a discovery
+   of mana is given, from the disassembly; none can be reached to see
+   it in a recording). A
    boat with a driver is
    ported (`pop-sim::drive`, `boat-work` recorded for 2300 turns): it
    sets off, goes the way its driver's route takes it, comes in to land
