@@ -9851,7 +9851,9 @@ Getting in (`0x4657d0`) takes the first free seat: besides what
 "Made by a hut" says, it is shown getting in (`0x4d4040` with the row
 of `0x5a6dce` for its model, 96 for those but the shaman, or `0x5a6d98`
 carrying wood, 80; the shaman 424), its `0x7e` is that drawing's
-frames times a byte of its row at `0x5a6afb` and 1 (4 for a brave),
+frames times a byte of its row at `0x5a6afb` and 1 (4 for a brave,
+5 for a shaman, 8 for a firewarrior; 1 carrying wood, whose drawing
+has one frame, so that it is in its seat on the vehicle's next turn),
 flag `0x80` of `0x76` is set, a balloon gives it flag `0x200_0000` of
 `0x10`, and `0x1000_0000` is cleared. One not in the first seat, with
 the driver (`0x4668b0`, the first aboard moved up to the first seat if
