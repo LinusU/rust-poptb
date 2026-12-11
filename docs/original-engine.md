@@ -9009,7 +9009,9 @@ at `0x82`, `0x84`, `0x92` and `0x94`): unless it was crowded, those
 inside come out first, and its cells are freed. The new building's shape
 is made (`0x498140`) with its workers not stirred (on level 5 red's
 hut 593 grows on turn 2643 with nobody inside), its yard marked, the cells
-are the building's, and it has a log to begin with. The shape's set-up
+are the building's and have a building standing on them again (flag
+`0x200`, which freeing the hut's cells cleared), and it has a log to
+begin with. The shape's set-up
 is handed the footprint, first cell, model and the way it faces, but
 leaves its own angle (`0x26`) at 0, as every shape's is, whichever way
 the hut faced: so the search for wood at its yard begins its rings at
