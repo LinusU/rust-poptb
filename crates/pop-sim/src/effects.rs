@@ -2083,8 +2083,9 @@ pub(crate) fn shake(world: &mut World, x: i32, z: i32) {
 /// all but the shaman of the tribe that heated it, and so is the wood
 /// there; and so is a building that has taken one of the four cells
 /// round each point, which then has that tribe as the one that burned it
-/// (`0x408d00`). (Every other thing gets the flag too, which nothing
-/// else heeds; and a person's `0xb0` becomes that tribe, not ported.)
+/// (`0x408d00`). Every other thing gets the flag too, which nothing
+/// else heeds; and a person who is of a tribe has that tribe as its
+/// killer (`0x4da0d0`).
 pub(crate) fn scorch_within(world: &mut World, x: i32, z: i32, reach: i32, tribe: Option<Tribe>) {
     for dz in -reach..=reach {
         for dx in -reach..=reach {
@@ -2117,6 +2118,11 @@ pub(crate) fn scorch_within(world: &mut World, x: i32, z: i32, reach: i32, tribe
                     && !own_shaman
                 {
                     motion.scorched = true;
+                    if let (Some(person), Some(_), Some(heated)) =
+                        (thing.person.as_mut(), thing.tribe, tribe)
+                    {
+                        person.killer = Some(heated);
+                    }
                 }
                 if let Some(timber) = thing.timber.as_mut() {
                     timber.scorched = true;
