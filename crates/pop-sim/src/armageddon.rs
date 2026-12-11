@@ -6,8 +6,8 @@
 //!
 //! Ported: its setting up, raising the arena, bringing everyone into it
 //! (state 39), and the fight, where everyone but the shamans guards the
-//! arena (see [`crate::guard`]) and the shamans cast at each other. See
-//! "Armageddon" in `docs/original-engine.md`.
+//! arena (see [`crate::guard`]), the shamans cast at each other, and the
+//! player's winning ends it. See "Armageddon" in `docs/original-engine.md`.
 
 use pop_world::person::State;
 use pop_world::thing::{effect, scenery};
@@ -363,8 +363,8 @@ const KINDS: [PersonKind; 8] = [
 ];
 
 /// A turn of Armageddon (`0x4772e0`). Stage 0 raises the arena; stage 1
-/// brings everyone there; stage 2 waits for the fight to begin (the
-/// fight is not ported).
+/// brings everyone there; stage 2 waits for the fight to begin and sees
+/// to it until the player has won.
 pub fn turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get(id) else {
         return;
