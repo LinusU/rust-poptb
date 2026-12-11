@@ -207,10 +207,16 @@ fn go(world: &mut World, index: usize) {
     }
 }
 
-/// Whether a person could stand in the middle of a cell. (The original
-/// asks more than this of the unusual: of those that fly or sail.)
-fn can_stand(world: &World, at: Quarter) -> bool {
+/// Whether the one who asked could stand in the middle of a cell
+/// (`0x5178d0`). One among a building's cells may stand in any cell a
+/// building stands on. (The original asks more than this of the
+/// unusual: of those that fly or sail, or go into buildings.)
+fn can_stand(world: &World, among: bool, at: Quarter) -> bool {
     let middle = at.cell_middle();
+    let (cx, cz) = middle.cell();
+    if among && world.land.built(cx as i32, cz as i32).is_some() {
+        return true;
+    }
     world.land.footing(Quarter::of(middle), Slope::Any) && world.land.is_ground(middle)
 }
 
@@ -222,11 +228,14 @@ fn way_to(world: &mut World, cell: Quarter, block: Quarter, asker: ThingId) -> O
     let asker = world.things.get(id)?;
     let tribe = asker.tribe;
     // It is looked for as the one who asked would walk it.
+    let among = asker.motion.is_some_and(|motion| motion.among);
+    // (The way itself is looked for into no building but those it goes
+    // into.)
     let pass = people::pass(world, asker);
     // (A way that leads past another tribe's people is as good as none;
     // not ported.)
     cells_of(block, cell).into_iter().find_map(|at| {
-        if !can_stand(world, at) || wood_in(world, at).is_none() {
+        if !can_stand(world, among, at) || wood_in(world, at).is_none() {
             return None;
         }
         world.walker = Some(id);
