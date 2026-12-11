@@ -4854,10 +4854,12 @@ it works out, each checked against the original's memory on map 84:
   z of 28 to 30 eighths: three and a half cells away. It looks like a
   small step back that is read as a large step forward, and it is what
   the game does. A cell with land at two opposite corners has no places
-  to stand in the water, and of the two such kinds one (15, land at the
-  corners towards +z and towards +x) has ground along all of its high x
-  but the last quarter, as its bits say. On level 8 a wild man walks
-  through such a cell, one of kind 14, at sea level. The kind is worked out only as the cell is set up, so where a
+  to stand in the water, and both such kinds have ground along three
+  quarters of their high x, as their bits say: kind 15 (land at the
+  corners towards +z and towards +x) all but the last quarter towards
+  +z, kind 14 all but the first. On level 8 a wild man walks through a
+  cell of kind 14 at sea level, and on level 21 one that is drowning
+  stands up on one. The kind is worked out only as the cell is set up, so where a
   height is written straight in (as Earthquake sinks the land) it is
   the land's of before until the end of the turn: a person looking for a
   cell to rest in that turn may take a cell that is about to be sea.
