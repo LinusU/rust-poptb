@@ -7263,6 +7263,14 @@ settles and goes into its default state. One on its feet that is still marked in
 air when it moves on the ground (thrown, and come down in the throw)
 raises dust the same way, and takes no hurt.
 
+It finds its feet before it is moved: `0x4e9160` is handed where the
+turn takes it, and the thing is put there only afterwards (`0x4e76d0`).
+So what the default state sets out from is where it was, and a route
+asked for then starts in that quarter. This is seen of one that came
+down from the air. One thrown about on the ground by a jolt, as a
+preacher of the level 21 script test is on turn 642, sets out from
+where it comes to; why is not known.
+
 A person on its feet that the ground under it has been jolted (flags
 `0x2004` of `0x0c`, as Earthquake and Volcano leave them) loses its
 footing at the start of its turn (`0x4e9050`) if the ground where it
