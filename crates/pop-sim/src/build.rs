@@ -956,6 +956,9 @@ pub(crate) fn work(world: &mut World, thing: &mut Thing, shape: ThingId) -> bool
         Some(stage::FETCHING) => fetching(world, thing, &site, at, facing),
         Some(stage::LEVELLING) => levelling(world, thing, &site, at),
         Some(stage::BEGINNING) => beginning(world, thing, &site),
+        // Driving off others or scaring off creatures does nothing: back
+        // to waiting it is, the same turn (`0x495854`).
+        Some(stage::DRIVING_OFF | stage::SCARING_OFF) => Some(stage::WAITING),
         _ => None,
     };
     if let Some(next) = next {
