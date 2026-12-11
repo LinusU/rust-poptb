@@ -245,15 +245,20 @@ in `target/oracle/`; 420 turns take about 45 seconds to record.
 
 ### Where it stands
 
-Every step below is done as far as the recordings reach. 106
-recordings are of a committed scenario, or of a level left to its own
-script. Last compared with `play` (run free from the start), 90 match
-on every turn in the number of things, their places, the seed, the
-routes and mana. In 10 more only the number of things differs on some
-turns. In the other 6 (`angel-angel`, `armageddon-hut`,
-`l3-preachers`, `pile-quake`, `script-level-10`, `vault-pray`) the
-seed or a thing's place differs too. What each scenario leaves is told
-with it (`crates/pop-oracle/scenarios/README.md`).
+Every step below is done as far as the recordings reach. Of the
+committed scenarios and the levels left to their own scripts there are
+118 recordings. Played free from the start (`play`), 117 match on every
+turn in the number of things, their places, the seed, the routes and
+mana; `atlantis-rise` matches so up to turn 732, then has a few shore
+points apart, and from turn 789 one brave who walks another way, with
+all that follows from that. Some things the original makes by what it draws on the
+screen, or where its mouse and its sounds are, and `play` takes those
+from the recording: splashes and dust made as it draws (see "Splashes
+from the drawing" in the engine notes), query markers, the smoke of a
+full hut's chimney, and the pose an angel of death's pieces start from.
+The engine and the viewer do not make these themselves. What each
+scenario leaves is told with it
+(`crates/pop-oracle/scenarios/README.md`).
 
 ### Order of work
 
@@ -642,11 +647,9 @@ Each step is checked against the oracle.
    insects flying about it); Volcano by an enemy hut
    (`scenarios/cast-volcano-hut.jsonl`: rocks bouncing off the hut);
    `turns`
-   and `play` match on every turn, but for the original's query marker
-   under the mouse in `cast-erosion`, which is the interface's. Not
-   yet:
-   the splashes about a hut going into the sea (`pile-quake`, where a
-   pile of wood sinking off land matches), what else a ghost or a hypnotised person does differently, the Angel of
+   and `play` match on every turn (`pile-quake`'s `turns` but for some
+   debris on one). Not yet:
+   what else a ghost or a hypnotised person does differently, the Angel of
    death being struck down,
    and the other spells. The site's
    levelling in `effects.rs` and its shots in `shots.rs` are effects and
@@ -766,8 +769,7 @@ Each step is checked against the oracle.
    two computer players, `turns` has the tribes, the seed and the routes
    the same on all 4000 turns recorded (four people differ for a turn
    now and then, without it spreading). On level 10 `turns` matches on
-   all 400 turns recorded (`script-level-10`), and `play` until splashes
-   the original's drawing makes on turn 272. Level 10's green has its shaman
+   all 400 turns recorded (`script-level-10`), as does `play`. Level 10's green has its shaman
    cast at a marker (kind `0xe`, `pop-sim::to_cast`) and reads how many
    times she has cast. A player takes boats and balloons lying idle
    (kind `0x12`, `pop-sim::to_take`): with a script of our own on level 22
@@ -835,8 +837,7 @@ Each step is checked against the oracle.
    Played free from the start, level 21's script test matches
    (`script-level-21`), as does its longer run on all 6000 turns
    (`script-level-21-long`): every thing of ours where the original
-   has it, and the same seed, routes and mana. On 203 turns the
-   original has up to 11 things more, not yet told apart. Compared a
+   has it, and the same seed, routes and mana. Compared a
    turn at a time it still differs in
    things that move nothing there: walking drawings, effects of kinds
    30 and 51, the activity of those waiting for a task (which goes by
@@ -1033,8 +1034,8 @@ bounce (`0xe4`) and the discovery's banner (`0xce`, `0xcd`), which the
 port does not draw; the shaman conjured at her site (effect 91, `0xc5`,
 `0xb2`), which nothing found makes. The island of Atlantis is raised
 again (`0x478ee0`, `0xaf`, `0xb0`), on level 10 when a trigger goes off:
-`atlantis-rise` matches the rise but for a few points by the new shore
-that the original's setting up of the land lifts. A stone head a
+`atlantis-rise` matches the rise and what follows but for a few points
+by the new shore and a walk or two on the island. A stone head a
 trigger copies out rises out of the ground (state 11, `0x4a8950`), and
 a trigger used up sinks the heads in its cell (`0x4ef382`). What was left of the
 drawing is done:
