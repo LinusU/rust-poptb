@@ -4315,7 +4315,8 @@ sabotage it from its front (kind 15, `0x404420`; see "The order to
 sabotage") and to walk to the middle of the land (kind 3, `0x4f6020`),
 the flag is given up, they are let go (`0x4359b0`, `0x418ce0`), and
 stage 6. 6: `0x4f6840`, and the task ends. No level switches kind `0xd`
-on, so it is unchecked.
+on; with a script of our own the task matches throughout, though a spy
+taking up its second order differs for a turn.
 
 **Kind 6, to train** (`0x4c8490`), made by the idea of `0x4e59a0` or
 the script's command `0x43`, with a trainer and a count. With the
