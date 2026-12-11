@@ -1182,9 +1182,10 @@ impl Land {
             [false, false, true, false] => high_x && high_z,
             [false, false, false, true] => high_x && low_z,
             // Land at two opposite corners (kinds 14 and 15 of the
-            // table at `0x5aa328`). The second is ground along all of
-            // its high x but the last quarter.
-            [true, false, true, false] => (low_x && low_z) || (high_x && high_z),
+            // table at `0x5aa328`). Each is ground along three quarters
+            // of its high x, the first all but the quarter at low z and
+            // the second all but that at high z.
+            [true, false, true, false] => (low_x && low_z) || (high_x && !low_z),
             [false, true, false, true] => (low_x && high_z) || (high_x && !high_z),
             [own, far_z, opposite, far_x] => {
                 (own && far_z && low_x)
