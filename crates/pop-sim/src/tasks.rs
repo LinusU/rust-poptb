@@ -586,7 +586,7 @@ pub(crate) mod picking {
 }
 
 /// Picks up to `count` of the tribe's people of a kind to send to a half
-/// cell (`0x4f8490`): the least busy first, of those not in a vehicle and
+/// cell (`0x4f8490`): the least busy first, of those not ghosts, in a vehicle or
 /// not building (unless `how` says), nor inside the building `not_in`,
 /// that are at ease and not held, kept for a task, or as `how` says
 /// guarding or building; and of them the nearest, by the half cells
@@ -632,6 +632,7 @@ pub(crate) fn pick_of(
             };
             let builds = building(person);
             if person.busy != busy
+                || person.ghost
                 || !of_kind(thing.class)
                 || (how & picking::NOT_IN_TOWERS != 0 && in_guard_tower(world, thing))
                 || with_vehicle(world, thing)
