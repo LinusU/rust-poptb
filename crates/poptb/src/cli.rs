@@ -31,6 +31,10 @@ Options:
                        for the others to join; the host plays the first
                        tribe
   --players N          how many play in a hosted game (default 2)
+  --teams A,B,..       the team of each tribe of a hosted game in turn, 1
+                       for none (the default); those of a team are allied
+  --spell NAME         a spell for every tribe of a hosted game besides the
+                       level's: armageddon, bloodlust or teleport
   --join HOST:PORT     join a game hosted there, playing the tribe and the
                        level the host gives
 
@@ -72,6 +76,7 @@ pub struct Args {
     pub host: Option<u16>,
     pub players: usize,
     pub join: Option<String>,
+    pub setup: pop_sim::players::Setup,
 }
 
 impl Args {
@@ -94,6 +99,7 @@ impl Args {
             host: None,
             players: 2,
             join: None,
+            setup: Default::default(),
         };
         let mut it = std::env::args().skip(1);
         while let Some(arg) = it.next() {
@@ -142,6 +148,24 @@ impl Args {
                 "--host" => args.host = Some(num(&value("--host")?)?),
                 "--players" => args.players = num(&value("--players")?)?,
                 "--join" => args.join = Some(value("--join")?),
+                "--teams" => {
+                    let v = value("--teams")?;
+                    for (tribe, team) in v.split(',').enumerate() {
+                        *args
+                            .setup
+                            .teams
+                            .get_mut(tribe)
+                            .ok_or("--teams names at most four")? = num(team)?;
+                    }
+                }
+                "--spell" => {
+                    let v = value("--spell")?;
+                    let (_, model) = pop_sim::players::EXTRA_SPELLS
+                        .into_iter()
+                        .find(|&(name, _)| name == v)
+                        .ok_or(format!("no spell {v} may be added"))?;
+                    args.setup.spell = Some(model);
+                }
                 other if other.starts_with('-') => return Err(format!("unknown option {other}")),
                 other => args.game = other.into(),
             }

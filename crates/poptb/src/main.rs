@@ -57,7 +57,12 @@ fn main() {
     // In a game of several players the host says which level, and which
     // tribe is whose.
     let net = match (args.host, &args.join) {
-        (Some(port), _) => Some(net::Net::host(port, args.players.clamp(2, 4), number)),
+        (Some(port), _) => Some(net::Net::host(
+            port,
+            args.players.clamp(2, 4),
+            number,
+            args.setup,
+        )),
         (None, Some(address)) => Some(net::Net::join(address).map(|(net, welcome)| {
             number = welcome.level;
             orders::choose_player(welcome.tribe);

@@ -39,6 +39,52 @@ pub fn play_by_human(world: &mut World, tribe: Tribe) {
     }
 }
 
+/// What is chosen before a game of several players, past each tribe
+/// having the first's spells and buildings.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Setup {
+    /// Each tribe's team, 1 for none (`0x8956b7`).
+    pub teams: [u8; 4],
+    /// A spell every tribe has besides the level's: Armageddon,
+    /// bloodlust or teleport (bits 2, 4 and 8 of `0x89bc61`).
+    pub spell: Option<u8>,
+}
+
+impl Default for Setup {
+    fn default() -> Self {
+        Self {
+            teams: [1; 4],
+            spell: None,
+        }
+    }
+}
+
+/// The spells that may be added, by name.
+pub const EXTRA_SPELLS: [(&str, u8); 3] = [("armageddon", 18), ("bloodlust", 20), ("teleport", 21)];
+
+/// Applies what was chosen, once every tribe has its player: those of a
+/// team are allied, and nobody else (`0x516eb0`).
+pub fn set_up(world: &mut World, setup: &Setup) {
+    for (tribe, &team) in setup.teams.iter().enumerate() {
+        world.allies[tribe] = if team == 1 {
+            1 << tribe
+        } else {
+            (0..4)
+                .filter(|&other| setup.teams[other] == team)
+                .fold(0, |allies, other| allies | 1 << other)
+        };
+    }
+    // (`0x42ca00`.)
+    if let Some(model) = setup.spell
+        && EXTRA_SPELLS.iter().any(|&(_, known)| known == model)
+    {
+        world.rules.spells[model as usize].sort = 1;
+        for state in world.tribes.iter_mut().filter(|state| state.in_play) {
+            state.spells |= 1 << model;
+        }
+    }
+}
+
 /// Takes a tribe out of the game as its player leaves it (`0x4996b0`):
 /// every one of its people is hurt by all the life it has, to nobody's
 /// credit, and the tribe is in play no more.

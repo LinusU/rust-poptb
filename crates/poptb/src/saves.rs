@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
 use pop_render::GameWorld;
+use pop_sim::players::Setup;
 
 use crate::game::{Log, Orders, Played, Script};
 use crate::levels::{LevelList, Opener};
@@ -39,28 +40,29 @@ fn save(
         return;
     }
     let path = quicksave();
-    let players = net.map_or(1, |net| net.players());
-    match write(&path, list.current, world.0.tick, players, &played) {
+    let together = net.map(|net| (net.players(), net.setup()));
+    match write(&path, list.current, world.0.tick, together, &played) {
         Ok(()) => info!("saved turn {} to {}", world.0.tick, path.display()),
         Err(e) => error!("cannot save to {}: {e}", path.display()),
     }
 }
 
 /// The first line names the level, the turn and, for a game of several
-/// players, how many; the rest are the orders.
+/// players, how many and what was chosen; the rest are the orders.
 fn write(
     path: &Path,
     level: u16,
     turn: u64,
-    players: usize,
+    together: Option<(usize, Setup)>,
     played: &Played,
 ) -> std::io::Result<()> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
     }
     let mut header = serde_json::json!({ "level": level, "turn": turn });
-    if players > 1 {
+    if let Some((players, setup)) = together {
         header["players"] = players.into();
+        crate::net::write_setup(&setup, &mut header);
     }
     let mut text = header.to_string();
     for line in Script::from_played(played).to_lines() {
@@ -116,6 +118,9 @@ fn read(path: &Path, opener: &Opener) -> Result<(u16, pop_world::World, Log), St
     let mut world = opener.open_for(level, players)?;
     for tribe in pop_world::Tribe::ALL.into_iter().take(players).skip(1) {
         pop_sim::players::play_by_human(&mut world, tribe);
+    }
+    if players > 1 {
+        pop_sim::players::set_up(&mut world, &crate::net::read_setup(&header));
     }
     let mut given = Log::default();
     while world.tick < turn {

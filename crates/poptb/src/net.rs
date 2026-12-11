@@ -10,7 +10,8 @@
 //! played, and it passes on what each sends to the rest.
 //!
 //! What goes over the wire is one JSON object to a line: first, from the
-//! host, `{"tribe": T, "level": L, "players": N}`; then, from each player
+//! host, `{"tribe": T, "level": L, "players": N, "teams": [..]}` (and
+//! `"spell"`, if one was added); then, from each player
 //! for each turn, `{"turn": N, "tribe": T, "orders": [[type, a, b], ...],
 //! "view": [x, z, angle]}`. When a player leaves, the host tells the
 //! rest `{"gone": T, "after": N}`: on the turn after its last word, N,
@@ -24,6 +25,7 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 use bevy::prelude::*;
 use pop_sim::Command;
+use pop_sim::players::Setup;
 use pop_world::{Tribe, World, WorldPos};
 
 use crate::game::View;
@@ -106,11 +108,30 @@ pub struct Welcome {
     pub players: usize,
 }
 
+/// What was chosen, as the lines that pass it on say it.
+pub fn write_setup(setup: &Setup, line: &mut serde_json::Value) {
+    line["teams"] = serde_json::json!(setup.teams);
+    if let Some(spell) = setup.spell {
+        line["spell"] = spell.into();
+    }
+}
+
+/// What a line says was chosen; what it does not say is as by default.
+pub fn read_setup(line: &serde_json::Value) -> Setup {
+    let mut setup = Setup::default();
+    for (tribe, team) in setup.teams.iter_mut().enumerate() {
+        *team = line["teams"][tribe].as_u64().unwrap_or(1) as u8;
+    }
+    setup.spell = line["spell"].as_u64().map(|spell| spell as u8);
+    setup
+}
+
 /// The game's link to the other players.
 #[derive(Resource)]
 pub struct Net {
     me: Tribe,
     players: usize,
+    setup: Setup,
     /// The other players' computers: for the host each that joined, with
     /// its tribe; for one that joined, the host.
     peers: Vec<(Option<usize>, Mutex<TcpStream>)>,
@@ -134,7 +155,7 @@ impl Net {
     /// Hosts a game of `players` on a port, and waits for the others to
     /// join: each is told its tribe (the second, the third, ...) and the
     /// level.
-    pub fn host(port: u16, players: usize, level: u16) -> Result<Self, String> {
+    pub fn host(port: u16, players: usize, level: u16, setup: Setup) -> Result<Self, String> {
         let listener =
             TcpListener::bind(("0.0.0.0", port)).map_err(|e| format!("port {port}: {e}"))?;
         let (send, inbox) = channel();
@@ -146,7 +167,9 @@ impl Net {
             );
             let (mut stream, from) = listener.accept().map_err(|e| e.to_string())?;
             eprintln!("{from} joined as tribe {tribe}");
-            let welcome = serde_json::json!({"tribe": tribe, "level": level, "players": players});
+            let mut welcome =
+                serde_json::json!({"tribe": tribe, "level": level, "players": players});
+            write_setup(&setup, &mut welcome);
             writeln!(stream, "{welcome}").map_err(|e| e.to_string())?;
             listen(
                 BufReader::new(stream.try_clone().map_err(|e| e.to_string())?),
@@ -155,7 +178,7 @@ impl Net {
             );
             peers.push((Some(tribe), Mutex::new(stream)));
         }
-        Ok(Self::new(Tribe::Blue, players, peers, true, inbox))
+        Ok(Self::new(Tribe::Blue, players, setup, peers, true, inbox))
     }
 
     /// Joins a game hosted at an address, and is told its tribe and the
@@ -186,6 +209,7 @@ impl Net {
         let net = Self::new(
             tribe,
             welcome.players,
+            read_setup(&value),
             vec![(None, Mutex::new(stream))],
             false,
             inbox,
@@ -196,6 +220,7 @@ impl Net {
     fn new(
         me: Tribe,
         players: usize,
+        setup: Setup,
         peers: Vec<(Option<usize>, Mutex<TcpStream>)>,
         host: bool,
         inbox: Receiver<Heard>,
@@ -203,6 +228,7 @@ impl Net {
         let mut net = Self {
             me,
             players,
+            setup,
             peers,
             host,
             inbox: Mutex::new(inbox),
@@ -256,6 +282,11 @@ impl Net {
     /// Whether every other player has left.
     pub fn alone(&self) -> bool {
         (0..self.players).all(|tribe| tribe == self.me.index() || self.gone[tribe].is_some())
+    }
+
+    /// What was chosen for the game.
+    pub fn setup(&self) -> Setup {
+        self.setup
     }
 
     /// How many play.
@@ -408,6 +439,7 @@ pub fn set_up(world: &mut World, net: &Net) {
         }
         pop_sim::players::play_by_human(world, tribe);
     }
+    pop_sim::players::set_up(world, &net.setup);
 }
 
 /// Reads what one other player's computer sends. `tribe` is that
