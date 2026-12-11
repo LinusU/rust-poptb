@@ -10560,7 +10560,9 @@ disassembly; no recording is of such a game, so none is checked).
   spell (bit 2 teleport, 4 bloodlust, 8 Armageddon, `0x10` one of them
   drawn), limit how often a shaman may die (bit `0x20`, 1, 4 or 10
   times at `0x89bc60`, counted in the tribe's `0xc5b`; with none left
-  its stones sink) and begin the game with an opening phase (bit
+  her death that takes the last, the stones sink, the cells about the
+  site are nobody's, no soul rises and bit `0x10000` of `0x93d` is set,
+  which keeps any later one from rising, `0x4d5cf0`) and begin the game with an opening phase (bit
   `0x80`, `0x41c140`, not looked into).
 * Only as many tribes are in the game as there are players
   (`0x96eabf`), what the level places for the others is not made
