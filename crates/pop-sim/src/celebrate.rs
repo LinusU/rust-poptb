@@ -269,6 +269,17 @@ fn begin_stage(world: &mut World, thing: &mut Thing) {
     crate::wood::lay_down(world, thing);
     stop(thing);
     show_footing(thing);
+    // One inside a building comes out of it.
+    if thing.person.is_some_and(|person| person.inside) {
+        let (cx, cz) = thing.pos.cell();
+        if let Some(building) = world.land.taken_by(cx as i32, cz as i32) {
+            crate::huts::leave(world, thing, building);
+            // It is not left with the new order one let out has.
+            if let Some(person) = thing.person.as_mut() {
+                person.new_order = false;
+            }
+        }
+    }
     let next = if kind(thing) == PersonKind::Shaman {
         stage::SHAMAN
     } else if thing.person.is_some_and(|person| person.vehicle.is_some()) {
