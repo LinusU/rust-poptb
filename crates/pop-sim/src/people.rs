@@ -651,6 +651,14 @@ fn die(world: &mut World, thing: &mut Thing) -> bool {
     {
         crate::mana::shaman_died(world, tribe, thing.person.and_then(|it| it.killer));
     }
+    // The route it was walking is given up (`0x4ea460`, as for anyone
+    // removed).
+    if let Some(motion) = thing.motion.as_mut()
+        && motion.route != 0
+    {
+        world.routes.leave(motion.route);
+        motion.route = 0;
+    }
     crate::guard::let_go(world, thing);
     forget_shaman(world, thing);
     census::removed(world, thing);
