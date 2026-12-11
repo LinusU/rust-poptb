@@ -1042,6 +1042,11 @@ fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Opt
         return None;
     }
     let slot = routes.free_slot()?;
+    // (The finder returns before it takes note of whom it is for when
+    // there is nowhere to go, `0x420840`.)
+    if from != to {
+        world.walker = Some(thing.id);
+    }
     motion.goal_moved = false;
     let mut searches = thing
         .tribe
@@ -1296,6 +1301,11 @@ pub(crate) fn send(world: &mut World, thing: &mut Thing, to: WorldPos) {
     person.goal = to;
     motion.no_way = false;
     if motion.finds_way && !within && !routes_off && !ballooning {
+        // Asking whether one bound for a building's cell may go there
+        // is the path routines' work too.
+        if world.land.built(gx as i32, gz as i32).is_some() {
+            world.walker = Some(thing.id);
+        }
         let goal = barred.unwrap_or(to);
         let (from, moved) = match vehicle {
             Some(at) => (at, barred),

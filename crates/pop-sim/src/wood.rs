@@ -218,7 +218,8 @@ fn can_stand(world: &World, at: Quarter) -> bool {
 /// to the nearest of its cells that has wood, can be stood in, and has
 /// a way to it. `None` if there is none.
 fn way_to(world: &mut World, cell: Quarter, block: Quarter, asker: ThingId) -> Option<i16> {
-    let asker = world.things.get(asker)?;
+    let id = asker;
+    let asker = world.things.get(id)?;
     let tribe = asker.tribe;
     // It is looked for as the one who asked would walk it.
     let pass = people::pass(world, asker);
@@ -228,6 +229,7 @@ fn way_to(world: &mut World, cell: Quarter, block: Quarter, asker: ThingId) -> O
         if !can_stand(world, at) || wood_in(world, at).is_none() {
             return None;
         }
+        world.walker = Some(id);
         routes::measure(world, tribe, pass, cell, at).map(|steps| steps as i16)
     })
 }

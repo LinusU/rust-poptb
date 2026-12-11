@@ -1478,6 +1478,10 @@ pub(crate) fn order_turn(world: &mut World, thing: &mut Thing, order: Order) -> 
             let stays = kind == PersonKind::Firewarrior && matches!(order, Order::Fight { .. });
             if !stays {
                 let (to, yard) = make_for(world, thing, cell, reaches);
+                if !yard {
+                    // Looking for a spot is the path routines' work.
+                    world.walker = Some(thing.id);
+                }
                 thing.person.as_mut().unwrap().to_yard = yard;
                 go_to(world, thing, to);
                 if !in_area(world, thing, kind, cell, reach) {

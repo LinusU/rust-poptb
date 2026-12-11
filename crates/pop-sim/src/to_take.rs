@@ -307,6 +307,7 @@ fn plan(world: &mut World, tribe: Tribe, index: usize) {
         })
         .unwrap_or(about);
     task_mut(world, tribe, index).set_i16(field::NEAR, near as i16);
+    world.walker = Some(person.id);
     if crate::routes::what_lies_between(world, &person, at, near) == 0 {
         let task = task_mut(world, tribe, index);
         task.set_i16(field::FERRY, 0);

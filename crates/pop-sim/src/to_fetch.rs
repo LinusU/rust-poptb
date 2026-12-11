@@ -208,6 +208,7 @@ fn look(world: &mut World, tribe: Tribe, index: usize, person: ThingId) {
         .person
         .map(|record| half_cell(record.goal))
         .unwrap_or(0);
+    world.walker = Some(person);
     let between = match routes::what_lies_between(world, &thing, at, going_to) {
         0 => 0,
         4 => 1,

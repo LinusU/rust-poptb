@@ -493,6 +493,9 @@ pub struct World {
     /// Armageddon, once it has begun (`0x96aa70`, with flag 2 of
     /// `0x89d17c`).
     pub armageddon: Option<ThingId>,
+    /// Whom the path routines last worked for (`0x9557c8`). Whether a
+    /// guard tower's cell has room is judged by this one.
+    pub walker: Option<ThingId>,
     /// Fights are quick (flag `0x40` of `0x89d17c`, set by script command
     /// `0xb0` off and cleared by it on): one running at the other closes
     /// to fight hand to hand without first swinging at it, and nobody is
@@ -1265,6 +1268,7 @@ impl World {
             last_wild_man: None,
             wild_zones: [0; 64],
             armageddon: None,
+            walker: None,
             quick_fights: false,
             allies: if several_players {
                 [1, 2, 4, 8]
