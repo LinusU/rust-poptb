@@ -499,6 +499,9 @@ pub mod effect {
     /// Armageddon, raising an arena and gathering everyone to fight in
     /// it; and what has a tribe's stones sink, one after another.
     pub const ARMAGEDDON: u8 = 86;
+    /// Uncovers the land about it for its player, and is gone (state 66,
+    /// `0x50ae80`).
+    pub const UNCOVER: u8 = 81;
     pub const SINKING: u8 = 77;
     /// The light where one goes that is taken out of the world all at
     /// once.

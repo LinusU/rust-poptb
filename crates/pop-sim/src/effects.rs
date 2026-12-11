@@ -1504,6 +1504,12 @@ pub fn update(world: &mut World, id: ThingId) {
         world.things.remove(id);
         return;
     }
+    // One that uncovers the land (state 66) is gone on its first turn.
+    // (What it uncovers for its player's view is not ported.)
+    if thing.class == ThingClass::Marker(7, effect::UNCOVER) {
+        world.things.remove(id);
+        return;
+    }
     match thing.effect {
         Some(Effect::Levelling { .. }) => level(world, id),
         // A spark goes when the one after it has gone.
