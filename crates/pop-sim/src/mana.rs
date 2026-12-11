@@ -3,6 +3,7 @@
 //! towards its next charge. See "Mana" under "Tribes" in
 //! `docs/original-engine.md`.
 
+use pop_world::State;
 use pop_world::Told;
 use pop_world::rules::SPELLS;
 use pop_world::rules::Spell;
@@ -99,7 +100,11 @@ fn bring(world: &mut World) {
                 person.over.is_some()
                     && person.orders[person.at as usize % person.orders.len()].is_some()
             };
-            person.inside || (carrying && !idle_preaching)
+            // One waiting for a task carries nothing out, unless it
+            // came to wait from under an order, whatever it has been
+            // given while it waits.
+            let waiting = person.state == State::TO_TASK && person.came_from != State::UNDER_ORDERS;
+            person.inside || (carrying && !waiting && !idle_preaching)
         }) as usize;
         brought[tribe.index()] += match kind {
             PersonKind::Brave => world.rules.brave_mana[busy],
