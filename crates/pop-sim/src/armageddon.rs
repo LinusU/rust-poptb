@@ -482,6 +482,57 @@ pub fn turn(world: &mut World, id: ThingId) {
     if let Some(thing) = world.things.get_mut(id) {
         thing.effect = Some(Effect::Armageddon(armageddon));
     }
+    // Every eighth turn of its own it sees whether the player has won.
+    if age & 7 == 0 && world.won && !world.several_players {
+        end(world, id);
+    }
+}
+
+/// Armageddon is over, the player having won (`0x477780`): each tribe's
+/// shaman is to walk to where it stands, first in her queue, and those
+/// in the arena are in their default states again.
+fn end(world: &mut World, id: ThingId) {
+    let Some(at) = world.things.get(id).map(|thing| thing.pos) else {
+        return;
+    };
+    world.armageddon = None;
+    for tribe in Tribe::ALL {
+        if !in_play(world, tribe) {
+            continue;
+        }
+        if let Some(shaman) = world.tribes[tribe.index()].shaman
+            && let Some(thing) = world.things.get_mut(shaman)
+            && let Some(person) = thing.person.as_mut()
+        {
+            person.queue(0, Order::Walk(at));
+        }
+        // Newest first, as the tribe's list goes.
+        for id in world.things.turn_order() {
+            let Some(mut thing) = world.things.get(id).cloned() else {
+                continue;
+            };
+            let ThingClass::Person(kind) = thing.class else {
+                continue;
+            };
+            if thing.tribe != Some(tribe)
+                || thing.person.is_none_or(|person| person.state != State::ARMAGEDDON)
+            {
+                continue;
+            }
+            if let Some(motion) = thing.motion.as_mut() {
+                crate::people::settle(motion);
+            }
+            if thing
+                .person
+                .is_some_and(|person| !crate::people::past_saving(person.state))
+            {
+                let state = crate::people::default_state(world, kind);
+                crate::people::enter(world, &mut thing, state);
+            }
+            world.things.put_back(thing);
+        }
+    }
+    world.things.remove(id);
 }
 
 /// The sound of a tribe cheering the fight on.
