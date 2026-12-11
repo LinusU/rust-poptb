@@ -68,6 +68,22 @@ pub fn won(world: &mut World, tribe: pop_world::Tribe) {
     all_celebrate(world, tribe);
 }
 
+/// Whether one whose orders have run out goes to celebrate (`0x4e32a0`),
+/// in a game of one player that is over: with the player beaten, once no
+/// more than one tribe is left; with the player the winner, one of the
+/// player's.
+pub(crate) fn joins(world: &World, tribe: Option<pop_world::Tribe>) -> bool {
+    let player = pop_world::Tribe::Blue;
+    if world.several_players {
+        false
+    } else if world.tribes[player.index()].out != 0 {
+        let left = world.tribes.iter().filter(|t| t.in_play && t.out == 0);
+        left.count() <= 1
+    } else {
+        world.won && tribe == Some(player)
+    }
+}
+
 /// Each of a tribe's people but its angels, oldest first, celebrates,
 /// unless past saving.
 pub(crate) fn all_celebrate(world: &mut World, tribe: pop_world::Tribe) {

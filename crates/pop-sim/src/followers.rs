@@ -953,7 +953,12 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         }
         return state;
     }
-    Some(State::TO_REST)
+    // With the game over it may celebrate instead.
+    Some(if crate::celebrate::joins(world, thing.tribe) {
+        State::CELEBRATING
+    } else {
+        State::TO_REST
+    })
 }
 
 /// One whose orders have run out and who was told to fight before its
