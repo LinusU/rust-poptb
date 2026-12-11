@@ -889,8 +889,6 @@ Each step is checked against the oracle.
    back to life here at all), the opening phase and choosing the
    spells and buildings. Only the
    players' tribes are in the game.
-   Not ported in any game: a dead shaman coming back at her
-   reincarnation site.
 
 ### The front end
 
