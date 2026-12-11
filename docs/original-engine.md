@@ -5867,8 +5867,10 @@ State 8 if the tree is gone or the countdown used up.
 **State 15, at the tree.** On going in: speed 0, a draw for the countdown
 (50 to 99), and the tree takes a blow that costs it 1 of its wood
 (`0x4a79f0`; see "Trees"). Then state
-8. (If the tree goes first he looks in his cell for someone carrying
-wood to stare at.)
+8. With the tree gone, every turn he looks in his cell for a person,
+not a wild man, carrying wood (`0x4d6be0`): the first, he goes to state
+34 with that one as the target. With none the target is forgotten and
+the countdown runs on.
 
 **State 6, to the water.** On going in the countdown is 128. Something
 may catch his eye. Within 58 units of the place on both axes he draws
