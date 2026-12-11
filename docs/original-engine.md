@@ -10524,3 +10524,8 @@ header says bank 0.
 A building placed in play goes through the same steps: the `Shape` stands
 on the cell centre and the hut that replaces it is put where the formula
 says for that cell.
+
+**Going for wood that has just gone.** One walking to what it is after
+(`0x4392a0`) sets off for where the slot's thing stands before it looks
+whether the slot still holds one: a pile taken up earlier in the same
+turn is still walked towards, and the walk ends at once.
