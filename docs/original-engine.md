@@ -863,7 +863,11 @@ Its turn:
   same `0x74`), and that mark's glow; then its own glow goes. A glow
   (effect model 79) gone so is only made to fade (`0x4ef180` through
   `0x50d150`), which one waiting out of the world has no turn to do, so
-  it stays.
+  it stays. A stone head it is linked to goes by `0x4a6e20` (see "A
+  stone head"), so the last in its cell sinks and is waiting out of the
+  world no longer.
+* An erosion the level placed to be copied out has its 64 turns at
+  `0x6c` from the file, and the copy runs them.
 * The blood (effect model 39) a level puts down outside any trigger is
   there 12 turns (`0x6c`), as any other is.
   Otherwise, the first time, `0xa2 / 4` is added to `0x9a`; it is no
@@ -2113,8 +2117,8 @@ gets its place in order at `0x80` and on, and has bit `0x100` of
   land within 16 is set up again (`0x44ddf0`) and jolted (`0x44f2f0`). At
   `0x40` it begins showing (`0x88` to 1). `0x72` counts down, and at 0 the
   arena is up.
-* The first turn (`0x4781d0`), each tribe in play (but a computer
-  player's, `0x93f` bit 1) has an effect of model 77 (state 63, at 0,0;
+* The first turn (`0x4781d0`), each tribe in play (but a forsaken one,
+  bit 1 of `0x93f`; see "Beaten") has an effect of model 77 (state 63, at 0,0;
   its tribe from the interface's packet) made, which every eighth turn of
   its own sets the next of the tribe's stones sinking, the last first
   (`0x515110`: stage 2, new; from 7 at `0x70` down, and gone below 0). The effect goes by the slots the tribe's record has, and puts
@@ -2851,8 +2855,10 @@ otherwise after the first step (`pop_sim::defeat`):
   own the interface is told the game is won. Then `0x4164b0` (the
   interface's, not looked into).
 
-A tribe beaten (`0x41b8b0`), unless a computer player's (bit 1 of
-`0x93f`), has an effect of model 77 made that sinks its stones as
+A tribe beaten (`0x41b8b0`), unless forsaken (bit 1 of `0x93f`, which
+is bit `0x10000` of `0x93d`: set by a script or as its shaman's lives
+run out, so that she makes no site, leaves no soul and does not come
+back), has an effect of model 77 made that sinks its stones as
 Armageddon's does (see "Armageddon"), and the cells about its site are
 made nobody's (`0x44ff80(site, -1, 0)`). Then, through the things in
 use, newest first, those of its tribe: a building falls (bit `0x40` of
@@ -4919,14 +4925,27 @@ it works out, each checked against the original's memory on map 84:
   man keeps out of shore that is not (see "Walking").
 
 **When it is set up.** `0x44ddf0(point, reach, kind)` queues the
-points of a square `reach` either side of a point; with kind `0x40`
-they are set up at once, otherwise at the end of the turn, after the
-things' turns (`0x4ec9f5`). A height changed in the game is queued with
-reach 1. `0x44df40` goes through the queue three times: the folds and
+points of a square `reach` either side of a point, none twice; with kind
+`0x40` they are set up at once, otherwise at the end of the turn, after
+the things' turns (`0x4ec9f5`). The queue holds `0x400`: as it fills it
+is set up there and then, in the middle of whatever is changing the
+land. A height changed in the game is queued with reach 1. `0x44df40` goes through the queue three times: the folds and
 the steepness at `0x0a` of each queued point's cell, then the kinds of
 shore, then the lifting of points at sea level. The lifting is left out
 while flag `0x80` of `0x89c661` is set, and the flag is cleared at the
 end.
+
+Only the cells of the queued points have their kind judged anew, from
+the steepness of the four points about them, whether those were queued
+or not.
+
+**Pinned cells.** As a building's shape goes with the last of its wood
+(burnt, worn away or broken off: `0x40b230`), the cells whose corners it
+levels are held at steepness `0x7f` (flag `0x4000000`). A point so held
+is not at 0, so where the land has since sunk, or sinks later, the cells
+about it are judged land when next queued, and points of the shore there
+are lifted to 1. In `atlantis-rise` the rising island does this to the
+cells where blue's buildings stood.
 
 **Digging** (`0x44fde0(point, target, step, set up)`) brings a point a
 step nearer the target, or all the way if that is as near, and says
@@ -7444,8 +7463,9 @@ turn after.
 
 The soul of one of a tribe's people who fell on land (`0x4eeff0`: not in
 the sea) does not rise at once. Stage 0 (4 turns), it falls; 1 (`0x80`
-turns), it lies on the ground; 2 (3 turns), it fades, and in the sea
-makes a splash (type 7, model `0x41`; not ported here). Then it rises as a
+turns), it lies on the ground; 2 (3 turns), it fades, and each turn of
+that over the sea (`0x44f980`) makes a splash (type 7, model `0x41`,
+on the ground there). Then it rises as a
 wild man's does. What the person carried is dropped as piles of wood once
 the soul is `0x200` above the ground (not ported). Done waiting, a
 shaman's comes back at her tribe's site (see below); any other's goes
@@ -7658,7 +7678,14 @@ The player having won (see "Beaten" under "Tribes"), its people
 celebrate: state 41, turn at `0x4e0af0`. Going into it (`0x4d2740`),
 one not a shaman has flag `0x80` of `0x10` set and is let go of
 (`0x445750`, the interface's), and it is at stage 0, begun, and has its
-first turn there and then. What it is shown doing (`0x4d4040`, rows of
+first turn there and then.
+
+In a game of one player that is over, one whose orders run out
+celebrates too rather than resting (`0x4e32a0`): with the player beaten,
+once no more than one tribe is left, any of the people; with the player
+the winner, the player's.
+
+What it is shown doing (`0x4d4040`, rows of
 `0x5a6d50` by model) only goes by the drawing, but for one off its feet
 on the ground, which is no longer shown facing backwards. `0xa8` is the
 step, `0xa9` how many times it has chosen, `0xaa` a count, `0x70` a
@@ -7668,7 +7695,8 @@ stage:
 
 * 0, as it begins: `0x87`, `0x72` and `0x74` are 0, it drops what wood
   it carries as piles (not ported), stops, and (one in a building's
-  cells, `0x0e` flag `0x80`, leaves it: not ported) goes to stage 8 if
+  cells, `0x0e` flag `0x80`, comes out of it, `0x407490`, with no new
+  order) goes to stage 8 if
   it is the shaman, else 7 in a vehicle (`0x9f`) or 1, the step 0 and
   fresh.
 * 1, milling about. As it begins, step 0, fresh, `0x70` and `0xa9` 0.
@@ -8527,7 +8555,9 @@ person made during a turn is counted up as it is made.
 
 `0x921` is room a tribe has besides its huts: 6 for every tribe from
 the start of the level (`0x42b428`). `0xc20` says whether the tribe is
-in the game. `0x96aa7e` is how many wild men there were at the start.
+in the game. `0x96aa7e` is how many wild men there were at the start, as
+counted once an Atlantis set has sunk its island (so none on level 10,
+whose 20 are all on it).
 
 Whether a tribe may grow (`0x41b240`): what its people count for is
 the sum of each kind's count times its weight (the byte at `0x1b` of
@@ -9209,7 +9239,7 @@ its cell (flag `0x200`) and has it lose a log (`0x4980a0` with 1):
   down"), and the shape has 100 less (`0x4ba2c0`). With no wood left
   the shape and the building are removed (`0x40b130`, as when a
   building burns down: see "Burning"); the shape's cells are first
-  marked (`0x40b230`; not ported).
+  pinned (`0x40b230`; see "Pinned cells").
 
 If the building is gone, or how much of it stands (`0x78`) has changed,
 pieces of it break off (`0x407860`, with the progress it had) and a
@@ -9900,7 +9930,10 @@ tower's smoke is up.
 How high one stands on a tower (`0x1c`, from `0x404540` as it goes in,
 `0x4d80e0`) goes as it comes out, or moves: `0x4e6d00` sets it to 0
 unless its cell is a building's whose row has a word at `0x5a724e`,
-which only the boat huts' (70) and the balloon huts' (116) have. On level 5 red's preacher who
+which only the boat huts' (70) and the balloon huts' (116) have. It does
+so at the start of each turn of anyone not inside a building, moving or
+not; coming out does not itself (`0x407490`), so one let out after its
+turn keeps the height until the next. On level 5 red's preacher who
 comes out of a tower on turn 1827 so has it 0 that turn.
 
 `scenarios/boat-work.jsonl` builds a boat hut as `build-boat` does,
