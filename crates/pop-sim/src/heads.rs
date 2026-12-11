@@ -193,7 +193,16 @@ pub fn sink_turn(world: &mut World, id: ThingId) {
     } else if head.sinking && head.sunk <= deepest {
         world.things.remove(id);
         let (cx, cz) = at.cell();
-        world.land.set_blocked(cx as i32, cz as i32, false);
+        // Another head or a portal in the cell keeps it shut.
+        let shut = world.things.in_cell(cx, cz).any(|other| {
+            world.things.get(other).is_some_and(|thing| {
+                matches!(
+                    thing.class,
+                    ThingClass::Scenery(SceneryKind::StoneHead | SceneryKind::Portal)
+                )
+            })
+        });
+        world.land.set_blocked(cx as i32, cz as i32, shut);
         return;
     }
     let height = world.land.height_at(at) + head.sunk;
