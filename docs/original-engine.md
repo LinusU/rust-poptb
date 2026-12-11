@@ -6640,7 +6640,13 @@ the search for a place (`0x494d10`) and by the search for a spot to
 fight in a yard (`0x51c110`). Looking for a way to wood sets it too.
 `sim` keeps the same (`World::walker`) but for the line check and the
 place search. Left to differ: every 256 turns the original asks a way
-for a shaman who stands in a tower, which `sim` does not.
+for a shaman who stands in a tower, which `sim` does not. (Watching
+`script-level-21` for it: on turn 256 `0x4e9e80` is called for the
+tribe 0 shaman, at ease, through the start of an order (`0x432590`, then
+`0x4367e9` and `0x4332f1`), and for a model 6 thing of type 6 through the
+tail of a person's turn (`0x4d438d`, with flag bit 31 of `0xc` set).
+Nothing in the turn counter's uses, or in the count at `0x87`, makes the
+turn 256 itself the cause; what sets the order was not found.)
 
 A preacher who goes into a guard tower is given kind `0x1f` there and
 then: going into state 21 (`0x4d2740`), one of model 4 standing in a
