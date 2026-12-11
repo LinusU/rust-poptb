@@ -2646,19 +2646,19 @@ fn turn_towards(world: &mut World, thing: &mut Thing, angle: i32) {
 }
 
 /// Going to the thing it is after. Newly at that, it sets off for where
-/// the thing is. 2 if the thing is gone, 1 if it has got there, which
+/// the thing is, or was if it has just gone. 2 if the thing is gone, 1 if it has got there, which
 /// it looks at only every other turn.
 fn go_for(world: &mut World, thing: &mut Thing) -> u8 {
-    let target = thing
-        .person
-        .and_then(|person| world.things.get(person.target?))
+    let sought = thing.person.and_then(|person| person.target);
+    let target = sought
+        .and_then(|id| world.things.get(id))
         .map(|target| target.pos);
     if thing.person.is_some_and(|person| person.fresh) {
         if let Some(person) = thing.person.as_mut() {
             person.fresh = false;
         }
         set_off(world, thing);
-        if let Some(target) = target {
+        if let Some(target) = sought.and_then(|id| world.things.last_pos(id)) {
             people::go_to(world, thing, target);
             turn_to(thing, target);
         }

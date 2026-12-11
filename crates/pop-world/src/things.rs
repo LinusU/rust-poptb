@@ -60,6 +60,9 @@ pub struct Things {
     /// The effects made since this was last taken, by model and where
     /// each was made: some are heard as they are set up (`0x509c10`).
     pub effects_made: Vec<(u8, WorldPos)>,
+    /// Where the things removed last stood, by slot: the original's slots
+    /// keep it, and one going after a thing that has gone still reads it.
+    left_at: std::collections::HashMap<u32, WorldPos>,
 }
 
 /// The table's book-keeping, for putting a table together as it was at
@@ -91,6 +94,7 @@ impl Things {
             free_high: (LOW_POOL..HIGH_POOL_END).collect(),
             free_shown: (HIGH_POOL_END..SLOTS as u16).collect(),
             made: [0; TYPES],
+            left_at: Default::default(),
             trees: 0,
             in_use: Vec::new(),
             shown: Vec::new(),
@@ -313,6 +317,7 @@ impl Things {
     pub fn remove(&mut self, id: ThingId) -> Option<Thing> {
         let thing = self.slots.get_mut(id.0 as usize)?.take()?;
         let slot = id.0 as u16;
+        self.left_at.insert(id.0, thing.pos);
         self.in_use.retain(|&used| used != slot);
         self.cells[cell_of(thing.pos)].retain(|&there| there != slot);
         if slot >= HIGH_POOL_END {
@@ -323,6 +328,13 @@ impl Things {
             self.leaving.push((slot, SLOT_REST));
         }
         Some(thing)
+    }
+
+    /// Where a thing is, or the one last in its slot stood.
+    pub fn last_pos(&self, id: ThingId) -> Option<WorldPos> {
+        self.get(id)
+            .map(|thing| thing.pos)
+            .or_else(|| self.left_at.get(&id.0).copied())
     }
 
     /// What the original's walk of the things does when the turn of one
