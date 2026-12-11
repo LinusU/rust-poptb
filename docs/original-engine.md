@@ -2800,9 +2800,12 @@ blue's wait is over 25 turns on (999 at the end of the turn it is owed,
 
 A person's killer is set by `0x4da0d0` (unless it or the tribe is
 `0xff`) by what kills it: Lightning, a swamp and others not yet looked
-at. `pop-sim` notes it for Lightning and for hot ground (`0x44f2f0` with
+at. `pop-sim` notes it for Lightning, for hot ground (`0x44f2f0` with
 flag 2: the tribe that heated it, for each person of a tribe in the
-cells, but not the heating tribe's own shaman), and the oracle reads
+cells, but not the heating tribe's own shaman), for a volcano's
+scorching (`0x50e5dc`, the tribe that made it) and for a swamp's taking
+(`0x5115a9`); those are all the places there are (five calls). The
+oracle reads
 it but leaves it out of its comparisons: those the level loads have 0
 there, and shamans `0xff`.
 
