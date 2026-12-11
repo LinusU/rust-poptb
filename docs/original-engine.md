@@ -1480,7 +1480,8 @@ interface's), and in its last 20 it does nothing. In between, on the
   ground for 8 turns. See below for the rock and the shots.
 * On turn 30 each person in the 6 by 6 cells from 3 before its own (but
   its tribe's shaman) is scorched (flag 8, `0x4da0d0`), and each building
-  there falls (state 3, stage 1).
+  there falls (state 3, stage 1). Nothing else there is touched: the
+  trees are not scorched.
 * From turn 30 on its own cell is 10 hotter (held, at most 255). Then
   each of the eight round it (`(-1, +1)`, `(0, +1)`, `(+1, +1)`,
   `(+1, 0)`, `(+1, -1)`, `(0, -1)`, `(-1, -1)`, `(-1, 0)`) and last its
