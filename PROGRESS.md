@@ -835,12 +835,17 @@ Each step is checked against the oracle.
    own, run in the original in place of a computer player's
    (`pop-oracle record --script TRIBE:FILE`): on level 3, 1600 turns each,
    the queries, guarding and the shaman's followers end with every thing
-   where the original has it, and the same seed, routes and mana.
+   where the original has it, and the same seed, routes and mana, as does
+   the shaman attacking and hunting (`test-hunt`, 1200 turns).
    Played free from the start, level 21's script test matches
-   (`script-level-21`) and its longer run until turn 4192, where a
-   preacher takes a new place to preach four turns before the
-   original's does (not traced; the routes also differ for one turn at
-   4065). Level 13's matches on all 3000 turns.
+   (`script-level-21`) and its longer run until turn 4192, where the
+   original's preacher takes a guard tower's cell to preach from and
+   ours does not: the original judges the tower's room by whoever its
+   path routines last worked for (`0x518070`, not ported; see the
+   docs). With that one answer forced, the run stays in step until the
+   routes differ at turn 4452, apart from a few effects (kind 42) drawn
+   elsewhere from 4227; neither is traced, nor a difference in the
+   routes for one turn at 4065. Level 13's matches on all 3000 turns.
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
    nobody's, its ghosts and its shaman's soul go), and a shaman's death
