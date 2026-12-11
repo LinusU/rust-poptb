@@ -54,6 +54,9 @@ pub struct Things {
     /// Slots whose things are gone, with the turns left until each can be
     /// given out again, in the order the things went.
     leaving: Vec<(u16, u8)>,
+    /// Of those, the slots whose things lay dormant when they went: their
+    /// state byte is 0.
+    gone_dormant: std::collections::HashSet<u16>,
     /// How many times the lists have been made anew (see
     /// [`Things::relist`]).
     relisted: u32,
@@ -100,6 +103,7 @@ impl Things {
             shown: Vec::new(),
             cells: vec![Vec::new(); MAP_SIZE * MAP_SIZE],
             leaving: Vec::new(),
+            gone_dormant: Default::default(),
             relisted: 0,
             effects_made: Vec::new(),
         }
@@ -335,6 +339,10 @@ impl Things {
             self.free_shown.push(slot);
         } else {
             self.leaving.push((slot, SLOT_REST));
+            match thing.dormant {
+                true => self.gone_dormant.insert(slot),
+                false => self.gone_dormant.remove(&slot),
+            };
         }
         Some(thing)
     }
@@ -369,8 +377,8 @@ impl Things {
     /// and giving it a turn that does nothing, having type 0, and ends at
     /// the end of that list. Whether the slot was one going.
     ///
-    /// The original skips one whose state byte is 0; that a thing that
-    /// went keeps a state other than 0 is taken for granted here.
+    /// The original skips one whose state byte is 0, as a dormant
+    /// thing's is.
     pub fn walk_leaving_from(&mut self, id: ThingId) -> bool {
         let slot = id.0 as u16;
         let Some(from) = self
@@ -380,8 +388,10 @@ impl Things {
         else {
             return false;
         };
-        for (_, turns) in &mut self.leaving[..=from] {
-            *turns += 1;
+        for (slot, turns) in &mut self.leaving[..=from] {
+            if !self.gone_dormant.contains(slot) {
+                *turns += 1;
+            }
         }
         true
     }
