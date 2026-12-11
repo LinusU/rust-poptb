@@ -8192,7 +8192,8 @@ is new.
   People standing about choose their cells by the same test
   (`boat-beached-aboard`). With none, or no free order (`0x436c20`),
   activity 4. Else its own cell gets flag `0x4000`, and everyone in it
-  that stands in the way (and lacks flag `0x1000000`) is given a new
+  that stands in the way (and lacks flag `0x1000000`, that of one
+  picked; the looking at 14 does not mind it) is given a new
   order of kind 3, flags `0x20`, to walk to the middle of that cell
   (`0x438730`): its orders are taken away (`0x436ca0`), the new one put
   first in its queue (`0x436d00`), it forgets what it knew of going
