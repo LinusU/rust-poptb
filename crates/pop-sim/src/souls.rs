@@ -91,6 +91,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     let was = soul.stage;
     let pos = thing.pos;
     let mut levels = false;
+    let mut splashes = false;
     let mut drops = 0;
     match soul.stage {
         stage::FALLING | stage::LYING | stage::FADING => {
@@ -110,7 +111,8 @@ pub fn turn(world: &mut World, id: ThingId) {
                 soul.stage += 1;
                 soul.begun = true;
             }
-            // (Fading in the sea, it makes a splash; not ported.)
+            // Fading over the sea, it splashes every turn.
+            splashes = was == stage::FADING && !world.land.is_set_up_ground(pos);
         }
         stage::RISING => {
             if soul.begun {
@@ -148,6 +150,9 @@ pub fn turn(world: &mut World, id: ThingId) {
     let done = was == stage::DONE;
     thing.soul = Some(soul);
     let (tribe, height) = (thing.tribe, thing.height);
+    if splashes {
+        effects::splash(world, tribe, (pos, world.land.height_at(pos)));
+    }
     if drops != 0 {
         drop_wood(world, pos, height, drops);
     }
