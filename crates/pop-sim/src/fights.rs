@@ -568,7 +568,9 @@ fn search(
                     .filter_map(|id| world.things.get(id))
                     .filter(|other| !other.person.is_some_and(|their| their.vehicle.is_some()))
                     .any(|other| {
-                        is_enemy(world, kind, tribe, other) && !crate::people::passes(thing, other)
+                        !in_melee(world, other)
+                            && is_enemy(world, kind, tribe, other)
+                            && !crate::people::passes(thing, other)
                     });
                 if enemy {
                     return Some(Seen::Person);
@@ -581,6 +583,16 @@ fn search(
         }
     }
     None
+}
+
+/// Whether a thing is a person in a melee (at `0x9d`): the melee is
+/// seen in its place.
+fn in_melee(world: &World, thing: &Thing) -> bool {
+    thing
+        .person
+        .and_then(|person| person.fight)
+        .and_then(|fight| world.things.get(fight))
+        .is_some_and(|fight| fight.melee.is_some())
 }
 
 /// What a guard post sees about it (`0x51eab0` for a post): 1 for a
@@ -607,13 +619,7 @@ pub(crate) fn search_for_post(
                 if other.melee.is_some() {
                     return 1;
                 }
-                // Those in a melee are not seen for themselves.
-                let in_melee = other
-                    .person
-                    .and_then(|person| person.fight)
-                    .and_then(|fight| world.things.get(fight))
-                    .is_some_and(|fight| fight.melee.is_some());
-                if !sea && !in_melee && is_enemy(world, PersonKind::Wild, tribe, other) {
+                if !sea && !in_melee(world, other) && is_enemy(world, PersonKind::Wild, tribe, other) {
                     return 2;
                 }
             }
