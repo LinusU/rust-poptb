@@ -6198,7 +6198,8 @@ The half cell it is in, plus one, goes at `0x83` (unless flag
 `0x2000000` of `0x14`, which `0x40c37e` sets; not ported); an order put
 in the queue (`0x436d00` with a place) clears both. Then everyone in its
 cell of the same model, tribe and state, without an order at `0x9b` and
-carrying out the same kind of order (`0xa7`, 0 for none) is given the
+carrying out the same kind of order (`0xa7`, 0 for none, as for one
+given an order that it has not begun) is given the
 same order the same way (`0x520480`).
 
 In `pop-sim` too the order is kept before the queue, which is left as
