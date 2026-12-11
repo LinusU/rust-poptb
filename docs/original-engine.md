@@ -4380,7 +4380,8 @@ task given up, `0x4f6840` and it ends. `0x4f92b0` is the first of the
 tribe's people at ease in a vehicle it drives (`0x7a`) that has been got
 into (`0x9e`), without `0xa2`, `0xa3` or flag `0x200` of `0x92`, and not
 at rest by the tribe's land (`0x4f3b20`: at rest (`0x465650`), a balloon
-on land all over with no building, and one of the eight cells round it
+on land all over with no building and no tree in its cell, and one of the
+eight cells round it
 the tribe's to build on).
 * 0: stage 2, then as 2.
 * 2: `0x16` and `0x18` 0; the vehicle of `0x4f92b0` at `0x16` and stage
