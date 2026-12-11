@@ -970,6 +970,9 @@ pub(crate) fn enter_drawn(world: &mut World, thing: &mut Thing, state: State, dr
     if person.came_from == State::TO_TASK {
         thing.selected = false;
     }
+    // A preacher is no longer heard (bit 6 of `0x76`, which going into
+    // any state clears, `0x4d282a`).
+    person.preach.heard = false;
     // Whatever group it walked in will find that it has gone.
     person.in_group = false;
     // Nor is it kept to its feet, until an order says so again.
