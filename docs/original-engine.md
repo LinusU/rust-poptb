@@ -1324,12 +1324,13 @@ reach 4):
   the place is set up at the end of the turn (`0x44ddf0`, kind 1). It is
   jolted (`0x44f2f0`, reach 6).
 
-All of this comes out the same in `cast-erosion`. What `play` finds
-missing there is the original's query marker (type 10, model 3; made at
+All of this comes out the same in `cast-erosion`. It has the
+original's query marker (type 10, model 3; made at
 `0x504060` from `0x47ae00`): the interface makes one for the thing or
 cell under the mouse, as the viewing player's tribe, and a brave walks
 under the recorder's pointer. It is not the simulation and draws
-nothing, but it takes a slot.
+nothing, but it takes a slot. `play` gives our world the ones the
+recording has.
 
 **Land bridge** (model 24, state 25; set up in `0x509c10`, turn at
 `0x50ee00`) is made where the shaman stands as she casts, with the place
