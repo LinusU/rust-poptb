@@ -809,8 +809,8 @@ Each step is checked against the oracle.
    original from then on. Its spies go after the enemy's buildings
    (a test of our own matches, but no spy sabotages in it). An attack
    (`0x14`, `pop-sim::to_war`) on a shaman goes after her, and its shaman
-   casts at the enemy on the way (checked with a script of our own up to a
-   fight at turn 774, where one brave told to fight differs). Casting at a
+   casts at the enemy on the way (checked with a script of our own up to
+   turn 854). Casting at a
    marker on the way has not been seen. A spy in disguise is
    passed over by those it looks like (`spy-disguise`; J disguises the
    picked spies). Its messages are shown (`0x92`
@@ -837,9 +837,10 @@ Each step is checked against the oracle.
    the queries, guarding and the shaman's followers end with every thing
    where the original has it, and the same seed, routes and mana.
    Played free from the start, level 21's script test matches
-   (`script-level-21`) and its longer run until turn 3821. Level 13's
-   keeps every thing, seed and route for all 3000 turns; only one tribe's
-   mana is 11 out from turn 2912. What parts either is not traced.
+   (`script-level-21`) and its longer run until turn 4192, where a
+   preacher takes a new place to preach four turns before the
+   original's does (not traced; the routes also differ for one turn at
+   4065). Level 13's matches on all 3000 turns.
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
    nobody's, its ghosts and its shaman's soul go), and a shaman's death
@@ -886,7 +887,10 @@ Each step is checked against the oracle.
    chooses, the host can give teams (`--teams`) and an added spell
    (`--spell`); not ported are limited shaman lives (no shaman comes
    back to life here at all), the opening phase and choosing the
-   spells and buildings. Only the players' tribes are in the game.
+   spells and buildings. Only the
+   players' tribes are in the game.
+   Not ported in any game: a dead shaman coming back at her
+   reincarnation site.
 
 ### The front end
 
