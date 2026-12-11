@@ -9591,7 +9591,10 @@ its age is a multiple of 8, when a draw from the sounds' seed
 turns. A lone 75 comes and goes by draws from the same seed but is never
 removed.
 
-`pop-sim` shows the smoke for the tribe a human plays.
+`pop-sim` shows the smoke for the tribe a human plays, but makes no
+puffs, as they go by the sounds' seed. `pop-oracle play` gives our
+world those the recording has (a 75 no building has at `0x92`), so
+that each takes its slot.
 
 ### Boat and balloon huts
 
