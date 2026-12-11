@@ -1233,8 +1233,9 @@ fn near_thing(world: &World, thing: &Thing, kind: PersonKind, target: ThingId) -
 }
 
 /// What one going after a thing goes for (`0x51c3c0` for kind 28): a
-/// building itself; a person, or the melee it is in. A preacher goes
-/// for none but preachers.
+/// building itself; a person, or the melee it is in (a fight between
+/// two is no melee: it goes for the person). A preacher goes for none
+/// but preachers.
 fn choose_thing(world: &World, kind: PersonKind, target: ThingId) -> Option<Chosen> {
     let at = world.things.get(target)?;
     match at.class {
@@ -1243,7 +1244,8 @@ fn choose_thing(world: &World, kind: PersonKind, target: ThingId) -> Option<Chos
             if kind == PersonKind::Preacher && their != PersonKind::Preacher {
                 return None;
             }
-            match at.person?.fight.filter(|&fight| is_fight(world, fight)) {
+            let melee = |id| world.things.get(id).is_some_and(|fight| fight.melee.is_some());
+            match at.person?.fight.filter(|&fight| melee(fight)) {
                 Some(fight) => Some(Chosen::Melee(fight)),
                 None => Some(Chosen::Person(target)),
             }
