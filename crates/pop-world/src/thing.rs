@@ -1361,6 +1361,9 @@ pub struct Shape {
     /// last shared out.
     pub stirred: bool,
     /// The wood brought for it, a hundred to the log.
+    /// The ground under it has changed, and it is to see whether it may
+    /// still stand (flag 4 at `0x0c`).
+    pub jolted: bool,
     pub wood: i16,
     /// The building, once it has been begun.
     pub building: Option<ThingId>,

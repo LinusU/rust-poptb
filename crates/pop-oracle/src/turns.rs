@@ -846,6 +846,7 @@ impl Raw<'_> {
                     workers,
                     worker_count: self.0[0x9a],
                     stirred: self.0[0x9c] & 1 != 0,
+                    jolted: has(flag::SHAKEN),
                     wood: self.i16_at(0x96),
                     building: self.id_at(0x92),
                     deserted: self.0[0x9d],

@@ -2102,6 +2102,9 @@ pub(crate) fn shake_within(world: &mut World, x: i32, z: i32, reach: i32) {
                 if let Some(building) = thing.building.as_mut() {
                     building.shaken = true;
                 }
+                if let Some(shape) = thing.shape.as_mut() {
+                    shape.jolted = true;
+                }
                 if let Some(motion) = thing.motion.as_mut() {
                     motion.shaken = true;
                 }

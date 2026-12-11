@@ -432,7 +432,7 @@ pub fn may_stand(
             let x = (origin.0.wrapping_add(2 * column) >> 1) as i32;
             let z = (origin.1.wrapping_add(2 * row) >> 1) as i32;
             if says & cell::COVERED != 0 {
-                if !cell_fit(world, tribe, kind, (x, z), says & !7, computer) {
+                if !cell_fit(world, tribe, kind, (x, z), says & !7, computer, None) {
                     return false;
                 }
                 if !near {
@@ -533,7 +533,7 @@ pub fn preview(
             }
             if says & cell::COVERED != 0 {
                 let fits =
-                    !too_many && cell_fit(world, tribe, kind, (x, z), says & !7, computer);
+                    !too_many && cell_fit(world, tribe, kind, (x, z), says & !7, computer, None);
                 cells.push(((x, z), fits));
             }
         }
@@ -557,6 +557,28 @@ fn unbuildable_in(world: &World, (cx, cz): (i32, i32)) -> bool {
             })
 }
 
+/// Whether each cell a shape covers is still fit for its building, but
+/// for the shape's own having taken them.
+fn still_fits(world: &World, id: ThingId, thing: &Thing, shape: &Shape) -> bool {
+    let Some(tribe) = thing.tribe else {
+        return true;
+    };
+    let computer = world.tribes[tribe.index()].player == COMPUTER;
+    cells(world, shape, cell::COVERED)
+        .into_iter()
+        .all(|(x, z, says)| {
+            cell_fit(
+                world,
+                tribe,
+                shape.kind,
+                (x, z),
+                says & !7,
+                computer,
+                Some(id),
+            )
+        })
+}
+
 /// Whether a cell may be covered by a building of a kind (`0x44ee50`).
 /// Nothing may stand there that nothing is built over; it may not be
 /// about a reincarnation site; no building or shape may have taken it;
@@ -578,12 +600,14 @@ fn cell_fit(
     (cx, cz): (i32, i32),
     says: u8,
     computer: bool,
+    own: Option<ThingId>,
 ) -> bool {
     let land = &world.land;
+    let other = |x, z| land.taken_by(x, z).filter(|&by| Some(by) != own);
     if unbuildable_in(world, (cx, cz)) || land.site(cx, cz).is_some() {
         return false;
     }
-    if land.taken_by(cx, cz).is_some() {
+    if other(cx, cz).is_some() {
         return false;
     }
     let slope = world.rules.building_slope[(kind == BuildingKind::BoatHut) as usize];
@@ -599,7 +623,7 @@ fn cell_fit(
         return false;
     }
     let crowded = round(1).any(|(x, z)| {
-        land.taken_by(x, z).is_some_and(|by| {
+        other(x, z).is_some_and(|by| {
             land.built(x, z).is_some()
                 || !world.things.get(by).is_some_and(|by| {
                     by.tribe != Some(tribe)
@@ -694,6 +718,7 @@ pub fn lay_out(world: &mut World, tribe: Tribe, kind: BuildingKind, facing: u8, 
         workers: [None; MOST_WORKERS],
         worker_count: 0,
         stirred: false,
+        jolted: false,
         wood: 0,
         building: None,
         deserted: 0,
@@ -1575,6 +1600,15 @@ pub(crate) fn shape_turn(world: &mut World, id: ThingId) {
     let Some(mut site) = thing.shape else {
         return;
     };
+    // Jolted, a shape not yet begun is taken away if a cell of it is no
+    // longer fit to be built over; one with a building only forgets it.
+    if std::mem::take(&mut site.jolted)
+        && site.building.is_none()
+        && !still_fits(world, id, &thing, &site)
+    {
+        take_away(world, id, &site);
+        return;
+    }
     if site.building.is_some() {
         return building_shape_turn(world, &thing, site);
     }
@@ -3380,6 +3414,11 @@ fn levelling(world: &mut World, thing: &mut Thing, site: &Shape, at: ThingId) ->
                 if changed {
                     effects::shake(world, cx, cz);
                 }
+                // Its own digging does not have the shape look again at
+                // its ground (`0x4974c3`).
+                if let Some(shape) = world.things.get_mut(at).and_then(|at| at.shape.as_mut()) {
+                    shape.jolted = false;
+                }
                 // Level, it rests and looks for another corner; else it
                 // digs here again.
                 turn_to_part(
@@ -3564,6 +3603,7 @@ pub(crate) fn shape_of(
         workers: [None; MOST_WORKERS],
         worker_count: 0,
         stirred: false,
+        jolted: false,
         wood: 0,
         building: None,
         deserted: 0,
