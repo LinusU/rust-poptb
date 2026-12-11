@@ -746,14 +746,16 @@ fn raise(world: &mut World, at: WorldPos, armageddon: &mut Armageddon) -> bool {
     armageddon.raising <= 0
 }
 
-/// Sets each tribe in play to have its stones sink (`0x4781d0`). (Unless
-/// it is a computer player's: not ported.) A tribe's ghosts go.
+/// Sets each tribe in play but a forsaken one to have its stones sink
+/// (`0x4781d0`). A tribe's ghosts go.
 fn sink_stones(world: &mut World) {
     for tribe in Tribe::ALL {
         if !in_play(world, tribe) {
             continue;
         }
-        sink(world, tribe);
+        if !world.tribes[tribe.index()].forsaken() {
+            sink(world, tribe);
+        }
         if world.tribes[tribe.index()].ghosts != 0 {
             let ghosts: Vec<ThingId> = world
                 .things

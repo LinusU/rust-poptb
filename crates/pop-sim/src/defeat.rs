@@ -146,8 +146,8 @@ fn several(world: &mut World) {
 }
 
 /// A tribe is beaten (`0x41b8b0`): its stones sink and the cells about
-/// its site are nobody's (unless it is a computer player's, bit 1 of
-/// `0x93f`: not ported). Then, newest first, its ghosts go, its angel of
+/// its site are nobody's (unless it is forsaken, see
+/// [`pop_world::TribeState::forsaken`]). Then, newest first, its ghosts go, its angel of
 /// death is left with 2 life, the soul of its shaman goes, and its
 /// buildings begin to fall: each is left a little short of the damage it
 /// bears (by 16 for each of the low four bits of its slot), and is
@@ -156,9 +156,11 @@ fn beaten(world: &mut World, tribe: Tribe) {
     if world.tick + 1 > FALL_HEARD_FROM {
         world.fall_heard = FALL_HEARD_FOR;
     }
-    armageddon::sink(world, tribe);
-    let at = world.tribes[tribe.index()].site;
-    site::mark(&mut world.land, at, None);
+    if !world.tribes[tribe.index()].forsaken() {
+        armageddon::sink(world, tribe);
+        let at = world.tribes[tribe.index()].site;
+        site::mark(&mut world.land, at, None);
+    }
     let ids: Vec<ThingId> = world.things.turn_order();
     for id in ids {
         let Some(thing) = world.things.get_mut(id) else {
