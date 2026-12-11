@@ -136,6 +136,12 @@ fn open_over(world: &mut World, (cx, cz): (i32, i32), tribe: Option<Tribe>) {
                     && !own_shaman
                 {
                     motion.scorched = true;
+                    // Whose it was is the tribe that made the volcano.
+                    if let (Some(person), Some(_), Some(made)) =
+                        (thing.person.as_mut(), thing.tribe, tribe)
+                    {
+                        person.killer = Some(made);
+                    }
                 }
             }
             ThingClass::Building(_)
