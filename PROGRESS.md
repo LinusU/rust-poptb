@@ -856,8 +856,8 @@ Each step is checked against the oracle.
    and F9); loading plays the level again from its start. A level won
    or lost shows what was done in it under the original's words, and the
    space bar opens the next level or begins it again
-   (`poptb/src/ending.rs`, `levels.rs`; not the original's panel, and
-   without the buildings destroyed or the vaults' spells and buildings). A beaten tribe's buildings
+   (`poptb/src/ending.rs`, `levels.rs`; not the original's panel: what
+   vaults gave is named rather than pictured). A beaten tribe's buildings
    fall, damaged more every turn until they are gone (`beaten-hut`).
    Games of several human players (`poptb/src/net.rs`): one copy hosts
    (`--host PORT --players N`) and the others join (`--join HOST:PORT`);
