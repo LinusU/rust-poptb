@@ -383,6 +383,10 @@ pub(crate) fn let_go(
         return;
     };
     crate::guard::let_go(world, &thing);
+    // Taking an order away takes it out of its group (`0x4364d0`).
+    if thing.person.is_some_and(|person| person.order().is_some()) {
+        crate::groups::leave(&mut thing, &world.rules, &mut world.random);
+    }
     if let Some(person) = thing.person.as_mut() {
         crate::vehicles::forget_orders(person);
     }
