@@ -840,8 +840,10 @@ Each step is checked against the oracle.
    things that move nothing there: walking drawings, effects of kinds
    30 and 51, the activity of those waiting for a task (which goes by
    the sounds' seed), the routes on one turn, and tribe records on 48
-   turns (an attack's count of what its people did is one such: kills
-   by shots are not counted). Level 13's matches on all 3000 turns.
+   turns (what tribe records differ in is a person made in the turn
+   not yet counted by `turns`, a few tallies one apart in `test-patrol`,
+   a wait for mana flown to the panel that the drawing decides, and the
+   places a person looks to and reaches in level 21). Level 13's matches on all 3000 turns.
    A game of several players on level 84 with both given orders
    matches over 900 turns (`several-orders`), as does casting in its
    opening phase (`cast-opening`), as does the packet that ends the phase
