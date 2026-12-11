@@ -581,20 +581,29 @@ impl World {
     /// everything random later depends on how many. The same draws are made
     /// here, in the same order; most of their values are not used yet.
     pub fn from_level(level: &Level, shapes: &BuildingShapes, rules: Rules) -> Self {
-        Self::from_level_for(level, shapes, rules, false)
+        Self::from_level_for(level, shapes, rules, 1)
     }
 
-    /// As [`World::from_level`], for a game of several human players or
-    /// not. In one (bit 8 of `0x89c661`) the level's creatures are not
-    /// made, everyone it places but shamans is a wild man (`0x484a10`),
-    /// and no tribe begins allied with another (`0x516eb0`, with nobody
-    /// having made teams).
+    /// As [`World::from_level`], for as many human players: one, or
+    /// several, who play the first tribes. With several (bit 8 of
+    /// `0x89c661`) only their tribes are in the game, the level's
+    /// creatures are not made, everyone it places but shamans is a wild
+    /// man (`0x484a10`), and no tribe begins allied with another
+    /// (`0x516eb0`, with nobody having made teams).
     pub fn from_level_for(
         level: &Level,
         shapes: &BuildingShapes,
         rules: Rules,
-        several_players: bool,
+        humans: usize,
     ) -> Self {
+        let several_players = humans > 1;
+        // How many tribes are in the game: those the level is for, and
+        // where several play, no more than they.
+        let seats = (level.header.num_players as usize).min(if several_players {
+            humans.min(4)
+        } else {
+            4
+        });
         // The building, if any, that covers the cell of a place.
         fn covering<'a>(
             things: &'a Things,
@@ -631,6 +640,11 @@ impl World {
         let mut so_far = [[0u16; 8]; 4];
         let mut huts_loaded = Vec::new();
         for raw in &level.things {
+            // What belongs to a tribe not in the game is not made
+            // (`0x484a10`).
+            if raw.owner >= 0 && raw.owner as usize >= seats {
+                continue;
+            }
             if several_players && raw.kind == ThingKind::Creature {
                 continue;
             }
@@ -1124,10 +1138,9 @@ impl World {
         // and one that owns nothing in the file is out from the start
         // (`0x484a10`; an effect of model `0x51` and a general thing of
         // model 6 are taken to be the first tribe's).
-        let players = (level.header.num_players as usize).min(tribes.len());
         let mut owns = [false; 4];
         for raw in &level.things {
-            if !(0..players as i8).contains(&raw.owner) {
+            if !(0..seats as i8).contains(&raw.owner) {
                 continue;
             }
             let owner = match (raw.kind, raw.model) {
@@ -1136,7 +1149,7 @@ impl World {
             };
             owns[owner] = true;
         }
-        for (index, tribe) in tribes.iter_mut().enumerate().take(players) {
+        for (index, tribe) in tribes.iter_mut().enumerate().take(seats) {
             tribe.in_play = true;
             if !owns[index] {
                 tribe.out = OUT_FROM_THE_START;

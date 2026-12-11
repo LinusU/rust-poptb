@@ -28,10 +28,15 @@ pub fn play_by_human(world: &mut World, tribe: Tribe) {
     let state = &mut world.tribes[tribe.index()];
     state.player = HUMAN;
     state.spells = first.spells;
-    state.not_charging = first.not_charging;
     state.buildings = first.buildings;
-    state.buildings_once = first.buildings_once;
-    state.charges = first.charges;
+    // Of what is set up before the game, only the spells and buildings
+    // are anyone's: nothing is had once or kept from charging
+    // (`0x486160`).
+    for state in &mut world.tribes {
+        state.not_charging = 0;
+        state.buildings_once = 0;
+        state.charges = Default::default();
+    }
 }
 
 /// Takes a tribe out of the game as its player leaves it (`0x4996b0`):

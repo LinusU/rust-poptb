@@ -258,7 +258,7 @@ fn run_turn(
         if world.0.won && !net.alone() {
             let over = net.over_on(world.0.tick);
             if world.0.tick >= over + crate::levels::ENDING_TURNS {
-                match opener.open_for(list.current, true) {
+                match opener.open_for(list.current, net.players()) {
                     Ok(mut opened) => {
                         info!("the game is over: level {} begins again", list.current);
                         net.begin_again();
