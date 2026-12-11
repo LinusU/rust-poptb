@@ -31,13 +31,23 @@ pub struct ThingView {
 /// flags, as `0x407860` reads them); finished, every face is.
 type Shown = (usize, Option<u8>);
 
-fn shown(thing: &Thing) -> Option<Shown> {
+fn shown(world: &pop_world::World, thing: &Thing) -> Option<Shown> {
+    // A head an angel breaks out of is drawn with what is left of the
+    // model it breaks up as.
+    if let Some(head) = thing.head
+        && world.shattered.contains(&thing.id)
+    {
+        return Some((HEAD_BREAKING, Some(head.broken.min(3))));
+    }
     let stage = thing
         .building
         .filter(|building| building.under_way && building.progress <= 3)
         .map(|building| building.progress);
     Some((model_index(thing)?, stage))
 }
+
+/// The model of the level's bank a stone head breaks up as.
+const HEAD_BREAKING: usize = 0x9d;
 
 /// Which model shows a thing, as the game numbers models.
 fn model_index(thing: &Thing) -> Option<usize> {
@@ -108,7 +118,7 @@ pub fn sync_things(
     let models = &mut *models;
     let mut seen = std::collections::HashSet::new();
     for thing in world.0.things().filter(|thing| !thing.dormant) {
-        let Some(index) = shown(thing) else {
+        let Some(index) = shown(&world.0, thing) else {
             continue;
         };
         seen.insert(thing.id);

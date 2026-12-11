@@ -135,6 +135,7 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
                 return;
             };
             if entered {
+                world.shattered.push(head);
                 entered = false;
                 piece = 0;
                 stages = 3;

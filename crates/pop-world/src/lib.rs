@@ -451,6 +451,10 @@ pub struct World {
     /// What the player is told (`0x499d90`), by the number of its text in
     /// the language file, the latest last, for the front end to take.
     pub told: Vec<Told>,
+    /// The stone heads an angel has begun to break out of, for the front
+    /// end to draw what is left of them (by their `0x78`, which a whole
+    /// head has at 0 too).
+    pub shattered: Vec<ThingId>,
     /// What a script does with the player's camera, each with the turn
     /// it was said on, for the front end to take.
     pub shows: Vec<(u64, Show)>,
@@ -1191,6 +1195,7 @@ impl World {
             sound_seeds: Vec::new(),
             heard: Vec::new(),
             told: Vec::new(),
+            shattered: Vec::new(),
             shows: Vec::new(),
             advised: false,
             watch: Watch::default(),
