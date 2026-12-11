@@ -253,8 +253,9 @@ fn run_turn(
             &mut played.0,
         );
         // A while after the game is over the level begins again, on the
-        // same turn for every player.
-        if world.0.won {
+        // same turn for every player. With nobody else left, it stays
+        // over.
+        if world.0.won && !net.alone() {
             let over = net.over_on(world.0.tick);
             if world.0.tick >= over + crate::levels::ENDING_TURNS {
                 match opener.open_for(list.current, true) {

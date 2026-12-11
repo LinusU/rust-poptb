@@ -5,6 +5,7 @@
 //! theirs is played as the first tribe is: no script runs for it, and it
 //! has the spells and buildings the level's header gives the first tribe.
 
+use pop_world::thing::ThingClass;
 use pop_world::{Tribe, World};
 
 /// Who plays a tribe (`0xc1f`): a human.
@@ -25,4 +26,24 @@ pub fn play_by_human(world: &mut World, tribe: Tribe) {
     state.buildings = first.buildings;
     state.buildings_once = first.buildings_once;
     state.charges = first.charges;
+}
+
+/// Takes a tribe out of the game as its player leaves it (`0x4996b0`):
+/// every one of its people is hurt by all the life it has, to nobody's
+/// credit, and the tribe is in play no more.
+pub(crate) fn leave(world: &mut World, tribe: Tribe) {
+    let theirs: Vec<_> = world
+        .things()
+        .filter(|thing| thing.tribe == Some(tribe))
+        .filter(|thing| matches!(thing.class, ThingClass::Person(_)))
+        .map(|thing| thing.id)
+        .collect();
+    for id in theirs {
+        if let Some(thing) = world.things.get_mut(id)
+            && let Some(person) = thing.person
+        {
+            crate::melee::hurt(&world.rules, thing, None, person.life.into(), false);
+        }
+    }
+    world.tribes[tribe.index()].in_play = false;
 }

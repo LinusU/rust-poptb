@@ -13,8 +13,8 @@
 //! host, `{"tribe": T, "level": L, "players": N}`; then, from each player
 //! for each turn, `{"turn": N, "tribe": T, "orders": [[type, a, b], ...],
 //! "view": [x, z, angle]}`. When a player leaves, the host tells the
-//! rest `{"gone": T, "after": N}`: from the turn after its last word, N,
-//! its tribe is played with no orders.
+//! rest `{"gone": T, "after": N}`: on the turn after its last word, N,
+//! its tribe is taken out of the game.
 
 use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Write};
@@ -253,6 +253,11 @@ impl Net {
         *self.over.get_or_insert(turn)
     }
 
+    /// Whether every other player has left.
+    pub fn alone(&self) -> bool {
+        (0..self.players).all(|tribe| tribe == self.me.index() || self.gone[tribe].is_some())
+    }
+
     /// How many play.
     pub fn players(&self) -> usize {
         self.players
@@ -373,6 +378,13 @@ impl Net {
         let words = self.words.remove(&(self.round, turn)).unwrap_or_default();
         let mut commands = Vec::new();
         let mut views = Vec::new();
+        // Every copy takes a leaver's tribe out on the same turn: the
+        // first it gave no word for.
+        for (tribe, &after) in Tribe::ALL.into_iter().zip(&self.gone) {
+            if after.is_some_and(|after| turn == after + 1) {
+                commands.push(Command::Leave { tribe });
+            }
+        }
         for word in words.into_iter().flatten() {
             let tribe = Tribe::ALL[word.tribe];
             commands.extend(

@@ -139,6 +139,9 @@ pub mod packet {
     pub const KEEP_FIRST: u8 = 0x37;
     pub const KEEP_LAST: u8 = 0x3e;
     pub const SELECT: u8 = 0x7b;
+    /// Ours alone: the sender has left a game of several players, which
+    /// the original learns from its network library instead.
+    pub const LEAVE: u8 = 0xff;
     /// A cheat the original still handles: charges every spell full.
     pub const FILL_SPELLS: u8 = 0x76;
     /// Those aboard a vehicle get out (`0x440514`).
@@ -410,6 +413,10 @@ pub enum Command {
     AllSpells {
         tribe: Tribe,
     },
+    /// The tribe's player has left a game of several players.
+    Leave {
+        tribe: Tribe,
+    },
     /// Raise or lower the land around a point. Placeholder for the land
     /// altering spells; lets the renderer's reaction to deformation be
     /// exercised before any spell exists.
@@ -433,6 +440,7 @@ impl Command {
                 add: a != 0,
             }),
             packet::SELECT_ALL => Some(Self::SelectAll { tribe }),
+            packet::LEAVE => Some(Self::Leave { tribe }),
             packet::DESELECT => Some(Self::Deselect { tribe }),
             packet::BUILD => Some(Self::Build {
                 tribe,
@@ -672,6 +680,7 @@ impl Command {
         Some(match *self {
             Self::Select { tribe, thing, add } => (tribe, packet::SELECT, add as u32, thing.0),
             Self::SelectAll { tribe } => (tribe, packet::SELECT_ALL, 0, 0),
+            Self::Leave { tribe } => (tribe, packet::LEAVE, 0, 0),
             Self::Deselect { tribe } => (tribe, packet::DESELECT, 0, 0),
             Self::Walk {
                 tribe,
@@ -1369,6 +1378,7 @@ pub fn apply(world: &mut World, command: &Command) {
                 .filter(|follower| follower.class != ThingClass::Person(PersonKind::Shaman))
                 .for_each(|follower| follower.selected = true);
         }
+        Command::Leave { tribe } => players::leave(world, tribe),
         Command::Deselect { tribe } => {
             followers(world, tribe).for_each(|follower| follower.selected = false);
         }
