@@ -529,6 +529,9 @@ const BOLT_ABOVE: i16 = 0x400;
 /// How many turns an earthquake lasts.
 const QUAKE_TURNS: i16 = 0x78;
 
+/// How many turns a level's blood lasts.
+const BLOOD_LIFE: i16 = 12;
+
 /// The seed the original starts every level from.
 const LEVEL_SEED: u32 = 0x09d7_8afe;
 
@@ -718,6 +721,10 @@ impl World {
                     turns: QUAKE_TURNS,
                     way: splits,
                 });
+            }
+            // Blood a level puts down is there so long, as any other is.
+            if (raw.kind, raw.model) == (ThingKind::Effect, thing::effect::BLOOD) {
+                thing.effect = Some(Effect::Passing { life: BLOOD_LIFE });
             }
             if (raw.kind, raw.model) == (ThingKind::General, DISCOVERY) {
                 thing.height += in_vault.map_or(DISCOVERY_HEIGHT, |(_, above)| above);
