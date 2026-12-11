@@ -419,6 +419,11 @@ fn go_off(world: &mut World, id: ThingId, record: &mut trigger::Trigger) {
         if template.class == ThingClass::Marker(7, effect::BOLT) {
             effects::arm_bolt(world, new);
         }
+        // Nobody walks through the cell of a head or a portal that is out.
+        if let ThingClass::Scenery(SceneryKind::StoneHead | SceneryKind::Portal) = template.class {
+            let (cx, cz) = template.pos.cell();
+            world.land.set_blocked(cx as i32, cz as i32, true);
+        }
         // An erosion the level placed has its turns to run only once it
         // is out.
         if template.class == ThingClass::Marker(7, effect::EROSION) {
@@ -495,6 +500,10 @@ fn go_off(world: &mut World, id: ThingId, record: &mut trigger::Trigger) {
             .is_some_and(|thing| thing.class == ThingClass::Scenery(SceneryKind::StoneHead));
         if head && crate::heads::sinks(world, link) {
             world.things.set_dormant(link, false);
+            if let Some(thing) = world.things.get(link) {
+                let (cx, cz) = thing.pos.cell();
+                world.land.set_blocked(cx as i32, cz as i32, true);
+            }
         } else {
             crate::discoveries::remove(world, link);
         }
