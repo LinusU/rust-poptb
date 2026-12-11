@@ -767,6 +767,11 @@ rises out of the ground instead: state 11, through the same routine. It
 begins as deep as it would sink to, comes up 3 a turn (`0x86` the
 negative of the row's), and takes its first turn there and then; once
 `0x93` is 0 or above it stands on the ground in its row's state (10).
+A head that has come out so shuts its cell (flag `0x80000`, worked out
+from what stands there anew each time something does or goes, `0x44fad0`):
+one that sinks leaves it shut while another head or a portal is in it. In
+`atlantis-rise` the head copied out on turn 501 rises beside one that
+sinks, and a brave sent across that cell at turn 788 goes round it.
 A trigger used up and removed (`0x4ef180`, model 6) takes the heads in
 its cell with it (`0x4fbfa0`, any not in state 12, until none is left):
 each goes by `0x4a6e20`, so the last one sinks. In `atlantis-rise` the
@@ -4876,7 +4881,10 @@ it works out, each checked against the original's memory on map 84:
   pass before. Worked through like that, the heights come out as the
   original's on levels 11, 13 and 24, where lifting each point by its
   neighbours alone leaves ten points of level 11 and one of level 24 at
-  0. The things the level begins with are placed on that land, folds and
+  0. (After the level has begun, a point is lifted by the kinds the four
+  cells round it were last judged to have, which only a queued point's
+  own cell has anew: in `atlantis-rise` a point on the rising island's
+  edge waits for the turn after its neighbours are judged.) The things the level begins with are placed on that land, folds and
   all: level 24's wild man at cell 112, 112 stands by the fold the cell
   had before its corner was lifted, while those on levels 11 and 13 and
   a tree on level 80, on cells whose folds a lift turns too, have their
@@ -7683,7 +7691,9 @@ first turn there and then.
 In a game of one player that is over, one whose orders run out
 celebrates too rather than resting (`0x4e32a0`): with the player beaten,
 once no more than one tribe is left, any of the people; with the player
-the winner, the player's.
+the winner, the player's. The same is asked of one with no orders at all
+(the routine of `0x432590` runs on to it with none), which otherwise goes
+to rest.
 
 What it is shown doing (`0x4d4040`, rows of
 `0x5a6d50` by model) only goes by the drawing, but for one off its feet
