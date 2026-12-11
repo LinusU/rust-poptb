@@ -883,8 +883,8 @@ Each step is checked against the oracle.
    as followers (the rest wild) and nobody allied, mana owed waits less,
    the ghost army may be had, spies are not unmasked, angels hunt at once and people turn to face
    at once. Not ported: its set-up screen (teams, spells, limited
-   shamans, the opening phase). Tribes nobody joined as are still the
-   computer's, which the original has none of.
+   shamans, the opening phase). Only the
+   players' tribes are in the game.
 
 ### The front end
 

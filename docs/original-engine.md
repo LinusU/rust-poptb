@@ -10560,7 +10560,11 @@ disassembly; no recording is of such a game, so none is checked).
   how often a shaman may die (the tribe's `0xc5b`; with none left its
   stones sink) and begin the game with an opening phase (`0x41c140`,
   not looked into).
-* No computer player is set up (`0x42b660`).
+* Only as many tribes are in the game as there are players
+  (`0x96eabf`), what the level places for the others is not made
+  (`0x484a10`), and so no computer player is set up (`0x42b660`).
+* No tribe has a building or spell once, or a spell kept from charging:
+  what is set up gives only the spells and buildings (`0x486160`).
 * The ghost army (spell 9) may be had (`0x4c3200`, `0x42ca00`).
 * Mana owed waits 50 turns, not 1000 (`0x41a500`), and none is cut
   short as it is seen to arrive (`0x482290`).
