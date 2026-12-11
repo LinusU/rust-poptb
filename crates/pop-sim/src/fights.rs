@@ -65,10 +65,11 @@ fn seen_in(state: State) -> bool {
 }
 
 /// The kind of order a person is carrying out (`0xa7`): that of its
-/// order while under orders, else none.
+/// order while under orders, else none. It is set as the order is begun,
+/// so one given since the person's turn is not carried out yet.
 fn doing(thing: &Thing) -> Option<Order> {
     let person = thing.person?;
-    (person.state == State::UNDER_ORDERS)
+    (person.state == State::UNDER_ORDERS && !(person.new_order || person.unbegun))
         .then(|| person.order())
         .flatten()
 }
