@@ -694,8 +694,14 @@ fn take_on(world: &mut World, id: ThingId, driver: ThingId) {
     let (Some(motion), Some(record)) = (person.motion, person.person) else {
         return;
     };
-    let (dx, dz) = pos.delta_to(motion.waypoint);
-    if dx.abs() > COMES_DOWN_NEAR || dz.abs() > COMES_DOWN_NEAR {
+    // The two are compared as signed numbers, the long way round for a
+    // pair on either side of the middle of the map.
+    let apart = |a: u16, b: u16| (i32::from(a as i16) - i32::from(b as i16)).abs();
+    let (dx, dz) = (
+        apart(pos.x, motion.waypoint.x),
+        apart(pos.z, motion.waypoint.z),
+    );
+    if dx > COMES_DOWN_NEAR || dz > COMES_DOWN_NEAR {
         return;
     }
     // The flag is set as an order begins whose kind has flag `0x4000`
