@@ -84,11 +84,31 @@ fn sink(world: &mut World, id: ThingId) {
     world.things.remove(id);
 }
 
+/// The wild men a level begins with, which caps how many may come back
+/// (`0x96aa7e`), are counted once the island has sunk: those on it are
+/// none of them.
+fn discount_the_sunk(world: &mut World, cx: i32, cz: i32) {
+    let mut sunk = 0;
+    for j in 0..SUNKEN_SIDE as i32 {
+        for i in 0..SUNKEN_SIDE as i32 {
+            let (x, z) = wrap(cx - REACH + i, cz - REACH + j);
+            sunk += world
+                .things
+                .in_cell(x as usize, z as usize)
+                .filter_map(|id| world.things.get(id))
+                .filter(|thing| thing.class == ThingClass::Person(PersonKind::Wild))
+                .count() as i32;
+        }
+    }
+    world.wild_men_at_start -= sunk;
+}
+
 /// The record of the square about a cell (`0x478c60`), by rows along z:
 /// each point's height, and, while it has fewer than 50, the things in
 /// each cell, the last come first. A building is where it was laid out;
 /// another thing, at its cell.
 fn keep_record(world: &mut World, cx: i32, cz: i32) {
+    discount_the_sunk(world, cx, cz);
     let corner = corner(cx, cz);
     let mut heights = Vec::with_capacity(SUNKEN_SIDE * SUNKEN_SIDE);
     let mut things = Vec::new();
