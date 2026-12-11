@@ -6,9 +6,15 @@
 
 use pop_world::Told;
 use pop_world::computer::{BEGIN, END, END_OF_SCRIPT, MarkerEntry, SpellEntry, flags};
-use pop_world::{Show, BuildingKind, Order, ThingClass, Tribe, World, WorldPos};
+use pop_world::thing::effect;
+use pop_world::{BuildingKind, Effect, Order, Show, ThingClass, Tribe, World, WorldPos};
 
 use crate::census;
+
+/// The turns a glow told to go still fades for (`0x50d150`).
+const GLOW_FADES: i16 = 0x10;
+/// The effect model of a fire a script lights for show.
+const FLAME: u8 = 85;
 
 /// The statements.
 const IF: u16 = 1000;
@@ -404,6 +410,46 @@ impl Run<'_> {
                 if operator == AND { a && b } else { a || b }
             }
             _ => false,
+        }
+    }
+
+    /// Removes the effects of models 66, 75, 79 and 85 in the cells
+    /// every other half cell of a square about one, `reach` cells either
+    /// way (`0x4f1ed0`), as a trigger's going takes them: a glow only
+    /// fades.
+    fn put_out(&mut self, (x, z): (u8, u8), reach: i32) {
+        let first = |at: u8| at.wrapping_sub(reach.wrapping_mul(2) as u8);
+        for row in 0..=2 * reach {
+            for column in 0..=2 * reach {
+                let x = first(x).wrapping_add((column * 2) as u8);
+                let z = first(z).wrapping_add((row * 2) as u8);
+                let found: Vec<pop_world::ThingId> = self
+                    .world
+                    .things
+                    .in_cell((x >> 1) as usize, (z >> 1) as usize)
+                    .filter(|&id| {
+                        self.world.things.get(id).is_some_and(|thing| {
+                            matches!(
+                                thing.class,
+                                ThingClass::Marker(
+                                    7,
+                                    effect::EMBER | effect::SMOKE | effect::GLOW | FLAME
+                                )
+                            )
+                        })
+                    })
+                    .collect();
+                for id in found {
+                    match self.world.things.get_mut(id) {
+                        Some(thing) if thing.class == ThingClass::Marker(7, effect::GLOW) => {
+                            thing.effect = Some(Effect::Glow { life: GLOW_FADES });
+                        }
+                        _ => {
+                            self.world.things.remove(id);
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -819,6 +865,15 @@ impl Run<'_> {
                     let state = &mut self.world.tribes[whose.index()];
                     state.mana_in = state.mana_in.wrapping_add(mana);
                 }
+            }
+            // The fires, smoke and glows in the cells of a square about
+            // a half cell go (`0x490ba0`).
+            0xab => {
+                let x = self.next_value();
+                let z = self.next_value();
+                let reach = self.next_value();
+                self.at += 1;
+                self.put_out((x as u8, z as u8), reach);
             }
             // One of a kind into the player's guard tower about a half
             // cell (`0x4925e0`).
