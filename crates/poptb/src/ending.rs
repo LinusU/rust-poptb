@@ -1,11 +1,11 @@
 //! The end of a level: whether it was completed, and what was done in it,
 //! under the original's own words for them (the language file's). The
-//! original draws this on a panel of its own, with the spells and
-//! buildings vaults gave; neither is ours.
+//! original draws this on a panel of its own, with a picture for each
+//! spell and building vaults gave; here they are named.
 
 use bevy::prelude::*;
 use pop_render::GameWorld;
-use pop_world::{World, tally};
+use pop_world::{BuildingKind, World, tally};
 
 use crate::levels::Ending;
 use crate::told::GameTexts;
@@ -117,6 +117,19 @@ fn summary(world: &World, ending: Ending, texts: &GameTexts) -> String {
             .iter()
             .map(|&(label, count)| format!("{}: {}", text(label), tallies[count])),
     );
+    // What vaults gave, a bit for each by its model's number.
+    let given = |row: usize| (0..32).filter(move |&bit| tallies[row] & (1 << bit) != 0);
+    let vaults: Vec<&str> = given(tally::VAULT_SPELLS)
+        .filter_map(|bit| crate::spells::name(bit))
+        .chain(
+            given(tally::VAULT_BUILDINGS)
+                .filter_map(BuildingKind::from_number)
+                .map(crate::panel::name),
+        )
+        .collect();
+    if !vaults.is_empty() {
+        lines.push(vaults.join(", "));
+    }
     lines.push(String::new());
     lines.push(text(PRESS_SPACE).to_string());
     lines.join("\n")

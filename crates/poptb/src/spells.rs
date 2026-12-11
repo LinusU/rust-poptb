@@ -51,7 +51,7 @@ const EMPTY: Color = Color::srgba(0.08, 0.08, 0.1, 0.4);
 const CHOSEN: Color = Color::srgba(0.1, 0.3, 0.5, 0.85);
 
 /// The spells by model, as the original numbers them.
-fn name(spell: u8) -> Option<&'static str> {
+pub(crate) fn name(spell: u8) -> Option<&'static str> {
     Some(match spell {
         1 => "Burn",
         2 => "Blast",

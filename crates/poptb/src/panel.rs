@@ -55,7 +55,7 @@ fn spawn_panel(mut commands: Commands, visible: Res<HudVisible>) {
     ));
 }
 
-fn name(kind: BuildingKind) -> &'static str {
+pub(crate) fn name(kind: BuildingKind) -> &'static str {
     match kind {
         BuildingKind::SmallHut => "Hut",
         BuildingKind::MediumHut => "Medium hut",
