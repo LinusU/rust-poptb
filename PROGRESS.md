@@ -889,8 +889,9 @@ Each step is checked against the oracle.
    chooses, the host can give teams (`--teams`) and an added spell
    (`--spell`), limit how often a shaman may die
    (`--lives`) and begin with the opening phase (`--opening`; level 84
-   recorded with it matches for 1500 turns with no orders given); not
-   ported is choosing the spells and buildings. Only the
+   recorded with it matches for 1500 turns with no orders given). The
+   host can choose which spells and buildings every tribe has (`--spells`,
+   `--buildings`). Only the
    players' tribes are in the game.
 
 ### The front end
