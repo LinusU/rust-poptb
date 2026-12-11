@@ -9040,6 +9040,13 @@ wood about where that wood is (kind 7), go into the hut (kind 8), and
 build the hut (kind 3, which for a finished building only sends it to
 the yard).
 
+Beginning such an order (`0x432df0`), a person first lays down what
+wood it carries (`0x4d58c0`, see "Laying wood down"), unless bit 15 of
+`0x76` is set: taking a fetch order away sets it (`0x4364d0`), and
+beginning any order clears it. So one called from carrying wood to a
+computer player's task leaves its wood where it stands (`vault-pray`),
+and one given wood to fetch after wood to fetch keeps it.
+
 **Fetching wood under orders** (kind 7, `0x4340a0`, stage at `0x2d`):
 
 * 0: it sets off for the place; as it is told, and on every even turn
