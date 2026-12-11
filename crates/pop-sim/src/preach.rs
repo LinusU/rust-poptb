@@ -2,7 +2,10 @@
 //! near where he was told, kneels, and preaches there, drawing the
 //! enemies about him to listen.
 
-use pop_world::{Order, PersonKind, State, Thing, ThingClass, ThingId, World, WorldPos};
+use pop_world::{
+    BuildingKind, Built, Entering, Order, PersonKind, State, Thing, ThingClass, ThingId, World,
+    WorldPos,
+};
 
 use crate::motion::bearing;
 
@@ -94,12 +97,41 @@ pub(crate) fn kneels_or_preaches(thing: &Thing) -> bool {
         && thing.motion.is_some_and(|motion| motion.speed == 0)
 }
 
+/// Whether a guard tower's cell has room (`0x518070`). The original
+/// judges this by whom its path routines last worked for, not by the
+/// preacher who asks: one who goes into buildings, by whether it may
+/// walk there; any other, only if it is among the cells of that very
+/// tower.
+fn room(world: &World, asker: &Thing, at: WorldPos, built: Built) -> bool {
+    let guard_tower = world.things.get(built.building).is_some_and(|building| {
+        building.class == ThingClass::Building(BuildingKind::GuardTower)
+    });
+    if !guard_tower {
+        return false;
+    }
+    let walker = world.walker.and_then(|walker| match walker == asker.id {
+        true => Some(asker),
+        false => world.things.get(walker),
+    });
+    let Some(walker) = walker else {
+        return false;
+    };
+    let pass = crate::people::pass(world, walker);
+    if pass.entering == Entering::No {
+        let (cx, cz) = walker.pos.cell();
+        return walker.motion.is_some_and(|motion| motion.among)
+            && world.land.built(cx as i32, cz as i32) == Some(built);
+    }
+    let (cx, cz) = at.cell();
+    !crate::fights::rough(world, cx as i32, cz as i32) && pass.lets_in(built)
+}
+
 /// Whether a preacher may preach at a place (`0x43a310`): one may stand
 /// there, and no other preacher who preaches makes for the same cell
 /// (looked at only if `others`). Where a building stands only one done
 /// going into it may, if it is the building he is at (`0x89`) and it is
-/// not under way (`0x5178d0`, `0x517f10`). (Others may in a cell of a
-/// guard tower, in some cases, `0x518070`: not ported.)
+/// not under way (`0x5178d0`, `0x517f10`). A guard tower's cell may do
+/// for any, if it has room (`0x518070`, [`room`]).
 fn free(world: &World, thing: &Thing, at: WorldPos, others: bool) -> bool {
     let (cx, cz) = at.cell();
     match world.land.built(cx as i32, cz as i32) {
@@ -115,7 +147,7 @@ fn free(world: &World, thing: &Thing, at: WorldPos, others: bool) -> bool {
                     .get(built.building)
                     .and_then(|building| building.building)
                     .is_some_and(|record| !record.under_way);
-            if !in_it {
+            if !in_it && !room(world, thing, at, built) {
                 return false;
             }
         }

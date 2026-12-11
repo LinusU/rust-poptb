@@ -1768,6 +1768,12 @@ fn shut(world: &World, thing: &Thing, cx: i32, cz: i32) -> bool {
             .flatten();
         return among.is_none_or(|own| own.building != built.building);
     }
+    rough(world, cx, cz)
+}
+
+/// Whether the ground of a cell is too steep to make for, or not land
+/// all over.
+pub(crate) fn rough(world: &World, cx: i32, cz: i32) -> bool {
     let corners =
         [(0, 0), (1, 0), (0, 1), (1, 1)].map(|(i, j)| world.land.height(cx + i, cz + j) as i32);
     let spread = corners.iter().max().unwrap() - corners.iter().min().unwrap();
