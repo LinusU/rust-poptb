@@ -730,6 +730,13 @@ from it at `0x97` (`0x4fbd20`, which also picks how it is shown): 1 for
 a trigger of kind 3 at `0x68`, 5 for one of kind 5, else 2 with `0x20`,
 3 with `0x10`, and 4. On map 84 the head beside blue is of kind 2.
 
+All the scenery of a level begins jolted (flag 4 at `0x0c`). A standing
+head that is jolted levels its cell on its turn: the four corners come to
+their average, at least 1, and the land three cells about it is set up
+again (`0x4a8b00`, `0x4a8ed0`). An effect of model `0x51`, as level 120
+places by its heads, uncovers the land about it for its player and is
+gone (state 66, `0x50ae80`).
+
 A head that is to go (`0x4a6e20`) sinks instead if it is the only head
 in its cell and not sinking already: state 12, flag `0x100000` of `0x0c`
 taken off. So Armageddon has it (see "Armageddon"). In state 12
@@ -10548,7 +10555,10 @@ turn is still walked towards, and the walk ends at once.
 
 Bit 8 of `0x89c661` marks such a game. Besides who is beaten and who
 has won (see above), it changes these rules (read from the
-disassembly; no recording is of such a game, so none is checked).
+disassembly). Level 84 (400 turns) and level 120 (600) have been
+recorded with the flag set (`pop-oracle record --several`) and match,
+which checks what such a game does as it is set up and in its first
+turns with nobody giving orders; the rest is not checked.
 
 * The level's creatures are not made, and everyone it places but the
   shamans is a wild man (`0x484a10`).
@@ -10578,8 +10588,8 @@ disassembly; no recording is of such a game, so none is checked).
   makes no blood (`0x4db980`).
 * One turning to face its player (`0x4eec80`) faces that way at once,
   keeping its route; one waiting for a task does so every turn
-  (`0x4d361d`). Looking up (`0x4eee50`) goes by the view at the machine
-  itself.
+  (`0x4d361d`). One of no tribe is left as it is, route and all.
+  Looking up (`0x4eee50`) goes by the view at the machine itself.
 * Armageddon can be cast, and goes on, once the game is won or lost
   (`0x477060`, `0x4772e0`), and nobody goes back to celebrating
   (`0x4e32a0`).

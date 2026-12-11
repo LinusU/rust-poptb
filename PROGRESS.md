@@ -880,7 +880,9 @@ Each step is checked against the oracle.
    takes the tribe out of the game (the host leaving ends the game). F5 saves such a game, with how many played and
    where each looked, and the save plays again the same. What else the
    original does differently in such a game is in the docs; ported from
-   its code, unchecked: the level opens with no creatures, only shamans
+   its code, of which levels 84 and 120 recorded by these rules
+   (`pop-oracle record --several`) check the set-up and the first
+   hundreds of turns with no orders given: the level opens with no creatures, only shamans
    as followers (the rest wild) and nobody allied, mana owed waits less,
    the ghost army may be had, spies are not unmasked, angels hunt at once and people turn to face
    at once. Of what its set-up screen
