@@ -4604,7 +4604,8 @@ the tribes match on all 2000 turns.
 cell, up to a count, by flags; this task gives `0x47`, kind 0 gives 0
 and kind 6 gives 6). The tribe's list of people (`0x881`) is gone
 through once for each of the busy classes 0 to 6 (see "How busy"), in
-that order, for those of the model, not the shaman, that are not in a
+that order, for those of the model, not the shaman, that are not a
+ghost (bit `0x800` of `0x10`), nor in a
 guard tower (only with flag `0x40`), nor in a vehicle (`0x4f7720`), nor
 building (order kind 6; unless flag 4), nor inside the building it is
 given (bit `0x80` of `0x0e` and the building in its cell; kind 6 gives
