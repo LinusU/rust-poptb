@@ -345,6 +345,10 @@ pub struct Told {
     pub lasts: u16,
     /// It opens of itself.
     pub opens: bool,
+    /// Which sort of message it is, 1 to 3: what shows it (`0x430bd0`).
+    pub sort: u8,
+    /// It is thrown away as its box is shut.
+    pub goes_shut: bool,
 }
 
 /// What is counted of each tribe, by its place in [`World::tallies`].

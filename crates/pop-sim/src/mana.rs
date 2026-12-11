@@ -190,6 +190,8 @@ fn tell_charge_rate(world: &mut World) {
         text: CHARGE_RATE_TOO_LOW,
         lasts: 0,
         opens: true,
+        sort: 1,
+        goes_shut: false,
     });
 }
 

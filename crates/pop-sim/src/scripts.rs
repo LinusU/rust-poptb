@@ -523,13 +523,15 @@ impl Run<'_> {
     }
 
     /// Has the player told a message of the scripts'.
-    fn tell(&mut self, message: i32) {
+    fn tell(&mut self, message: i32, sort: u8) {
         let text = self.world.rules.message_texts.get(message as usize);
         if let Some(&text) = text {
             self.world.told.push(Told {
                 text,
                 lasts: 0,
                 opens: false,
+                sort,
+                goes_shut: false,
             });
         }
     }
@@ -1434,7 +1436,7 @@ impl Run<'_> {
             0x92..=0x94 => {
                 let message = self.next_value();
                 self.at += 1;
-                self.tell(message);
+                self.tell(message, (command - 0x91) as u8);
             }
             // Gives the last message so many turns (`0x430f30`).
             0x97 => {
@@ -1442,6 +1444,15 @@ impl Run<'_> {
                 self.at += 1;
                 if let Some(told) = self.world.told.last_mut() {
                     told.lasts = turns.clamp(0, u16::MAX as i32) as u16;
+                }
+            }
+            // Has the last message thrown away as it is shut
+            // (`0x48eb10`, read at `0x431c22`). Only a message of the
+            // third sort has the bit that goes with it.
+            0x98 => {
+                self.at += 1;
+                if let Some(told) = self.world.told.last_mut() {
+                    told.goes_shut = told.sort == 3;
                 }
             }
             // Has the last message open of itself (`0x48ecd0`).
@@ -1457,7 +1468,7 @@ impl Run<'_> {
                 let message = self.next_value();
                 let (_x, _z, _angle) = (self.next_value(), self.next_value(), self.next_value());
                 self.at += 1;
-                self.tell(message);
+                self.tell(message, 1);
             }
             // Has so many of its firewarriors patrol round four markers
             // in boats or balloons (`0x4923b0`).
@@ -1696,7 +1707,7 @@ fn operands(command: u16) -> usize {
         | 0x82
         | 0x8d
         | 0x8e
-        | 0x98..=0x9f
+        | 0x99..=0x9f
         | 0xa1
         | 0xa5
         | 0xa9

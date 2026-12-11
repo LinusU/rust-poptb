@@ -44,14 +44,17 @@ struct Message {
     until: Option<u64>,
     /// It is to open of itself and has not yet.
     to_open: bool,
+    /// It is thrown away as its box is shut.
+    goes_shut: bool,
     mark: Entity,
 }
 
 #[derive(Resource, Default)]
 struct Messages {
     kept: Vec<Message>,
-    /// The mark of the one whose box is open.
+    /// The mark of the one whose box is open, and of the one whose was.
     open: Option<Entity>,
+    shown: Option<Entity>,
 }
 
 #[derive(Component)]
@@ -153,6 +156,7 @@ fn take_told(
             said: said.to_string(),
             until: (told.lasts != 0).then(|| now + told.lasts as u64),
             to_open: told.opens,
+            goes_shut: told.goes_shut,
             mark,
         });
         interface.0.push((POPS_UP, None));
@@ -205,6 +209,7 @@ fn press_told(
 }
 
 fn show_told(
+    mut commands: Commands,
     mut messages: ResMut<Messages>,
     mut boxes: Query<(&mut Text, &mut Visibility), With<MessageBox>>,
     mut marks: Query<&mut BackgroundColor, With<Mark>>,
@@ -218,6 +223,19 @@ fn show_told(
     {
         messages.open = None;
     }
+    // One that goes as it is shut, its box just shut for whatever
+    // reason.
+    if let Some(shut) = messages.shown
+        && messages.open != Some(shut)
+    {
+        messages.kept.retain(|message| {
+            let gone = message.mark == shut && message.goes_shut;
+            if gone {
+                commands.entity(message.mark).despawn();
+            }
+            !gone
+        });
+    }
     // One that opens of itself waits until the box is free.
     if messages.open.is_none()
         && let Some(next) = messages.kept.iter_mut().find(|message| message.to_open)
@@ -225,6 +243,7 @@ fn show_told(
         next.to_open = false;
         messages.open = Some(next.mark);
     }
+    messages.shown = messages.open;
     for message in &messages.kept {
         if let Ok(mut colour) = marks.get_mut(message.mark) {
             let open = messages.open == Some(message.mark);
