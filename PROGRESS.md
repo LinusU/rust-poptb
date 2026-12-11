@@ -838,14 +838,14 @@ Each step is checked against the oracle.
    where the original has it, and the same seed, routes and mana, as does
    the shaman attacking and hunting (`test-hunt`, 1200 turns).
    Played free from the start, level 21's script test matches
-   (`script-level-21`) and its longer run until turn 4192, where the
-   original's preacher takes a guard tower's cell to preach from and
-   ours does not: the original judges the tower's room by whoever its
-   path routines last worked for (`0x518070`, not ported; see the
-   docs). With that one answer forced, the run stays in step until the
-   routes differ at turn 4452, apart from a few effects (kind 42) drawn
-   elsewhere from 4227; neither is traced, nor a difference in the
-   routes for one turn at 4065. Level 13's matches on all 3000 turns.
+   (`script-level-21`), as does its longer run on all 6000 turns
+   (`script-level-21-long`): every thing in its place, and the same
+   seed, routes and mana. Compared a turn at a time it still differs in
+   things that move nothing there: walking drawings, effects of kinds
+   30 and 51, the activity of those waiting for a task (which goes by
+   the sounds' seed), the routes on one turn, and tribe records on 48
+   turns (an attack's count of what its people did is one such: kills
+   by shots are not counted). Level 13's matches on all 3000 turns.
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
    nobody's, its ghosts and its shaman's soul go), and a shaman's death
@@ -1081,27 +1081,27 @@ drawing is done:
 1. Terrain shadow casting: done; the terrain's prepass vertex shader
    (`assets/shaders/terrain_prepass.wesl`) repeats the displacement, so
    hills shade the land behind them in the sun's shadow maps.
-2. Lighting from the level's sunlight values: the sun stands as high as
+2. Done: lighting from the level's sunlight values: the sun stands as high as
    the level's inclination says (`poptb/src/camera.rs`); what its shade
    start and range do is not used (every level has the same). The
    sky dome's image, put on a cube map, lights the land through Bevy's
    run-time filtered environment map (`pop-render/src/sky.rs`), which
    the water mirrors too.
-3. Hot ground: a map of each cell's heat (steepness held at `0x80` or
+3. Done: hot ground. A map of each cell's heat (steepness held at `0x80` or
    more by a volcano or a crack, as the original's glowing `cliff0` rows
    go by steepness over four) chars the terrain and glows through
    crawling cracks as it cools (`pop-render/src/terrain.rs`).
-4. Things: no creature is drawn, as none comes up: no level holds one,
+4. Done: things. No creature is drawn, as none comes up: no level holds one,
    and no call of the original's maker of things (`0x4ed8a0`) asks for
    one outright (the few whose type is worked out are not looked into).
    Triggers and discoveries, unseen in the game, are marked with the editor's flag and "i" (F3, or
    `--markers`). Plants and wood piles are drawn with the sprite of
    `hfx0-0` their look names (see "How a thing looks" in
    `docs/original-engine.md`). Fires and working animations are drawn.
-5. Sounds (`Sound/`): played where the simulation keeps them, as the
+5. Done: sounds (`Sound/`), played where the simulation keeps them, as the
    original plays them (see "The front end"), by the original's own
    sound numbers.
-6. Grass close up: a finer ring of tufts within 5 cells of where the
+6. Done: grass close up. A finer ring of tufts within 5 cells of where the
    camera looks fills it out (`pop-render/src/grass.rs`).
 7. Done: trees and buildings shaken by a shot or a Blast's wave are
    drawn with their points pushed away from the marked cell for three
