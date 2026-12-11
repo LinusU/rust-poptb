@@ -86,7 +86,7 @@ const SWAMP_SOUND: u16 = 0xaa;
 /// The original also passes over a person in a vehicle (`0x9f`), with
 /// flag 2 of `0x0c`, or of a model with bit 1 at `0x5a7ba8` (none), and
 /// removes one with flag `0x800` of `0x10` outright; none of these is
-/// seen. It credits the swamp's tribe with each it takes (`0xb0`).
+/// seen. The swamp's tribe is made the killer of each it takes (`0xb0`).
 pub fn turn(world: &mut World, id: ThingId) {
     let Some(thing) = world.things.get_mut(id) else {
         return;
@@ -101,7 +101,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     };
     turns -= 1;
     thing.effect = Some(Effect::Swamp { turns, taken, look });
-    let (at, age) = (thing.pos, thing.age);
+    let (at, age, makers) = (thing.pos, thing.age, thing.tribe);
     if turns < 1 {
         world.things.remove(id);
         return;
@@ -136,6 +136,12 @@ pub fn turn(world: &mut World, id: ThingId) {
                     continue;
                 }
                 crate::people::enter(world, &mut person, State::SWAMPED);
+                // The tribe that made the swamp is the killer (`0x4da0d0`).
+                if let (Some(record), Some(_), Some(makers)) =
+                    (person.person.as_mut(), person.tribe, makers)
+                {
+                    record.killer = Some(makers);
+                }
                 if let Some(motion) = person.motion.as_mut() {
                     motion.speed = 0;
                 }
