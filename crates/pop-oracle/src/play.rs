@@ -59,6 +59,7 @@ pub fn play(
     }
 
     let mut before: Option<Value> = None;
+    let mut mirrored = Vec::new();
     for line in lines {
         let row: Value = serde_json::from_str(&line?)?;
         let turn = row["turn"].as_u64().ok_or("row without a turn")?;
@@ -82,9 +83,8 @@ pub fn play(
                 pop_sim::effects::drawn(&mut world, model, at);
             }
         }
-        // The query markers the original's interface has under its
-        // pointer.
-        mirror_markers(&mut world, &row);
+        // What the original shows that its rules do not make.
+        mirror(&mut world, &row, &mut mirrored)?;
         // The row is the original before this turn, as our world is now.
         let ours = world.things().count();
         let theirs = row["things"].as_array().map_or(0, Vec::len);
@@ -226,40 +226,60 @@ pub fn play(
     Ok(())
 }
 
-/// Gives our world the query markers (type 10, model 3) of a row: the
-/// original's interface makes one for what is under the mouse, moves it
-/// and takes it away. The game's rules do nothing with them but for the
-/// slot each takes.
-fn mirror_markers(world: &mut World, row: &Value) {
-    let marker = ThingClass::Marker(10, 3);
-    let theirs: Vec<(u32, WorldPos)> = row["things"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .filter(|thing| thing["type"] == 10 && thing["model"] == 3)
+/// Gives our world what the original only shows and its rules do not
+/// make, as a row has it, so that each takes its slot:
+///
+/// * the query markers (type 10, model 3), one of which the interface
+///   makes for what is under the mouse, moves and takes away;
+/// * the puffs of smoke (type 7, model `0x4b`) a full hut's chimney lets
+///   out, as the sounds' seed has it: those that no building has at
+///   `0x92` as its smoke.
+///
+/// `mirrored` holds those given before, with their classes.
+fn mirror(
+    world: &mut World,
+    row: &Value,
+    mirrored: &mut Vec<(ThingId, ThingClass)>,
+) -> AnyResult<()> {
+    let things = || row["things"].as_array().into_iter().flatten();
+    let mut smoking = Vec::new();
+    for thing in things().filter(|thing| thing["type"] == 2) {
+        let raw = crate::drydock::decode_hex(thing["raw"].as_str().unwrap_or(""))?;
+        if raw.len() > 0x93 {
+            smoking.push(u16::from_le_bytes([raw[0x92], raw[0x93]]) as u32);
+        }
+    }
+    let theirs: Vec<(ThingId, ThingClass, WorldPos)> = things()
         .filter_map(|thing| {
             let at = |key: &str| thing[key].as_u64().map(|at| at as u16);
-            Some((thing["slot"].as_u64()? as u32, WorldPos::new(at("x")?, at("z")?)))
+            let slot = thing["slot"].as_u64()? as u32;
+            let class = match (thing["type"].as_u64()?, thing["model"].as_u64()?) {
+                (10, 3) => ThingClass::Marker(10, 3),
+                (7, 0x4b) if !smoking.contains(&slot) => ThingClass::Marker(7, 0x4b),
+                _ => return None,
+            };
+            Some((ThingId(slot), class, WorldPos::new(at("x")?, at("z")?)))
         })
         .collect();
-    let gone: Vec<ThingId> = world
-        .things()
-        .filter(|thing| thing.class == marker && theirs.iter().all(|one| one.0 != thing.id.0))
-        .map(|thing| thing.id)
-        .collect();
-    for id in gone {
-        world.things.remove(id);
-    }
-    for (slot, at) in theirs {
-        if world.thing(ThingId(slot)).is_none() {
-            world.things.make_shown(marker, None, at);
+    mirrored.retain(|&(id, class)| {
+        let there = theirs.iter().any(|one| (one.0, one.1) == (id, class));
+        if !there && world.thing(id).is_some_and(|thing| thing.class == class) {
+            world.things.remove(id);
         }
-        if let Some(thing) = world.things.get_mut(ThingId(slot)) {
-            if thing.class == marker {
+        there
+    });
+    for (id, class, at) in theirs {
+        if world.thing(id).is_none() {
+            world.things.make_shown(class, None, at);
+            mirrored.push((id, class));
+        }
+        if let Some(thing) = world.things.get_mut(id) {
+            if thing.class == class {
                 thing.pos = at;
             }
         }
     }
+    Ok(())
 }
 
 /// The splashes and dust the original's drawing made between two rows, in
