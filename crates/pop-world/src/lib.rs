@@ -154,6 +154,16 @@ const STANDING: u16 = 0x30;
 const PUT_AWAY: u16 = 0x28;
 const SHAMAN_WALKING: u16 = 0x268;
 
+impl TribeState {
+    /// Bit `0x10000` of `0x93d`, which the original reads for all of it:
+    /// set by a script, or as its shaman's lives run out. Such a tribe's
+    /// shaman makes no site, leaves no soul and does not come back, and
+    /// its stones are not sunk.
+    pub fn forsaken(&self) -> bool {
+        self.no_site || self.no_return
+    }
+}
+
 /// What a tribe has that is not a thing.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct TribeState {

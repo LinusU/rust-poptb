@@ -674,7 +674,7 @@ fn die(world: &mut World, thing: &mut Thing) -> bool {
 fn may_return(world: &mut World, tribe: Tribe) -> bool {
     let several = world.several_players;
     let state = &mut world.tribes[tribe.index()];
-    if state.no_return {
+    if state.forsaken() {
         return false;
     }
     if !several || state.lives == 0 {
