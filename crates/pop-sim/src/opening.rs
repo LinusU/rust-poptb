@@ -6,8 +6,10 @@
 //! the shamans appear at their sites and what the tribes held comes back.
 //! See "The opening phase" in `docs/original-engine.md`.
 
-use pop_world::{PersonKind, SITE_STONES, Tribe, World};
+use pop_world::{PersonKind, SITE_STONES, Tribe, World, WorldPos};
 
+use crate::fights::distance;
+use crate::motion::{cosine, sine};
 use crate::{effects, people, site, spells};
 
 /// The turns that make a second, by which the phase's end is looked for
@@ -16,6 +18,33 @@ const A_SECOND: u32 = 12;
 /// The spell models whose charges are changed for the phase, counting the
 /// 0 that is none.
 const MODELS: usize = 31;
+/// How far from its site a tribe may cast during the phase (the word at
+/// `0x22` of every spell's row).
+const REACH: u32 = 0x1c00;
+/// How far behind what the player looks at a spell cast during the phase
+/// comes from (`0x4bb160`).
+const BEHIND: i32 = 0x1000;
+/// Land bridge's model: where it comes from has to be within reach too.
+const LAND_BRIDGE: u8 = 12;
+
+/// Where a player's cast during the phase comes from: behind the place it
+/// looks at, as the two-cell square the order names.
+pub fn cast_from(world: &World, tribe: Tribe) -> (u8, u8) {
+    let state = &world.tribes[tribe.index()];
+    let behind = (state.view_angle + 0x400) & 0x7ff;
+    let x = state.view.x.wrapping_add(((sine(behind) * BEHIND) >> 16) as u16);
+    let z = state.view.z.wrapping_add(((cosine(behind) * BEHIND) >> 16) as u16);
+    ((x >> 8) as u8 & 0xfe, (z >> 8) as u8 & 0xfe)
+}
+
+/// Whether a player may cast a spell at a place during the phase: it is
+/// to be within reach of the tribe's site (`0x4c24f0`).
+pub fn may_cast_at(world: &World, tribe: Tribe, spell: u8, to: WorldPos) -> bool {
+    let site = world.tribes[tribe.index()].site;
+    let (x, z) = cast_from(world, tribe);
+    let from = WorldPos::new((x as u16) << 8, (z as u16) << 8);
+    distance(site, to) <= REACH && (spell != LAND_BRIDGE || distance(site, from) <= REACH)
+}
 
 /// Begins the phase, before the first turn (`0x41c140`).
 pub fn begin(world: &mut World) {

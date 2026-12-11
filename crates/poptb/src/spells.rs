@@ -248,10 +248,13 @@ fn cast(
         return;
     };
     let at = world_pos(cells);
-    let opening = world.0.opening.map(|_| {
-        let site = world.0.tribes[player().index()].site;
-        ((site.x >> 8) as u8, (site.z >> 8) as u8)
-    });
+    // In the opening phase the spell comes from behind what the player
+    // looks at, and no farther from its site than may be.
+    let opening = world.0.opening.is_some();
+    if opening && !pop_sim::opening::may_cast_at(&world.0, player(), spell & 0x7f, at) {
+        return;
+    }
+    let opening = opening.then(|| pop_sim::opening::cast_from(&world.0, player()));
     orders.0.push(
         if let Some(from) = opening {
             Command::CastAtOnce {
