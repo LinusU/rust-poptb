@@ -496,6 +496,13 @@ pub fn begin(world: &mut World, thing: &mut Thing, state: State) -> Option<State
                 order,
                 Order::Fight { .. } | Order::Guard { .. } | Order::Attack { .. }
             );
+            // Beginning to fetch wood, one lays down what it carries
+            // (`0x4d58c0`), but for one just taken off fetching. Beginning
+            // any order forgets that.
+            if matches!(order, Order::Fetch(..)) && !thing.person?.had_fetch {
+                crate::wood::lay_down(world, thing);
+            }
+            thing.person.as_mut()?.had_fetch = false;
             match order {
                 Order::Walk(to)
                 | Order::Patrol(to)

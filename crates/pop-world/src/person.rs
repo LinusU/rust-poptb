@@ -232,6 +232,10 @@ pub struct Person {
     /// It is being trained, inside a trainer of its tribe that trains
     /// (bit 4 of `0x76`): it does not watch for enemies.
     pub in_training: bool,
+    /// An order to fetch wood has been taken from it since it last began
+    /// one (bit 15 of `0x76`): beginning to fetch again, it keeps what
+    /// wood it carries.
+    pub had_fetch: bool,
     /// A firewarrior is at shooting (bit `0x200` of `0x76`), from when
     /// its shots go until it lowers its arms: seated in a vehicle, it is
     /// not turned the vehicle's way.
@@ -443,8 +447,22 @@ impl Person {
         self.over.or(self.orders[self.at as usize % ORDERS])
     }
 
+    /// Marks that its orders are to be taken from it (`0x4364d0`), all
+    /// of them.
+    pub fn dropping_all(&mut self) {
+        for place in 0..ORDERS {
+            self.dropping(self.orders[place]);
+        }
+    }
+
+    /// Marks that an order is to be taken from it.
+    fn dropping(&mut self, order: Option<Order>) {
+        self.had_fetch |= matches!(order, Some(Order::Fetch(..)));
+    }
+
     /// Takes its orders away and gives it a new one, first in its queue.
     pub fn give(&mut self, order: Order) {
+        self.dropping_all();
         self.orders = [None; ORDERS];
         self.orders[0] = Some(order);
         self.at = 0;
@@ -584,12 +602,14 @@ impl Person {
         if self.over.take().is_some() {
             self.over_cancelled = false;
         } else {
+            self.dropping(self.orders[at]);
             self.orders[at] = None;
             self.cancelled &= !(1 << at);
         }
         // A cancelled one on the way is let go too.
         let next = (1..=ORDERS).map(|step| (at + step) % ORDERS).find(|&at| {
             if self.cancelled & 1 << at != 0 {
+                self.dropping(self.orders[at]);
                 self.orders[at] = None;
                 self.cancelled &= !(1 << at);
             }

@@ -1501,6 +1501,7 @@ pub(crate) fn take_in(world: &mut World, thing: &mut Thing, building: ThingId) {
     // queue: the queue then starts again from its first place.)
     if let Some(person) = thing.person.as_mut() {
         let order = person.order();
+        person.dropping_all();
         person.orders = [None; pop_world::person::ORDERS];
         person.orders[0] = order;
         person.at = 0;

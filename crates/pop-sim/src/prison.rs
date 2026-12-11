@@ -129,6 +129,7 @@ fn hold(world: &mut World, thing: &mut Thing, prison: ThingId, draw: bool) {
     }
     crate::huts::take_in(world, thing, prison);
     if let Some(person) = thing.person.as_mut() {
+        person.dropping_all();
         person.orders = [None; pop_world::person::ORDERS];
         person.at = 0;
     }
