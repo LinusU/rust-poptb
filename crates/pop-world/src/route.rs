@@ -28,6 +28,9 @@ pub struct Route {
     pub afloat: u32,
     /// Whether it goes to a vehicle to get into (flag 2).
     pub to_vehicle: bool,
+    /// Taken by one who was stuck, found it, and is yet to be sent on its
+    /// way (bit 2 of `0x02`, `0x4ea400`): sending keeps to it.
+    pub kept: bool,
 }
 
 /// A search that found no way, kept so that it is not made again at once.
@@ -117,6 +120,14 @@ impl Routes {
             self.in_use += 1;
         }
         route.walkers += 1;
+    }
+
+    /// Marks whether the next sending of one who walks a route is to
+    /// keep to it.
+    pub fn keep(&mut self, slot: u16, kept: bool) {
+        if let Some(route) = self.slots.get_mut(slot as usize) {
+            route.kept = kept;
+        }
     }
 
     /// Counts one walker fewer on a route.

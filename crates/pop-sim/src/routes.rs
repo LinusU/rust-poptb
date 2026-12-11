@@ -921,9 +921,9 @@ fn waypoint(route: &Route, at: usize) -> WorldPos {
     route.places.get(at).unwrap_or(&route.from).cell_middle()
 }
 
-/// A route that others are walking and that will do for one going
-/// between two places: one to the same place, from the same place or
-/// near it.
+/// A route that will do for one going between two places: the one it
+/// holds, if it is to keep to that one; else one that others are walking
+/// to the same place, from the same place or near it.
 fn shared(routes: &Routes, held: u16, from: Quarter, to: Quarter) -> Option<u16> {
     let near = |a: u8, b: u8| {
         let apart = (a as i32 - b as i32).abs();
@@ -934,9 +934,13 @@ fn shared(routes: &Routes, held: u16, from: Quarter, to: Quarter) -> Option<u16>
         };
         apart <= SHARED_WITHIN
     };
+    if routes.get(held).is_some_and(|route| route.kept) {
+        return Some(held);
+    }
     routes.lately_taken().find(|&slot| {
         routes.get(slot).is_some_and(|route| {
             route.walkers != 0
+                && !route.kept
                 && slot != held
                 && route.to == to
                 && near(route.from.x, from.x)
@@ -1101,6 +1105,7 @@ fn make(world: &mut World, thing: &mut Thing, from: Quarter, to: Quarter) -> Opt
                     places,
                     afloat,
                     to_vehicle,
+                    kept: false,
                 },
             );
             Some(slot)
@@ -1329,6 +1334,7 @@ pub(crate) fn send(world: &mut World, thing: &mut Thing, to: WorldPos) {
         if let Some(slot) = slot {
             give_up(&mut world.routes, thing);
             world.routes.join(slot);
+            world.routes.keep(slot, false);
             if let (Some(motion), Some(route)) = (thing.motion.as_mut(), world.routes.get(slot)) {
                 motion.asks_again = false;
                 motion.route = slot;
@@ -1596,6 +1602,7 @@ pub(crate) fn look_again(world: &mut World, thing: &mut Thing) -> bool {
         }
     }
     world.routes.join(slot);
+    world.routes.keep(slot, true);
     if let Some(motion) = thing.motion.as_mut() {
         motion.route = slot;
         motion.route_at = 0;

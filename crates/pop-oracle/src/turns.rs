@@ -1325,6 +1325,7 @@ pub(crate) fn routes_of(row: &Value) -> AnyResult<Option<Routes>> {
                     .filter(|(_, place)| place[2] != 0)
                     .fold(0, |afloat, (at, _)| afloat | 1 << at),
                 to_vehicle: raw[2] & 2 != 0,
+                kept: raw[2] & 4 != 0,
             },
         );
     }
