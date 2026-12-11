@@ -3747,7 +3747,9 @@ flag 2 of `0x14`). `0x08` counts its steps. By stage:
   One held fighting: stage `0xf`. Done fighting: let go, as in 6.
   The first other within its reach of the place (`0x49c720`, whole
   cells squared) is kept at `0x12`, and all held are let go of their
-  orders to rest about it at ease (state 19), and stage `0xb`. With
+  orders to rest about it at ease (state 19), and stage `0xb`. (Taking
+  the order away takes one out of its walking group, with a draw for a
+  speed, and going into the state draws another.) With
   none left, told 7 if any were done fighting, else `0x33`; stage
   `0x17`. Past `0x708`, `0xb`.
 * `0xb`: with the flag, `0xc`: they wait, walk to `0x12`; 6, then `0xe`.
@@ -3779,6 +3781,9 @@ flag 2 of `0x14`). `0x08` counts its steps. By stage:
   and the player on guard (flag 4 of `0x596`), all held walk to the
   corner of the middle's cell (`0x43b2a0`), `0x04` 0, stage 6, then
   `0x17`, told `0x34`.
+* A walk a computer player's task gives is one of kind 3 like any
+  other (`0x438730`): to a building's cell it goes to the building's
+  yard, and to a cell along the shore out over the water.
 * `0x13` (`0x4d1910`, `sim::to_war::spread_out`): those held are
   spread out. Each held (`0xaf` the index + 1), by the tribe's people
   (`0x881`), counts in its cell (z × 128 + x) among ten slots, a new
@@ -10256,7 +10261,8 @@ held back, a quarter of a turn from straight away (a draw, odd one way),
 else any way (a draw & `0x7ff`); it goes that way at its speed. Without
 a driver it goes on only into a cell a vehicle may be in, else stops.
 Either way it then rises or falls. The driver takes it on (`0x4eb9a0`):
-within `0x40f` of the driver's next place, a driver with flag
+within `0x40f` of the driver's next place (each axis subtracted as a
+signed `i16`, not the short way round the map), a driver with flag
 `0x800_0000` of `0x10` has it come in to land (flag 1) where a balloon
 may be (`0x464f90`), else moves the place to the nearest that fits
 (`0x464ae0`), or failing that has all aboard take up their orders
