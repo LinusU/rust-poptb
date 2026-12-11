@@ -30,7 +30,7 @@ use pop_world::{
     MOST_WORKERS, Mark, Melee, Motion, Order, Person, Piece, Pools, Quarter, Rock, RockState,
     Route, Routes, Ruin, Rules, SceneryKind, Shape, Shot, Soul, State, Stone, Stump, Thing,
     ThingClass, ThingId, Things, Timber, Tribe, TribeState, Trigger, Vault, Vehicle, Want, Wings,
-    WoodFinder, WoodWanted, World, WorldPos,
+    WoodFinder, WoodWanted, WorldPos,
 };
 use serde_json::Value;
 
@@ -2014,7 +2014,7 @@ pub fn turns(
     rules.take_models(&ModelBank::load_for_level(game, level.header.object_bank)?);
     rules.take_executable(&exe);
     rules.take_animations(&pop_assets::anim::Animations::load(game)?);
-    let mut world = World::from_level(&level, &BuildingShapes::load(game)?, rules);
+    let mut world = crate::open_level(&level, &BuildingShapes::load(game)?, rules, &header);
     crate::use_script(&mut world, &header)?;
     // What an Atlantis set sinks, it keeps a record of before the first turn.
     pop_sim::atlantis::keep_records(&mut world);

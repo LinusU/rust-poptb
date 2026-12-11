@@ -14,6 +14,8 @@ pub const TURN_LOOP: u32 = 0x4a5946;
 /// Just after that call: `al` says whether the turn will run, and the
 /// packets it will act on are in [`PACKETS`].
 pub const AFTER_EXCHANGE: u32 = 0x4a594b;
+/// Past the turns the loop runs of a pass.
+pub const TURNS_RUN: u32 = 0x4a59bc;
 /// In the function that gives one thing its turn, where `esi` has just
 /// been set to the thing.
 pub const THING_TURN: u32 = 0x4ed707;
@@ -32,6 +34,23 @@ pub const HINTS_SHOWN: u32 = 0x89b739;
 pub const WINDOW: u32 = 0x89bb81;
 /// The game's flags (`u32`); bit 2 is set while it is paused.
 pub const GAME_FLAGS: u32 = 0x89c661;
+/// The functions of a level's set-up that go by it: the placing of the
+/// level's things, the alliances, the spells' sorts, the tribes' spells
+/// and the computer players.
+pub const SET_UP: [u32; 4] = [0x484a10, 0x516eb0, 0x4c3200, SPELL_SET_UP];
+/// The set-up function that readies each tribe's spells. The one that
+/// readies each tribe's record (`0x42b660`) is not among them: with the
+/// flag set there the level does not start.
+pub const SPELL_SET_UP: u32 = 0x42ca00;
+/// What the level has of spells and buildings, a word each, and the same
+/// at the start of each tribe's record of what it has.
+pub const LEVEL_CHOICES: u32 = 0x89b741;
+pub const TRIBE_CHOICES: u32 = 0x96070a;
+pub const TRIBE_CHOICES_SIZE: u32 = 0x38;
+/// Of them, set in a game of several players.
+pub const SEVERAL: u32 = 8;
+/// Each tribe's team in such a game, a byte each, 1 for none.
+pub const TEAMS: u32 = 0x8956b7;
 pub const PAUSED: u32 = 2;
 /// Number of turns simulated so far (`u32`).
 pub const GAME_TURN: u32 = 0x89d184;

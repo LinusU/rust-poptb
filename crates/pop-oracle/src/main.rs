@@ -73,6 +73,8 @@ struct Options {
     commands: Option<PathBuf>,
     /// A tribe and a script it is to run in place of its own.
     script: Option<(u8, PathBuf)>,
+    /// The level is played by the rules for several players.
+    several: bool,
     recording: Option<PathBuf>,
     show: usize,
     slot: Option<u32>,
@@ -127,6 +129,7 @@ fn main() -> AnyResult<()> {
         out: None,
         commands: None,
         script: None,
+        several: false,
         recording: None,
         show: 10,
         slot: None,
@@ -143,6 +146,7 @@ fn main() -> AnyResult<()> {
             "--turns" => options.turns = value()?.parse()?,
             "--out" => options.out = Some(value()?.into()),
             "--commands" => options.commands = Some(value()?.into()),
+            "--several" => options.several = true,
             "--script" => {
                 let given = value()?;
                 let (tribe, path) = given.split_once(':').ok_or("--script is TRIBE:FILE")?;
@@ -190,7 +194,7 @@ fn main() -> AnyResult<()> {
         }
         _ => {
             eprintln!(
-                "usage: pop-oracle record (--level N | --dat FILE --hdr FILE) [--turns T] [--out FILE] [--script TRIBE:FILE]"
+                "usage: pop-oracle record (--level N | --dat FILE --hdr FILE) [--turns T] [--out FILE] [--script TRIBE:FILE] [--several]"
             );
             eprintln!("       pop-oracle check [--level N]");
             eprintln!("       pop-oracle steps --recording FILE [--show N]");
@@ -204,8 +208,32 @@ fn main() -> AnyResult<()> {
     }
 }
 
+/// Opens the level a recording was made of: for several players where it
+/// says so, as many as the level is for.
+fn open_level(level: &Level, shapes: &BuildingShapes, rules: Rules, header: &Value) -> World {
+    let humans = if header["several"] == true {
+        level.header.num_players as usize
+    } else {
+        1
+    };
+    World::from_level_for(level, shapes, rules, humans)
+}
+
+/// Sets or clears the original's flag for a game of several players.
+fn set_several(drydock: &mut Drydock, on: bool) -> AnyResult<()> {
+    let flags = drydock.read_u32(layout::GAME_FLAGS)?;
+    let flags = if on {
+        flags | layout::SEVERAL
+    } else {
+        flags & !layout::SEVERAL
+    };
+    drydock.write(layout::GAME_FLAGS, &flags.to_le_bytes())
+}
+
 /// A session of the original, stopped before the first turn of a level.
 struct Session {
+    /// The turns go by the rules for several players.
+    several: bool,
     drydock: Drydock,
     turn: u32,
     /// The things that took their turn in the turn last run, in order:
@@ -261,9 +289,52 @@ impl Session {
         drydock.call("checkpoint.load", json!({"path": checkpoint}))?;
         drydock.step(json!({"key": "Return"}))?;
         drydock.call("breakpoint.add", json!({"addr": layout::TURN_LOOP}))?;
-        match drydock.run(60.0)? {
-            Stop::Breakpoint(_) => {}
-            other => return Err(format!("the level did not start: {other:?}").into()),
+        if options.several {
+            // No teams were made, which no set-up screen left unsaid.
+            drydock.write(layout::TEAMS, &[1; 4])?;
+            for addr in layout::SET_UP {
+                drydock.call("breakpoint.add", json!({"addr": addr}))?;
+            }
+        }
+        // Where the set-up function running with the flag returns to.
+        let mut back = None;
+        loop {
+            match drydock.run(60.0)? {
+                Stop::Breakpoint(layout::TURN_LOOP) => break,
+                Stop::Breakpoint(at) if options.several => {
+                    if back == Some(at) {
+                        set_several(&mut drydock, false)?;
+                        drydock.call("breakpoint.remove", json!({"addr": at}))?;
+                        back = None;
+                        // Not stepped past: what is there may be the
+                        // call of the next.
+                        continue;
+                    } else {
+                        eprintln!("setting up at {at:#x}");
+                        set_several(&mut drydock, true)?;
+                        let esp = drydock.register("esp")?;
+                        let to = drydock.read_u32(esp)?;
+                        drydock.call("breakpoint.add", json!({"addr": to}))?;
+                        back = Some(to);
+                        // No host has chosen what the tribes have: each
+                        // is given all the level has, as ours are.
+                        if at == layout::SPELL_SET_UP {
+                            let all = drydock.read(layout::LEVEL_CHOICES, 8)?;
+                            for tribe in 0..4 {
+                                let at = layout::TRIBE_CHOICES + tribe * layout::TRIBE_CHOICES_SIZE;
+                                drydock.write(at, &all)?;
+                            }
+                        }
+                    }
+                    drydock.step_instruction()?;
+                }
+                other => return Err(format!("the level did not start: {other:?}").into()),
+            }
+        }
+        if options.several {
+            for addr in layout::SET_UP {
+                drydock.call("breakpoint.remove", json!({"addr": addr}))?;
+            }
         }
         let turn = drydock.read_u32(layout::GAME_TURN)?;
         if turn != 0 {
@@ -272,7 +343,14 @@ impl Session {
         // No hint is to pause the game.
         drydock.write(layout::HINTS_SHOWN, &u32::MAX.to_le_bytes())?;
         drydock.call("breakpoint.add", json!({"addr": layout::THING_TURN}))?;
+        // The turns are given the flag only once the players' packets
+        // are exchanged, which with no other player there would wait.
+        if options.several {
+            drydock.call("breakpoint.add", json!({"addr": layout::AFTER_EXCHANGE}))?;
+            drydock.call("breakpoint.add", json!({"addr": layout::TURNS_RUN}))?;
+        }
         Ok(Self {
+            several: options.several,
             drydock,
             turn,
             turns_taken: Vec::new(),
@@ -284,7 +362,7 @@ impl Session {
     fn next_turn(&mut self, commands: &[&Command]) -> AnyResult<()> {
         let mut pending = !commands.is_empty();
         self.turns_taken.clear();
-        if pending {
+        if pending && !self.several {
             self.drydock
                 .call("breakpoint.add", json!({"addr": layout::AFTER_EXCHANGE}))?;
         }
@@ -293,7 +371,11 @@ impl Session {
             match self.drydock.run(60.0)? {
                 Stop::Breakpoint(layout::AFTER_EXCHANGE) => {
                     // Only a pass whose exchange succeeded runs a turn.
-                    if pending && self.drydock.register("eax")? & 0xff != 0 {
+                    let runs = self.drydock.register("eax")? & 0xff != 0;
+                    if self.several && runs {
+                        set_several(&mut self.drydock, true)?;
+                    }
+                    if pending && runs {
                         for command in commands {
                             let mut body = Vec::with_capacity(10);
                             body.extend(command.a.to_le_bytes());
@@ -303,8 +385,12 @@ impl Session {
                             self.drydock.write(packet + 4, &body)?;
                         }
                         pending = false;
-                        self.drydock
-                            .call("breakpoint.remove", json!({"addr": layout::AFTER_EXCHANGE}))?;
+                        if !self.several {
+                            self.drydock.call(
+                                "breakpoint.remove",
+                                json!({"addr": layout::AFTER_EXCHANGE}),
+                            )?;
+                        }
                     }
                     continue;
                 }
@@ -314,6 +400,10 @@ impl Session {
                     let seed = self.seed()?;
                     let sound_seed = self.drydock.read_u32(layout::SOUND_SEED)?;
                     self.turns_taken.push((slot, seed, sound_seed));
+                    continue;
+                }
+                Stop::Breakpoint(layout::TURNS_RUN) => {
+                    set_several(&mut self.drydock, false)?;
                     continue;
                 }
                 Stop::Breakpoint(_) => {}
@@ -551,6 +641,9 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
     };
     let mut session = Session::start(game, options, maps)?;
     let mut header = json!({"exe": layout::EXE, "exe_sha256": layout::EXE_SHA256, "level": level, "thing_size": layout::THING_SIZE});
+    if options.several {
+        header["several"] = true.into();
+    }
     if let Some((tribe, path)) = &options.script {
         // The tokens and values the file begins with, over those the
         // original loaded for the tribe.

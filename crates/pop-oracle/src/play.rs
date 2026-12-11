@@ -50,7 +50,7 @@ pub fn play(
     rules.take_models(&ModelBank::load_for_level(game, level.header.object_bank)?);
     rules.take_executable(&exe);
     rules.take_animations(&pop_assets::anim::Animations::load(game)?);
-    let mut world = World::from_level(&level, &BuildingShapes::load(game)?, rules);
+    let mut world = crate::open_level(&level, &BuildingShapes::load(game)?, rules, &header);
     crate::use_script(&mut world, &header)?;
     pop_sim::begin(&mut world);
 
