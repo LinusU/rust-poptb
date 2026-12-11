@@ -391,7 +391,8 @@ thing's turn removes the very one after it, the walk goes on from that
 one along the list of those that went, the latest first: each gets a
 turn that does nothing (type 0) and an age byte one higher, so its slot
 is kept back a turn longer, and the walk ends with that list. No other
-thing in use has a turn that turn. Hypnotise does it in
+thing in use has a turn that turn. One that went dormant has state byte
+0: the walk passes over it, and its age byte stays. Hypnotise does it in
 `cast-hypnotise`: the people it removes come after it in the list.
 
 What is only shown (`0x4edbd0`) takes the first of a list of free slots
@@ -5411,7 +5412,10 @@ no vehicle on the way, neither a balloon nor a boat.
 One in a vehicle (`0x9f`, without flag `0x2000000` of `0x10`) may go
 over from the water onto the land and back (`0x9557c5`). Anyone else may
 too in a tribe with flag `0x20` at `0x93d` (a computer player's), without
-flag 8 of `0x10` or `0x2000` of `0x14` (`0x4ea970`); not in a vehicle,
+flag 8 of `0x10` or `0x2000` of `0x14` (`0x4ea970`; the second is set
+on those a computer player's attack picks, or unloads from its
+vehicles, with the first bit of its byte at `0x31`, and taken off as
+they are let go of the task, `0x4f2440`); not in a vehicle,
 it finds no way to a cell of the open sea. (`0x4ea970` also has such a
 one on foot going further than `0x64` (squared half cells, `0x450590`)
 first look for a way to the nearest vehicle it may get into within
@@ -5573,6 +5577,12 @@ grows hungrier, `0x70` up by 7, and once that is `0x360` or more
   and at 9, stage 3.
 * 3: every 128 turns (`0x2e & 0x7f`) it looks again with 0; found, as
   in 1.
+
+The route so found is marked (bit 2 of its byte at `0x02`,
+`0x4ea400`). Sending one whose own route has the mark (`0x4ea550`)
+keeps to it, wherever it leads, and takes the mark off; nobody else
+shares a marked route. So one stuck who finds a way to a balloon walks
+it, though the order it takes up again keeps it to its feet.
 
 A computer player's in state 33 at stage 3, or 2 with `0xa8` 5 or
 more, is done (`0x4f39f0`).
@@ -6506,7 +6516,7 @@ alone (the row's mask is `0x10`). Its stage is `0x2d`, the person's age
 * 1, to a spot, on even turns only. Every fourth, within `0x537` of `0x4f`
   on both axes, he looks whether it may still be preached at
   (`0x43a310`: one may stand in it, `0x5178d0`, or it is a guard
-  tower's with room, `0x518070`, not ported: see below; and no other
+  tower's with room, `0x518070`, see below; and no other
   preacher who preaches,
   `0x4df0e0`, makes for the same cell). Within `0xc`, if it may, stage
   2. When it may not, the rings 0 to 16 about the order's place are
@@ -6553,6 +6563,15 @@ it has room only for one with bit `0x20` of `0x0f` whose own building it
 is. So the answer changes with whoever went before: in
 `script-level-21-long` a preacher takes a tower's cell on turn 4192
 because a brave with flag 1 went last, and refuses it four turns later.
+
+The global is set by the route finder (`0x420840`, unless it is to go
+from a quarter to the same one), by sending one to a cell a building
+stands on (`0x4e9e80`, `0x4ea550`), by the line check (`0x421da0`), by
+the search for a place (`0x494d10`) and by the search for a spot to
+fight in a yard (`0x51c110`). Looking for a way to wood sets it too.
+`sim` keeps the same (`World::walker`) but for the line check and the
+place search. Left to differ: every 256 turns the original asks a way
+for a shaman who stands in a tower, which `sim` does not.
 
 A preacher who goes into a guard tower is given kind `0x1f` there and
 then: going into state 21 (`0x4d2740`), one of model 4 standing in a
@@ -7718,7 +7737,7 @@ stage:
   it taken off: one whose new order so loses it goes on as it was, and
   until it begins the order (`0xa7` still 0) counts as idle for its
   tribe's mana. One that may be pushed (bit `0x100` of `0x10`: all but
-  those inside a building) is thrown, unless it is alive and in a
+  those inside a building, whom the wave passes by) is thrown, unless it is alive and in a
   vehicle (which is marked shaken, `0xa0` 1, not ported) or of a kind
   with flag 2 at `0x5a7091` (the warrior and the shaman), when its
   upward speed is only set to `0x24`: flags `0x2000`
@@ -8655,7 +8674,9 @@ x and z, z + 1, both + 1, x + 1 where they are as near), and the first
 that the asker could stand in the middle of (`0x5178d0`) and that has
 wood is searched for a way to, from the yard's cell, as a route for the
 asker would be (see "Routes"), going into the buildings the asker may,
-but without making one. The search counts
+but without making one. (An asker among a building's cells may stand in
+any cell a building stands on, so for him such a cell is one to look
+for a way to.) The search counts
 among the tribe's. If a way is found, how far the place is becomes the
 length of that way; a place with no cell that a way is found to is
 marked as not to be got to. (So is one whose way leads over cells that
