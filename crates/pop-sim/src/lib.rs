@@ -125,6 +125,8 @@ pub const TICKS_PER_SECOND: u32 = 12;
 /// The types of the original's command packets that are understood. See
 /// "Command packets" in `docs/original-engine.md`.
 pub mod packet {
+    /// Begins the opening phase, or ends it early (`0x441fc0`).
+    pub const OPENING: u8 = 0x83;
     pub const BUILD: u8 = 0x0e;
     pub const GIVE_UP: u8 = 0x11;
     pub const DESELECT: u8 = 0x1e;
@@ -220,6 +222,10 @@ pub enum Command {
         add: bool,
     },
     SelectAll {
+        tribe: Tribe,
+    },
+    /// Begins the opening phase if it is not running, else ends it.
+    ToggleOpening {
         tribe: Tribe,
     },
     Deselect {
@@ -441,6 +447,7 @@ impl Command {
                 add: a != 0,
             }),
             packet::SELECT_ALL => Some(Self::SelectAll { tribe }),
+            packet::OPENING => Some(Self::ToggleOpening { tribe }),
             packet::LEAVE => Some(Self::Leave { tribe }),
             packet::DESELECT => Some(Self::Deselect { tribe }),
             packet::BUILD => Some(Self::Build {
@@ -682,6 +689,7 @@ impl Command {
             Self::Select { tribe, thing, add } => (tribe, packet::SELECT, add as u32, thing.0),
             Self::SelectAll { tribe } => (tribe, packet::SELECT_ALL, 0, 0),
             Self::Leave { tribe } => (tribe, packet::LEAVE, 0, 0),
+            Self::ToggleOpening { tribe } => (tribe, packet::OPENING, 0, 0),
             Self::Deselect { tribe } => (tribe, packet::DESELECT, 0, 0),
             Self::Walk {
                 tribe,
@@ -1375,6 +1383,7 @@ pub fn apply(world: &mut World, command: &Command) {
                 };
             }
         }
+        Command::ToggleOpening { .. } => opening::toggle(world),
         // Everyone but the shaman.
         Command::SelectAll { tribe } => {
             followers(world, tribe)

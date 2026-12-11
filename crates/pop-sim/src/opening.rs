@@ -84,6 +84,16 @@ pub fn begin(world: &mut World) {
     }
 }
 
+/// A command packet (`0x441fc0`, kind `0x83`) ends the phase if it runs,
+/// and begins it if it does not.
+pub fn toggle(world: &mut World) {
+    if world.opening.is_some() {
+        finish(world);
+    } else {
+        begin(world);
+    }
+}
+
 /// At the end of a turn, once the phase has run its time, ends it
 /// (`0x41c6d0`, `0x41c520`).
 pub fn turn(world: &mut World) {
@@ -93,6 +103,11 @@ pub fn turn(world: &mut World) {
     if end.wrapping_sub(world.tick as u32 + 1) / A_SECOND != 0 {
         return;
     }
+    finish(world);
+}
+
+/// Ends the phase (`0x41c520`): each tribe's shaman appears at its site.
+fn finish(world: &mut World) {
     for tribe in Tribe::ALL {
         if !world.tribes[tribe.index()].in_play {
             continue;
