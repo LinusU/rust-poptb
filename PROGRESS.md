@@ -788,7 +788,7 @@ Each step is checked against the oracle.
    (model 91), which has an Angel of death hatch out of a stone head
    and let four more out of itself. The test follows it for 330 turns
    and the angel parts from the original on two of 2332 angel turns.
-   The head's breaking up is not drawn. On levels 3, 5 and 7
+   The head is drawn with what is left of it as it breaks up. On levels 3, 5 and 7
    the tribes match on all 3000 turns recorded, and on level 4 too. Nearly beaten, from
    level 3 on, it makes a last stand (`0xc1`, `pop-sim::last_stand`):
    it thinks and grows no more and all its people go for the player's
