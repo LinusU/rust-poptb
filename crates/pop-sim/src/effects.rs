@@ -643,6 +643,17 @@ fn erosion(world: &mut World, id: ThingId) {
     wear(world, x, z, EROSION_REACH);
 }
 
+/// Gives an Erosion that has none its turns to run.
+pub(crate) fn start_erosion(world: &mut World, id: ThingId) {
+    if let Some(thing) = world.things.get_mut(id)
+        && thing.effect.is_none()
+    {
+        thing.effect = Some(Effect::Eroding {
+            turns: EROSION_TURNS,
+        });
+    }
+}
+
 /// The sound of Erosion at work.
 const ERODING: u16 = 0xa9;
 

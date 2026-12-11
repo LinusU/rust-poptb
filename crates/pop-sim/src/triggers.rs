@@ -419,6 +419,11 @@ fn go_off(world: &mut World, id: ThingId, record: &mut trigger::Trigger) {
         if template.class == ThingClass::Marker(7, effect::BOLT) {
             effects::arm_bolt(world, new);
         }
+        // An erosion the level placed has its turns to run only once it
+        // is out.
+        if template.class == ThingClass::Marker(7, effect::EROSION) {
+            effects::start_erosion(world, new);
+        }
         crate::update(world, new);
         // A stone head copied out once the game is under way rises out of
         // the ground (state 11, `0x4a5ef0`).
