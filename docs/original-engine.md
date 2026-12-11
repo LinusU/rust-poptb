@@ -10535,3 +10535,36 @@ says for that cell.
 (`0x4392a0`) sets off for where the slot's thing stands before it looks
 whether the slot still holds one: a pile taken up earlier in the same
 turn is still walked towards, and the walk ends at once.
+
+## What a game of several players does differently
+
+Bit 8 of `0x89c661` marks such a game. Besides who is beaten and who
+has won (see above), it changes these rules (read from the
+disassembly; no recording is of such a game, so none is checked).
+
+* The level's creatures are not made, and everyone it places but the
+  shamans is a wild man (`0x484a10`).
+* The alliances are made from the teams set up before the game
+  (`0x516eb0`, team bytes `0x8956b7`; a 1 is no team), in place of the
+  level header's.
+* The spells and buildings are those set up before the game, by default
+  the header's, for every player. Options there can add a spell, limit
+  how often a shaman may die (the tribe's `0xc5b`; with none left its
+  stones sink) and begin the game with an opening phase (`0x41c140`,
+  not looked into).
+* No computer player is set up (`0x42b660`).
+* Guardian army may be had (`0x4c3200`, `0x42ca00`).
+* Mana owed waits 50 turns, not 1000 (`0x41a500`), and none is cut
+  short as it is seen to arrive (`0x482290`).
+* A spy is not unmasked as it sabotages, though the draw is made
+  (`0x439d30`).
+* An angel of death goes hunting without showing itself first, and
+  makes no blood (`0x4db980`).
+* One turning to face its player (`0x4eec80`) faces that way at once,
+  keeping its route; one waiting for a task does so every turn
+  (`0x4d361d`). Looking up (`0x4eee50`) goes by the view at the machine
+  itself.
+* Armageddon can be cast, and goes on, once the game is won or lost
+  (`0x477060`, `0x4772e0`), and nobody goes back to celebrating
+  (`0x4e32a0`).
+

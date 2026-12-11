@@ -877,9 +877,15 @@ Each step is checked against the oracle.
    player leaves, the host tells the rest the last turn it gave orders
    for, and its tribe is played with none after it (the host leaving
    ends the game). F5 saves such a game, with how many played and
-   where each looked, and the save plays again the same. Not looked
-   into: what else the original's games of several players do
-   differently.
+   where each looked, and the save plays again the same. What else the
+   original does differently in such a game is in the docs; ported from
+   its code, unchecked: the level opens with no creatures, only shamans
+   as followers (the rest wild) and nobody allied, mana owed waits less,
+   spies are not unmasked, angels hunt at once and people turn to face
+   at once. Not ported: its set-up screen (teams, spells, limited
+   shamans, the opening phase), Guardian army, and dropping the tribe of
+   a player who leaves. Tribes nobody joined as are still the
+   computer's, which the original has none of.
 
 ### The front end
 
