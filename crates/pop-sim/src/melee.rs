@@ -237,7 +237,9 @@ fn still_in(world: &mut World, id: ThingId, melee: &mut Melee) -> (bool, Vec<Opt
             person.fight = None;
         }
         melee.fighters[place] = None;
+        // One fewer is coming for it, and it is beset no longer.
         melee.attackers = melee.attackers.saturating_sub(1);
+        melee.beset = false;
     }
     melee.count = fighters.len() as u8;
     let tribe_of = |world: &World, one: Option<ThingId>| {
