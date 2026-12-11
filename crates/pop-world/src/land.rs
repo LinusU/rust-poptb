@@ -63,8 +63,8 @@ pub struct Land {
     /// The places where held cells are to cool, once they have waited
     /// (`0x969e9f`).
     cooling: Vec<Cooling>,
-    /// The points whose height changed in this turn, to be set up again
-    /// at its end (see [`Land::set_up_changed`]).
+    /// The points whose height changed, to be set up again at the end of
+    /// the turn (see [`Land::set_up_changed`]), or once the queue is full.
     changed: Vec<(i32, i32)>,
     /// The next setting up lifts no point (bit `0x80` of `0x89c661`).
     lifts_held: bool,
@@ -848,7 +848,17 @@ impl Land {
                     (x + dx).rem_euclid(MAP_SIZE as i32),
                     (z + dz).rem_euclid(MAP_SIZE as i32),
                 );
+                if self.changed.contains(&point) {
+                    continue;
+                }
                 self.changed.push(point);
+                // The queue holds `0x400`: full, it is set up there and
+                // then, whatever is still to change.
+                if self.changed.len() == LOAD_BATCH {
+                    let held = self.lifts_held;
+                    self.set_up();
+                    self.lifts_held = held;
+                }
             }
         }
     }
@@ -877,7 +887,6 @@ impl Land {
         let lift = !std::mem::take(&mut self.lifts_held);
         let mut queued = std::mem::take(&mut self.changed);
         queued.sort_unstable();
-        queued.dedup();
         // Each queued point's cell is folded anew, before any lift; the
         // cells round a point that is lifted keep their folds.
         for &(x, z) in &queued {
