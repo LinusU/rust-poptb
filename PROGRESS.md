@@ -775,11 +775,11 @@ Each step is checked against the oracle.
    the original's drawing makes on turn 272. Level 10's green has its shaman
    cast at a marker (kind `0xe`, `pop-sim::to_cast`) and reads how many
    times she has cast. A player takes boats and balloons lying idle
-   (kind `0x12`, `pop-sim::to_take`), ported but never checked: only
-   levels 14 and 15 switch it on, and neither recording makes one.
-   Ghosts sent to haunt tribe 0 (kind 4, `pop-sim::to_haunt`) are
-   ported too, unchecked: only script command `0x2f`, which no level
-   uses, makes them. A script asks after its spells, how many are
+   (kind `0x12`, `pop-sim::to_take`): with a script of our own on level 22
+   the task looks for one and, finding no driver, ends as the original's
+   does; the crewing itself has not been seen. Ghosts sent to haunt tribe
+   0 (kind 4, `pop-sim::to_haunt`) are checked with a script of our own
+   (no level's script uses command `0x2f`). A script asks after its spells, how many are
    listening to a preacher and whether its shaman is free (commands
    `0x31`, `0x46`, `0x4e`, `0x8c` and `0x6b`, all checked; see below),
    and sets off or takes away
@@ -807,10 +807,11 @@ Each step is checked against the oracle.
    every 64 turns, by the first enemy (`pop-sim::to_war`): level 14's
    yellow preachers, sent over by boat on turn 4069, go as in the
    original from then on. Its spies go after the enemy's buildings
-   (ported, never seen), as its shaman casts at
-   the enemy while the attack is fighting (the same). An attack (`0x14`,
-   `pop-sim::to_war`) on a shaman goes after her, and its shaman casts at
-   a marker on the way (both ported, never checked). A spy in disguise is
+   (a test of our own matches, but no spy sabotages in it). An attack
+   (`0x14`, `pop-sim::to_war`) on a shaman goes after her, and its shaman
+   casts at the enemy on the way (checked with a script of our own up to a
+   fight at turn 774, where one brave told to fight differs). Casting at a
+   marker on the way has not been seen. A spy in disguise is
    passed over by those it looks like (`spy-disguise`; J disguises the
    picked spies). Its messages are shown (`0x92`
    to `0x95`, `poptb/src/told.rs`). A message `0x98` marks is

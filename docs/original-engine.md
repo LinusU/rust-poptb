@@ -3940,8 +3940,9 @@ For the first of the rest, every fourth step, the place may move as in
   home and is let go of the task. Not yet: if the thing attacked
   (`0x32`) is a building, at it, or with it burning at the first enemy
   building not burning; else, at ease, at the first such enemy
-  building. It is sent on regardless. (No recording shows it: ported
-  from the disassembly.)
+  building. It is sent on regardless. (Ported from the disassembly: a
+  script of our own on level 21 sends two spies against a building and
+  matches over 2000 turns, in which they are not seen to sabotage.)
 * firewarrior: at ease, it fights about the cell (`0x43b540`) of the
   first enemy preacher, else person, else the front of the first
   building.
@@ -3954,8 +3955,11 @@ For the first of the rest, every fourth step, the place may move as in
   (`0x08`) & 3 being 0, the half cell is the one attacked, or in state
   25 or 29 her own; with that in reach (`0x4f3040`), `0x4f4680` says
   where it goes, and if that is in reach she casts it (`0x4f4de0`) and
-  it is struck off, else the place attacked (`0x10`) moves there. (No
-  recording shows it: ported from the disassembly.)
+  it is struck off, else the place attacked (`0x10`) moves there. (A
+  script of our own on level 3 sends an attack with Blast and Lightning
+  after blue's shaman: she casts on the original's turns. A brave of it
+  told to fight by another's watching differs for a turn at 774, and
+  the fight grows apart from there.)
 * any other: as a firewarrior, but the first enemy person.
 
 Let go of its orders (`0x436ca0`), one's queue and the order over it
