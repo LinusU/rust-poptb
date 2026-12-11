@@ -3115,7 +3115,8 @@ Burn, Insect plague, Invisibility, Erosion, Land bridge, Earthquake,
 Flatten, Volcano and Shield there. Blast and Hypnotise: of the cell and
 the first `0x30` half cells of the rings about it, the first with the
 most enemies over others (the count of `0x4c6a20`), if more than none.
-Lightning, Whirlwind and Firestorm: at a shaman given (none here), or
+Lightning, Whirlwind and Firestorm: with a shaman given (stage `0x11`),
+the half cell asked; else
 of the cell and the first `0xe0` of the rings about it, at an enemy
 building in state 2 (its half cell), or at an enemy person where the
 cell has six enemies over others (the half cell asked, even for a cell
@@ -3957,11 +3958,12 @@ For the first of the rest, every fourth step, the place may move as in
   (`0x08`) & 3 being 0, the half cell is the one attacked, or in state
   25 or 29 her own; with that in reach (`0x4f3040`), `0x4f4680` says
   where it goes, and if that is in reach she casts it (`0x4f4de0`) and
-  it is struck off, else the place attacked (`0x10`) moves there. (A
-  script of our own on level 3 sends an attack with Blast and Lightning
-  after blue's shaman: she casts on the original's turns. A brave of it
-  told to fight by another's watching differs for a turn at 774, and
-  the fight grows apart from there.)
+  it is struck off, else the place attacked (`0x10`) moves there. Going
+  after a shaman, it hands `0x4f4680` that shaman, and Lightning,
+  Whirlwind and Firestorm go to the half cell asked, whoever stands
+  there. (A script of our own on level 3 sends an attack with Blast and
+  Lightning after blue's shaman: the original's turns are matched up to
+  854.)
 * any other: as a firewarrior, but the first enemy person.
 
 Let go of its orders (`0x436ca0`), one's queue and the order over it
