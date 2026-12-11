@@ -3556,6 +3556,12 @@ And of those that do more:
   same about a place, to go to from the box.
 * `0x97`, `0x98`, `0x9f`: how long the last box stays, and flags of
   it; not ported.
+* `0xab` (`0x490ba0`): a half cell and a reach. In the cells every
+  other half cell of the square that many cells either way (`0x4f1ed0`),
+  the effects of models 66, 75, 79 and 85 (an ember, smoke, a glow and a
+  fire for show) go as a trigger's last going takes them (`0x4ef180`): a
+  glow only fades, 16 turns. Level 21 puts out what it lit on turn 128
+  so on turn 1983.
 * `0x53` (`0x4901e0`): a half cell and a way to face (of 2048 to the
   turn): the camera is put there (`0x417ca0`), unless bit 1 of
   `0x89c66c` is set.
