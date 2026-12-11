@@ -10162,7 +10162,8 @@ its place with `0x4651b0` rather than `0x464ae0`: none if its own cell
 fits, else the middle of the first cell of rings 0 to 16 with no flag
 `0x200`, 4 or 2, no other vehicle and, with nobody aboard, some land
 (flags `0x3d` of its kind's row). It is kept from a cell only by
-another balloon in it (`0x517e50`), and drifted there it goes back into
+another balloon in it (`0x517e50`) that is not held back (`0x9f` 0),
+and drifted there it goes back into
 state 2. It is never beached: the life countdown beaches only a vehicle
 without flag 1. Its life run out (`balloon-rise`), it goes into state
 6, as a boat into 5: speed 0, those aboard put out, flag `0x1_0000`.
