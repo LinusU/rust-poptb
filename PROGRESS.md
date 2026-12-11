@@ -245,20 +245,15 @@ in `target/oracle/`; 420 turns take about 45 seconds to record.
 
 ### Where it stands
 
-Ten scenarios on map 84 (`walk`, `walk-again`, `walk-together`,
-`walk-far`, `round-stone`, `build-hut`, `build-send-off`,
-`build-on-plant`, `build-joined`, `build-two`) come out the same as the
-original on every turn (and so does `build-hut` run on to 1943 of 2000
-turns), both in
-`turns` (every thing that takes a turn, the land, the routes, the
-searches for wood, the tribes and their mana, the seed) and in `play` (every thing in the same place, the same seed, the same
-routes). Between them they cover walking alone and in a group, finding
-the way, wild men, the shaman raising her site, and six braves building
-a small hut until it is finished, a brave in the way being sent off
-the ground, a plant in the way pulled up and burning, idle braves
-joining a building site by themselves, two huts laid out one after
-the other, and the hut calling braves in and making more. Nothing else of the game
-is simulated yet.
+Every step below is done as far as the recordings reach. 106
+recordings are of a committed scenario, or of a level left to its own
+script. Last compared with `play` (run free from the start), 90 match
+on every turn in the number of things, their places, the seed, the
+routes and mana. In 10 more only the number of things differs on some
+turns. In the other 6 (`angel-angel`, `armageddon-hut`,
+`l3-preachers`, `pile-quake`, `script-level-10`, `vault-pray`) the
+seed or a thing's place differs too. What each scenario leaves is told
+with it (`crates/pop-oracle/scenarios/README.md`).
 
 ### Order of work
 
@@ -839,8 +834,10 @@ Each step is checked against the oracle.
    the shaman attacking and hunting (`test-hunt`, 1200 turns).
    Played free from the start, level 21's script test matches
    (`script-level-21`), as does its longer run on all 6000 turns
-   (`script-level-21-long`): every thing in its place, and the same
-   seed, routes and mana. Compared a turn at a time it still differs in
+   (`script-level-21-long`): every thing of ours where the original
+   has it, and the same seed, routes and mana. On 203 turns the
+   original has up to 11 things more, not yet told apart. Compared a
+   turn at a time it still differs in
    things that move nothing there: walking drawings, effects of kinds
    30 and 51, the activity of those waiting for a task (which goes by
    the sounds' seed), the routes on one turn, and tribe records on 48
