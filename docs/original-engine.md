@@ -4296,7 +4296,8 @@ tribe's ghosts in state 10 is within `0x121` (in whole cells, squared,
 `0x49c720`) of `0x04`, every ghost of the tribe in state 10 lets go of
 its orders (`0x436ca0`), unless past saving goes into state 19, and is
 to rest where that one stands (`0x4044b0`); stage 7. 7: `0x4f6840`, and
-the task ends. No level makes one, so it is unchecked.
+the task ends. No level makes one; a script of our own on level 3 has
+yellow raise ghosts and send four, and matches.
 
 **Kind `0xd`, a raid** (`0x4c9340`, `pop-sim::to_raid`), made by the
 idea of `0x4e5c40` with an enemy's building and 1. Past stage 0 it is
