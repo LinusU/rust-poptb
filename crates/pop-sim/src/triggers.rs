@@ -402,6 +402,12 @@ fn go_off(world: &mut World, id: ThingId, record: &mut trigger::Trigger) {
             continue;
         };
         let (new, age) = (copy.id, copy.age);
+        // It is set up as any thing of its sort before the template is
+        // written over it, and setting an earthquake up draws which way
+        // it splits the land.
+        if template.class == ThingClass::Marker(7, effect::QUAKE) {
+            world.random.next();
+        }
         // It keeps the age it was made with.
         *copy = Thing {
             id: new,
