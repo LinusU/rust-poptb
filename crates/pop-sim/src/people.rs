@@ -185,7 +185,19 @@ pub fn update(world: &mut World, id: ThingId) {
                 settle(motion);
                 motion.among = false;
             }
+            // It is moved only afterwards (`0x4e76d0`): what the state
+            // sets out from is where it was. (So it is of one that came
+            // down from the air; one only thrown about on the ground is
+            // seen to set out from where it comes to, which nothing yet
+            // explains.)
+            let now = thing.pos;
+            if let Some(before) = world.things.get(id)
+                && before.motion.is_some_and(|motion| motion.airborne)
+            {
+                thing.pos = before.pos;
+            }
             enter(world, &mut thing, default_state(world, kind));
+            thing.pos = now;
         }
         routes::follow(world, &mut thing);
     }
