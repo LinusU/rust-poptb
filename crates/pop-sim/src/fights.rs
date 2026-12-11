@@ -550,6 +550,16 @@ fn search(
         for column in 0..steps {
             let hx = x.wrapping_sub(reach).wrapping_add(2 * column);
             let (cx, cz) = ((hx >> 1) as i32, (hz >> 1) as i32);
+            // A melee is seen as an enemy is, whoever is in it: at
+            // rest any one, else one not enough are coming for.
+            let fighting = world
+                .things
+                .in_cell(cx as usize, cz as usize)
+                .filter_map(|id| world.things.get(id))
+                .any(|other| other.melee.is_some_and(|melee| buildings || !melee.beset));
+            if fighting {
+                return Some(Seen::Person);
+            }
             // Nobody is seen out at sea, nor aboard a vehicle.
             if !world.land.is_sea(cx, cz) {
                 let enemy = world
