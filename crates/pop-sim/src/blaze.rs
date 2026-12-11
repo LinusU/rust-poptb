@@ -256,6 +256,7 @@ pub(crate) fn turn(world: &mut World, id: ThingId) {
     site.smouldering = smoulders_for;
     let site = *site;
     if site.wood < 1 {
+        build::pin(world, &site);
         build::take_away(world, shape, &site);
         downfall::count_lost(world, id);
         downfall::remove(world, id);

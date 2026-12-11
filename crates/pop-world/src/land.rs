@@ -1054,9 +1054,12 @@ impl Land {
         (part(x), part(z))
     }
 
-    /// Whether a grid point or any of the eight around it is above the sea.
+    /// Whether a grid point is near land: it or one of the eight around
+    /// it is above the sea, or it was left pinned steep (see
+    /// [`Land::hold_steepness`]).
     fn near_land(&self, x: i32, z: i32) -> bool {
         (-1..=1).any(|dz| (-1..=1).any(|dx| self.height(x + dx, z + dz) != 0))
+            || self.is_held(x, z) && self.steepness(x, z) != 0
     }
 
     /// [`Land::near_land`] of a cell's corners, going round: its own, the

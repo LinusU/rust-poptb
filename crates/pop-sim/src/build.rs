@@ -1756,6 +1756,19 @@ pub(crate) fn take_away_at(world: &mut World, at: (u8, u8)) {
     }
 }
 
+/// The steepness a burnt or broken building leaves its cells held at.
+const PINNED: u8 = 0x7f;
+
+/// Holds the cells whose corners a shape levels, as it is about to go
+/// with its building, steep (`0x40b230`): as the land is next set up they
+/// pass for land about, even where it has sunk. (How they cool again is
+/// not ported.)
+pub(crate) fn pin(world: &mut World, site: &Shape) {
+    for (cx, cz, _) in cells(world, site, cell::LEVELLED) {
+        world.land.hold_steepness(cx, cz, PINNED);
+    }
+}
+
 /// Takes a shape away (`0x4ef180`): the search for wood at its yard is
 /// dropped (`0x4ba410`) and its cells are free again.
 pub(crate) fn take_away(world: &mut World, id: ThingId, site: &Shape) {
@@ -3777,11 +3790,11 @@ pub(crate) const A_LOG: i16 = 100;
 /// the wood it takes, and is under way (`0x498140`); then for each log,
 /// while the shape has wood, a pile with a log is laid where the building
 /// stands and the shape has a log less, which shows on the building.
-/// With no wood left the shape and the building are gone (`0x40b130`).
+/// With no wood left the shape and the building are gone (`0x40b130`),
+/// its cells pinned (see [`pin`]).
 ///
-/// (Before it goes, the shape has its cells marked, `0x40b230`: not
-/// ported. The count of buildings its tribe has lost, `0x41b550`, is not
-/// either.)
+/// (The count of buildings its tribe has lost, `0x41b550`, is not
+/// ported.)
 fn lose_logs(world: &mut World, id: ThingId, logs: u8) {
     let Some(thing) = world.things.get(id) else {
         return;
@@ -3821,6 +3834,7 @@ fn lose_logs(world: &mut World, id: ThingId, logs: u8) {
         return;
     };
     if site.wood < 1 {
+        pin(world, &site);
         take_away(world, shape, &site);
         crate::downfall::count_lost(world, id);
         crate::downfall::remove(world, id);
