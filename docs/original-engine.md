@@ -8142,6 +8142,11 @@ does the same over a plant, which a brave pulls up on turn 416; it
 burns, and everything, the fire and its smoke too, comes out the same
 on all 500 turns in `turns` and in `play`.
 
+Stages 5 and 6, which a shape gives out for a person of another tribe
+or a creature on its ground, have no handler (`0x495854`, `0x495858`):
+each returns 2 at once, so the worker is waiting again in the same turn.
+A wild man standing on a site keeps one worker taken so over and over.
+
 ### Sending people off
 
 Stage 4 (`0x496220`) gets the tribe's own people off the ground. A
