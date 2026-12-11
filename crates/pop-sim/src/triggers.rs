@@ -479,7 +479,18 @@ fn go_off(world: &mut World, id: ThingId, record: &mut trigger::Trigger) {
             .things
             .get(link)
             .is_some_and(|thing| thing.class == ThingClass::Marker(7, effect::GLOW));
-        if !glow && !linked_elsewhere(world, id, link) {
+        if glow || linked_elsewhere(world, id, link) {
+            continue;
+        }
+        // A stone head sinks away instead (`0x4a6e20`), and is put away
+        // no longer.
+        let head = world
+            .things
+            .get(link)
+            .is_some_and(|thing| thing.class == ThingClass::Scenery(SceneryKind::StoneHead));
+        if head && crate::heads::sinks(world, link) {
+            world.things.set_dormant(link, false);
+        } else {
             crate::discoveries::remove(world, link);
         }
     }
