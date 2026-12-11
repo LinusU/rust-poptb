@@ -340,7 +340,7 @@ pub fn turn(world: &mut World, id: ThingId) {
     };
     let land = &world.land;
     let (cx, cz) = at.cell();
-    let on_sea = land.is_sea(cx as i32, cz as i32);
+    let on_sea = land.is_set_up_sea(cx as i32, cz as i32);
     let Some(thing) = world.things.get_mut(id) else {
         return;
     };
