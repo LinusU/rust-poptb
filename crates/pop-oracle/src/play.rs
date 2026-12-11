@@ -11,7 +11,7 @@ use pop_assets::level::Level;
 use pop_assets::object3d::ModelBank;
 use pop_assets::{Constants, GameDir};
 use pop_sim::Command;
-use pop_world::{BuildingShapes, Rules, ThingId, Tribe, World, WorldPos};
+use pop_world::{BuildingShapes, Rules, ThingClass, ThingId, Tribe, World, WorldPos};
 use serde_json::Value;
 
 use crate::AnyResult;
@@ -82,6 +82,9 @@ pub fn play(
                 pop_sim::effects::drawn(&mut world, model, at);
             }
         }
+        // The query markers the original's interface has under its
+        // pointer.
+        mirror_markers(&mut world, &row);
         // The row is the original before this turn, as our world is now.
         let ours = world.things().count();
         let theirs = row["things"].as_array().map_or(0, Vec::len);
@@ -221,6 +224,42 @@ pub fn play(
         before = Some(row);
     }
     Ok(())
+}
+
+/// Gives our world the query markers (type 10, model 3) of a row: the
+/// original's interface makes one for what is under the mouse, moves it
+/// and takes it away. The game's rules do nothing with them but for the
+/// slot each takes.
+fn mirror_markers(world: &mut World, row: &Value) {
+    let marker = ThingClass::Marker(10, 3);
+    let theirs: Vec<(u32, WorldPos)> = row["things"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|thing| thing["type"] == 10 && thing["model"] == 3)
+        .filter_map(|thing| {
+            let at = |key: &str| thing[key].as_u64().map(|at| at as u16);
+            Some((thing["slot"].as_u64()? as u32, WorldPos::new(at("x")?, at("z")?)))
+        })
+        .collect();
+    let gone: Vec<ThingId> = world
+        .things()
+        .filter(|thing| thing.class == marker && theirs.iter().all(|one| one.0 != thing.id.0))
+        .map(|thing| thing.id)
+        .collect();
+    for id in gone {
+        world.things.remove(id);
+    }
+    for (slot, at) in theirs {
+        if world.thing(ThingId(slot)).is_none() {
+            world.things.make_shown(marker, None, at);
+        }
+        if let Some(thing) = world.things.get_mut(ThingId(slot)) {
+            if thing.class == marker {
+                thing.pos = at;
+            }
+        }
+    }
 }
 
 /// The splashes and dust the original's drawing made between two rows, in
