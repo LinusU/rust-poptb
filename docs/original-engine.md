@@ -590,10 +590,12 @@ flag `0x400` and `0x3b` set to `0xe0`. With flag 8 of `0x89c661` or
 `0x10` of `0x98f746` it is only shown (`0x4edbd0`); otherwise it is a
 thing of the high pool (`0x4ed8a0`), and takes a slot as anything the
 simulation makes does. One sinking on land (flag `0x400000`) raises
-dust (model `0x33`) so, only shown. As it goes by what is in view and
-how many frames are drawn, ours does not make them: on level 10 the
-original's first, on turn 272, as a tree sinks in a channel, puts the
-slots of what is made after them out of step.
+dust (model `0x33`) so, only shown. These have `0xe0` and `0xe8` at
+`0x3b`. As they go by what is in view and how many frames are drawn,
+`pop-sim` does not make them of itself, and `pop-oracle play` takes
+them from the recording (`pop_sim::effects::drawn`): on level 10 they
+take slots, as a tree sinks in a channel from turn 272, and on levels
+10 and 21 every turn matches with them taken so.
 
 **Plans on the land.** A shape (type 9) has look type 0 and flag `0x10`
 at `0x35`, so it is not drawn as a thing. Its cells are marked on the
