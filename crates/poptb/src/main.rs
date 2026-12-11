@@ -115,7 +115,7 @@ fn main() {
         shapes,
         rules,
     };
-    let mut world = match opener.open(number) {
+    let mut world = match opener.open_for(number, net.is_some()) {
         Ok(world) => world,
         Err(e) => {
             eprintln!("Could not load {e}");

@@ -23,13 +23,18 @@ impl Opener {
     /// The world level `number` begins as. Without its models the stock
     /// ones' numbers are played by.
     pub fn open(&self, number: u16) -> Result<World, String> {
+        self.open_for(number, false)
+    }
+
+    /// As [`Opener::open`], for a game of several human players or not.
+    pub fn open_for(&self, number: u16, several_players: bool) -> Result<World, String> {
         let level = Level::load(&self.game, number).map_err(|e| format!("level {number}: {e}"))?;
         let mut rules = self.rules.clone();
         match ModelBank::load_for_level(&self.game, level.header.object_bank) {
             Ok(bank) => rules.take_models(&bank),
             Err(e) => warn!("could not load the 3D models: {e}"),
         }
-        let mut world = World::from_level(&level, &self.shapes, rules);
+        let mut world = World::from_level_for(&level, &self.shapes, rules, several_players);
         pop_sim::begin(&mut world);
         Ok(world)
     }

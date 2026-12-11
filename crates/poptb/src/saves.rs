@@ -112,8 +112,8 @@ fn read(path: &Path, opener: &Opener) -> Result<(u16, pop_world::World, Log), St
     };
     let level = u16::try_from(level).map_err(|_| "no such level")?;
     let script = Script::load(path)?;
-    let mut world = opener.open(level)?;
     let players = header["players"].as_u64().unwrap_or(1) as usize;
+    let mut world = opener.open_for(level, players > 1)?;
     for tribe in pop_world::Tribe::ALL.into_iter().take(players).skip(1) {
         pop_sim::players::play_by_human(&mut world, tribe);
     }

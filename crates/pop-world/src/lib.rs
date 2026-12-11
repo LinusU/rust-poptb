@@ -581,6 +581,20 @@ impl World {
     /// everything random later depends on how many. The same draws are made
     /// here, in the same order; most of their values are not used yet.
     pub fn from_level(level: &Level, shapes: &BuildingShapes, rules: Rules) -> Self {
+        Self::from_level_for(level, shapes, rules, false)
+    }
+
+    /// As [`World::from_level`], for a game of several human players or
+    /// not. In one (bit 8 of `0x89c661`) the level's creatures are not
+    /// made, everyone it places but shamans is a wild man (`0x484a10`),
+    /// and no tribe begins allied with another (`0x516eb0`, with nobody
+    /// having made teams).
+    pub fn from_level_for(
+        level: &Level,
+        shapes: &BuildingShapes,
+        rules: Rules,
+        several_players: bool,
+    ) -> Self {
         // The building, if any, that covers the cell of a place.
         fn covering<'a>(
             things: &'a Things,
@@ -617,6 +631,15 @@ impl World {
         let mut so_far = [[0u16; 8]; 4];
         let mut huts_loaded = Vec::new();
         for raw in &level.things {
+            if several_players && raw.kind == ThingKind::Creature {
+                continue;
+            }
+            let mut raw = raw.clone();
+            if several_players && raw.kind == ThingKind::Person && raw.model != 7 {
+                raw.model = 1;
+                raw.owner = -1;
+            }
+            let raw = &raw;
             let mut look = 0;
             let mut add_on = None;
             let mut splits = 0;
@@ -1207,12 +1230,16 @@ impl World {
             wild_zones: [0; 64],
             armageddon: None,
             quick_fights: false,
-            allies: level.header.default_allies,
+            allies: if several_players {
+                [1, 2, 4, 8]
+            } else {
+                level.header.default_allies
+            },
             vehicles_sent_to: Vec::new(),
             won: false,
             huts_loaded,
             tallies: [[0; tally::COUNT]; 4],
-            several_players: false,
+            several_players,
             fall_heard: 0,
             shake: 0,
             sunken: Sunken::default(),
