@@ -1234,6 +1234,13 @@ fn cast_at_marker(world: &mut World, tribe: Tribe, index: usize) {
     task.stage = stage::WAITING;
 }
 
+/// Lightning, Whirlwind and Firestorm go where a shaman gone after
+/// stands, whoever else is there (`0x4f4680`, handed her).
+fn at_shaman(world: &World, spell: u8, target: ThingId, there: u16) -> Option<u16> {
+    let shaman = world.things.get(target)?.class == ThingClass::Person(PersonKind::Shaman);
+    (shaman && matches!(spell, 3 | 4 | 8)).then_some(there)
+}
+
 /// Stage `0x11`, after a shaman: while she lives and is not aboard a
 /// vehicle, those held at ease again are all that is waited for. Each
 /// other not following her goes for her, or fights about the building
@@ -1332,7 +1339,8 @@ fn after_shaman(world: &mut World, tribe: Tribe, index: usize) {
             }
             if crate::shaman_spells::in_reach(world, thing, there, spell)
                 && crate::spells::may_cast_more(world, tribe, spell)
-                && let Some(to) = crate::shaman_spells::place_for(world, tribe, spell, there)
+                && let Some(to) = at_shaman(world, spell, target, there)
+                    .or_else(|| crate::shaman_spells::place_for(world, tribe, spell, there))
             {
                 crate::spells::computer_cast(world, tribe, spell, to);
                 task_mut(world, tribe, index).set_u8(field::SPELLS + slot, 0);
