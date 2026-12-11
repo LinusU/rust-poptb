@@ -103,9 +103,10 @@ pub(crate) fn kneels_or_preaches(thing: &Thing) -> bool {
 /// walk there; any other, only if it is among the cells of that very
 /// tower.
 fn room(world: &World, asker: &Thing, at: WorldPos, built: Built) -> bool {
-    let guard_tower = world.things.get(built.building).is_some_and(|building| {
-        building.class == ThingClass::Building(BuildingKind::GuardTower)
-    });
+    let guard_tower = world
+        .things
+        .get(built.building)
+        .is_some_and(|building| building.class == ThingClass::Building(BuildingKind::GuardTower));
     if !guard_tower {
         return false;
     }
