@@ -206,6 +206,12 @@ impl Things {
         self.put(slot, class, tribe, pos, age)
     }
 
+    /// How many things only shown would be made before one took a slot,
+    /// if it is free.
+    pub fn shown_wait(&self, slot: u16) -> Option<usize> {
+        self.free_shown.iter().rev().position(|&free| free == slot)
+    }
+
     /// Makes a thing that is only shown (`0x4edbd0`), in the highest free
     /// slot of the last 160. Its age is how many of its type have been
     /// made, and it is not counted among them. `None` if there is no room.

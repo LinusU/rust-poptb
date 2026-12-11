@@ -1415,6 +1415,25 @@ pub(crate) fn splash(world: &mut World, tribe: Option<Tribe>, place: (WorldPos, 
     passing(world, effect::SPLASH, tribe, place, SPLASH_FOR, true);
 }
 
+/// Makes what the original's drawing makes of a thing sinking: a splash
+/// (type 7, model `0x41`) in the sea, or dust (model `0x33`, only shown)
+/// on land. As they go by what is in view and how many frames are drawn,
+/// the game's rules do not make them: what tells where and when is the
+/// caller's.
+pub fn drawn(world: &mut World, model: u8, at: WorldPos) {
+    match model {
+        effect::SPLASH => splash(world, None, (at, 0)),
+        effect::DUST => {
+            let class = ThingClass::Marker(7, model);
+            if let Some(dust) = world.things.make_shown(class, None, at) {
+                dust.height = world.land.height_at(at) - DUST_DEPTH;
+                dust.effect = Some(Effect::Passing { life: DUST_LIFE });
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Makes what sets alight what burns in a cell, on its next turn.
 pub(crate) fn kindling(world: &mut World, tribe: Option<Tribe>, at: WorldPos, height: i16) {
     let (things, land) = (&mut world.things, &world.land);

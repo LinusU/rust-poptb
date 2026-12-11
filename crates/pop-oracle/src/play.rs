@@ -72,6 +72,16 @@ pub fn play(
                 }
             }
         }
+        // What the original's drawing made since the turn before.
+        if let Some(before) = &before {
+            let mut made = drawn(before, &row)?;
+            // Dust has no age to tell its order by: each takes the next
+            // free slot of what is only shown.
+            made.sort_by_key(|&(_, _, slot)| world.things.shown_wait(slot));
+            for (model, at, _) in made {
+                pop_sim::effects::drawn(&mut world, model, at);
+            }
+        }
         // The row is the original before this turn, as our world is now.
         let ours = world.things().count();
         let theirs = row["things"].as_array().map_or(0, Vec::len);
@@ -211,6 +221,61 @@ pub fn play(
         before = Some(row);
     }
     Ok(())
+}
+
+/// The splashes and dust the original's drawing made between two rows, in
+/// the order it made them: effects of those models with flag `0x400` of
+/// `0x14` and what the drawing puts at `0x3b`.
+///
+/// The age of a splash, a count of the effects made, tells the order. Dust
+/// is only shown and has the same age as others made with it; each is
+/// given with its slot, which is what tells.
+fn drawn(before: &Value, after: &Value) -> AnyResult<Vec<(u8, WorldPos, u16)>> {
+    // By model, what orders them, x and z, with the slot and how long
+    // each has left.
+    type Made = (u8, u32, u16, u16, u32, u16);
+    let made = |row: &Value| -> AnyResult<Vec<Made>> {
+        let mut made = Vec::new();
+        for thing in row["things"].as_array().into_iter().flatten() {
+            if thing["type"].as_u64() != Some(7) {
+                continue;
+            }
+            let raw = crate::drydock::decode_hex(thing["raw"].as_str().unwrap_or(""))?;
+            let slot = thing["slot"].as_u64().ok_or("a thing without a slot")? as u32;
+            if raw.len() <= 0x6d || raw[0x15] & 4 == 0 {
+                continue;
+            }
+            let order = match (raw[0x2b], raw[0x3b]) {
+                (0x41, 0xe0) => raw[0x2e] as u32,
+                (0x33, 0xe8) => slot,
+                _ => continue,
+            };
+            let word = |at: usize| u16::from_le_bytes([raw[at], raw[at + 1]]);
+            made.push((raw[0x2b], order, word(0x3d), word(0x3f), slot, word(0x6c)));
+        }
+        Ok(made)
+    };
+    // Those of the row before are still there: in the same slot at the
+    // same place, with less time left.
+    let old = made(before)?;
+    let mut new = made(after)?;
+    new.retain(|one| {
+        !old.iter().any(|was| {
+            (was.0, was.2, was.3, was.4) == (one.0, one.2, one.3, one.4) && was.5 >= one.5
+        })
+    });
+    // The count of effects is a byte, which may go round among them.
+    let ages = new.iter().filter(|one| one.0 == 0x41).map(|one| one.1);
+    if ages.clone().max().unwrap_or(0) - ages.min().unwrap_or(0) > 128 {
+        for one in new.iter_mut().filter(|one| one.0 == 0x41) {
+            one.1 = (one.1 + 128) % 256;
+        }
+    }
+    new.sort();
+    Ok(new
+        .into_iter()
+        .map(|(model, _, x, z, slot, _)| (model, WorldPos::new(x, z), slot as u16))
+        .collect())
 }
 
 /// The discoveries of a row, by slot, as the original kept them.
