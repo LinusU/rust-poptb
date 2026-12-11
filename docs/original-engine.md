@@ -3482,7 +3482,8 @@ And of those that do more:
 * `0x7b` (`0x4fbf40`): a marker. The first trigger in its cell is set
   off (bit 2 of its `0x6d`).
 * `0x8f` (`0x4f2160`): a half cell (x, z). The first trigger on it is
-  deleted (`0x4ef180`).
+  deleted (`0x4ef180`), which takes the stone heads in its cell with
+  it as a trigger used up does, the last of them sinking.
 * `0xc1` (`0x48e6c0`): `ON` sets bit `0x40` of the tribe's `0x941`,
   its last stand, and calls `0x41ca10`; `OFF` clears it. With the bit
   the computer's player has no more turns (`0x461510`), so neither does
