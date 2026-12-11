@@ -602,6 +602,12 @@ impl World {
         humans: usize,
     ) -> Self {
         let several_players = humans > 1;
+        // Where several play, the ghost army is a spell to be had
+        // (`0x4c3200`), and so one the level's tribes keep.
+        let mut rules = rules;
+        if several_players {
+            rules.spells[9].sort = 1;
+        }
         // How many tribes are in the game: those the level is for, and
         // where several play, no more than they.
         let seats = (level.header.num_players as usize).min(if several_players {

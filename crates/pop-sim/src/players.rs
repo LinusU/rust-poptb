@@ -11,9 +11,6 @@ use pop_world::{Tribe, World};
 /// Who plays a tribe (`0xc1f`): a human.
 const HUMAN: u8 = 2;
 
-/// The model of the ghost army spell.
-const GHOST_ARMY: usize = 9;
-
 /// Has a human play a tribe that is in the game, in place of the
 /// computer. To be done as the level begins, before its first turn.
 pub fn play_by_human(world: &mut World, tribe: Tribe) {
@@ -22,9 +19,6 @@ pub fn play_by_human(world: &mut World, tribe: Tribe) {
         return;
     }
     world.several_players = true;
-    // Where more than one plays, the ghost army is a spell to be had
-    // (`0x4c3200`).
-    world.rules.spells[GHOST_ARMY].sort = 1;
     let state = &mut world.tribes[tribe.index()];
     state.player = HUMAN;
     state.spells = first.spells;
