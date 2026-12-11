@@ -76,16 +76,22 @@ pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
                 AT_TREE.1
             };
             crate::sounds::going_on(world, thing, sound, 0);
-            let person = thing.person.as_mut()?;
-            // With the tree gone there is nothing to stay for. (The
-            // original has him look for someone carrying wood first.)
-            if person
+            // With the tree gone he looks in his cell for someone
+            // carrying wood, and stares at the first.
+            let gone = thing
+                .person?
                 .target
                 .and_then(|tree| world.things.get(tree))
-                .is_none()
-            {
-                person.countdown = 0;
+                .is_none();
+            if gone {
+                if let Some(carrier) = wood_carrier(world, thing) {
+                    enter(world, thing, State::STARING);
+                    thing.person.as_mut()?.target = Some(carrier);
+                    return None;
+                }
+                thing.person.as_mut()?.target = None;
             }
+            let person = thing.person.as_mut()?;
             person.countdown -= 1;
             (person.countdown <= 0 || thing.motion?.jolted()).then_some(home)
         }
@@ -111,6 +117,18 @@ pub fn turn(world: &mut World, thing: &mut Thing) -> Option<State> {
         }
         _ => None,
     }
+}
+
+/// The first in its cell, but a wild man, with wood in its arms.
+fn wood_carrier(world: &World, thing: &Thing) -> Option<ThingId> {
+    let (cx, cz) = thing.pos.cell();
+    world.things.in_cell(cx as usize, cz as usize).find(|&id| {
+        id != thing.id
+            && world.things.get(id).is_some_and(|other| {
+                matches!(other.class, ThingClass::Person(kind) if kind != PersonKind::Wild)
+                    && other.person.is_some_and(|person| person.wood != 0)
+            })
+    })
 }
 
 /// A turn of roaming.
