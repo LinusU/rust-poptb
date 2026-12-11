@@ -10573,7 +10573,7 @@ turns with nobody giving orders; the rest is not checked.
   her death that takes the last, the stones sink, the cells about the
   site are nobody's, no soul rises and bit `0x10000` of `0x93d` is set,
   which keeps any later one from rising, `0x4d5cf0`) and begin the game with an opening phase (bit
-  `0x80`, `0x41c140`, not looked into).
+  `0x80`, see "The opening phase").
 * Only as many tribes are in the game as there are players
   (`0x96eabf`), what the level places for the others is not made
   (`0x484a10`), and so no computer player is set up (`0x42b660`).
@@ -10593,6 +10593,43 @@ turns with nobody giving orders; the rest is not checked.
 * Armageddon can be cast, and goes on, once the game is won or lost
   (`0x477060`, `0x4772e0`), and nobody goes back to celebrating
   (`0x4e32a0`).
+
+### The opening phase
+
+The level's load begins it where it was chosen (`0x42b513`, `0x41c140`;
+bit `0x20` of `0x89d17c`), after the people have brought their mana for
+the first time. It lasts the balance file's `LSME_DURATION_SECS` (120
+seconds, 30 built in) of 12 turns each, to the turn in `0x96aa92`. For
+each tribe in the game, in turn:
+
+* The cells about its site are marked as nobody's, and its shaman is
+  taken away. Its site goes to where she stood, from a height 10 above
+  how the land lies there (`0xa0b`).
+* The ground is levelled there (as by a shaman making a site, turning
+  nobody to the tribe), the cells about it are marked as the tribe's,
+  and the eight stones are made standing about it.
+* What the tribe holds of every spell is kept (`0xc3c`), and each spell
+  is given the charges at `0x2e` of its row: 5 of each that shapes land,
+  none of any other.
+
+While it runs no mana is brought (`0x4ecac3`), a player's spells hold
+what they were given and take no more (what is come by is lost; a
+computer player's tribe keeps its mana), no computer player does
+anything (`0x46155c`), no trigger is looked at (`0x4fb285`) and nobody
+is beaten (`0x4ec794`).
+
+At the end of a turn with less than 12 of its turns left (`0x41c6d0`,
+after the mana is shared), each tribe's shaman appears at its site, the
+ground is levelled there again, turning the wild to the tribe, and what
+was kept of the spells is given back (`0x41c520`). A command packet
+begins and ends it too (`0x441fc0`); ours has none, and nothing else
+ends it early.
+
+A recording of level 84 with the phase (`pop-oracle record --opening`,
+1500 turns, no orders given) matches throughout. Not looked into: what
+else the bit changes in casting (`0x49ddaa`, `0x49e868`), in buildings
+(`0x40353d`; there are none), in a shot sent (`0x4bb160`) and on the
+screen. Our viewer casts at once from the tribe's site while it runs.
 
 A player who leaves has all its tribe's people hurt by all the life
 they have, to nobody's credit, and the tribe is in play no more

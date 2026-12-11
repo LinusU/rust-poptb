@@ -887,9 +887,10 @@ Each step is checked against the oracle.
    the ghost army may be had, spies are not unmasked, angels hunt at once and people turn to face
    at once. Of what its set-up screen
    chooses, the host can give teams (`--teams`) and an added spell
-   (`--spell`) and limit how often a shaman may die
-   (`--lives`); not ported are the opening phase and choosing the
-   spells and buildings. Only the
+   (`--spell`), limit how often a shaman may die
+   (`--lives`) and begin with the opening phase (`--opening`; level 84
+   recorded with it matches for 1500 turns with no orders given); not
+   ported is choosing the spells and buildings. Only the
    players' tribes are in the game.
 
 ### The front end
