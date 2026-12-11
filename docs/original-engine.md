@@ -10667,11 +10667,24 @@ was kept of the spells is given back (`0x41c520`). A command packet
 begins and ends it too (`0x441fc0`); ours has none, and nothing else
 ends it early.
 
-A recording of level 84 with the phase (`pop-oracle record --opening`,
-1500 turns, no orders given) matches throughout. Not looked into: what
-else the bit changes in casting (`0x49ddaa`, `0x49e868`), in buildings
-(`0x40353d`; there are none), in a shot sent (`0x4bb160`) and on the
-screen. Our viewer casts at once from the tribe's site while it runs.
+**Casting in the phase.** A cast as a game's click gives it (packet
+`0x6e`) needs a shaman, and without one nothing happens. A spell with
+charges is instead cast at once (packet `0x84`: the spell in the top
+five bits of `a`, the two-cell square it comes from in its low 16,
+the point in `b`; for a person's tribe it needs a charge, takes one
+and begins the 12 turns' wait). Read, not seen done by a click, which
+the oracle cannot give: the interface takes that square from `0x1000`
+behind what the player looks at (`0x4bb160`, the angle at `0x32` of
+the tribe turned `0x400`; outside the phase `0x1c00` and a little to
+one side), and allows only a point within the word at `0x22` of the
+spell's row (7168) of the tribe's site, for Land bridge the square
+too (`0x4c24f0`).
+
+Recordings of level 84 with the phase match throughout, one with no
+orders given (1500 turns) and `cast-opening`. Not looked into: what
+else the bit changes in casting (`0x49ddaa`, `0x49e868`), in
+buildings (`0x40353d`; there are none) and on the screen. Our viewer
+casts as above while it runs.
 
 A player who leaves has all its tribe's people hurt by all the life
 they have, to nobody's credit, and the tribe is in play no more
