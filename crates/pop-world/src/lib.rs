@@ -916,6 +916,10 @@ impl World {
                 thing.angle = angle;
                 thing.look = add_on;
                 thing.height = land.height_at(pos);
+                let add_on = thing.id;
+                if let Some(record) = things.get_mut(id).and_then(|hut| hut.building.as_mut()) {
+                    record.add_on = Some(add_on);
+                }
             }
         }
         // The things are put on the land as the loader leaves it; then it
