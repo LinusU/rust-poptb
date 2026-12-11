@@ -849,9 +849,10 @@ Each step is checked against the oracle.
    A game of several players on level 84 with both given orders
    matches over 900 turns (`several-orders`), as does casting in its
    opening phase (`cast-opening`). Not ported: the packet that ends the
-   phase early (`0x441fc0`), and what the recorder would need for more
-   than a person's flag per player (`0x42b660`). Levels 100 and 131
-   cannot be recorded.
+   phase early (`0x441fc0`). The recorder does not set the flag for
+   several players where each tribe's record is readied (`0x42b660`):
+   with it there the level does not start. Levels 100 and 131 cannot
+   be recorded.
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
    nobody's, its ghosts and its shaman's soul go), and a shaman's death
