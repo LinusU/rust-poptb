@@ -800,6 +800,7 @@ impl Raw<'_> {
         let stone = (class == ThingClass::Scenery(SceneryKind::ReincarnationPillar)
             && self.0[0x2d] <= 2)
             .then(|| Stone {
+                fills: false,
                 rising: self.0[0x2d] == 1,
                 entered: has(flag::ENTERED),
                 countdown: self.i16_at(0x86),
@@ -1958,6 +1959,16 @@ fn but_for_kills(mut thing: Thing) -> Thing {
 }
 
 /// The lines of two things' descriptions that are not the same.
+/// A thing without what a recording cannot give back: whether a site's
+/// stone has come to fill its cell, which the original keeps with the
+/// cell.
+fn but_for_fills(mut thing: Thing) -> Thing {
+    if let Some(stone) = thing.stone.as_mut() {
+        stone.fills = false;
+    }
+    thing
+}
+
 fn differences(ours: &Thing, theirs: &Thing) -> Vec<String> {
     let (ours, theirs) = (format!("{ours:#?}"), format!("{theirs:#?}"));
     let lines: Vec<(&str, &str)> = ours.lines().zip(theirs.lines()).collect();
@@ -2228,7 +2239,8 @@ pub fn turns(
                 .map(but_for_peace)
                 .map(but_for_arena)
                 .map(but_for_kills)
-                .map(but_for_unbegun);
+                .map(but_for_unbegun)
+                .map(but_for_fills);
             let ours = world
                 .things
                 .get(id)
@@ -2238,7 +2250,8 @@ pub fn turns(
                 .map(but_for_peace)
                 .map(but_for_arena)
                 .map(but_for_kills)
-                .map(but_for_unbegun);
+                .map(but_for_unbegun)
+                .map(but_for_fills);
             let entry = tally.entry(key).or_default();
             if ours == theirs {
                 entry.same += 1;

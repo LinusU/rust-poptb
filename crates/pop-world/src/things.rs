@@ -225,6 +225,12 @@ impl Things {
         pos: WorldPos,
         age: u8,
     ) -> Option<&mut Thing> {
+        if matches!(
+            class,
+            ThingClass::Scenery(SceneryKind::Tree(_) | SceneryKind::Fire)
+        ) {
+            self.refill(cell_of(pos));
+        }
         if slot < HIGH_POOL_END {
             self.in_use.push(slot);
         }
@@ -317,6 +323,9 @@ impl Things {
     pub fn remove(&mut self, id: ThingId) -> Option<Thing> {
         let thing = self.slots.get_mut(id.0 as usize)?.take()?;
         let slot = id.0 as u16;
+        if matches!(thing.class, ThingClass::Scenery(_)) {
+            self.refill(cell_of(thing.pos));
+        }
         self.left_at.insert(id.0, thing.pos);
         self.in_use.retain(|&used| used != slot);
         self.cells[cell_of(thing.pos)].retain(|&there| there != slot);
@@ -328,6 +337,21 @@ impl Things {
             self.leaving.push((slot, SLOT_REST));
         }
         Some(thing)
+    }
+
+    /// The original works a cell's flags out again (`0x44fad0`) as a
+    /// tree or a fire is made in it or scenery goes from it, and then any
+    /// stone of a site standing there fills it.
+    fn refill(&mut self, cell: usize) {
+        for at in 0..self.cells[cell].len() {
+            let slot = self.cells[cell][at] as usize;
+            if let Some(stone) = self.slots[slot]
+                .as_mut()
+                .and_then(|thing| thing.stone.as_mut())
+            {
+                stone.fills = true;
+            }
+        }
     }
 
     /// Where a thing is, or the one last in its slot stood.

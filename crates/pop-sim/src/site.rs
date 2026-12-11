@@ -355,6 +355,7 @@ fn stand_stone(world: &mut World, tribe: Tribe, at: WorldPos) -> Option<ThingId>
     let stone = world.things.make(class, Some(tribe), at)?;
     stone.angle = motion::bearing(dx, dz);
     stone.stone = Some(Stone {
+        fills: false,
         rising: true,
         entered: true,
         countdown: 0,

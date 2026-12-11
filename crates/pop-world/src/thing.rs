@@ -1308,6 +1308,9 @@ pub struct Stone {
     pub shaken: bool,
     /// It is sinking back into the ground, to be gone (stage 2).
     pub sinking: bool,
+    /// Its cell's flags have been set again since it was made, and now it
+    /// fills the cell (see [`crate::World::filled`]).
+    pub fills: bool,
 }
 
 /// What Armageddon keeps (from `0x6c` of it on), and its stage (`0x2d`).

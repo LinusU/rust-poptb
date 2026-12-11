@@ -569,8 +569,7 @@ impl World {
     /// The original sets the flag again (`0x44fad0`) only as the level
     /// is set up, and as a tree or a fire is made or scenery goes. A
     /// stone of a site is made in play without that, so it fills no
-    /// cell here. (That something setting the flag again in its cell
-    /// would have it fill that cell is not modelled.)
+    /// cell until something sets the flag again there.
     pub fn filled(&self, cx: i32, cz: i32) -> bool {
         self.things
             .in_cell(
@@ -581,7 +580,7 @@ impl World {
                 self.things.get(id).is_some_and(|thing| {
                     matches!(thing.class, ThingClass::Scenery(kind)
                         if self.rules.scenery_flags(kind) & thing::scenery::FILLS != 0)
-                        && thing.stone.is_none()
+                        && thing.stone.is_none_or(|stone| stone.fills)
                 })
             })
     }
