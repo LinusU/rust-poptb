@@ -1060,7 +1060,8 @@ takes the flag away. Then, while it is off its feet:
 * on the ground, it bounces if it was in the air (`0x400` of `0x10`)
   and came down faster than 64, the upward speed a quarter of the
   falling one; it is no longer in the air, is pushed down the slope as
-  a person is and slowed by 28 (by 72 on some ground; not ported);
+  a person is and slowed by 28, or by 72 in a cell not all of land,
+  however steep it is;
 * in the air (`0x400` set), it slows by 2 along x and z. Nothing more
   pulls it down.
 
