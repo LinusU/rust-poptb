@@ -1378,6 +1378,10 @@ the amount. Ours: `World::shake`, 0 at the start of each turn, and
 `poptb/src/camera.rs`, which jolts the camera so on each frame drawn,
 seeded by the frame.
 
+A trigger that copies an earthquake out makes one before it writes the
+template over it, and so draws for the way it splits the land, though
+the template's way is what stays (level 21).
+
 **Earthquake** (model 26, state 15; set up at `0x50d910`, turn at
 `0x50d9a0`) is made where the spell comes down, with 120 turns
 (`0x6c`), its half cell rounded down to a grid point (`0x72`) and a draw
