@@ -5595,6 +5595,11 @@ it, though the order it takes up again keeps it to its feet.
 A computer player's in state 33 at stage 3, or 2 with `0xa8` 5 or
 more, is done (`0x4f39f0`).
 
+Going into any state clears bits 5, 6, 7, 9 and 11 of `0x76`
+(`0x4d282a`). Bit 6 says a preacher has someone listening to him: one
+who stops preaching is not still heard when he preaches again
+(`l3-preachers`).
+
 Going into state 10 with an order (`0x432260`) clears the flag and
 `0xaa` before the order is begun; if beginning it (whose search may
 find no way) sets the flag again, unless past saving, it goes on into
