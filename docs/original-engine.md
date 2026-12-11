@@ -4949,7 +4949,11 @@ or not.
 
 **Pinned cells.** As a building's shape goes with the last of its wood
 (burnt, worn away or broken off: `0x40b230`), the cells whose corners it
-levels are held at steepness `0x7f` (flag `0x4000000`). A point so held
+levels are held at steepness `0x7f` (flag `0x4000000`), and put in the places
+that cool (`0x4509d0` kind 1, with the cells of its footprint and the
+reach `max((width + 1) / 2, (depth + 1) / 2) + 1`), which are
+cooled as a spell's are after 6000 turns (not seen: no recording runs so
+long after a building goes). A point so held
 is not at 0, so where the land has since sunk, or sinks later, the cells
 about it are judged land when next queued, and points of the shore there
 are lifted to 1. In `atlantis-rise` the rising island does this to the
@@ -9360,7 +9364,7 @@ Its turn in state 4 (`0x408ab0`) counts `0xa7` down:
   (`0x4ef180`): the shape's cells are freed (`0x4ba410`); the building,
   unless more came to it than it holds, is pulled down (`0x403820`,
   which calls `0x403860`, see "Brought down"), and a count of buildings
-  burned down is kept (`0x41b550`; not ported).
+  burned down is kept (`0x41b550`, which adds to the tribe's tally).
 * At 0 it goes into state 1, under way again, with its shape.
 
 The shape of a building, once begun (`0x4b8bb0`), counts `0x94` down by
@@ -9445,8 +9449,8 @@ has its first turn in state 3 at once (`0x406f40`):
   `0x20000` cleared), it no longer marks the land its tribe may build on
   (`0x4f6cc0`), and its shape, hull, smoke and add-on are removed (what
   a guard tower, temple or prison does to its tribe is not ported); and a count of
-  buildings brought down is kept for the tribe at `0xaf` (`0x41b550`;
-  not ported). Then it is removed.
+  buildings brought down is kept for the tribe at `0xaf` (`0x41b550`).
+  Then it is removed.
 
 **The ruin** (set up at `0x500d1b`) takes the model, look (`0x33` to
 `0x3c`), angle and the rest of the record from `0x68` on of the
