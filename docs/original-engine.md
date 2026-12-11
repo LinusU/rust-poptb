@@ -2676,7 +2676,7 @@ its own (`0x485660`, into `0x89b9a9 + 0x90 × player`), and its first
 spell whose sort is 0 or 2 is taken from every tribe in the game
 (`0x4c2c60`). The sort is the `u16` at the start of the spell's row in
 the table at `0x5a80d0` (`0x3e` bytes a model): 0 none, 1 a spell, 2 a
-spell had only when bit 1 of `0x89d17d` is set. Model 9, the guardian
+spell had only when bit 1 of `0x89d17d` is set. Model 9, the ghost
 army, has a 1 two bytes on; in a game for one, the sort of such a
 spell is set to 0 (`0x4c3200`), so on map 84 blue does not have it. A
 spell's row also has, at 4, the mana a charge costs (`SPELL_*` in the
@@ -10561,7 +10561,7 @@ disassembly; no recording is of such a game, so none is checked).
   stones sink) and begin the game with an opening phase (`0x41c140`,
   not looked into).
 * No computer player is set up (`0x42b660`).
-* Guardian army may be had (`0x4c3200`, `0x42ca00`).
+* The ghost army (spell 9) may be had (`0x4c3200`, `0x42ca00`).
 * Mana owed waits 50 turns, not 1000 (`0x41a500`), and none is cut
   short as it is seen to arrive (`0x482290`).
 * A spy is not unmasked as it sabotages, though the draw is made
