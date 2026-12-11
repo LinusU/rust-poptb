@@ -532,6 +532,16 @@ impl Session {
         }))
     }
 
+    /// The slot of whom the path routines last worked for.
+    fn walker(&mut self) -> AnyResult<Value> {
+        let at = self.drydock.read_u32(layout::LAST_WALKER)?;
+        let slot = at
+            .checked_sub(layout::THINGS)
+            .map(|offset| (offset / layout::THING_SIZE as u32) as usize)
+            .filter(|&slot| slot < layout::THING_SLOTS);
+        Ok(json!(slot))
+    }
+
     /// The searches for wood that are in use, each with the places on
     /// its list in order: five bytes a place, its block, how far it is,
     /// and its flags.
@@ -722,7 +732,7 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
             "turn": session.turn, "seed": session.seed()?, "tribes": tribes, "spells": spells,
             "orders": orders, "computers": session.computers()?,
             "things": things, "pools": session.pools(&table)?, "routes": session.routes()?,
-            "wood": session.wood()?,
+            "wood": session.wood()?, "walker": session.walker()?,
             "wild_zones": encode_hex(&session.drydock.read(layout::WILD_ZONES, 64)?),
         });
         // The land is big and seldom changes, so it is only written when it has.

@@ -154,6 +154,8 @@ pub struct Thing<'a> {
 /// How many wild men were in each of the world's 64 squares at the last
 /// count, a byte each.
 pub const WILD_ZONES: u32 = 0x8e03e4;
+/// Whom the path routines last worked for: a thing's address.
+pub const LAST_WALKER: u32 = 0x9557c8;
 
 /// The searches for wood: twelve `i32` of counts, then, a little after,
 /// the searches themselves.

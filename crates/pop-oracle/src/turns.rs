@@ -1482,6 +1482,8 @@ struct Row {
     /// How many wild men were in each square at the last count, if the
     /// recording has it.
     wild_zones: Option<[u8; 64]>,
+    /// Whom the path routines last worked for, if the recording says.
+    walker: Option<ThingId>,
 }
 
 impl Row {
@@ -1576,6 +1578,8 @@ impl Row {
         };
         let routes = routes_of(&row)?;
         let wood = wood_of(&row)?;
+        // (Recordings from before it was kept have none.)
+        let walker = row["walker"].as_u64().map(|slot| ThingId(slot as u32));
         let wild_zones = match row["wild_zones"].as_str() {
             Some(hex) => decode_hex(hex)?.try_into().ok(),
             None => None,
@@ -1594,6 +1598,7 @@ impl Row {
             routes,
             wood,
             wild_zones,
+            walker,
         })
     }
 
@@ -2076,6 +2081,7 @@ pub fn turns(
             world.wood = wood.clone();
         }
         world.things = was.table();
+        world.walker = was.walker;
         world.tribes = was.tribes();
         world.tick = turn as u64;
         // Without the count recorded, the wild men are counted as they
