@@ -971,11 +971,12 @@ impl Land {
         self.revision += 1;
     }
 
-    /// Whether the four cells round a grid point are all land.
+    /// Whether the four cells round a grid point are all land, as they
+    /// were last judged.
     fn inland(&self, x: i32, z: i32) -> bool {
         [(x - 1, z - 1), (x, z - 1), (x - 1, z), (x, z)]
             .iter()
-            .all(|&(cx, cz)| self.corners_near_land(cx, cz) == [true; 4])
+            .all(|&(cx, cz)| self.is_all_land(cx, cz))
     }
 
     /// Ground height under a position, as the original works it out: on the
