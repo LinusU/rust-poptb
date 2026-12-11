@@ -11,7 +11,7 @@
 //!
 //! What goes over the wire is one JSON object to a line: first, from the
 //! host, `{"tribe": T, "level": L, "players": N, "teams": [..]}` (and
-//! `"spell"`, if one was added); then, from each player
+//! `"spell"` and `"lives"`, if chosen); then, from each player
 //! for each turn, `{"turn": N, "tribe": T, "orders": [[type, a, b], ...],
 //! "view": [x, z, angle]}`. When a player leaves, the host tells the
 //! rest `{"gone": T, "after": N}`: on the turn after its last word, N,
@@ -114,6 +114,9 @@ pub fn write_setup(setup: &Setup, line: &mut serde_json::Value) {
     if let Some(spell) = setup.spell {
         line["spell"] = spell.into();
     }
+    if setup.lives != 0 {
+        line["lives"] = setup.lives.into();
+    }
 }
 
 /// What a line says was chosen; what it does not say is as by default.
@@ -123,6 +126,7 @@ pub fn read_setup(line: &serde_json::Value) -> Setup {
         *team = line["teams"][tribe].as_u64().unwrap_or(1) as u8;
     }
     setup.spell = line["spell"].as_u64().map(|spell| spell as u8);
+    setup.lives = line["lives"].as_u64().unwrap_or(0) as u8;
     setup
 }
 

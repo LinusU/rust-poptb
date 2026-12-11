@@ -223,6 +223,11 @@ pub struct TribeState {
     pub out: i32,
     /// Who plays it (`0xc1f`): 0 nobody, 1 the computer, 2 a human.
     pub player: u8,
+    /// How often its shaman may yet die (`0xc5b`), where that was
+    /// limited before a game of several players; 0 for no limit.
+    pub lives: u8,
+    /// Its shaman comes back no more (`0x10000` of `0x93d`).
+    pub no_return: bool,
     /// Its shaman (`0x89da65`): the one the level puts down, not any
     /// made later.
     pub shaman: Option<ThingId>,

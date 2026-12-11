@@ -48,6 +48,9 @@ pub struct Setup {
     /// A spell every tribe has besides the level's: Armageddon,
     /// bloodlust or teleport (bits 2, 4 and 8 of `0x89bc61`).
     pub spell: Option<u8>,
+    /// How often each shaman may die, 0 for no limit (bit `0x20` of
+    /// `0x89bc61`, the number at `0x89bc60`).
+    pub lives: u8,
 }
 
 impl Default for Setup {
@@ -55,6 +58,7 @@ impl Default for Setup {
         Self {
             teams: [1; 4],
             spell: None,
+            lives: 0,
         }
     }
 }
@@ -73,6 +77,9 @@ pub fn set_up(world: &mut World, setup: &Setup) {
                 .filter(|&other| setup.teams[other] == team)
                 .fold(0, |allies, other| allies | 1 << other)
         };
+    }
+    for state in &mut world.tribes {
+        state.lives = setup.lives;
     }
     // (`0x42ca00`.)
     if let Some(model) = setup.spell

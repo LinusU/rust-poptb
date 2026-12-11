@@ -648,7 +648,11 @@ fn die(world: &mut World, thing: &mut Thing) -> bool {
         person.stage -= 1;
         return false;
     }
-    souls::rise(world, thing);
+    let returns = thing.class != ThingClass::Person(PersonKind::Shaman)
+        || thing.tribe.is_none_or(|tribe| may_return(world, tribe));
+    if returns {
+        souls::rise(world, thing);
+    }
     tally_death(world, thing);
     if thing.class == ThingClass::Person(PersonKind::Shaman)
         && let Some(tribe) = thing.tribe
@@ -660,6 +664,30 @@ fn die(world: &mut World, thing: &mut Thing) -> bool {
     census::removed(world, thing);
     world.things.remove(thing.id);
     true
+}
+
+/// Whether a tribe's shaman, dying, is to come back (in `0x4d5cf0`). In
+/// a game of several players where her lives were limited, this death is
+/// one of them; the last has the tribe's stones sink and the cells about
+/// its site be nobody's.
+fn may_return(world: &mut World, tribe: Tribe) -> bool {
+    let several = world.several_players;
+    let state = &mut world.tribes[tribe.index()];
+    if state.no_return {
+        return false;
+    }
+    if !several || state.lives == 0 {
+        return true;
+    }
+    state.lives -= 1;
+    if state.lives != 0 {
+        return true;
+    }
+    state.no_return = true;
+    let site = state.site;
+    crate::armageddon::sink(world, tribe);
+    crate::site::mark(&mut world.land, site, None);
+    false
 }
 
 /// Counts a death for the tribe it was of and the one that killed it
