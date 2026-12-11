@@ -201,10 +201,16 @@ pub fn update(world: &mut World, id: ThingId) {
         }
         routes::follow(world, &mut thing);
     }
-    if world
-        .things
-        .get(id)
-        .is_some_and(|before| before.pos != thing.pos)
+    // One that has come out of a building stands on the ground again,
+    // moving or not (`0x4e6d00`).
+    let out_of_doors = thing
+        .person
+        .is_some_and(|person| !person.inside && person.vehicle.is_none());
+    if out_of_doors
+        || world
+            .things
+            .get(id)
+            .is_some_and(|before| before.pos != thing.pos)
     {
         step_down(world, &mut thing);
     }
@@ -708,11 +714,11 @@ fn tally_death(world: &mut World, thing: &Thing) {
     }
 }
 
-/// One who moves stands on the ground again, unless on the cells of a
-/// building that keeps people up: a boat or balloon hut (`0x4e6d00`,
-/// by the word at `0x5a724e` of the building's row). One let out of a
-/// building is put to the same rule.
-pub(crate) fn step_down(world: &World, thing: &mut Thing) {
+/// One who moves, or is out of doors, stands on the ground, unless on the
+/// cells of a building that keeps people up: a boat or balloon hut
+/// (`0x4e6d00`, by the word at `0x5a724e` of the building's row). One let
+/// out of a building keeps its place up there until its own turn.
+fn step_down(world: &World, thing: &mut Thing) {
     let (cx, cz) = thing.pos.cell();
     let kept = world
         .land

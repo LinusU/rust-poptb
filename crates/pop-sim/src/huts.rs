@@ -1431,7 +1431,6 @@ pub(crate) fn leave(world: &mut World, thing: &mut Thing, building: ThingId) {
         // No longer being trained (`0x4d80e0`).
         person.in_training = false;
     }
-    people::step_down(world, thing);
     thing.height = world.land.height_at(thing.pos);
     world.things.enter_cell(thing.id);
     // A trainer works out anew whether it is training.
