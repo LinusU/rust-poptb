@@ -44,6 +44,12 @@ pub const SET_UP: [u32; 4] = [0x484a10, 0x516eb0, 0x4c3200, SPELL_SET_UP];
 pub const SPELL_SET_UP: u32 = 0x42ca00;
 /// What the level has of spells and buildings, a word each, and the same
 /// at the start of each tribe's record of what it has.
+/// Where the level's load asks whether the opening phase is to begin
+/// (`0x41c140`), and where it goes on from that; and the bit of what was
+/// set up before the game that says so.
+pub const OPENING_STARTS: [u32; 2] = [0x42b501, 0x42b518];
+pub const HEADER_FLAGS: u32 = 0x89b7a3;
+pub const HEADER_OPENING: u32 = 8;
 pub const LEVEL_CHOICES: u32 = 0x89b741;
 pub const TRIBE_CHOICES: u32 = 0x96070a;
 pub const TRIBE_CHOICES_SIZE: u32 = 0x38;

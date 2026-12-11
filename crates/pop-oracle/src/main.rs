@@ -75,6 +75,8 @@ struct Options {
     script: Option<(u8, PathBuf)>,
     /// The level is played by the rules for several players.
     several: bool,
+    /// Such a game begins with the opening phase.
+    opening: bool,
     recording: Option<PathBuf>,
     show: usize,
     slot: Option<u32>,
@@ -130,6 +132,7 @@ fn main() -> AnyResult<()> {
         commands: None,
         script: None,
         several: false,
+        opening: false,
         recording: None,
         show: 10,
         slot: None,
@@ -147,6 +150,10 @@ fn main() -> AnyResult<()> {
             "--out" => options.out = Some(value()?.into()),
             "--commands" => options.commands = Some(value()?.into()),
             "--several" => options.several = true,
+            "--opening" => {
+                options.several = true;
+                options.opening = true;
+            }
             "--script" => {
                 let given = value()?;
                 let (tribe, path) = given.split_once(':').ok_or("--script is TRIBE:FILE")?;
@@ -194,7 +201,7 @@ fn main() -> AnyResult<()> {
         }
         _ => {
             eprintln!(
-                "usage: pop-oracle record (--level N | --dat FILE --hdr FILE) [--turns T] [--out FILE] [--script TRIBE:FILE] [--several]"
+                "usage: pop-oracle record (--level N | --dat FILE --hdr FILE) [--turns T] [--out FILE] [--script TRIBE:FILE] [--several] [--opening]"
             );
             eprintln!("       pop-oracle check [--level N]");
             eprintln!("       pop-oracle steps --recording FILE [--show N]");
@@ -296,11 +303,30 @@ impl Session {
                 drydock.call("breakpoint.add", json!({"addr": addr}))?;
             }
         }
+        if options.opening {
+            for addr in layout::OPENING_STARTS {
+                drydock.call("breakpoint.add", json!({"addr": addr}))?;
+            }
+        }
         // Where the set-up function running with the flag returns to.
         let mut back = None;
         loop {
             match drydock.run(60.0)? {
                 Stop::Breakpoint(layout::TURN_LOOP) => break,
+                // Where the level's load asks whether to begin the
+                // opening phase, and where it has.
+                Stop::Breakpoint(at)
+                    if options.opening && layout::OPENING_STARTS.contains(&at) =>
+                {
+                    let begins = at == layout::OPENING_STARTS[0];
+                    set_several(&mut drydock, begins)?;
+                    if begins {
+                        let flags = drydock.read_u32(layout::HEADER_FLAGS)?;
+                        let flags = flags | layout::HEADER_OPENING;
+                        drydock.write(layout::HEADER_FLAGS, &flags.to_le_bytes())?;
+                    }
+                    drydock.step_instruction()?;
+                }
                 Stop::Breakpoint(at) if options.several => {
                     if back == Some(at) {
                         set_several(&mut drydock, false)?;
@@ -329,6 +355,11 @@ impl Session {
                     drydock.step_instruction()?;
                 }
                 other => return Err(format!("the level did not start: {other:?}").into()),
+            }
+        }
+        if options.opening {
+            for addr in layout::OPENING_STARTS {
+                drydock.call("breakpoint.remove", json!({"addr": addr}))?;
             }
         }
         if options.several {
@@ -643,6 +674,9 @@ fn record(game: &GameDir, options: &Options) -> AnyResult<()> {
     let mut header = json!({"exe": layout::EXE, "exe_sha256": layout::EXE_SHA256, "level": level, "thing_size": layout::THING_SIZE});
     if options.several {
         header["several"] = true.into();
+        if options.opening {
+            header["opening"] = true.into();
+        }
     }
     if let Some((tribe, path)) = &options.script {
         // The tokens and values the file begins with, over those the

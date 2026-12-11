@@ -53,6 +53,10 @@ pub fn play(
     let mut world = crate::open_level(&level, &BuildingShapes::load(game)?, rules, &header);
     crate::use_script(&mut world, &header)?;
     pop_sim::begin(&mut world);
+    // As the original's load does once the level has begun.
+    if header["opening"] == true {
+        pop_sim::opening::begin(&mut world);
+    }
 
     let mut before: Option<Value> = None;
     for line in lines {

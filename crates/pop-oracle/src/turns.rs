@@ -1718,6 +1718,7 @@ impl Row {
             state.mana_in = raw.u32_at(0x955) as i32;
             state.mana = raw.u32_at(0x959) as i32;
             state.mana_brought = raw.u32_at(0x95d) as i32;
+            state.kept_charges[1..31].copy_from_slice(&raw.0[0xc3d..0xc5b]);
             state.advice = raw.u32_at(0x961) as i32;
             for (model, mana) in state.spell_mana.iter_mut().enumerate() {
                 *mana = raw.u32_at(0x969 + 4 * model) as i32;
@@ -2016,6 +2017,9 @@ pub fn turns(
     rules.take_executable(&exe);
     rules.take_animations(&pop_assets::anim::Animations::load(game)?);
     let mut world = crate::open_level(&level, &BuildingShapes::load(game)?, rules, &header);
+    if header["opening"] == true {
+        world.opening = Some(world.rules.opening_turns);
+    }
     crate::use_script(&mut world, &header)?;
     // What an Atlantis set sinks, it keeps a record of before the first turn.
     pop_sim::atlantis::keep_records(&mut world);
@@ -2189,6 +2193,7 @@ pub fn turns(
         pop_sim::census::count(&mut world);
         pop_sim::mana::end_turn(&mut world);
         pop_sim::busy::reckon(&mut world);
+        pop_sim::opening::turn(&mut world);
         world.land.set_up_changed();
         pop_sim::last_stand::turn(&mut world);
         // Then the game is drawn, and a spell's icon may reach the panel.
