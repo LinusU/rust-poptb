@@ -1454,6 +1454,18 @@ const LEVELLING_STARTS: u16 = 0x9e;
 /// thing that does it. A tribe has one levelling at a time: a second ends
 /// as it starts, though it has taken a slot by then, and it is still
 /// that slot which is given.
+/// As [`start_levelling`], turning the wild men about it to the tribe
+/// (flag 1 at `0x76`, `0x50c820`).
+pub(crate) fn start_converting(world: &mut World, tribe: Tribe, at: WorldPos, height: i16) {
+    let levelling = start_levelling(world, tribe, at, height);
+    if let Some(Effect::Levelling { converts, .. }) = levelling
+        .and_then(|id| world.things.get_mut(id))
+        .and_then(|thing| thing.effect.as_mut())
+    {
+        *converts = true;
+    }
+}
+
 pub fn start_levelling(
     world: &mut World,
     tribe: Tribe,

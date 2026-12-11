@@ -128,6 +128,10 @@ const ATTRIBUTES: i32 = 1000;
 /// (`0x4615f0`, only some of it ported); a tribe the computer does not
 /// play only sees to the land it may build on (`0x4f6c20`).
 pub fn turn(world: &mut World) {
+    // No computer player does anything in the opening phase (`0x46155c`).
+    if world.opening.is_some() {
+        return;
+    }
     // While Armageddon is on nobody plays (bit `0x100000` of `0x895da4`).
     if world.armageddon.is_some() {
         return;

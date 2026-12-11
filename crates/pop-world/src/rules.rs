@@ -246,6 +246,11 @@ pub struct Rules {
     pub shaman_dead_gain: i32,
     /// The mana every tribe has to begin with (`0x5aa40c`).
     pub start_mana: i32,
+    /// The charges of each spell given for the opening phase of a game of
+    /// several players (the byte at `0x2e` of its row).
+    pub opening_charges: [u8; 32],
+    /// The turns that phase lasts (`0x5aa5d4`, in seconds of 12 turns).
+    pub opening_turns: u32,
     /// The most mana a computer player's tribe can have (`0x5aa408`).
     pub most_mana: i32,
     /// The flags of each model of scenery (see [`crate::thing::scenery`]).
@@ -413,6 +418,8 @@ impl Default for Rules {
             shaman_dead_gain: 0,
             start_mana: 42000,
             most_mana: 1_000_000,
+            opening_charges: [0; 32],
+            opening_turns: 30 * 12,
             // Read from the executable ([`Rules::take_executable`]).
             scenery_flags: [0; SCENERY_MODELS],
             // What each spell is and sends is read from the executable
@@ -566,6 +573,11 @@ impl Rules {
         for (kind, row) in FIDGET_ROWS {
             if let Some([again]) = exe.bytes::<1>(PLAYED_AT + row * PLAYED_ROW + 2) {
                 self.fidget_rounds[kind as usize] = again as i8 as i16 + 1;
+            }
+        }
+        for (model, given) in self.opening_charges.iter_mut().enumerate().take(31).skip(1) {
+            if let Some([byte]) = exe.bytes::<1>(SPELLS_AT + model as u32 * SPELL_ROW + 0x2e) {
+                *given = byte;
             }
         }
         for (model, spell) in self.spells.iter_mut().enumerate().skip(1) {
@@ -800,6 +812,9 @@ impl Rules {
         }
         if let Some(mana) = constants.get("START_MANA") {
             rules.start_mana = mana as i32;
+        }
+        if let Some(seconds) = constants.get("LSME_DURATION_SECS") {
+            rules.opening_turns = seconds as u32 * 12;
         }
         if let Some(mana) = constants.get("MAX_MANA") {
             rules.most_mana = mana as i32;

@@ -207,7 +207,9 @@ fn toggle_panel(visible: Res<HudVisible>, mut panel: Single<&mut Visibility, Wit
 /// (once near enough, flag `0x80`); Escape or a right click puts it away.
 /// With Ctrl held its effects are made there at once, without the shaman
 /// (packet `0x84`, as the panel's action `0xc4` sends), cast from there
-/// too.
+/// too. In the opening phase there is no shaman, and a plain click casts
+/// at once, from the tribe's site. (That it is cast from there is ours:
+/// what the original sends then is not known.)
 #[allow(clippy::too_many_arguments)]
 fn cast(
     window: Single<&Window>,
@@ -218,6 +220,7 @@ fn cast(
     frame: Res<bevy::diagnostic::FrameCount>,
     focus: Res<ViewFocus>,
     land: Res<RenderLand>,
+    world: Res<GameWorld>,
     over_overlay: Res<OverOverlay>,
     mut casting: ResMut<Casting>,
     mut orders: ResMut<Orders>,
@@ -245,8 +248,19 @@ fn cast(
         return;
     };
     let at = world_pos(cells);
+    let opening = world.0.opening.map(|_| {
+        let site = world.0.tribes[player().index()].site;
+        ((site.x >> 8) as u8, (site.z >> 8) as u8)
+    });
     orders.0.push(
-        if keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight) {
+        if let Some(from) = opening {
+            Command::CastAtOnce {
+                tribe: player(),
+                spell: spell & 0x7f,
+                from,
+                to: at,
+            }
+        } else if keys.pressed(KeyCode::ControlLeft) || keys.pressed(KeyCode::ControlRight) {
             Command::CastAtOnce {
                 tribe: player(),
                 spell: spell & 0x7f,

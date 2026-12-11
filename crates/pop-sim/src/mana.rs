@@ -50,6 +50,11 @@ pub fn end_turn(world: &mut World) {
         if state.in_play && state.out == 0 {
             let seen = tribe == Tribe::Blue && !world.several_players;
             take_owed(&mut world.tribes[tribe.index()], seen);
+            // In the opening phase a player's spells hold what they were
+            // given and take no more, so what comes by is lost.
+            if world.opening.is_some() && world.tribes[tribe.index()].player != COMPUTER {
+                world.tribes[tribe.index()].mana_in = 0;
+            }
             if world.tribes[tribe.index()].mana_in != 0 {
                 let trainers = crate::train::share_mana(world, tribe);
                 let advised = advise(&mut world.tribes[tribe.index()], &world.rules, trainers);
@@ -67,7 +72,8 @@ pub fn end_turn(world: &mut World) {
 /// turns at `turn`: their people bring their mana if it is time. Within
 /// a turn the count is the turn's own; at its end, the next one's.
 pub(crate) fn counted(world: &mut World, turn: u64) {
-    if turn.is_multiple_of(EVERY) {
+    // None is brought in the opening phase (`0x4ecac3`).
+    if world.opening.is_none() && turn.is_multiple_of(EVERY) {
         bring(world);
     }
 }

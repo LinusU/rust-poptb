@@ -281,6 +281,9 @@ pub struct TribeState {
     /// The charges of each spell, by model, in the low four bits (`0x14`
     /// there).
     pub charges: [u8; 32],
+    /// What the charges were before the opening phase, to be given back as
+    /// it ends (`0xc3c`).
+    pub kept_charges: [u8; 32],
     /// Turns until its shaman may cast again (`0xc5e`): set when she
     /// casts, if a person plays the tribe.
     pub cast_wait: u8,
@@ -508,6 +511,9 @@ pub struct World {
     /// A game of several human players (bit 8 of `0x89c661`): who is
     /// beaten and who has won goes otherwise.
     pub several_players: bool,
+    /// The opening phase of such a game runs until this turn (bit `0x20`
+    /// of `0x89d17c`, with `0x96aa92`).
+    pub opening: Option<u32>,
     /// What each tribe has done in the level, for the screen at its end
     /// (`0x969dc6`; see [`tally`]).
     pub tallies: [[u32; tally::COUNT]; 4],
@@ -1271,6 +1277,7 @@ impl World {
             huts_loaded,
             tallies: [[0; tally::COUNT]; 4],
             several_players,
+            opening: None,
             fall_heard: 0,
             shake: 0,
             sunken: Sunken::default(),
@@ -1310,9 +1317,11 @@ impl World {
         let building = self
             .things()
             .find(|t| matches!(t.class, ThingClass::Building(_)));
-        shaman
-            .or(building)
-            .map(|t| t.pos)
+        // In the opening phase there is no shaman yet, and the view is
+        // on the site.
+        self.opening
+            .map(|_| self.tribes[Tribe::Blue.index()].site)
+            .or_else(|| shaman.or(building).map(|t| t.pos))
             .unwrap_or(WorldPos::cell_center(MAP_SIZE / 2, MAP_SIZE / 2))
     }
 }

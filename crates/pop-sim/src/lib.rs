@@ -52,6 +52,7 @@ mod listeners;
 pub mod mana;
 pub mod melee;
 pub mod motion;
+pub mod opening;
 pub mod people;
 pub mod prison;
 pub mod pieces;
@@ -1031,6 +1032,7 @@ pub fn step(world: &mut World, commands: &[Command]) {
     lookout::alarm(world);
     mana::end_turn(world);
     busy::reckon(world);
+    opening::turn(world);
     world.land.set_up_changed();
     world.land.cool_held(world.tick as u32);
     world.things.end_turn();
@@ -1095,7 +1097,8 @@ pub(crate) fn update(world: &mut World, id: ThingId) {
         ThingClass::Marker(10, unseen::GLIMMER) => glimmer::turn(world, id),
         ThingClass::Marker(10, unseen::WOOD_WANTED) => fetch::marker_turn(world, id),
         ThingClass::Vehicle(_) => drive::turn(world, id),
-        ThingClass::Marker(6, 6) => triggers::turn(world, id),
+        // (No trigger is looked at in the opening phase, `0x4fb285`.)
+        ThingClass::Marker(6, 6) if world.opening.is_none() => triggers::turn(world, id),
         ThingClass::Marker(6, 2) => discoveries::turn(world, id),
         ThingClass::Marker(6, pop_world::DISCOVERY_MARKER) => discoveries::mark_turn(world, id),
         _ => {}

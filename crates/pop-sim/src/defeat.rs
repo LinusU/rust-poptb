@@ -59,6 +59,11 @@ pub fn check(world: &mut World) {
         }
     }
     if world.several_players {
+        // Nobody has anybody in the opening phase, and none is beaten for
+        // it (`0x4ec794`).
+        if world.opening.is_some() {
+            return;
+        }
         several(world);
         return;
     }

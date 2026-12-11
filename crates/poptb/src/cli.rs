@@ -36,6 +36,7 @@ Options:
   --spell NAME         a spell for every tribe of a hosted game besides the
                        level's: armageddon, bloodlust or teleport
   --lives N            how often each shaman may die in a hosted game
+  --opening            begin a hosted game with the opening phase
                        before she comes back no more (no limit by default)
   --join HOST:PORT     join a game hosted there, playing the tribe and the
                        level the host gives
@@ -161,6 +162,7 @@ impl Args {
                     }
                 }
                 "--lives" => args.setup.lives = num(&value("--lives")?)?,
+                "--opening" => args.setup.opening = true,
                 "--spell" => {
                     let v = value("--spell")?;
                     let (_, model) = pop_sim::players::EXTRA_SPELLS

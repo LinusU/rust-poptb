@@ -45,6 +45,8 @@ pub struct Setup {
     /// How often each shaman may die, 0 for no limit (bit `0x20` of
     /// `0x89bc61`, the number at `0x89bc60`).
     pub lives: u8,
+    /// The game begins with the opening phase (bit `0x80` of `0x89bc61`).
+    pub opening: bool,
 }
 
 impl Default for Setup {
@@ -53,6 +55,7 @@ impl Default for Setup {
             teams: [1; 4],
             spell: None,
             lives: 0,
+            opening: false,
         }
     }
 }
@@ -83,6 +86,9 @@ pub fn set_up(world: &mut World, setup: &Setup) {
         for state in world.tribes.iter_mut().filter(|state| state.in_play) {
             state.spells |= 1 << model;
         }
+    }
+    if setup.opening {
+        crate::opening::begin(world);
     }
 }
 

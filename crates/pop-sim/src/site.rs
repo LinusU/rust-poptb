@@ -91,6 +91,40 @@ fn lie_of_land(land: &Land, place: WorldPos) -> i32 {
     heights / (SURVEYED * SURVEYED)
 }
 
+/// The height a site at a place is to be made from: how the land lies
+/// round it, and some more (`0x44eb40` and 10, kept at `0xa0b`).
+pub(crate) fn raised_lie_of_land(land: &Land, place: WorldPos) -> i16 {
+    (lie_of_land(land, place) + RAISED) as i16
+}
+
+/// Where a stone of a site stands.
+fn stone_place(site: WorldPos, index: usize) -> WorldPos {
+    let (cx, cz) = site.cell();
+    let (dx, dz) = STONE_CELLS[index];
+    WorldPos::cell_center(
+        (cx as i32 + dx).rem_euclid(MAP_SIZE as i32) as usize,
+        (cz as i32 + dz).rem_euclid(MAP_SIZE as i32) as usize,
+    )
+}
+
+/// Has all the stones of a tribe's site stand about it at once, with no
+/// shaman to call them up.
+pub(crate) fn stand_stones(world: &mut World, tribe: Tribe) {
+    let site = world.tribes[tribe.index()].site;
+    for index in 0..SITE_STONES {
+        let stone = stand_stone(world, tribe, stone_place(site, index));
+        if let Some(stone) = stone.and_then(|id| world.things.get_mut(id))
+            && let Some(record) = stone.stone.as_mut()
+        {
+            record.rising = false;
+            record.entered = false;
+            record.countdown = 0;
+            record.buried = 0;
+        }
+        world.tribes[tribe.index()].stones[index] = stone;
+    }
+}
+
 /// How far round a site, in rings of cells, the cells about it lie,
 /// with those next to them.
 const ABOUT_A_SITE: usize = 3;
@@ -252,12 +286,7 @@ pub(crate) fn make(world: &mut World, thing: &mut Thing, place: WorldPos) -> boo
             // calls it up.
             let index = (person.countdown - 1) as usize;
             person.countdown -= 1;
-            let (cx, cz) = state.site.cell();
-            let (dx, dz) = STONE_CELLS[index];
-            let to = WorldPos::cell_center(
-                (cx as i32 + dx).rem_euclid(MAP_SIZE as i32) as usize,
-                (cz as i32 + dz).rem_euclid(MAP_SIZE as i32) as usize,
-            );
+            let to = stone_place(state.site, index);
             let (dx, dz) = thing.pos.delta_to(to);
             let angle = motion::bearing(dx, dz);
             if let Aim::Facing(_) = motion.aim {
