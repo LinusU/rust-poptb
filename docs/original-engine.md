@@ -10576,3 +10576,8 @@ disassembly; no recording is of such a game, so none is checked).
   (`0x477060`, `0x4772e0`), and nobody goes back to celebrating
   (`0x4e32a0`).
 
+A player who leaves has all its tribe's people hurt by all the life
+they have, to nobody's credit, and the tribe is in play no more
+(`0x4996b0`). The original learns of it from its network library; ours
+carries it as a packet of a type of our own, `0xff`, so that a save
+gives it again.
