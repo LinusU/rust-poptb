@@ -320,6 +320,16 @@ pub(crate) fn back_out_of(land: &Land, at: &mut WorldPos, velocity: &mut [i32; 3
     *at = to;
 }
 
+/// How much what slides over the ground at a place slows.
+pub(crate) fn friction(land: &Land, at: WorldPos) -> i32 {
+    let (cx, cz) = at.cell();
+    if land.is_all_land(cx as i32, cz as i32) {
+        FRICTION
+    } else {
+        SHORE_FRICTION
+    }
+}
+
 /// Slows a velocity along one axis by so much, down to nothing.
 pub(crate) fn slowed(along: i32, by: i32) -> i32 {
     if along.abs() >= by {
@@ -387,13 +397,7 @@ fn tumble(
         motion.velocity[2] += down_z;
         // Where it may stand; harder off land all over, at sea too.
         if !land.is_too_steep(thing.pos, Pass::ANY) {
-            let (cx, cz) = thing.pos.cell();
-            let (cx, cz) = (cx as i32, cz as i32);
-            let friction = if land.is_all_land(cx, cz) {
-                FRICTION
-            } else {
-                SHORE_FRICTION
-            };
+            let friction = friction(land, thing.pos);
             motion.velocity[0] = slowed(motion.velocity[0], friction);
             motion.velocity[2] = slowed(motion.velocity[2], friction);
         }

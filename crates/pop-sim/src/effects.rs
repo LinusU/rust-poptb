@@ -59,7 +59,6 @@ const FASTEST_RISE: i32 = 512;
 /// field of its row of movement, 10, at `0x5a7b94`).
 const THROWN_GRAVITY: i32 = 32;
 const BOUNCING: i32 = 0x40;
-const GROUND_FRICTION: i32 = 28;
 const REST_PACE: i32 = 100;
 
 /// Makes an effect. No effect starts out below the ground.
@@ -1690,8 +1689,9 @@ fn drift(world: &mut World, id: ThingId) {
             }
             drift.airborne = false;
             let (down_x, down_z) = motion::downhill(land, at);
-            velocity[0] = motion::slowed(velocity[0] + down_x, GROUND_FRICTION);
-            velocity[2] = motion::slowed(velocity[2] + down_z, GROUND_FRICTION);
+            let friction = motion::friction(land, at);
+            velocity[0] = motion::slowed(velocity[0] + down_x, friction);
+            velocity[2] = motion::slowed(velocity[2] + down_z, friction);
         } else {
             // Nothing more pulls it down than its throw.
             drift.airborne = true;
