@@ -120,11 +120,14 @@ Script opcodes change the record last made (`0x6841e7`): `0x97` its time
 (`0x430f30`, for a kind with bit `0x80`), `0x98` to `0x9f` set one bit
 each, from `0x200` (`0x48eb10`) to `0x20000` (`0x48ecd0`). A record with
 bit `0x20000` opens its window of itself once its mark has come to rest
-(`0x4314c0`). One whose time runs out is thrown away. What the bits of
-`0x98` to `0x9e` do has not been read, beyond that only the message
-list's own handling is where they would show: bit `0x200` (`0x98`) is
-read as the window is opened, choosing how it looks, and nothing in the
-simulation reads any of them.
+(`0x4314c0`). One whose time runs out is thrown away (bit 8). As its
+window is shut (`0x431bb0`), one with bit `0x200` (`0x98`) and bit 1 of
+its kind is thrown away too (`0x431c22`); of the script's messages only
+those of `0x94`, kind 3 (flags `0xc1`), have that bit. Bit `0x200` also
+changes how its window looks when it opens of itself. What the bits of
+`0x99` to `0x9e` do has not been read (`0x99`'s `0x400` has the camera
+taken to the message's place as it is shut); nothing in the simulation
+reads any of them.
 
 A box of help in a fly-by (`0xb9`: a half cell, 0 for a stone head or 1
 for a building, from a time and over a time) is the fly-by's event of
