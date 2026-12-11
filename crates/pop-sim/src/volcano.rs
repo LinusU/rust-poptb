@@ -4,10 +4,12 @@
 //! and lies quiet for its last 20.
 
 use pop_world::thing::{effect, shot};
-use pop_world::{Effect, ThingClass, ThingId, Tribe, World, WorldPos};
+use pop_world::{Effect, PersonKind, ThingClass, ThingId, Tribe, World, WorldPos};
+
+use crate::downfall;
 
 use crate::effects::{
-    kindling, landing_dust, left_behind, passing, scorch_within, shake_within, wave,
+    kindling, landing_dust, left_behind, passing, shake_within, wave,
 };
 use crate::motion::{cosine, sine};
 
@@ -118,6 +120,34 @@ pub(crate) fn apart(a: (u8, u8), b: (u8, u8)) -> i32 {
 const RUMBLING: u16 = 0xaf;
 const BURSTING: u16 = 0xb0;
 
+/// What its mouth does as it opens to what is in a cell: each person but
+/// the shaman of its tribe is scorched, and each building comes down.
+fn open_over(world: &mut World, (cx, cz): (i32, i32), tribe: Option<Tribe>) {
+    let (cx, cz) = (cx.rem_euclid(128) as usize, cz.rem_euclid(128) as usize);
+    let there: Vec<ThingId> = world.things.in_cell(cx, cz).collect();
+    for id in there {
+        let Some(thing) = world.things.get_mut(id) else {
+            continue;
+        };
+        match thing.class {
+            ThingClass::Person(kind) => {
+                let own_shaman = kind == PersonKind::Shaman && thing.tribe == tribe;
+                if let Some(motion) = thing.motion.as_mut()
+                    && !own_shaman
+                {
+                    motion.scorched = true;
+                }
+            }
+            ThingClass::Building(_)
+                if thing.building.is_some_and(|record| record.coming_down.is_none()) =>
+            {
+                downfall::come_down(world, id, downfall::OFF_ITS_GROUND);
+            }
+            _ => {}
+        }
+    }
+}
+
 /// A turn of a volcano (`0x50e060`). Its turns go down; at 0 it is
 /// removed. It rumbles (sound `0xaf`, while it is not sounding; the
 /// player's view shakes, most half way through: see
@@ -143,9 +173,10 @@ const BURSTING: u16 = 0xb0;
 ///   (shot model 7) as a fourth draw `& 7`. See [`lob`].
 /// * From the 40th turn on it pours out fire (model 64), two draws away
 ///   as for the shots, on the ground, for 8 turns.
-/// * On the 30th turn, each person in the cells within 3 of its own (but
-///   the shaman of its tribe) is scorched, and each building there falls
-///   (state 3, stage 1; not ported, there being none).
+/// * On the 30th turn, each person in the cells 3 back to 2 on from its
+///   own (but the shaman of its tribe) is scorched, and each building
+///   there comes down as one off its ground does. Nothing else there is
+///   touched: its trees are not set alight.
 /// * From the 30th turn on its own cell gets 10 hotter, held, and each
 ///   of the eight round it, and then its own, that is lower than `0x3b0`
 ///   over 30 for each turn from the 30th is raised to that, and gets
@@ -248,7 +279,7 @@ pub fn turn(world: &mut World, id: ThingId) {
         let reach = (OPENING / 2) as i32;
         for dz in -reach..reach {
             for dx in -reach..reach {
-                scorch_within(world, cx + dx, cz + dz, 0, tribe);
+                open_over(world, (cx + dx, cz + dz), tribe);
             }
         }
     }
