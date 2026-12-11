@@ -760,7 +760,12 @@ fn under_orders(world: &mut World, thing: &mut Thing) -> Option<State> {
         person.rest = rest;
         person.spot_slot = 0;
         person.spot_sharers = 0;
-        return Some(State::TO_REST);
+        // With the game over it may celebrate instead (`0x4e32a0`).
+        return Some(if crate::celebrate::joins(world, thing.tribe) {
+            State::CELEBRATING
+        } else {
+            State::TO_REST
+        });
     };
     let cancelled = thing.person?.order_cancelled();
     // One that found no way where the order sends it stops trying for
