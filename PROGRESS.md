@@ -837,8 +837,9 @@ Each step is checked against the oracle.
    the queries, guarding and the shaman's followers end with every thing
    where the original has it, and the same seed, routes and mana.
    Played free from the start, level 21's script test matches
-   (`script-level-21`), its longer run until turn 3331, and level 13's
-   until turn 2042; what parts them after that is not traced.
+   (`script-level-21`) and its longer run until turn 3821. Level 13's
+   keeps every thing, seed and route for all 3000 turns; only one tribe's
+   mana is 11 out from turn 2912. What parts either is not traced.
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
    nobody's, its ghosts and its shaman's soul go), and a shaman's death
