@@ -2693,7 +2693,8 @@ person of a tribe brings (`0x41af80`): a brave 15 if busy and 4 if not
 firewarrior 5 or 4 (`MANA_BUSY_SPECIALS`, `MANA_IDLE_SPECIALS`), the
 shaman 30 (`MANA_F_SHAMEN`). Busy is carrying out an order (`0xa7`,
 set only as the order is begun, so an order given this turn does not
-count yet), or being inside a building (bit `0x80` of `0x0e`); a preacher who is preaching (in state
+count yet; nor does one given to a person waiting in state 14, which
+carries nothing out unless it came there from state 10), or being inside a building (bit `0x80` of `0x0e`); a preacher who is preaching (in state
 10 or 33 with an order of kind `0x11`, `0x1f` or `0x20`, `0x4df0e0`) is
 idle unless bit `0x40` of `0x76` is set. The sum for the tribe is taken
 at `HUMAN_MANA_ADJUST` (125%) for a human player and
