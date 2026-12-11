@@ -4002,6 +4002,7 @@ pub(crate) fn grow_hut(world: &mut World, id: ThingId, next: BuildingKind) {
     if let Some(site) = world.things.get(shape).and_then(|shape| shape.shape) {
         for (cx, cz, _) in cells(world, &site, cell::COVERED) {
             world.land.set_built(cx, cz, Some(built));
+            world.land.mark_standing(cx, cz, true);
         }
     }
     add_wood(world, shape, GROWN_WITH);
