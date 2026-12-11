@@ -1010,7 +1010,11 @@ impl World {
         // linked to (`0x4851e0`): the newest there, if any.
         for thing in things.iter_mut() {
             if thing.class == ThingClass::Scenery(SceneryKind::StoneHead) {
-                thing.head = Some(Head::default());
+                // As all the scenery of a level begins.
+                thing.head = Some(Head {
+                    jolted: true,
+                    ..Head::default()
+                });
             }
         }
         for trigger in &level.things {
@@ -1062,7 +1066,10 @@ impl World {
                     .is_some_and(|thing| thing.head.is_some() && thing.pos.cell() == cell)
             });
             if let Some(head) = newest.and_then(|id| things.get_mut(id)) {
-                let mut shown = Head::default();
+                let mut shown = Head {
+                    jolted: true,
+                    ..Head::default()
+                };
                 shown.show(kind, trigger::ARMED, false, true);
                 head.head = Some(shown);
             }

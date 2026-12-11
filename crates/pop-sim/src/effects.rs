@@ -2114,6 +2114,9 @@ pub(crate) fn shake_within(world: &mut World, x: i32, z: i32, reach: i32) {
                 if let Some(timber) = thing.timber.as_mut() {
                     timber.shaken = true;
                 }
+                if let Some(head) = thing.head.as_mut() {
+                    head.jolted = true;
+                }
                 if let Some(rock) = thing.rock.as_mut() {
                     rock.shaken = true;
                 }

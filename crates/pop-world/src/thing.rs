@@ -1738,6 +1738,9 @@ pub struct Head {
     /// and 5 for triggers of kinds 3 and 5 at `0x68`, not read). How
     /// deep it sinks goes by it.
     pub kind: u8,
+    /// The ground under it has changed, and it is to level it again (flag
+    /// 4 at `0x0c`).
+    pub jolted: bool,
     /// The first of the places about it that the next to come to worship
     /// it tries (`0x31`), and the turns until that is forgotten and they
     /// try from the first again (`0x32`).

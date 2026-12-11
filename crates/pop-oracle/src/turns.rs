@@ -1180,6 +1180,7 @@ impl Raw<'_> {
                 }
             }),
             head: (class == ThingClass::Scenery(SceneryKind::StoneHead)).then(|| Head {
+                jolted: self.u32_at(0x0c) & 4 != 0,
                 broken: self.0[0x78],
                 kind: self.0[0x97],
                 next_spot: self.0[0x31],

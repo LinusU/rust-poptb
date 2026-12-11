@@ -76,6 +76,26 @@ fn deepest(kind: u8) -> i16 {
     }
 }
 
+/// A standing head that has been jolted levels the ground of its cell
+/// again, at the average of the corners and at least 1 (`0x4a8ed0`), and
+/// has the land three cells about it set up (`0x4a8b00`).
+fn level_under(world: &mut World, at: WorldPos) {
+    let (x, z) = at.cell();
+    let (x, z) = (x as i32, z as i32);
+    let corners = [(x, z), (x + 1, z), (x, z + 1), (x + 1, z + 1)];
+    let sum: i32 = corners
+        .iter()
+        .map(|&(x, z)| world.land.height(x, z) as i32)
+        .sum();
+    let level = (sum / 4).max(1) as u16;
+    for (x, z) in corners {
+        if world.land.height(x, z) != level {
+            world.land.set_height(x, z, level);
+        }
+    }
+    world.land.set_up_later(x, z, 3);
+}
+
 /// A head sets out sinking or rising (`0x4a8860`): one of kind 5 waits
 /// 128 turns first; rising, it begins as deep as it goes.
 fn set_out(head: &mut Head) {
@@ -132,7 +152,16 @@ pub fn sink_turn(world: &mut World, id: ThingId) {
                 head.next_spot = 0;
             }
         }
+        let jolted = std::mem::take(&mut head.jolted);
         thing.head = Some(head);
+        if jolted {
+            let at = thing.pos;
+            level_under(world, at);
+            let ground = world.land.height_at(at);
+            if let Some(thing) = world.things.get_mut(id) {
+                thing.height = ground;
+            }
+        }
         return;
     }
     let deepest = deepest(head.kind);
