@@ -247,11 +247,9 @@ in `target/oracle/`; 420 turns take about 45 seconds to record.
 
 Every step below is done as far as the recordings reach. Of the
 committed scenarios and the levels left to their own scripts there are
-118 recordings. Played free from the start (`play`), 117 match on every
-turn in the number of things, their places, the seed, the routes and
-mana; `atlantis-rise` matches so up to turn 732, then has a few shore
-points apart, and from turn 789 one brave who walks another way, with
-all that follows from that. Some things the original makes by what it draws on the
+118 recordings. Played free from the start (`play`), every one matches
+on every turn in the number of things, their places, the seed, the
+routes and mana. Some things the original makes by what it draws on the
 screen, or where its mouse and its sounds are, and `play` takes those
 from the recording: splashes and dust made as it draws (see "Splashes
 from the drawing" in the engine notes), query markers, the smoke of a
@@ -1034,8 +1032,7 @@ bounce (`0xe4`) and the discovery's banner (`0xce`, `0xcd`), which the
 port does not draw; the shaman conjured at her site (effect 91, `0xc5`,
 `0xb2`), which nothing found makes. The island of Atlantis is raised
 again (`0x478ee0`, `0xaf`, `0xb0`), on level 10 when a trigger goes off:
-`atlantis-rise` matches the rise and what follows but for a few points
-by the new shore and a walk or two on the island. A stone head a
+`atlantis-rise` matches the rise and all that follows. A stone head a
 trigger copies out rises out of the ground (state 11, `0x4a8950`), and
 a trigger used up sinks the heads in its cell (`0x4ef382`). What was left of the
 drawing is done:
