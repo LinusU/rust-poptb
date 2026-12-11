@@ -1,5 +1,6 @@
 //! Command line handling. Deliberately dependency-free.
 
+use pop_world::BuildingKind;
 use std::path::PathBuf;
 
 pub const USAGE: &str = "\
@@ -37,6 +38,9 @@ Options:
                        level's: armageddon, bloodlust or teleport
   --lives N            how often each shaman may die in a hosted game
   --opening            begin a hosted game with the opening phase
+  --spells A,B,..      the spells every tribe of a hosted game has, in place
+                       of the level's (as shown, e.g. blast,land-bridge)
+  --buildings A,B,..   the buildings likewise (e.g. hut,guard-tower)
                        before she comes back no more (no limit by default)
   --join HOST:PORT     join a game hosted there, playing the tribe and the
                        level the host gives
@@ -163,6 +167,22 @@ impl Args {
                 }
                 "--lives" => args.setup.lives = num(&value("--lives")?)?,
                 "--opening" => args.setup.opening = true,
+                "--spells" => {
+                    let names = value("--spells")?;
+                    args.setup.spells = Some(chosen(&names, "spell", |model| {
+                        crate::spells::name(model)
+                    })?);
+                }
+                "--buildings" => {
+                    let names = value("--buildings")?;
+                    args.setup.buildings = Some(chosen(&names, "building", |number| {
+                        BuildingKind::from_number(number)
+                            .filter(|kind| {
+                                !matches!(kind, BuildingKind::MediumHut | BuildingKind::LargeHut)
+                            })
+                            .map(crate::panel::name)
+                    })?);
+                }
                 "--spell" => {
                     let v = value("--spell")?;
                     let (_, model) = pop_sim::players::EXTRA_SPELLS
@@ -177,6 +197,23 @@ impl Args {
         }
         Ok(args)
     }
+}
+
+/// The bits of what a list of names chooses, of what is named by number:
+/// each as it is shown, in small letters with `-` for a space.
+fn chosen(
+    names: &str,
+    sort: &str,
+    name: impl Fn(u8) -> Option<&'static str>,
+) -> Result<u32, String> {
+    names.split(',').try_fold(0, |bits, wanted| {
+        let number = (1..32)
+            .find(|&number| {
+                name(number).is_some_and(|name| name.to_lowercase().replace(' ', "-") == wanted)
+            })
+            .ok_or(format!("there is no {sort} {wanted}"))?;
+        Ok(bits | 1 << number)
+    })
 }
 
 fn num<T: std::str::FromStr>(s: &str) -> Result<T, String> {

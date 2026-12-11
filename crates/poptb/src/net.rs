@@ -117,6 +117,12 @@ pub fn write_setup(setup: &Setup, line: &mut serde_json::Value) {
     if setup.lives != 0 {
         line["lives"] = setup.lives.into();
     }
+    if let Some(spells) = setup.spells {
+        line["spells"] = spells.into();
+    }
+    if let Some(buildings) = setup.buildings {
+        line["buildings"] = buildings.into();
+    }
     if setup.opening {
         line["opening"] = true.into();
     }
@@ -130,6 +136,8 @@ pub fn read_setup(line: &serde_json::Value) -> Setup {
     }
     setup.spell = line["spell"].as_u64().map(|spell| spell as u8);
     setup.lives = line["lives"].as_u64().unwrap_or(0) as u8;
+    setup.spells = line["spells"].as_u64().map(|spells| spells as u32);
+    setup.buildings = line["buildings"].as_u64().map(|bits| bits as u32);
     setup.opening = line["opening"] == true;
     setup
 }

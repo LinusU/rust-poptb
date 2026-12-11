@@ -45,6 +45,12 @@ pub struct Setup {
     /// How often each shaman may die, 0 for no limit (bit `0x20` of
     /// `0x89bc61`, the number at `0x89bc60`).
     pub lives: u8,
+    /// The spells every tribe has in place of the level's, a bit for each
+    /// model (`0x89bc2a`), if chosen.
+    pub spells: Option<u32>,
+    /// The buildings likewise, a bit for each of the original's numbers
+    /// (`0x89bc2e`).
+    pub buildings: Option<u32>,
     /// The game begins with the opening phase (bit `0x80` of `0x89bc61`).
     pub opening: bool,
 }
@@ -55,6 +61,8 @@ impl Default for Setup {
             teams: [1; 4],
             spell: None,
             lives: 0,
+            spells: None,
+            buildings: None,
             opening: false,
         }
     }
@@ -62,6 +70,12 @@ impl Default for Setup {
 
 /// The spells that may be added, by name.
 pub const EXTRA_SPELLS: [(&str, u8); 3] = [("armageddon", 18), ("bloodlust", 20), ("teleport", 21)];
+
+/// The bits of the spells that can be chosen: models 1 to 21.
+const CHOSEN_SPELLS: u32 = 0x003f_fffe;
+/// Those of the buildings: every one a tribe builds, numbers 1 to 15 but
+/// not the larger huts, which a hut grows into.
+const CHOSEN_BUILDINGS: u32 = 0xfff2;
 
 /// Applies what was chosen, once every tribe has its player: those of a
 /// team are allied, and nobody else (`0x516eb0`).
@@ -77,6 +91,21 @@ pub fn set_up(world: &mut World, setup: &Setup) {
     }
     for state in &mut world.tribes {
         state.lives = setup.lives;
+    }
+    if let Some(spells) = setup.spells {
+        for model in 1..world.rules.spells.len() {
+            if spells & 1 << model != 0 {
+                world.rules.spells[model].sort = 1;
+            }
+        }
+        for state in world.tribes.iter_mut().filter(|state| state.in_play) {
+            state.spells = state.spells & !CHOSEN_SPELLS | spells & CHOSEN_SPELLS;
+        }
+    }
+    if let Some(buildings) = setup.buildings {
+        for state in world.tribes.iter_mut().filter(|state| state.in_play) {
+            state.buildings = state.buildings & !CHOSEN_BUILDINGS | buildings & CHOSEN_BUILDINGS;
+        }
     }
     // (`0x42ca00`.)
     if let Some(model) = setup.spell
