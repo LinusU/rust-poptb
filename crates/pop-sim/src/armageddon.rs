@@ -975,6 +975,34 @@ pub(crate) fn show(thing: &mut Thing, how: [u16; 2]) {
     person.anim = how[shaman];
 }
 
+/// How far from the arena's middle one may be thrown, squared
+/// (`0x478820`).
+const THROWN_OUT_BEYOND: i64 = 0x144_0000;
+
+/// Once the fight is on, anyone of a tribe's thrown out of the arena
+/// loses all its life: the last thing of a person's turn.
+pub(crate) fn thrown_out(world: &World, thing: &mut Thing) {
+    if thing.tribe.is_none() {
+        return;
+    }
+    let Some(arena) = world.armageddon.and_then(|id| world.things.get(id)) else {
+        return;
+    };
+    let Some(Effect::Armageddon(record)) = arena.effect else {
+        return;
+    };
+    if record.stage < 2 || record.starting != 0 {
+        return;
+    }
+    let (dx, dz) = arena.pos.delta_to(thing.pos);
+    let apart = (dx as i64).pow(2) + (dz as i64).pow(2);
+    if apart > THROWN_OUT_BEYOND
+        && let Some(person) = thing.person.as_mut()
+    {
+        person.life = 0;
+    }
+}
+
 /// A turn in the arena (`0x4dfcc0`), by stage:
 ///
 /// * 0: fidgeting for 8 to 23 turns, then again, or once the fight is
