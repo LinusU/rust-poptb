@@ -1164,15 +1164,17 @@ enum Way {
 
 fn in_way(world: &World, id: ThingId, to: WorldPos) -> Way {
     let (cx, cz) = to.cell();
-    // A balloon is kept only from a cell with another balloon in it
-    // (`0x517e50`).
+    // A balloon is kept only from a cell with another balloon in it that
+    // is not itself held back (`0x517e50`).
     if world.things.get(id).map(|thing| thing.class)
         == Some(ThingClass::Vehicle(VehicleKind::Balloon))
     {
         let other = world.things.in_cell(cx, cz).any(|other| {
             other != id
-                && world.things.get(other).map(|thing| thing.class)
-                    == Some(ThingClass::Vehicle(VehicleKind::Balloon))
+                && world.things.get(other).is_some_and(|other| {
+                    other.class == ThingClass::Vehicle(VehicleKind::Balloon)
+                        && other.vehicle.is_some_and(|record| record.holding_back == 0)
+                })
         });
         return if other { Way::Vehicle } else { Way::Clear };
     }
