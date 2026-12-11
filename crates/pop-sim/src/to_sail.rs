@@ -89,8 +89,8 @@ fn at_ease(world: &World, id: ThingId) -> bool {
 }
 
 /// Whether a vehicle is at rest by the tribe's own land (`0x4f3b20`):
-/// any of the eight cells round its own the tribe may build on. (A
-/// balloon must besides be on land.)
+/// any of the eight cells round its own the tribe may build on. A
+/// balloon must besides be on land, over no building and no tree.
 pub(crate) fn home(world: &World, tribe: Tribe, id: ThingId) -> bool {
     if !crate::drive::at_rest(world, id) {
         return false;
@@ -101,7 +101,9 @@ pub(crate) fn home(world: &World, tribe: Tribe, id: ThingId) -> bool {
     let (cx, cz) = thing.pos.cell();
     let (cx, cz) = (cx as i32, cz as i32);
     if thing.class == ThingClass::Vehicle(VehicleKind::Balloon)
-        && (!world.land.is_all_land(cx, cz) || world.land.standing(cx, cz))
+        && (!world.land.is_all_land(cx, cz)
+            || world.land.standing(cx, cz)
+            || world.filled(cx, cz))
     {
         return false;
     }
