@@ -967,9 +967,9 @@ pub(crate) fn begin_waiting(world: &mut World, thing: &mut pop_world::Thing) {
 }
 
 /// A turn waiting for the task (`0x4d360e`): every sixteenth it turns to
-/// face the player again.
+/// face the player again, in a game of several players every one.
 pub(crate) fn wait(world: &mut World, thing: &mut pop_world::Thing) {
-    if thing.age & 0xf == 0 {
+    if world.several_players || thing.age & 0xf == 0 {
         build::face_the_player(world, thing);
     }
 }

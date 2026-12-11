@@ -26,6 +26,7 @@ const OWED_OVER_WHEN_BIG: i32 = 240;
 const BIG: i32 = 241;
 /// How many turns mana owed waits before it starts to come in.
 const OWED_WAIT: i16 = 1000;
+const OWED_WAIT_SEVERAL: i16 = 50;
 /// How many turns the mana owed to the tribe at this machine is shown
 /// flying to its panel (`0x482290`, step 10 of what it shows). Once it
 /// is there the wait is over. (This is drawn, and goes by the frames
@@ -46,7 +47,8 @@ pub fn end_turn(world: &mut World) {
     for tribe in Tribe::ALL {
         let state = &world.tribes[tribe.index()];
         if state.in_play && state.out == 0 {
-            take_owed(&mut world.tribes[tribe.index()], tribe == Tribe::Blue);
+            let seen = tribe == Tribe::Blue && !world.several_players;
+            take_owed(&mut world.tribes[tribe.index()], seen);
             if world.tribes[tribe.index()].mana_in != 0 {
                 let trainers = crate::train::share_mana(world, tribe);
                 let advised = advise(&mut world.tribes[tribe.index()], &world.rules, trainers);
@@ -396,7 +398,8 @@ pub fn shaman_died(world: &mut World, tribe: Tribe, killer: Option<Tribe>) {
     let gains = world.rules.shaman_dead_gain != 0;
     if gains && let Some(killer) = killer.filter(|&killer| killer != tribe) {
         if gained != 0 {
-            owe(&mut world.tribes[killer.index()], gained);
+            let several = world.several_players;
+            owe(&mut world.tribes[killer.index()], gained, several);
         }
         if tribe == PLAYER {
             crate::sounds::everywhere(world, OUR_SHAMAN_KILLED);
@@ -414,8 +417,12 @@ const OUR_SHAMAN_KILLED: u16 = 0xd1;
 const THEIR_SHAMAN_KILLED: u16 = 0xd0;
 
 /// A tribe is owed mana (`0x41a500`): it starts to come in after a wait.
-/// (A shorter one, 50, with bit 8 of `0x89c661`, not seen.)
-pub(crate) fn owe(state: &mut TribeState, mana: i32) {
+/// (A shorter one in a game of several players, bit 8 of `0x89c661`.)
+pub(crate) fn owe(state: &mut TribeState, mana: i32, several_players: bool) {
     state.mana_owed += mana;
-    state.owed_wait = OWED_WAIT;
+    state.owed_wait = if several_players {
+        OWED_WAIT_SEVERAL
+    } else {
+        OWED_WAIT
+    };
 }

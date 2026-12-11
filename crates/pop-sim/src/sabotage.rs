@@ -169,7 +169,7 @@ fn found_out(world: &mut World, thing: &mut Thing, building: ThingId) {
         .map_or(0, |tribe| {
             world.tribes[tribe.index()].computer.attributes[FINDS_SPIES]
         });
-    if draw % 100 < chance as u32 {
+    if draw % 100 < chance as u32 && !world.several_players {
         crate::people::unmask(thing);
     }
 }

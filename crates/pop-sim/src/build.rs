@@ -1149,6 +1149,12 @@ pub(crate) fn face_the_player(world: &mut World, thing: &mut Thing) {
     };
     let player = the_player(world, tribe);
     let (dx, dz) = thing.pos.delta_to(player);
+    // In a game of several players it faces that way at once, keeping
+    // its route (`0x4eed81`).
+    if world.several_players {
+        thing.angle = bearing(dx, dz) & 0x7ff;
+        return;
+    }
     routes::give_up(&mut world.routes, thing);
     if let Some(motion) = thing.motion.as_mut() {
         people::face(motion, bearing(dx, dz) & 0x7ff);

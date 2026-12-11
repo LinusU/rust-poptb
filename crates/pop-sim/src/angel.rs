@@ -1046,9 +1046,9 @@ fn rise(world: &mut World, thing: &mut Thing, _figure: ThingId) {
     };
     person.countdown -= 1;
     if person.countdown < 1 {
-        // Neither the flag `8` of `0x89c661` nor `0x10` of `0x98f746`,
-        // which send it to stage 4 instead, is ported.
-        person.stage = 9;
+        // In a game of several players it goes hunting at once, with no
+        // showing itself (as with `0x10` of `0x98f746`, not ported).
+        person.stage = if world.several_players { 4 } else { 9 };
         person.entered = true;
     }
 }
@@ -2511,7 +2511,9 @@ fn hold_in_mouth(world: &mut World, thing: &Thing, figure: ThingId, attack: &Att
             them.height = height.max(ground);
         }
     }
+    // (No blood in a game of several players.)
     if attack.bleeds
+        && !world.several_players
         && let Some(blood) =
             world
                 .things

@@ -224,8 +224,9 @@ fn tally_vault(world: &mut World, tribe: Tribe, record: &pop_world::Discovery) {
 /// turn on, with no wait (`0x4fb0e6`).
 fn give(world: &mut World, tribe: Tribe, record: &pop_world::Discovery) {
     if record.what == discovery::MANA {
+        let several = world.several_players;
         let state = &mut world.tribes[tribe.index()];
-        crate::mana::owe(state, record.mana as i32);
+        crate::mana::owe(state, record.mana as i32, several);
         state.owed_wait = 0;
         return;
     }
