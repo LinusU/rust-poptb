@@ -1375,8 +1375,11 @@ impl Run<'_> {
                 let z = self.next_value();
                 self.at += 1;
                 let cell = ((x as u8 >> 1) as usize, (z as u8 >> 1) as usize);
-                if let Some(id) = self.trigger_in(cell) {
+                if let Some(id) = self.trigger_in(cell)
+                    && let Some(pos) = self.world.things.get(id).map(|thing| thing.pos)
+                {
                     self.world.things.remove(id);
+                    crate::heads::go_with_trigger(self.world, pos);
                 }
             }
             // Stakes everything on one attack, or takes that back
