@@ -5837,7 +5837,9 @@ too. (The flag is set again from the cell's scenery, `0x44fad0`, only
 as the level is set up, as a tree (`0x4a67d0`) or a fire (`0x4a6b20`)
 is made, and as scenery goes (`0x4a6e20`). The stones of a site, made
 in play, so leave their cells without it: in `cast-angel-long` the
-angel, pulling up on turn 761, finds room ahead over one.) The first
+angel, pulling up on turn 761, finds room ahead over one. A stone in
+whose cell a fire is later made does fill it from then: in `test-hunt`
+a melee finds no room in one on turn 901.) The first
 found sends him to state 5 with it as
 the target. Otherwise, if the wait for water is over, he looks the same
 way for the nearest shore cell that is shallows and has places to stand;
@@ -6188,8 +6190,9 @@ with life left, in no state with flag `0x400` (3, 23, 24, 26, 27, 31,
 37, 39 to 42 and 44). A preacher sees only preachers and shamans as
 enemies, and nobody but a firewarrior sees the angel of death as one.
 Nobody aboard a vehicle (`0x9f`) is seen. (Alliances, a spy's
-disguise and a few flags not yet seen are not ported; nor are the
-things of type 10 model 8 that also count.) Looking for buildings, the shape of an enemy's building laid out
+disguise and a few flags not yet seen are not ported.) A melee (type
+10, model 8) in a cell is seen as an enemy is, whoever is in it, over
+the sea too: any one by a person at rest, else one that is not beset. Looking for buildings, the shape of an enemy's building laid out
 on a cell where none stands (flag `0x400` of the cell, its tribe in the
 low four bits of `0x0b`) counts as one if `0x4baab0` says so: for one of
 a computer player's unless it is to be a guard tower (`0x9e` 4), for
@@ -7084,7 +7087,8 @@ waits for the next turn. Each turn:
 
 * Who is in it (`0x519a70`): a place is kept by one whose `0x9d` is the
   melee, in a state that keeps its work (flag `0x10`), with life left;
-  else it is emptied and the count goes down. One further than
+  else it is emptied and the count goes down, and for each so emptied
+  the melee is beset no longer and its `0x31` goes down. One further than
   `0x400000` (squared) from the melee is let go, emptying the place at
   its index among those kept, as the original has it. With fewer than
   two tribes left the one left is the winner, and the melee is over:
@@ -8515,7 +8519,8 @@ keeps its speed and so draws nothing). Its goal and rest are the middle
 of the cell it stands in, or of the yard's if a building stands there.
 
 Dying (state 3, `0x4d5cf0`): if its stage is above 0 it counts it down;
-else a soul is made where it stands and the person is removed. Going
+else a soul is made where it stands and the person is removed, its
+route given up as for anyone removed. Going
 into state 3 (`0x4d5c70`) sets its speed and `0x6e` to 0 and forgets
 its target.
 
