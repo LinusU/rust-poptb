@@ -172,6 +172,10 @@ pub struct Person {
     /// Under an order that keeps it to its feet, a guard's or a patrol's
     /// (flag 8 of `0x10`): it takes no vehicle on its way.
     pub keeps_to_foot: bool,
+    /// Picked to go by vehicle, or unloaded from one, by its player's
+    /// attack (flag `0x2000` of `0x14`): it takes no other on its way,
+    /// until it is let go of the task.
+    pub shuns_vehicles: bool,
     /// A wild man the level's script set apart (bit 2 of `0x7f`): no hut
     /// makes a brave of him, and one converting him does not send the
     /// brave back.
@@ -426,6 +430,14 @@ pub struct Wings {
 pub const ORDERS: usize = 8;
 
 impl Person {
+    /// Holds it to a task, or lets it go with 0 (`0x4f2440`).
+    pub fn hold(&mut self, task: u8) {
+        self.held = task;
+        if task == 0 {
+            self.shuns_vehicles = false;
+        }
+    }
+
     /// The order it is carrying out.
     pub fn order(&self) -> Option<Order> {
         self.over.or(self.orders[self.at as usize % ORDERS])

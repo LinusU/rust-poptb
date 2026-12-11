@@ -625,7 +625,7 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
                     .get_mut(id)
                     .and_then(|thing| thing.person.as_mut())
                 {
-                    person.held = 0;
+                    person.hold(0);
                 }
             }
             let computer = &world.tribes[tribe.index()].computer;
@@ -1002,8 +1002,8 @@ fn picking(world: &mut World, tribe: Tribe, index: usize) {
     task.stage = stage::GATHERED;
     let how = task.u8_at(field::HOW);
     world.tribes[tribe.index()].computer.gathered_wait = AFTER_GATHERING;
-    // All those waiting are held to it (and with bit 1 of its how
-    // flagged `0x2000` of `0x14`: not ported).
+    // All those waiting are held to it, and with the first bit of its
+    // how are to take no vehicle on their way.
     for id in tasks::gathered(world, tribe) {
         if let Some(person) = world
             .things
@@ -1011,6 +1011,7 @@ fn picking(world: &mut World, tribe: Tribe, index: usize) {
             .and_then(|thing| thing.person.as_mut())
         {
             person.held = index as u8 + 1;
+            person.shuns_vehicles |= how & 1 != 0;
         }
     }
     if how & 2 != 0 {
@@ -1061,7 +1062,7 @@ pub(crate) fn march(world: &mut World, tribe: Tribe, index: usize, over: u16, ca
                 .get_mut(id)
                 .and_then(|thing| thing.person.as_mut())
             {
-                person.held = 0;
+                person.hold(0);
             }
             there = false;
         } else if !person.state.looks_up()
@@ -1444,7 +1445,7 @@ fn on_the_way(world: &mut World, tribe: Tribe, index: usize) {
                 .get_mut(id)
                 .and_then(|thing| thing.person.as_mut())
             {
-                person.held = 0;
+                person.hold(0);
             }
             let_go(world, id, None, id, true);
             came_home = true;
@@ -1561,7 +1562,7 @@ fn home(world: &mut World, tribe: Tribe, id: ThingId) {
         .get_mut(id)
         .and_then(|thing| thing.person.as_mut())
     {
-        person.held = 0;
+        person.hold(0);
     }
 }
 

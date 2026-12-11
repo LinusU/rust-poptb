@@ -514,7 +514,7 @@ fn fighting(world: &mut World, tribe: Tribe, index: usize) {
                 people::settle(motion);
             }
             if let (ThingClass::Person(kind), Some(person)) = (thing.class, thing.person.as_mut()) {
-                person.held = 0;
+                person.hold(0);
                 if !people::past_saving(person.state) {
                     let state = people::default_state(world, kind);
                     people::enter(world, &mut thing, state);
@@ -581,7 +581,7 @@ fn over(world: &mut World, tribe: Tribe, index: usize) {
             .and_then(|thing| thing.person.as_mut())
             && person.held == held
         {
-            person.held = 0;
+            person.hold(0);
         }
     }
     tasks::let_go_task(world, tribe, index);

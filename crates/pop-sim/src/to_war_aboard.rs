@@ -161,8 +161,19 @@ pub(crate) fn hold(world: &mut World, id: ThingId, task: u8) {
         .get_mut(id)
         .and_then(|thing| thing.person.as_mut())
     {
-        person.held = task;
+        person.hold(task);
         person.stays_aboard = false;
+    }
+}
+
+/// Has one take no other vehicle on its way (flag `0x2000` of `0x14`).
+fn shun_vehicles(world: &mut World, id: ThingId) {
+    if let Some(person) = world
+        .things
+        .get_mut(id)
+        .and_then(|thing| thing.person.as_mut())
+    {
+        person.shuns_vehicles = true;
     }
 }
 
@@ -517,6 +528,9 @@ fn picking(world: &mut World, tribe: Tribe, index: usize) {
     let held = index as u8 + 1;
     let mut count = 0;
     let mut kind = None;
+    // With the first bit of how it goes, those picked are to take no
+    // other vehicle on their way.
+    let shun = task_mut(world, tribe, index).u8_at(field::HOW) & 1 != 0;
     let take = |world: &mut World, id: ThingId| {
         if let Some(person) = world
             .things
@@ -526,6 +540,9 @@ fn picking(world: &mut World, tribe: Tribe, index: usize) {
             person.sent_on = false;
         }
         hold(world, id, held);
+        if shun {
+            shun_vehicles(world, id);
+        }
         crate::to_war::to_wait(world, id);
     };
     loop {
@@ -869,6 +886,7 @@ fn at_marker(world: &mut World, tribe: Tribe, index: usize) {
                     .is_some_and(|person| person.stays_aboard);
                 if !keeps_driver || !stays {
                     get_out(world, vehicle, Some(id), by);
+                    shun_vehicles(world, id);
                 }
             }
         }

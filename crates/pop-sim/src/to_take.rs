@@ -113,7 +113,7 @@ pub(crate) fn step(world: &mut World, tribe: Tribe, index: usize) {
                     .and_then(|thing| thing.person.as_mut())
                     && person.held == held
                 {
-                    person.held = 0;
+                    person.hold(0);
                 }
             }
             for id in world.things.turn_order() {
@@ -246,7 +246,7 @@ fn ferry(world: &mut World, tribe: Tribe, index: usize) {
         .and_then(|driver| world.things.get_mut(driver))
         .and_then(|thing| thing.person.as_mut())
     {
-        person.held = held;
+        person.hold(held);
         person.stays_aboard = false;
     }
     if let Some(record) = world

@@ -80,7 +80,7 @@ fn hold(world: &mut World, shaman: pop_world::ThingId, held: u8) {
         .get_mut(shaman)
         .and_then(|thing| thing.person.as_mut())
     {
-        person.held = held;
+        person.hold(held);
     }
 }
 
