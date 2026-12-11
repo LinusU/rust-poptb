@@ -807,12 +807,17 @@ pub fn sinking_turn(world: &mut World, id: ThingId) {
         .get(next as usize)
         .copied()
         .flatten();
-    if let Some(stone) = stone
-        && let Some(stone) = world.things.get_mut(stone).and_then(|t| t.stone.as_mut())
-    {
-        stone.sinking = true;
-        stone.rising = false;
-        stone.entered = true;
+    // The tribe keeps the slots of its stones, and whatever is in one now
+    // is put into stage 2, as a stone that sinks is. (Of what is not a
+    // stone, only a soul is ported: it fades again.)
+    if let Some(thing) = stone.and_then(|id| world.things.get_mut(id)) {
+        if let Some(stone) = thing.stone.as_mut() {
+            stone.sinking = true;
+            stone.rising = false;
+            stone.entered = true;
+        } else if let Some(soul) = thing.soul.as_mut() {
+            crate::souls::fade(soul);
+        }
     }
     if next - 1 < 0 {
         world.things.remove(id);

@@ -73,6 +73,12 @@ pub fn rise(world: &mut World, person: &Thing) {
     turn(world, id);
 }
 
+/// Puts a soul into stage 2, to fade, whatever stage it had reached.
+pub(crate) fn fade(soul: &mut Soul) {
+    soul.stage = stage::FADING;
+    soul.begun = true;
+}
+
 /// A soul's turn.
 pub fn turn(world: &mut World, id: ThingId) {
     let room = census::room_to_come_back(world);
