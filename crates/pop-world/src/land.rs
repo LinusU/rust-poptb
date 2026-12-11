@@ -907,11 +907,12 @@ impl Land {
         for &(x, z) in &judged {
             self.shallows[index(x, z)] = self.judge_shallows(x, z);
         }
+        // A cell's kind is judged anew only if its own point is queued.
+        for &(x, z) in &queued {
+            self.kinds[index(x, z)] = self.corners_near_land(x, z);
+        }
         if lift {
             self.lift(queued);
-        }
-        for (x, z) in judged {
-            self.kinds[index(x, z)] = self.corners_near_land(x, z);
         }
     }
 
