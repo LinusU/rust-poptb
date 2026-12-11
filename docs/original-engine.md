@@ -7954,6 +7954,16 @@ sets show: `build-refused`, by the shore, for the land (`0x1000000`);
 (no bit). Every turn comes out the same, and no shape is made. In
 `build-hut` and `build-on-tree` the hut is let stand.
 
+A shape that is jolted looks again (`0x4b8470`): at the start of its
+turn, with flag 4 at `0x0c` set, it clears the flag and puts each cell
+it covers to `0x44ee50`, its own having taken them counting for
+nothing. If one is no longer fit, the shape is taken away as one given
+up is (`0x4b9190` mode 3), and its workers find their order gone and
+rest. The yard and nearness are not looked at again. A leveller clears
+the flag on its shape after its own dig (`0x4974c3`), so that digging
+does not set this off; a shape with a building only clears it
+(`0x4b8bb0`).
+
 ### The order to build
 
 Kind 6 (`0x495520`) is for braves only. A person told to build keeps the
@@ -9665,9 +9675,8 @@ made; see "Vehicles" for what it does after.
 None of this has been read closely; the addresses are where to start.
 
 * Of whether a building may stand where it is laid out (see "May it
-  stand there"): the reasons told the player, cell flags `0x4000000`,
-  `0x400` and 8, and the
-  shape's turn looking at every cell again when flag 4 at `0x0c` is set.
+  stand there"): the reasons told the player, and cell flags `0x4000000`,
+  `0x400` and 8.
 * Of clearing the ground: stages 5 and 6, for others' people and for
   creatures, which do nothing in the original but send the worker back
   to stage 2. Of fire: what sinks or goes out sooner off the land, what
