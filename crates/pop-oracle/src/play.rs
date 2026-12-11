@@ -85,6 +85,10 @@ pub fn play(
         }
         // What the original shows that its rules do not make.
         mirror(&mut world, &row, &mut mirrored)?;
+        // The pieces an angel's figure broke into in the turn before.
+        if let Some(before) = &before {
+            pose_pieces(&mut world, before, &row)?;
+        }
         // The row is the original before this turn, as our world is now.
         let ours = world.things().count();
         let theirs = row["things"].as_array().map_or(0, Vec::len);
@@ -277,6 +281,56 @@ fn mirror(
             if thing.class == class {
                 thing.pos = at;
             }
+        }
+    }
+    Ok(())
+}
+
+/// Has the pieces an angel of death's figure broke into fly as the
+/// original's do: they start from the pose the figure was last drawn in,
+/// which goes by the frames drawn. They are those new in a row whose
+/// angel has just come to its end (stage 8).
+fn pose_pieces(world: &mut World, before: &Value, row: &Value) -> AnyResult<()> {
+    let things = |row: &Value| -> AnyResult<Vec<(u32, Vec<u8>)>> {
+        row["things"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|thing| {
+                (thing["type"] == 1 && thing["model"] == 8)
+                    || (thing["type"] == 10 && thing["model"] == 7)
+            })
+            .map(|thing| {
+                let slot = thing["slot"].as_u64().ok_or("a thing without a slot")? as u32;
+                let raw = crate::drydock::decode_hex(thing["raw"].as_str().unwrap_or(""))?;
+                Ok((slot, raw))
+            })
+            .collect()
+    };
+    let (old, new) = (things(before)?, things(row)?);
+    let ends = |&(slot, ref raw): &(u32, Vec<u8>)| {
+        raw[0x2a] == 1
+            && raw[0x2d] == 8
+            && old.iter().any(|was| was.0 == slot && was.1[0x2d] != 8)
+    };
+    if !new.iter().any(ends) {
+        return Ok(());
+    }
+    for (slot, raw) in &new {
+        if raw[0x2a] != 10 || old.iter().any(|was| was.0 == *slot) {
+            continue;
+        }
+        let Some(theirs) = crate::turns::thing_of(*slot, raw) else {
+            continue;
+        };
+        if let Some(mut ours) = world.thing(ThingId(*slot)).cloned()
+            && ours.class == theirs.class
+        {
+            ours.pos = theirs.pos;
+            ours.height = theirs.height;
+            ours.angle = theirs.angle;
+            ours.piece = theirs.piece;
+            world.things.put_back(ours);
         }
     }
     Ok(())

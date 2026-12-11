@@ -1459,6 +1459,12 @@ pub fn revealed(before: &[u8], after: &[u8]) -> bool {
     after[0x2a] == 6 && after[0x2b] == 2 && until(after) == 1 && until(before) > 2
 }
 
+/// A thing as our simulation holds it, from the original's record of it,
+/// but for its orders.
+pub(crate) fn thing_of(slot: u32, raw: &[u8]) -> Option<Thing> {
+    Raw(raw).thing(slot)
+}
+
 struct Row {
     things: BTreeMap<u32, Vec<u8>>,
     /// The orders in use, by their place in the original's table.
