@@ -846,6 +846,12 @@ Each step is checked against the oracle.
    the sounds' seed), the routes on one turn, and tribe records on 48
    turns (an attack's count of what its people did is one such: kills
    by shots are not counted). Level 13's matches on all 3000 turns.
+   A game of several players on level 84 with both given orders
+   matches over 900 turns (`several-orders`), as does casting in its
+   opening phase (`cast-opening`). Not ported: the packet that ends the
+   phase early (`0x441fc0`), and what the recorder would need for more
+   than a person's flag per player (`0x42b660`). Levels 100 and 131
+   cannot be recorded.
 10. Win conditions, level progression, saves. A tribe left with nobody
    is beaten (`pop-sim/src/defeat.rs`: its stones sink, its site is
    nobody's, its ghosts and its shaman's soul go), and a shaman's death
