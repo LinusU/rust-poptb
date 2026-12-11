@@ -1761,12 +1761,22 @@ const PINNED: u8 = 0x7f;
 
 /// Holds the cells whose corners a shape levels, as it is about to go
 /// with its building, steep (`0x40b230`): as the land is next set up they
-/// pass for land about, even where it has sunk. (How they cool again is
-/// not ported.)
+/// pass for land about, even where it has sunk. They are let cool again
+/// after a long while, as a spell's are.
 pub(crate) fn pin(world: &mut World, site: &Shape) {
     for (cx, cz, _) in cells(world, site, cell::LEVELLED) {
         world.land.hold_steepness(cx, cz, PINNED);
     }
+    // They are left to cool, much later (`0x4509d0`, kind 1).
+    let Some(print) = world.shapes.footprints.get(site.footprint as usize) else {
+        return;
+    };
+    let reach = ((print.depth as i32 + 1) / 2 + 1).max((print.width as i32 + 1) / 2 + 1);
+    let held: Vec<(u8, u8)> = footprint_cells(world, site.footprint, site.origin, 0xff)
+        .into_iter()
+        .map(|(cx, cz, _)| ((cx * 2) as u8, (cz * 2) as u8))
+        .collect();
+    world.land.cool_cells_later(site.origin, held, reach);
 }
 
 /// Takes a shape away (`0x4ef180`): the search for wood at its yard is

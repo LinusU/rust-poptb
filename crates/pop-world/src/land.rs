@@ -71,18 +71,22 @@ pub struct Land {
     revision: u64,
 }
 
-/// A place where held cells are to cool (`0x4509d0`, kind 2): a block of
-/// cells, its first given in half cells.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// A place where held cells are to cool (`0x4509d0`): a block of cells,
+/// its first given in half cells, or the cells of a shape.
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Cooling {
     /// How long it has waited (`0x00`), by sixteen turns at a time.
     age: u16,
     /// Waiting (1), cooling (2) or done (3) (`0x03`).
     stage: u8,
-    /// The first cell, in half cells (`0x06`), and how many cells across x
-    /// and z (`0x04`, `0x05`).
+    /// The first cell, in half cells (`0x06`).
     from: (u8, u8),
-    across: (u8, u8),
+    /// The cells it holds, in half cells: those of a block of so many
+    /// across x and z (kind 2, `0x04` and `0x05`), or those a building's
+    /// shape stood on (kind 1).
+    cells: Vec<(u8, u8)>,
+    /// How far round the land is set up again once they cool.
+    reach: i32,
 }
 
 /// How long a place waits before its held cells cool (`0x5aa59c`), and
@@ -505,6 +509,24 @@ impl Land {
     /// the most there may be waiting, the one that has waited longest
     /// (the last of those) lets its cells go at once.
     pub fn cool_later(&mut self, from: (u8, u8), across: (u8, u8)) {
+        let cells = (0..across.1)
+            .flat_map(|row| {
+                (0..across.0).map(move |column| {
+                    (
+                        from.0.wrapping_add(column * 2),
+                        from.1.wrapping_add(row * 2),
+                    )
+                })
+            })
+            .collect();
+        let reach = across.0.max(across.1) as i32 + 1;
+        self.cool_cells_later(from, cells, reach);
+    }
+
+    /// The same for the cells a shape stood on (`0x4509d0`, kind 1): its
+    /// first, in half cells, those of its cells in half cells, and how far
+    /// round the land is set up again (from the shape's size).
+    pub fn cool_cells_later(&mut self, from: (u8, u8), cells: Vec<(u8, u8)>, reach: i32) {
         if self.cooling.len() >= MOST_COOLING {
             let oldest = self
                 .cooling
@@ -520,7 +542,8 @@ impl Land {
             age: 0,
             stage: 1,
             from,
-            across,
+            cells,
+            reach,
         });
     }
 
@@ -538,7 +561,7 @@ impl Land {
             match cooling.stage {
                 1 if cooling.age >= COOLING_WAIT => cooling.stage = 2,
                 2 => {
-                    let cooling = *cooling;
+                    let cooling = cooling.clone();
                     if self.cool(cooling, true) {
                         self.cooling[at].stage = 3;
                         done = true;
@@ -558,23 +581,19 @@ impl Land {
     fn cool(&mut self, cooling: Cooling, cooled: bool) -> bool {
         let mut none = true;
         let (x0, z0) = cooling.from;
-        for row in 0..cooling.across.1 {
-            for column in 0..cooling.across.0 {
-                let x = (x0.wrapping_add(column * 2) >> 1) as i32;
-                let z = (z0.wrapping_add(row * 2) >> 1) as i32;
-                let cell = index(x, z);
-                if !cooled {
+        for &(hx, hz) in &cooling.cells {
+            let cell = index((hx >> 1) as i32, (hz >> 1) as i32);
+            if !cooled {
+                self.held[cell] = false;
+            } else if self.steepness[cell] >= COOLED && self.held[cell] {
+                none = false;
+                self.steepness[cell] -= 2;
+                if self.steepness[cell] <= COOLED {
                     self.held[cell] = false;
-                } else if self.steepness[cell] >= COOLED && self.held[cell] {
-                    none = false;
-                    self.steepness[cell] -= 2;
-                    if self.steepness[cell] <= COOLED {
-                        self.held[cell] = false;
-                    }
                 }
             }
         }
-        let reach = cooling.across.0.max(cooling.across.1) as i32 + 1;
+        let reach = cooling.reach;
         self.set_up_later((x0 >> 1) as i32 + reach, (z0 >> 1) as i32 + reach, reach);
         none
     }
