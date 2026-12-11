@@ -894,7 +894,15 @@ pub(crate) fn send(world: &mut World, tribe: Tribe, orders: &[Order], only: Opti
             .get(id)
             .is_some_and(|thing| only.is_none_or(|kind| thing.class == ThingClass::Person(kind)))
     });
-    people::send_each(world, sent, orders);
+    // A walk goes where any order to walk there would take one.
+    let orders: Vec<Order> = orders
+        .iter()
+        .map(|&order| match order {
+            Order::Walk(at) => Order::Walk(crate::vehicles::walk_to(world, at)),
+            order => order,
+        })
+        .collect();
+    people::send_each(world, sent, &orders);
 }
 
 /// Those of the tribe's people in state 14.
