@@ -6506,8 +6506,8 @@ alone (the row's mask is `0x10`). Its stage is `0x2d`, the person's age
 * 1, to a spot, on even turns only. Every fourth, within `0x537` of `0x4f`
   on both axes, he looks whether it may still be preached at
   (`0x43a310`: one may stand in it, `0x5178d0`, or it is a guard
-  tower's with room, `0x518070`, not ported; and no other preacher who
-  preaches,
+  tower's with room, `0x518070`, not ported: see below; and no other
+  preacher who preaches,
   `0x4df0e0`, makes for the same cell). Within `0xc`, if it may, stage
   2. When it may not, the rings 0 to 16 about the order's place are
   gone through for the first cell whose middle may be, and he is sent
@@ -6543,6 +6543,16 @@ preached to are gone (level 14's yellow preachers, and blue's in
 For one done going into a building (flag 2 of `0x10`), a place in the
 building's cells is one he may stand in (`0x5178d0`, `0x517f10`) when
 that building is the one at his `0x89` and is not under way.
+
+Whether a guard tower's cell has room (`0x518070`) is asked about the
+person the path routines last worked for (the global `0x9557c8`, with a
+height limit at `0x9557b2`), not about the preacher who asks. If that one
+has any of flags `0x10007` of `0x10`, the cell has room when it may be
+walked on and `0x517f10` does not bar them from the building. If not,
+it has room only for one with bit `0x20` of `0x0f` whose own building it
+is. So the answer changes with whoever went before: in
+`script-level-21-long` a preacher takes a tower's cell on turn 4192
+because a brave with flag 1 went last, and refuses it four turns later.
 
 A preacher who goes into a guard tower is given kind `0x1f` there and
 then: going into state 21 (`0x4d2740`), one of model 4 standing in a
