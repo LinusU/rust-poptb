@@ -535,15 +535,7 @@ fn drown(world: &mut World, thing: &mut Thing) -> Option<State> {
     let ThingClass::Person(kind) = thing.class else {
         return None;
     };
-    if thing.tribe.is_some() {
-        build::face_the_player(world, thing);
-    } else {
-        routes::give_up(&mut world.routes, thing);
-        let angle = thing.angle;
-        if let Some(motion) = thing.motion.as_mut() {
-            face(motion, angle);
-        }
-    }
+    build::face_the_player(world, thing);
     let aim = match thing.motion.map(|motion| motion.aim) {
         Some(Aim::Facing(angle)) => angle,
         _ => thing.angle,

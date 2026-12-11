@@ -1142,22 +1142,26 @@ pub(crate) fn the_player(world: &World, tribe: Tribe) -> WorldPos {
 }
 
 /// Turns a person, as fast as it turns, to its tribe's player: to where
-/// the player looks at the world from.
+/// the player looks at the world from. One of no tribe turns to the way
+/// it faces.
 pub(crate) fn face_the_player(world: &mut World, thing: &mut Thing) {
-    let Some(tribe) = thing.tribe else {
-        return;
+    let way = match thing.tribe {
+        Some(tribe) => {
+            let player = the_player(world, tribe);
+            let (dx, dz) = thing.pos.delta_to(player);
+            bearing(dx, dz) & 0x7ff
+        }
+        None => thing.angle,
     };
-    let player = the_player(world, tribe);
-    let (dx, dz) = thing.pos.delta_to(player);
     // In a game of several players it faces that way at once, keeping
     // its route (`0x4eed81`).
     if world.several_players {
-        thing.angle = bearing(dx, dz) & 0x7ff;
+        thing.angle = way;
         return;
     }
     routes::give_up(&mut world.routes, thing);
     if let Some(motion) = thing.motion.as_mut() {
-        people::face(motion, bearing(dx, dz) & 0x7ff);
+        people::face(motion, way);
     }
 }
 
