@@ -574,9 +574,9 @@ impl Rules {
             else {
                 continue;
             };
-            // Built in, the guardian army (9) is a spell a tribe may have,
-            // but where only one plays it is made none of (`0x4c3200`),
-            // and that is all `pop-sim` plays.
+            // Built in, the ghost army (9) is a spell a tribe may have,
+            // but where only one plays it is made none of (`0x4c3200`;
+            // see `pop_sim::players`).
             spell.sort = if model == 9 { 0 } else { row[0] };
             spell.follows = row[0x1b] & 0x40 != 0;
             spell.shot = row[0x27];
