@@ -52,8 +52,10 @@ pub fn rise(world: &mut World, person: &Thing) {
     let Some(soul) = world.things.make(class, person.tribe, person.pos) else {
         return;
     };
-    let drowned =
-        person.height <= world.land.height_at(person.pos) && !world.land.is_ground(person.pos);
+    // One still off its feet has not drowned, whatever is under it.
+    let drowned = !person.motion.is_some_and(|motion| motion.lost_footing)
+        && person.height <= world.land.height_at(person.pos)
+        && !world.land.is_ground(person.pos);
     soul.angle = person.angle;
     soul.height = person.height;
     soul.soul = Some(Soul {
