@@ -784,7 +784,19 @@ fn sea_or_shallows(world: &World, id: ThingId, at: WorldPos) -> WorldPos {
 const GETS_IN: u16 = 96;
 const GETS_IN_CARRYING: u16 = 80;
 const SHAMAN_GETS_IN: u16 = 424;
-const GETTING_IN: u8 = 4;
+const GETTING_IN: i16 = 4;
+const SHAMAN_GETTING_IN: i16 = 5;
+
+/// How long one is shown getting in or out, the turns of its animation:
+/// carrying wood, it has but one.
+fn getting_in_for(class: ThingClass, wood: i16) -> u8 {
+    let frames = match class {
+        ThingClass::Person(pop_world::PersonKind::Shaman) => SHAMAN_GETTING_IN,
+        _ if wood != 0 => 1,
+        _ => GETTING_IN,
+    };
+    crate::fights::shown_for(class, frames) as u8
+}
 
 /// How near one is to come to a balloon to get in: `0x38` more than the
 /// `i16` at `0x5a7949` of its row, as far out as the place to get in by.
@@ -1013,7 +1025,7 @@ pub(crate) fn board(world: &mut World, person: &mut Thing, id: ThingId) -> bool 
             _ if record.wood != 0 => GETS_IN_CARRYING,
             _ => GETS_IN,
         };
-        record.fidgeting = crate::fights::shown_for(person.class, GETTING_IN as i16) as u8;
+        record.fidgeting = getting_in_for(person.class, record.wood);
     }
     if seat != 0 {
         take_up_drivers_route(world, person, id);
@@ -1107,7 +1119,7 @@ pub(crate) fn get_out(
         _ if record.wood != 0 => GETS_IN_CARRYING,
         _ => GETS_IN,
     };
-    record.fidgeting = crate::fights::shown_for(person.class, GETTING_IN as i16) as u8;
+    record.fidgeting = getting_in_for(person.class, record.wood);
     let speed = world
         .rules
         .roll_speed_for(kind, bloodlust, &mut world.random);
