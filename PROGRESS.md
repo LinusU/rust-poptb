@@ -844,8 +844,8 @@ Each step is checked against the oracle.
    by shots are not counted). Level 13's matches on all 3000 turns.
    A game of several players on level 84 with both given orders
    matches over 900 turns (`several-orders`), as does casting in its
-   opening phase (`cast-opening`). Not ported: the packet that ends the
-   phase early (`0x441fc0`). The recorder does not set the flag for
+   opening phase (`cast-opening`), as does the packet that ends the phase
+   early or begins it (`opening-toggle`). The recorder does not set the flag for
    several players where each tribe's record is readied (`0x42b660`):
    with it there the level does not start. Levels 100 and 131 cannot
    be recorded.

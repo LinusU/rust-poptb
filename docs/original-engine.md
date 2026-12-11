@@ -10751,8 +10751,10 @@ At the end of a turn with less than 12 of its turns left (`0x41c6d0`,
 after the mana is shared), each tribe's shaman appears at its site, the
 ground is levelled there again, turning the wild to the tribe, and what
 was kept of the spells is given back (`0x41c520`). A command packet
-begins and ends it too (`0x441fc0`); ours has none, and nothing else
-ends it early.
+(kind `0x83`, `0x441fc0`) ends it early if it runs and begins it
+otherwise, as the level's load does (`0x41c140`); nothing else ends it
+early. In `opening-toggle` it ends the phase on turn 40, begins it on
+60 and ends it on 80.
 
 **Casting in the phase.** A cast as a game's click gives it (packet
 `0x6e`) needs a shaman, and without one nothing happens. A spell with
