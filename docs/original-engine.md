@@ -1846,8 +1846,9 @@ Then:
   its figure into the pieces of its model (`0x407860`), sends out a
   wave (`0x50b6f0`: 3 turns, 2 rings, 5 at most, `0x62` up, `0x8c` away)
   and goes to stage 8. The pieces start from the pose the figure was
-  last drawn in, which goes by the frames drawn, so they are not
-  matched.
+  last drawn in, which goes by the frames drawn, so `pop-sim` does
+  not match them, and `pop-oracle play` takes how they start from the
+  recording (`angel-angel`).
 * Its stage, switched on stage less 1:
   * Stage 1 rises 100 above the ground, throws up two pieces of debris
     within `0x280` of it (a draw `& 0x7ff` for the way and one
