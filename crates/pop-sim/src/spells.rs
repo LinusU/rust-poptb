@@ -638,8 +638,9 @@ fn come_down(world: &mut World, cast: &Cast, tribe: Tribe, spell: u8) {
 /// player's tribe a charge of it, its effects are made where it is cast
 /// at, on the ground (`0x4c2100`), the one made where it is cast from on
 /// the middle of the two-cell square `from`; and a charge is taken, if
-/// there is one (`0x4c2b60`; not one of those given it). (The notice to
-/// the other players, `0x4c3230`, is not ported.)
+/// there is one (`0x4c2b60`; not one of those given it), and the wait
+/// begins again. (The notice to the other players, `0x4c3230`, is not
+/// ported.)
 pub fn cast_at_once(world: &mut World, tribe: Tribe, spell: u8, from: (u8, u8), to: WorldPos) {
     let Some(rules) = world.rules.spells.get(spell as usize) else {
         return;
@@ -666,6 +667,11 @@ pub fn cast_at_once(world: &mut World, tribe: Tribe, spell: u8, from: (u8, u8), 
     if charges != 0 {
         let byte = &mut world.tribes[tribe.index()].charges[spell as usize];
         *byte = *byte & 0xf0 | (charges - 1);
+    }
+    // A person's tribe then waits to cast again, as after any cast.
+    let state = &mut world.tribes[tribe.index()];
+    if state.player == 2 {
+        state.cast_wait = CAST_WAIT;
     }
 }
 
