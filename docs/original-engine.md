@@ -10556,10 +10556,12 @@ disassembly; no recording is of such a game, so none is checked).
   (`0x516eb0`, team bytes `0x8956b7`; a 1 is no team), in place of the
   level header's.
 * The spells and buildings are those set up before the game, by default
-  the header's, for every player. Options there can add a spell, limit
-  how often a shaman may die (the tribe's `0xc5b`; with none left its
-  stones sink) and begin the game with an opening phase (`0x41c140`,
-  not looked into).
+  the header's, for every player. Options there (`0x89bc61`) can add a
+  spell (bit 2 teleport, 4 bloodlust, 8 Armageddon, `0x10` one of them
+  drawn), limit how often a shaman may die (bit `0x20`, 1, 4 or 10
+  times at `0x89bc60`, counted in the tribe's `0xc5b`; with none left
+  its stones sink) and begin the game with an opening phase (bit
+  `0x80`, `0x41c140`, not looked into).
 * Only as many tribes are in the game as there are players
   (`0x96eabf`), what the level places for the others is not made
   (`0x484a10`), and so no computer player is set up (`0x42b660`).

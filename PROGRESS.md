@@ -882,9 +882,11 @@ Each step is checked against the oracle.
    its code, unchecked: the level opens with no creatures, only shamans
    as followers (the rest wild) and nobody allied, mana owed waits less,
    the ghost army may be had, spies are not unmasked, angels hunt at once and people turn to face
-   at once. Not ported: its set-up screen (teams, spells, limited
-   shamans, the opening phase). Only the
-   players' tribes are in the game.
+   at once. Of what its set-up screen
+   chooses, the host can give teams (`--teams`) and an added spell
+   (`--spell`); not ported are limited shaman lives (no shaman comes
+   back to life here at all), the opening phase and choosing the
+   spells and buildings. Only the players' tribes are in the game.
 
 ### The front end
 
