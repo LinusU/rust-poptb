@@ -2117,7 +2117,9 @@ gets its place in order at `0x80` and on, and has bit `0x100` of
   player's, `0x93f` bit 1) has an effect of model 77 (state 63, at 0,0;
   its tribe from the interface's packet) made, which every eighth turn of
   its own sets the next of the tribe's stones sinking, the last first
-  (`0x515110`: stage 2, new; from 7 at `0x70` down, and gone below 0). A
+  (`0x515110`: stage 2, new; from 7 at `0x70` down, and gone below 0). The effect goes by the slots the tribe's record has, and puts
+  whatever is in one into stage 2: after a stone has gone, its slot may
+  hold something else, such as a soul, which then fades again. A
   tribe's ghosts go.
 * Once the arena is up it goes to stage 1, new.
 
@@ -2217,6 +2219,22 @@ would. In `cast-armageddon` the first such Blast is sent back by the
 shield of the shaman it comes down on (see "Casting"); later, with blue
 down to its shaman, a Lightning strikes her down, and blue is beaten
 (see "Beaten" under "Tribes").
+
+**Thrown out of the arena.** From the turn the fight begins (stage 2,
+`0x7a` 0), the last thing of the turn of each person of a tribe
+(`0x478820`) is to see how far it is from the effect: with the distance
+squared (`0x450450`) over `0x1440000` its life is set to 0. This also
+takes one whose life is below 0, flying from a blow, back to 0.
+
+**The end** (`0x4772e0`, `0x477780`). Every eighth turn of its own
+(`0x2e & 7`), but not in a game of several players, the effect looks
+whether the player has won (flag `0x2000000` of `0x89c661`). If so
+Armageddon is over: flag 2 of `0x89d17c` and bits `0x2100000` of
+`0x895da4` are cleared. Each tribe in play, in turn, has its shaman, if
+it has one, given an order to walk to where the effect is, at the head
+of her queue (she goes on celebrating meanwhile), and then those of its
+people in state 39 are let go (`0x418ce0`) into their default states.
+The effect is removed.
 
 While Armageddon is on nobody looks for a way (see "Being sent
 somewhere"), a preacher sees everyone as an enemy and a firewarrior no
@@ -7432,6 +7450,8 @@ wild man's does. What the person carried is dropped as piles of wood once
 the soul is `0x200` above the ground (not ported). Done waiting, a
 shaman's comes back at her tribe's site (see below); any other's goes
 when there is no room for a wild man to come back in its place.
+One still off its feet as its soul rises (`0x4eeff0` looks at that
+first) counts as having fallen on land, whatever is under it.
 
 Checked with `pop-oracle turns` on `fight-braves`: a warrior of the
 blue tribe set upon by red braves near their huts, the melee, joiners,
