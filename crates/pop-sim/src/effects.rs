@@ -1182,6 +1182,11 @@ fn blast(world: &mut World, id: ThingId) {
                 world.things.put_back(other);
                 continue;
             }
+            // One inside a building may not be pushed (bit `0x100` of
+            // `0x10`), and the wave passes it by.
+            if other.person.is_some_and(|person| person.inside) {
+                continue;
+            }
             let throwable = match other.class {
                 ThingClass::Person(_)
                 | ThingClass::Vehicle(_)
