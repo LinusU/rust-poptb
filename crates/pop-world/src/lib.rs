@@ -526,6 +526,9 @@ const DISCOVERY_HEIGHT: i16 = 800;
 /// How far above the ground a level's bolt of Lightning is.
 const BOLT_ABOVE: i16 = 0x400;
 
+/// How many turns an earthquake lasts.
+const QUAKE_TURNS: i16 = 0x78;
+
 /// The seed the original starts every level from.
 const LEVEL_SEED: u32 = 0x09d7_8afe;
 
@@ -602,6 +605,7 @@ impl World {
         for raw in &level.things {
             let mut look = 0;
             let mut add_on = None;
+            let mut splits = 0;
             let mut facing = 0;
             let mut speed = 0;
             let mut idle = 0;
@@ -640,8 +644,10 @@ impl World {
                         add_on = Some((kind, place as usize));
                     }
                 }
+                // An earthquake's setup draws which way it splits the
+                // land.
                 (ThingKind::Effect, 18 | 26) => {
-                    random.next();
+                    splits = (random.next() & 3) as u8;
                 }
                 // The game makes the add-ons itself.
                 (ThingKind::General, building::ADD_ON) => continue,
@@ -706,6 +712,12 @@ impl World {
                 } else {
                     thing.height.max(0)
                 };
+            }
+            if (raw.kind, raw.model) == (ThingKind::Effect, thing::effect::QUAKE) {
+                thing.effect = Some(Effect::Quake {
+                    turns: QUAKE_TURNS,
+                    way: splits,
+                });
             }
             if (raw.kind, raw.model) == (ThingKind::General, DISCOVERY) {
                 thing.height += in_vault.map_or(DISCOVERY_HEIGHT, |(_, above)| above);
